@@ -55,6 +55,7 @@ class EntityVehicleRelocationTest {
     private final ChunkPos drifted = new ChunkPos(1, 0);
 
     private static final UUID VEHICLE = UUID.fromString("6b1d5f2c-9a30-4e11-b8c7-5d0e3a71f402");
+    private static final UUID PASSENGER = UUID.fromString("3e8a2b71-5c04-4f9d-a6e2-90b7c1d84f15");
 
     @BeforeAll
     static void bootstrapVanilla() {
@@ -82,6 +83,30 @@ class EntityVehicleRelocationTest {
         assertEquals(2, written.size(), "the vehicle is written where it now is as well as where it was");
         assertTrue(written.stream().allMatch(EntityMerge::hasCapturedContent),
                 "and BOTH copies carry the contents, so which one vanilla keeps on load stops mattering");
+    }
+
+    @Test
+    void aChestedPassengerThatDriftsOneChunkIsWrittenAgainCarryingItsContents(@TempDir Path temporary)
+            throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = paths(temporary.resolve("save"));
+        seedHosts(paths, opened, drifted);
+        AsyncSaveWriter writer = saveWriter(paths);
+        stashEntityContainer(session, PASSENGER, capturedItems(new ItemStack(Items.DIAMOND, 5)));
+        bufferEntity(session, VEHICLE, opened, carrying(entity(VEHICLE), entity(PASSENGER)));
+
+        session.flushEntityChunk(writer, opened);
+
+        bufferEntity(session, VEHICLE, drifted, carrying(entity(VEHICLE), entity(PASSENGER)));
+        session.flushEntityChunk(writer, drifted);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain hit no hard error");
+        List<NBTTagCompound> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
+        assertEquals(2, written.size(), "the vehicle is written where it now is as well as where it was");
+        assertTrue(written.stream().allMatch(vehicle -> EntityMerge.hasCapturedContent(
+                ((NBTTagList) vehicle.getTag("Passengers")).getCompoundTagAt(0))),
+                "and the chested passenger carries its contents in BOTH copies, as a root container vehicle does");
     }
 
     @Test
@@ -277,6 +302,13 @@ class EntityVehicleRelocationTest {
         NBTTagCompound entity = new NBTTagCompound();
         entity.setUniqueId("UUID", uuid);
         return entity;
+    }
+
+    private static NBTTagCompound carrying(NBTTagCompound vehicle, NBTTagCompound passenger) {
+        NBTTagList passengers = new NBTTagList();
+        passengers.appendTag(passenger);
+        vehicle.setTag("Passengers", passengers);
+        return vehicle;
     }
 
     private static NBTTagCompound entityWithAir(UUID uuid, short air) {
