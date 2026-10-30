@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -73,6 +74,22 @@ final class PlayerTag {
         rotation.add(FloatTag.valueOf(yaw));
         rotation.add(FloatTag.valueOf(pitch));
         raw.put("Rotation", rotation);
+    }
+
+    /**
+     * Built on a resume's earlier record when there is one, so the save does not replace that record's inventory and
+     * ender chest with nothing. The data version is stamped as on a whole record: without it the game upgrades the
+     * mount's items from the oldest version when the world is opened.
+     */
+    static CompoundTag salvagedMount(@Nullable CompoundTag prior, UUID player, ResourceKey<Level> dimension,
+            BlockPos pos, float yaw, float pitch, UUID attach, CompoundTag mountTag) {
+        CompoundTag raw = prior != null ? prior.copy() : new CompoundTag();
+        raw.store("UUID", UUIDUtil.CODEC, player);
+        NbtUtils.addCurrentDataVersion(raw);
+        setDimension(raw, dimension);
+        setPosition(raw, pos, yaw, pitch);
+        setRootVehicle(raw, attach, mountTag);
+        return raw;
     }
 
     static void setEnderItems(CompoundTag raw, CompoundTag enderHolder) {
