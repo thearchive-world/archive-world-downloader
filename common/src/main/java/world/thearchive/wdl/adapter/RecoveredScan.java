@@ -4,6 +4,7 @@
 package world.thearchive.wdl.adapter;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,7 +32,7 @@ import world.thearchive.wdl.core.RecoveredCoverage;
  * <p>Block coverage is per dimension, keyed by the dimension the writer is carrying forward: two containers at the same
  * coordinate in different dimensions must not cross-mark (the cross-dimension collision). Threading: both
  * {@link #record} and {@link #recordEntities} run only on the writer thread and own the accumulators (the per-dimension
- * block sets and the flat entity set); each publishes a fresh immutable {@link RecoveredCoverage} snapshot into the
+ * block maps and the flat entity set); each publishes a fresh immutable {@link RecoveredCoverage} snapshot into the
  * concurrent {@code coverage} map as one reference put, which the main thread reads through
  * {@link #coverage(ResourceKey)}.
  */
@@ -39,7 +40,7 @@ final class RecoveredScan {
     private static final String CHISELED_BOOKSHELF_ID = "minecraft:chiseled_bookshelf";
     private static final int BOOKSHELF_SLOTS = 6;
 
-    private final Map<ResourceKey<Level>, LongOpenHashSet> recoveredByDimension = new HashMap<>();
+    private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<String>> recoveredByDimension = new HashMap<>();
     private final Map<ResourceKey<Level>, Long2IntOpenHashMap> bookshelfSlotsByDimension = new HashMap<>();
     private final Set<UUID> recoveredEntities = new HashSet<>();
     private final Map<ResourceKey<Level>, RecoveredCoverage> coverage = new ConcurrentHashMap<>();
@@ -50,7 +51,8 @@ final class RecoveredScan {
         if (!(onDiskChunkTag.get("block_entities") instanceof ListTag blockEntities)) {
             return;
         }
-        LongOpenHashSet recovered = recoveredByDimension.computeIfAbsent(dimension, key -> new LongOpenHashSet());
+        Long2ObjectOpenHashMap<String> recovered = recoveredByDimension.computeIfAbsent(dimension,
+                key -> new Long2ObjectOpenHashMap<>());
         Long2IntOpenHashMap bookshelves = bookshelfSlotsByDimension.computeIfAbsent(dimension,
                 key -> new Long2IntOpenHashMap());
         boolean grew = false;
@@ -60,13 +62,14 @@ final class RecoveredScan {
             }
             long pos = BlockPos.asLong(blockEntity.getInt("x"), blockEntity.getInt("y"),
                     blockEntity.getInt("z"));
-            if (CHISELED_BOOKSHELF_ID.equals(blockEntity.getString("id"))) {
+            String id = blockEntity.getString("id");
+            if (CHISELED_BOOKSHELF_ID.equals(id)) {
                 int mask = bookshelfSavedSlotMask(blockEntity);
                 if (mask != 0 && bookshelves.put(pos, mask) != mask) {
                     grew = true;
                 }
             } else if (ChunkMerge.hasCapturedContent(blockEntity)) {
-                grew |= recovered.add(pos);
+                grew |= !id.equals(recovered.put(pos, id));
             }
         }
         if (grew) {
@@ -95,13 +98,14 @@ final class RecoveredScan {
     }
 
     private void publish(ResourceKey<Level> dimension) {
-        LongOpenHashSet recovered = recoveredByDimension.get(dimension);
+        Long2ObjectOpenHashMap<String> recovered = recoveredByDimension.get(dimension);
         Long2IntOpenHashMap bookshelves = bookshelfSlotsByDimension.get(dimension);
         coverage.put(dimension, new RecoveredCoverage(
-                recovered == null ? new LongOpenHashSet() : new LongOpenHashSet(recovered),
+                recovered == null ? new LongOpenHashSet() : new LongOpenHashSet(recovered.keySet()),
                 bookshelves == null ? new Long2IntOpenHashMap() : new Long2IntOpenHashMap(bookshelves),
                 new HashSet<>(recoveredEntities),
-                enderRecovered));
+                enderRecovered,
+                recovered == null ? new Long2ObjectOpenHashMap<>() : new Long2ObjectOpenHashMap<>(recovered)));
     }
 
     private static int bookshelfSavedSlotMask(CompoundTag blockEntity) {
