@@ -9,12 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ProblemReporter;
@@ -33,6 +37,7 @@ import world.thearchive.wdl.testsupport.ItemFixtures;
 import world.thearchive.wdl.testsupport.TestRegistries;
 
 class PlayerTagTest {
+    private static final UUID SALVAGED_PLAYER = UUID.fromString("11111111-2222-3333-4444-555555555555");
     private static RegistryAccess registries;
     private final ContainerSink sink = new ContainerSinkImpl();
 
@@ -392,6 +397,63 @@ class PlayerTagTest {
         CompoundTag player = new CompoundTag();
         player.put("EnderItems", enderItems);
         return player;
+    }
+
+    @Test
+    void theSalvagedMountRecordIsBuiltOnTheEarlierRecord() {
+        UUID mount = UUID.fromString("0fedcba9-8765-4321-fedc-ba9876543210");
+        CompoundTag prior = playerTag();
+        prior.put("Inventory", ItemFixtures.items("minecraft:diamond"));
+        prior.put("EnderItems", ItemFixtures.items("minecraft:emerald"));
+
+        CompoundTag salvaged = PlayerTag.salvagedMount(prior, SALVAGED_PLAYER, Level.OVERWORLD, BlockPos.ZERO, 0.0F,
+                0.0F, mount, EntityFixtures.entityTag("minecraft:minecart"));
+
+        assertEquals(prior.get("Inventory"), salvaged.get("Inventory"), "the earlier inventory is kept");
+        assertEquals(prior.get("EnderItems"), salvaged.get("EnderItems"), "and the earlier ender chest");
+        assertEquals(mount, salvaged.getCompoundOrEmpty("RootVehicle").read("Attach", UUIDUtil.CODEC).orElse(null),
+                "with the mount ridden now");
+        assertFalse(prior.contains("RootVehicle"), "the earlier record itself is left untouched");
+    }
+
+    @Test
+    void theSalvagedMountRecordCarriesThisVersionsDataVersion() {
+        CompoundTag current = new CompoundTag();
+        NbtUtils.addCurrentDataVersion(current);
+        CompoundTag prior = playerTag();
+        prior.putInt("DataVersion", 100);
+
+        CompoundTag first = PlayerTag.salvagedMount(null, SALVAGED_PLAYER, Level.OVERWORLD, BlockPos.ZERO, 0.0F, 0.0F,
+                UUID.randomUUID(), EntityFixtures.entityTag("minecraft:minecart"));
+        CompoundTag resumed = PlayerTag.salvagedMount(prior, SALVAGED_PLAYER, Level.OVERWORLD, BlockPos.ZERO, 0.0F,
+                0.0F, UUID.randomUUID(), EntityFixtures.entityTag("minecraft:minecart"));
+
+        assertEquals(current.getIntOr("DataVersion", -1), first.getIntOr("DataVersion", -2),
+                "a whole record carries this version's data version, so the salvaged one does too");
+        assertEquals(current.getIntOr("DataVersion", -1), resumed.getIntOr("DataVersion", -2),
+                "even when built on an earlier record that names another");
+    }
+
+    @Test
+    void theSalvagedMountRecordOverwritesTheEarlierRecordsPlace() {
+        CompoundTag prior = playerTag();
+        PlayerTag.setDimension(prior, Level.NETHER);
+        PlayerTag.setPosition(prior, new BlockPos(-200, 40, 310), 180.0F, 30.0F);
+        ListTag position = new ListTag();
+        position.add(DoubleTag.valueOf(12.0D));
+        position.add(DoubleTag.valueOf(70.0D));
+        position.add(DoubleTag.valueOf(-34.0D));
+        ListTag rotation = new ListTag();
+        rotation.add(FloatTag.valueOf(90.0F));
+        rotation.add(FloatTag.valueOf(-15.0F));
+
+        CompoundTag salvaged = PlayerTag.salvagedMount(prior, SALVAGED_PLAYER, Level.END, new BlockPos(12, 70, -34),
+                90.0F, -15.0F, UUID.randomUUID(), EntityFixtures.entityTag("minecraft:minecart"));
+
+        assertEquals(Level.END, PlayerTag.dimensionOf(salvaged),
+                "the record is in this capture's dimension, not the earlier record's");
+        assertEquals(position, salvaged.get("Pos"), "at the position it was handed");
+        assertEquals(rotation, salvaged.get("Rotation"), "with the yaw and pitch it was handed");
     }
 
     @Test
