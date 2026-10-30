@@ -18,7 +18,7 @@ public final class OutlineClassifier {
             return OutlineClass.RECOVERED;
         }
         for (long blockKey : blockKeys) {
-            if (recovered.contains(blockKey)) {
+            if (recovered.contains(blockKey) && savedTypeMatches(recovered, blockKey, liveTypeId)) {
                 return OutlineClass.RECOVERED;
             }
         }
@@ -71,5 +71,15 @@ public final class OutlineClassifier {
             @Nullable String liveTypeId) {
         String recorded = captured.capturedBlockType(blockKey);
         return recorded == null || recorded.equals(liveTypeId);
+    }
+
+    /**
+     * Saved contents are carried forward only into a block entity of the type they were saved from, so a container
+     * replaced by another type at the same position is written empty and must keep its unsaved rim.
+     */
+    private static boolean savedTypeMatches(RecoveredCoverage recovered, long blockKey,
+            @Nullable String liveTypeId) {
+        String saved = recovered.savedBlockType(blockKey);
+        return saved == null || liveTypeId == null || saved.equals(liveTypeId);
     }
 }
