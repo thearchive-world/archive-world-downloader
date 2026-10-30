@@ -11,6 +11,10 @@ version's notes here before tagging; a release with no matching section fails ra
 ### Fixed
 
 - Minecraft 1.13.2: maps crafted in a downloaded world no longer replace the maps the download saved. For a world downloaded with an earlier version, resume the download once before crafting maps in it.
+- Minecraft 26.1.2 and later: a download stopped while riding, when only part of the player's data could be saved, now still saves the world. Before, the save stopped short of the world file, so a first download was missing from the world list.
+- Minecraft 1.10.2 to 1.12.2 and 1.16.5 to 1.21.11: resuming a download stopped while riding, when only part of the player's data could be saved, now keeps the inventory and ender chest the earlier download saved.
+- The chest of a pack animal, such as a donkey, riding a minecart or another vehicle is no longer saved empty after the vehicle moves into another chunk or the player gets back in.
+- On a resumed download, a container that replaced a different kind of container at the same spot is now outlined as unsaved, so you know to open it. Before, it was shown as saved earlier and was saved empty.
 
 ## 1.3.0
 
