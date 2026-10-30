@@ -407,6 +407,7 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityRoundTripTest.java
 # Below 1.21.5 CompoundTag.getShort and getString return the value itself (Optional at 1.21.5, with the getShortOr and
 # getStringOr defaults). Below 1.21.5 NumericTag reads through getAsInt and getAsByte, renamed intValue and byteValue at
 # 1.21.5. Below 1.21.5 CompoundTag has no store and read with a Codec, so codec values go through NbtOps directly.
+# Below 1.21.5 ListTag.getCompound returns the compound itself (getCompoundOrEmpty at 1.21.5).
 common/src/test/java/world/thearchive/wdl/adapter/EntityVehicleRelocationTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and getString and getLong return the value itself (Optional at
 # 1.21.5, with the getListOrEmpty, getStringOr and getLongOr defaults). And below 1.21.6 there is no TagValueInput, so
@@ -485,10 +486,10 @@ common/src/test/java/world/thearchive/wdl/adapter/NbtMergeTest.java
 # Below 1.21.6 ContainerHelper.loadAllItems takes the CompoundTag and the registry provider rather than a TagValueInput.
 common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.java
 # Below 1.21.11 ResourceLocation stands where 1.21.11 has Identifier. Below 1.21.5 CompoundTag.getList takes a type id
-# and getCompound, getString and ListTag.getCompound return the value itself (Optional at 1.21.5, with the
-# getListOrEmpty, getCompoundOrEmpty and getStringOr defaults). Below 1.21.6 ContainerHelper.loadAllItems takes the
-# CompoundTag and the registry provider rather than a TagValueInput. Below 1.21.5 CompoundTag has no read with a Codec,
-# so the UUIDs are parsed through NbtOps directly.
+# and getCompound, getInt, getString and ListTag.getCompound return the value itself (Optional at 1.21.5, with the
+# getListOrEmpty, getCompoundOrEmpty, getIntOr and getStringOr defaults). Below 1.21.6 ContainerHelper.loadAllItems
+# takes the CompoundTag and the registry provider rather than a TagValueInput. Below 1.21.5 CompoundTag has no read with
+# a Codec, so the UUIDs are parsed through NbtOps directly.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
 # Below 1.21.5 CompoundTag.getString returns the value itself (Optional at 1.21.5, with the getStringOr default). Below
 # 1.21.5 CompoundTag has no store and read with a Codec, so codec values go through NbtOps directly. Below 26.1
