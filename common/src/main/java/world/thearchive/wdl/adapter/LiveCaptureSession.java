@@ -2979,24 +2979,23 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     /**
-     * Retain the holder of every container vehicle in this drained chunk whose captured contents are about to be folded
-     * into the standalone entity write, keyed by UUID, before {@code mergeEntityStash} drains the stash.
+     * Retain the holder of every container vehicle in this drained chunk, passengers included, whose captured contents
+     * are about to be folded into the standalone entity write, keyed by UUID, before {@code mergeEntityStash} drains
+     * the stash.
      */
     private void recordStandaloneFoldedContainers(List<NBTTagCompound> tags) {
         for (NBTTagCompound tag : tags) {
-            UUID uuid = EntityMerge.readUuid(tag);
-            if (uuid == null) {
-                continue;
-            }
-            NBTTagCompound holder = entityContainerStash.get(uuid);
-            if (holder != null) {
-                // Retain a copy rather than the holder itself: the sink aliases the list it is handed into the
-                // envelope crossing to the writer, and this retention outlives that envelope. Mark the copy
-                // prepared in the same breath, because it is a copy of an already-scrubbed, already-remapped
-                // holder and the map remap is not idempotent; a later fold must not re-run it.
-                NBTTagCompound retained = holder.copy();
-                preparedEntityContainers.add(retained);
-                foldedContainerVehicles.put(uuid, retained);
+            for (UUID uuid : EntityTreeWalk.byUuid(tag).keySet()) {
+                NBTTagCompound holder = entityContainerStash.get(uuid);
+                if (holder != null) {
+                    // Retain a copy rather than the holder itself: the sink aliases the list it is handed into the
+                    // envelope crossing to the writer, and this retention outlives that envelope. Mark the copy
+                    // prepared in the same breath, because it is a copy of an already-scrubbed, already-remapped
+                    // holder and the map remap is not idempotent; a later fold must not re-run it.
+                    NBTTagCompound retained = holder.copy();
+                    preparedEntityContainers.add(retained);
+                    foldedContainerVehicles.put(uuid, retained);
+                }
             }
         }
     }
