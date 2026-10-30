@@ -426,7 +426,7 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionDimensionReb
 # Dimension tag is the int DimensionType id, so setDimension is driven with DimensionType values and the verbatim-id
 # case is dropped, the RootVehicle Attach UUID is the AttachMost/AttachLeast pair (no SerializableUUID), and the sink
 # calls take no registries. Below 1.16 a client's player record carries its copy of the world spawn, so the spawn
-# fixture keeps a note 1.16.5 drops.
+# fixture keeps a note 1.16.5 drops. With no salvaged mount record from 1.13.2 through 1.15.2 there is no case for it.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
 
 # Below the 1.21 update ResourceLocation has no parse factory, so a block-entity id string is built with the public
@@ -567,7 +567,8 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 
 # Below 1.16 there is no ResourceKey or SerializableUUID: the player's Dimension tag is the int DimensionType id
 # (read back through DimensionType.getById) and the RootVehicle Attach UUID is written through CompoundTag.putUUID,
-# the AttachMost/AttachLeast long pair.
+# the AttachMost/AttachLeast long pair. From 1.13.2 through 1.15.2 the salvage is the whole-player fallback, with no
+# salvaged mount record, so there is no salvagedMount.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 
 # Below 1.20.2 there is no AdvancementProgress.CODEC, so the advancement value is serialized through vanilla's own
