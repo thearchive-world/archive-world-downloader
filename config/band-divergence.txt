@@ -435,6 +435,9 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedPlayer.java
 # net.minecraft.entity.player.EntityPlayer rather than Player.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerSink.java
 
+# PLAYER_DATA_VERSION is 512, the literal EntityPlayer.writeEntityToNBT writes at 1.10.2.
+common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
+
 # Below 1.12 there are no advancements, so the serializer builds the statistics JSON alone with a plain Gson and no
 # AdvancementProgress adapter. Below 1.13 there is no StatType or Registry.STAT_TYPE, only the flat StatBase hierarchy,
 # so the stats file is a flat object of statId to count enumerated over StatList.ALL_STATS through
@@ -629,7 +632,7 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantStashMergeTest.java
 # entity saving RecordItem alone), so the scan fixtures carry those too; there is no beehive below 1.15, so the Bees
 # fixture rides an ender-chest tag through the unchecked malformedChunkTagWith rather than the fidelity-checked
 # chunkTagWith. The disc id is minecraft:record_cat, the tags are classic MCP, and below 1.11 the ids are the
-# unnamespaced MinecartChest, Chest, EnderChest and RecordPlayer.
+# unnamespaced MinecartChest, Chest, EnderChest, RecordPlayer and Hopper.
 common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 
 # Below 1.20.5 a renamed block entity's name is the raw CustomName key rather than a custom_name component (at 1.10.2 a
