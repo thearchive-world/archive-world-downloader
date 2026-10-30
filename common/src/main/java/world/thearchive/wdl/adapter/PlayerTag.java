@@ -71,6 +71,21 @@ final class PlayerTag {
         raw.put("Rotation", rotation);
     }
 
+    /**
+     * Built on a resume's earlier record when there is one, so the save does not replace that record's inventory and
+     * ender chest with nothing. The data version is stamped as on a whole record: Minecraft 26.1 and later upgrade the
+     * record from the version it names when they move it out of level.dat.
+     */
+    static CompoundTag salvagedMount(@Nullable CompoundTag prior, int dataVersion, ResourceKey<Level> dimension,
+            BlockPos pos, float yaw, float pitch, UUID attach, CompoundTag mountTag) {
+        CompoundTag raw = prior != null ? prior.copy() : new CompoundTag();
+        raw.putInt("DataVersion", dataVersion);
+        setDimension(raw, dimension);
+        setPosition(raw, pos, yaw, pitch);
+        setRootVehicle(raw, attach, mountTag);
+        return raw;
+    }
+
     static void setEnderItems(CompoundTag raw, CompoundTag enderHolder) {
         if (enderHolder.get("Items") instanceof ListTag items) {
             raw.put("EnderItems", items);
