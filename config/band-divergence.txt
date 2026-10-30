@@ -406,7 +406,9 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineDrawSet.java
 # stripDeathLocation is a no-op kept for signature parity. The dimension is the classic three-constant DimensionType,
 # written as its int id, and since getById throws for an unregistered id dimensionOf compares against the three
 # constants directly; the RootVehicle Attach UUID is written through NBTTagCompound.setUniqueId rather than dev's store
-# with UUIDUtil.CODEC (putUUID from 1.13 through 1.21.4).
+# with UUIDUtil.CODEC (putUUID from 1.13 through 1.21.4). The salvaged mount record, which 1.13.2 to 1.15.2 do not
+# have, stamps the DataVersion literal EntityPlayer.writeEntityToNBT writes (1343 at 1.12.2), held in
+# PLAYER_DATA_VERSION.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 
 # At 1.12.2 the level-data write targets the classic ISaveHandler (saveWorldInfoWithPlayer with a player tag,
