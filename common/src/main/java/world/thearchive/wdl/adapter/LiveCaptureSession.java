@@ -202,6 +202,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private final Map<BlockPos, StashHolder> lecternStash = new LinkedHashMap<>();
 
     private @Nullable NBTTagCompound enderChestStash;
+    private boolean enderChestPrepared;
 
     private final Map<UUID, NBTTagCompound> entityContainerStash = new LinkedHashMap<>();
     // Captured villager trades by villager UUID, last-seen-wins, mirroring entityContainerStash so the flush's
@@ -1509,6 +1510,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         NBTTagCompound holder = containerCapture.captureBlockSlots(menu, player);
         if (holder != null) {
             enderChestStash = holder;
+            enderChestPrepared = false;
         }
     }
 
@@ -2094,14 +2096,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
         PlayerTag.setDimension(raw, targetDimension);
         PlayerTag.setPosition(raw, new BlockPos(anchor), anchor.rotationYaw, anchor.rotationPitch);
         if (config.savePlayerEnderChest()) {
-            if (enderChestStash != null) {
-                if (!config.saveItemCoordinates()) {
-                    ItemLocationScrub.scrub(enderChestStash, "Items");
-                }
-                if (archive != null) {
-                    archive.remap(enderChestStash, "Items");
-                }
-                PlayerTag.setEnderItems(raw, enderChestStash);
+            NBTTagCompound enderChest = preparedEnderChest();
+            if (enderChest != null) {
+                PlayerTag.setEnderItems(raw, enderChest);
             } else if (target.mode() == DownloadMode.RESUME) {
                 carryForwardPriorEnderChest(raw);
             }
@@ -2133,13 +2130,48 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private CapturedPlayer assembleSalvageMountPlayer(EntityPlayerSP player, Minecraft minecraft, UUID attach,
             NBTTagCompound mountTag) {
         Entity anchor = captureAnchor(player, anchorEntity(minecraft, player));
-        NBTTagCompound raw = new NBTTagCompound();
-        PlayerTag.setDimension(raw, targetDimension);
-        PlayerTag.setPosition(raw, new BlockPos(anchor), anchor.rotationYaw, anchor.rotationPitch);
-        PlayerTag.setRootVehicle(raw, attach, mountTag);
+        NBTTagCompound prior = target.mode() == DownloadMode.RESUME ? readPriorPlayerTag() : null;
+        NBTTagCompound raw = PlayerTag.salvagedMount(prior, PlayerTag.PLAYER_DATA_VERSION, targetDimension,
+                new BlockPos(anchor), anchor.rotationYaw, anchor.rotationPitch, attach, mountTag);
+        if (config.savePlayerEnderChest()) {
+            NBTTagCompound enderChest = preparedEnderChest();
+            if (enderChest != null) {
+                PlayerTag.setEnderItems(raw, enderChest);
+            }
+        }
+        // An earlier record was saved under that download's settings, so this one's strips and scrub apply again.
+        PlayerTag.applyStripKnobs(raw, config.savePlayerInventory(), config.savePlayerEnderChest());
+        PlayerTag.stripDeathLocation(raw);
+        PlayerTag.stripRespawnPoint(raw);
+        if (!config.saveItemCoordinates()) {
+            ItemLocationScrub.scrubEntity(raw);
+            ItemLocationScrub.scrub(raw, "EnderItems");
+        }
+        if (target.mode() == DownloadMode.RESUME) {
+            restoreSeatedMountContents(raw);
+        }
         EnumDifficulty difficulty = level().getWorldInfo().getDifficulty();
         return new CapturedPlayer(raw, new BlockPos(anchor), anchor.rotationYaw, anchor.rotationPitch,
                 targetDimension, GameType.SURVIVAL, difficulty);
+    }
+
+    /**
+     * Prepared once however many records read it: the map remap is not idempotent, and a whole-record assembly that
+     * threw after preparing it can hand over to the salvaged record.
+     */
+    private @Nullable NBTTagCompound preparedEnderChest() {
+        NBTTagCompound stash = enderChestStash;
+        if (stash != null && !enderChestPrepared) {
+            if (!config.saveItemCoordinates()) {
+                ItemLocationScrub.scrub(stash, "Items");
+            }
+            MapArchive archive = this.mapArchive;
+            if (archive != null) {
+                archive.remap(stash, "Items");
+            }
+            enderChestPrepared = true;
+        }
+        return stash;
     }
 
     private CapturedProgress assembleCapturedProgress(EntityPlayerSP player, Minecraft minecraft) {
