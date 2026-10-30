@@ -147,4 +147,20 @@ class LevelDatPlayerRoundTripTest {
         assertEquals(boat, rootVehicle.read("Attach", UUIDUtil.CODEC).orElse(null),
                 "Attach round-trips through UUIDUtil.CODEC as the direct vehicle UUID the re-seat matches");
     }
+
+    @Test
+    void savesTheSalvagedMountRecordUnderThePlayersUuid(@TempDir Path saves) throws IOException {
+        UUID boat = UUID.fromString("0fedcba9-8765-4321-fedc-ba9876543210");
+        CompoundTag salvaged = PlayerTag.salvagedMount(null, PLAYER_UUID, Level.OVERWORLD, BlockPos.ZERO, 0.0F, 0.0F,
+                boat, EntityFixtures.entityTag("minecraft:chest_boat"));
+        CapturedPlayer captured = new CapturedPlayer(salvaged, BlockPos.ZERO, 0.0F, 0.0F, Level.OVERWORLD,
+                GameType.SURVIVAL, Difficulty.NORMAL);
+
+        CompoundTag data = saveAndReadBack(saves, "salvaged", captured);
+
+        assertEquals(PLAYER_UUID, data.read("singleplayer_uuid", UUIDUtil.CODEC).orElse(null),
+                "the save files the salvaged record by its UUID, so without one it throws before level.dat");
+        assertEquals(boat, playerData(saves, "salvaged").getCompoundOrEmpty("RootVehicle")
+                .read("Attach", UUIDUtil.CODEC).orElse(null), "and the player file carries the salvaged mount");
+    }
 }
