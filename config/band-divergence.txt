@@ -50,7 +50,7 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 # resolution accessor is gameRules on 1.21.11's LevelData record, gameRuleResolution on 26.x's. And through 1.21.11 the
 # map id counter is data/idcounts.dat and a map data/map_<id>.dat; 26.1 moved them to data/minecraft/maps/last_id.dat
 # and data/minecraft/maps/<id>.dat. And through 1.21.11 the player record is in level.dat; 26.1 moved it to
-# players/data/<uuid>.dat.
+# players/data/<uuid>.dat, so 26.x builds the salvaged mount record with the player's UUID.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 # 1.21.11's ChunkPos is a class, so a chunk is built with new ChunkPos(BlockPos); 26.1 made it a record with
 # ChunkPos.containing.
@@ -72,6 +72,12 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 # registries and the game-rule resolution; 26.1 split both into their own SavedData files, so 26.x's LevelData also
 # carries the WorldGenSettings and GameRules that save writes there.
 common/src/main/java/world/thearchive/wdl/adapter/LevelDataWriter.java
+
+# Through 1.21.11 the player record is level.dat's Player slot, which vanilla loads with or without a UUID, so the
+# salvaged mount record carries none; 26.1 files the record under players/data/<uuid>.dat, so 26.x's stamps the
+# player's UUID. Below 26.1.2 the helper takes its data version from the caller, the one shape every band from 1.10.2
+# shares (the oldest pass a literal), where 26.x's stamps the current version itself.
+common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 # 1.21.11 keys the map index SavedData idcounts (data/idcounts.dat) and a map map_<id>; 26.1 renamed them maps/last_id
 # and maps/<id>, resolved under the namespaced data/minecraft/.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
@@ -191,7 +197,12 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatRoundTripTest.java
 # 1.21.11 routes the captured player into level.dat's Player slot and the difficulty into its Difficulty byte through
 # saveDataTag(RegistryAccess, WorldData, CompoundTag); 26.1 moved the player to players/data/<uuid>.dat with a
 # singleplayer_uuid stamp in level.dat, the difficulty into difficulty_settings, and saveDataTag to (WorldData, UUID).
+# So only 26.x saves the salvaged mount record under the UUID that file is named by.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
+# Through 1.21.11 the salvaged mount record carries no UUID and takes its data version from the caller (see
+# PlayerTag), so its case passes one in and checks it back in a single test, where 26.x's two read the current
+# version the helper stamps itself.
+common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
 # 1.21.11 writes advancements/ and stats/ at the save root, so the test expects the files there; 26.1 moved both under
 # players/.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressWriterTest.java
