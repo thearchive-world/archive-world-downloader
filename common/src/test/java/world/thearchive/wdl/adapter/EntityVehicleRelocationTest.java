@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static world.thearchive.wdl.testsupport.MapHolderFixtures.holderReferencing;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -179,6 +180,23 @@ class EntityVehicleRelocationTest {
         assertTrue(EntityMerge.hasCapturedContent(folded),
                 "the mount the player is riding at finish carries the contents its earlier open captured");
         assertTrue(itemIds(folded).contains("minecraft:diamond"), "and they are the items that were captured");
+    }
+
+    @Test
+    void anEnderChestIsRemappedOnceWhicheverRecordReadsIt(@TempDir Path temporary) throws Exception {
+        // The salvaged record reads the ender chest after a whole-record assembly that may have prepared it already.
+        LiveCaptureSession session = session(temporary);
+        bindArchive(session, new MapArchive(MapManifest.empty(), id -> null, (archiveId, dataTag) -> {}));
+        Field stash = LiveCaptureSession.class.getDeclaredField("enderChestStash");
+        stash.setAccessible(true);
+        stash.set(session, holderReferencing(sink, registries, 4242));
+        Method prepare = LiveCaptureSession.class.getDeclaredMethod("preparedEnderChest");
+        prepare.setAccessible(true);
+
+        int first = mapIdOf((CompoundTag) prepare.invoke(session));
+
+        assertEquals(first, mapIdOf((CompoundTag) prepare.invoke(session)),
+                "a second read keeps the archive id the first one gave, where a second remap would re-resolve it");
     }
 
     @Test
