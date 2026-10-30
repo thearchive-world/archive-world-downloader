@@ -19,6 +19,9 @@ import net.minecraft.world.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import world.thearchive.wdl.core.CapturedContainers;
+import world.thearchive.wdl.core.OutlineClass;
+import world.thearchive.wdl.core.OutlineClassifier;
 import world.thearchive.wdl.core.RecoveredCoverage;
 import world.thearchive.wdl.testsupport.BlockEntityFixtures;
 import world.thearchive.wdl.testsupport.EntityFixtures;
@@ -89,6 +92,23 @@ class RecoveredScanTest {
                 "the overworld position is overworld coverage");
         assertFalse(scan.coverage(DimensionType.NETHER).contains(new BlockPos(10, 70, 20).toLong()),
                 "the same coordinate in the nether is not coverage");
+    }
+
+    @Test
+    void aContainerReplacedByAnotherTypeIsNotRecovered() {
+        RecoveredScan scan = new RecoveredScan();
+        scan.record(DimensionType.OVERWORLD, chunkWith(filledChest(10, 70, 20)));
+        long[] cells = { new BlockPos(10, 70, 20).toLong() };
+        RecoveredCoverage coverage = scan.coverage(DimensionType.OVERWORLD);
+
+        assertEquals(OutlineClass.RECOVERED, OutlineClassifier.classify(cells, "minecraft:chest", null, false,
+                CapturedContainers.EMPTY, coverage), "the chest the prior download saved reads recovered");
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(cells, "minecraft:hopper", null, false,
+                CapturedContainers.EMPTY, coverage),
+                "a hopper now standing there is written empty, since the merge carries the chest's items only into a "
+                        + "chest, so it keeps its unsaved rim");
+        assertEquals(OutlineClass.RECOVERED, OutlineClassifier.classify(cells, null, null, false,
+                CapturedContainers.EMPTY, coverage), "a live type that could not be read falls back to the position");
     }
 
     @Test
