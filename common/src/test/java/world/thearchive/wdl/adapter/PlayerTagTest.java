@@ -13,6 +13,8 @@ import net.minecraft.entity.passive.HorseType;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagDouble;
+import net.minecraft.nbt.NBTTagFloat;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.DimensionType;
@@ -404,6 +406,46 @@ class PlayerTagTest {
         NBTTagCompound player = new NBTTagCompound();
         player.setTag("EnderItems", enderItems);
         return player;
+    }
+
+    @Test
+    void theSalvagedMountRecordIsBuiltOnTheEarlierRecordAndCarriesTheDataVersion() {
+        NBTTagCompound prior = playerTag();
+        prior.setTag("Inventory", ItemFixtures.items("minecraft:diamond"));
+        prior.setTag("EnderItems", ItemFixtures.items("minecraft:emerald"));
+
+        NBTTagCompound salvaged = PlayerTag.salvagedMount(prior, PlayerTag.PLAYER_DATA_VERSION, DimensionType.OVERWORLD,
+                new BlockPos(0, 64, 0), 0.0F, 0.0F, UUID.randomUUID(), EntityFixtures.entityTag("MinecartRideable"));
+
+        assertEquals(prior.getTag("Inventory"), salvaged.getTag("Inventory"), "the earlier inventory is kept");
+        assertEquals(prior.getTag("EnderItems"), salvaged.getTag("EnderItems"), "and the earlier ender chest");
+        assertTrue(salvaged.hasKey("RootVehicle"), "with the mount ridden now");
+        assertFalse(prior.hasKey("RootVehicle"), "the earlier record itself is left untouched");
+        assertEquals(PlayerTag.PLAYER_DATA_VERSION, salvaged.getInteger("DataVersion"),
+                "a whole record carries this version's data version, so the salvaged one does too");
+    }
+
+    @Test
+    void theSalvagedMountRecordOverwritesTheEarlierRecordsPlace() {
+        NBTTagCompound prior = playerTag();
+        PlayerTag.setDimension(prior, DimensionType.NETHER);
+        PlayerTag.setPosition(prior, new BlockPos(-200, 40, 310), 180.0F, 30.0F);
+        NBTTagList position = new NBTTagList();
+        position.appendTag(new NBTTagDouble(12.0D));
+        position.appendTag(new NBTTagDouble(70.0D));
+        position.appendTag(new NBTTagDouble(-34.0D));
+        NBTTagList rotation = new NBTTagList();
+        rotation.appendTag(new NBTTagFloat(90.0F));
+        rotation.appendTag(new NBTTagFloat(-15.0F));
+
+        NBTTagCompound salvaged = PlayerTag.salvagedMount(prior, PlayerTag.PLAYER_DATA_VERSION, DimensionType.THE_END,
+                new BlockPos(12, 70, -34), 90.0F, -15.0F, UUID.randomUUID(),
+                EntityFixtures.entityTag("MinecartRideable"));
+
+        assertEquals(DimensionType.THE_END, PlayerTag.dimensionOf(salvaged),
+                "the record is in this capture's dimension, not the earlier record's");
+        assertEquals(position, salvaged.getTag("Pos"), "at the position it was handed");
+        assertEquals(rotation, salvaged.getTag("Rotation"), "with the yaw and pitch it was handed");
     }
 
     @Test

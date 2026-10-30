@@ -77,6 +77,24 @@ final class PlayerTag {
         raw.setTag("Rotation", rotation);
     }
 
+    // What EntityPlayer.writeEntityToNBT stamps as DataVersion on this version.
+    static final int PLAYER_DATA_VERSION = 512;
+
+    /**
+     * Built on a resume's earlier record when there is one, so the save does not replace that record's inventory and
+     * ender chest with nothing. The data version is stamped as on a whole record: Minecraft 26.1 and later upgrade the
+     * record from the version it names when they move it out of level.dat.
+     */
+    static NBTTagCompound salvagedMount(@Nullable NBTTagCompound prior, int dataVersion, DimensionType dimension,
+            BlockPos pos, float yaw, float pitch, UUID attach, NBTTagCompound mountTag) {
+        NBTTagCompound raw = prior != null ? prior.copy() : new NBTTagCompound();
+        raw.setInteger("DataVersion", dataVersion);
+        setDimension(raw, dimension);
+        setPosition(raw, pos, yaw, pitch);
+        setRootVehicle(raw, attach, mountTag);
+        return raw;
+    }
+
     static void setEnderItems(NBTTagCompound raw, NBTTagCompound enderHolder) {
         if (enderHolder.getTag("Items") instanceof NBTTagList) {
             NBTTagList items = (NBTTagList) enderHolder.getTag("Items");
