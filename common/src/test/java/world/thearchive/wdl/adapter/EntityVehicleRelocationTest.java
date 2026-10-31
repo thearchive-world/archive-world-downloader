@@ -111,6 +111,30 @@ class EntityVehicleRelocationTest {
     }
 
     @Test
+    void aMerchantPassengerThatDriftsOneChunkIsWrittenAgainCarryingItsTrades(@TempDir Path temporary)
+            throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = paths(temporary.resolve("save"));
+        seedHosts(paths, opened, drifted);
+        AsyncSaveWriter writer = saveWriter(paths);
+        stashMerchant(session, PASSENGER, capturedTrades());
+        bufferEntity(session, VEHICLE, opened, carrying(entity(VEHICLE), entity(PASSENGER)));
+
+        session.flushEntityChunk(writer, opened);
+
+        bufferEntity(session, VEHICLE, drifted, carrying(entity(VEHICLE), entity(PASSENGER)));
+        session.flushEntityChunk(writer, drifted);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain hit no hard error");
+        List<NBTTagCompound> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
+        assertEquals(2, written.size(), "the vehicle is written where it now is as well as where it was");
+        assertTrue(written.stream().allMatch(
+                vehicle -> ((NBTTagList) vehicle.getTag("Passengers")).getCompoundTagAt(0).hasKey("Offers")),
+                "and the villager riding it carries its trades in BOTH copies, as a chested passenger does");
+    }
+
+    @Test
     void aReFlushOfTheSameChunkStillWritesAndKeepsTheContents(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         WorldPaths paths = paths(temporary.resolve("save"));
@@ -344,6 +368,17 @@ class EntityVehicleRelocationTest {
     private static void stashEntityContainer(LiveCaptureSession session, UUID uuid, NBTTagCompound holder)
             throws Exception {
         Map<UUID, NBTTagCompound> stash = state(session, "entityContainerStash");
+        stash.put(uuid, holder);
+    }
+
+    private static NBTTagCompound capturedTrades() {
+        NBTTagCompound holder = new NBTTagCompound();
+        holder.setTag("Offers", new NBTTagCompound());
+        return holder;
+    }
+
+    private static void stashMerchant(LiveCaptureSession session, UUID uuid, NBTTagCompound holder) throws Exception {
+        Map<UUID, NBTTagCompound> stash = state(session, "merchantStash");
         stash.put(uuid, holder);
     }
 
