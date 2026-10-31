@@ -387,6 +387,21 @@ class RestoreOperationTest {
     }
 
     @Test
+    void worldOpenedDuringTheExtractRefusesWorldInUseBeforeTheSwap() throws IOException {
+        taintedWorldWithCleanExport("World");
+        // Open in a game that holds no OS lock on its session.lock.
+        write(saves.resolve("World/session.lock"), 0x2A);
+        RestoreOperation operation = opWithMoveHook("World", phase -> {
+            if (phase == RestoreOperation.Phase.EXTRACT_START) {
+                currentOp.publishLoadedWorld(saves.resolve("World"));
+            }
+        });
+        assertEquals(RestoreOperation.Outcome.WORLD_IN_USE, operation.run().outcome());
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+        assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT)));
+    }
+
+    @Test
     void asideMoveFailureCleansTheAttemptAndReportsSwapFailed() throws IOException {
         taintedWorldWithCleanExport("World");
         RestoreOperation operation = opWithMoveHook("World", failAsideMove());
