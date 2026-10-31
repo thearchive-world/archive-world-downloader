@@ -68,10 +68,6 @@ public final class CapturedContainers {
         return bookshelfCapturedSlots.get(posKey);
     }
 
-    /**
-     * The block-entity type id recorded when the container at this packed pos was captured, or {@code null} if none is
-     * recorded.
-     */
     @Nullable
     String capturedBlockType(long posKey) {
         return blockTypes.get(posKey);
