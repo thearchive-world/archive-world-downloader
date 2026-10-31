@@ -271,7 +271,9 @@ public final class RestoreOperation {
         crashOutcome = Outcome.SWAP_FAILED;
         swapWindow = true;
         try {
-            if (probeLocked(folder)) {
+            // checkPreconditions ran this check already, but a world opened since in a game holding no OS lock on its
+            // session.lock passes probeLocked, and without this re-check the swap replaces it under the running game.
+            if (publishedAsLoaded(folder) || probeLocked(folder)) {
                 cleanUpAttempt(attemptLock, attempt, temporaryRoot);
                 return new Result(Outcome.WORLD_IN_USE);
             }
@@ -404,17 +406,15 @@ public final class RestoreOperation {
         if (!RestoreSource.stillIdentical(pinnedSource)) {
             return Outcome.SOURCE_CHANGED;
         }
-        Path loadedWorld = publishedLoadedWorld.get();
-        if (loadedWorld == UNPUBLISHED) {
-            return Outcome.WORLD_IN_USE;
-        }
-        if (loadedWorld != null && isSameExistingFolder(folder, loadedWorld)) {
-            return Outcome.WORLD_IN_USE;
-        }
-        if (probeLocked(folder)) {
+        if (publishedAsLoaded(folder) || probeLocked(folder)) {
             return Outcome.WORLD_IN_USE;
         }
         return null;
+    }
+
+    private boolean publishedAsLoaded(Path folder) {
+        Path loadedWorld = publishedLoadedWorld.get();
+        return loadedWorld == UNPUBLISHED || (loadedWorld != null && isSameExistingFolder(folder, loadedWorld));
     }
 
     private static boolean isSameExistingFolder(Path folder, Path loadedWorld) {
