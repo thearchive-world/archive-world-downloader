@@ -51,8 +51,8 @@ import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
 import world.thearchive.wdl.testsupport.TestRegistries;
 
 /**
- * Asserted against the bytes in {@code entities/} rather than against a counter or a log line, because that is the only
- * place the second copy is visible: every write succeeds, all are ordinary, and no tally moves.
+ * The cases that write a vehicle a second time are asserted against the bytes in {@code entities/}: every write
+ * succeeds and is ordinary, so a counter or a log line cannot tell the second copy from any other write.
  */
 class EntityVehicleRelocationTest {
     private static RegistryAccess.Frozen registries;
