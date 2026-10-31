@@ -3071,15 +3071,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
      */
     private void recordStandaloneFoldedMerchants(List<CompoundTag> tags) {
         for (CompoundTag tag : tags) {
-            UUID uuid = EntityMerge.readUuid(tag);
-            if (uuid == null) {
-                continue;
-            }
-            CompoundTag holder = merchantStash.get(uuid);
-            if (holder != null) {
-                CompoundTag retained = holder.copy();
-                preparedMerchantHolders.add(retained);
-                foldedMerchants.put(uuid, retained);
+            for (UUID uuid : EntityTreeWalk.byUuid(tag).keySet()) {
+                CompoundTag holder = merchantStash.get(uuid);
+                if (holder != null) {
+                    CompoundTag retained = holder.copy();
+                    preparedMerchantHolders.add(retained);
+                    foldedMerchants.put(uuid, retained);
+                }
             }
         }
     }
