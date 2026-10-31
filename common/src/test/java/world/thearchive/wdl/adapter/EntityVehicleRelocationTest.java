@@ -161,7 +161,7 @@ class EntityVehicleRelocationTest {
         assertEquals((short) 42, written.get(0).contains("Air") ? written.get(0).getShort("Air") : (short) -1,
                 "the re-flush of the same chunk is written, since the read-merge makes it lossless");
         assertTrue(EntityMerge.hasCapturedContent(written.get(0)),
-                "and the entity read-merge carries the contents into that re-written copy");
+                "and the retained holder's contents are folded back into that re-written copy");
     }
 
     @Test
