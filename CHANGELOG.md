@@ -15,6 +15,7 @@ version's notes here before tagging; a release with no matching section fails ra
 - Minecraft 1.10.2 to 1.12.2 and 1.16.5 to 1.21.11: resuming a download stopped while riding, when only part of the player's data could be saved, now keeps the inventory and ender chest the earlier download saved.
 - The chest of a pack animal, such as a donkey, riding a minecart or another vehicle is no longer saved empty after the vehicle moves into another chunk or the player gets back in.
 - A villager riding a boat or minecart is no longer saved without its trades after the vehicle moves into another chunk.
+- Minecraft 1.10.2 to 1.15.2: a restore no longer replaces a world that was opened in singleplayer while the restore ran. Before, the world was swapped out under the running game and what was played in it was not saved.
 - On a resumed download, a container that replaced a different kind of container at the same spot is now outlined as unsaved, so you know to open it. Before, it was shown as saved earlier and was saved empty.
 
 ## 1.3.0
