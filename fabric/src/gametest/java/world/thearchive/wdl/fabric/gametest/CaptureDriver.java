@@ -11,11 +11,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.Wdl;
 import world.thearchive.wdl.adapter.LiveCaptureSession;
+import world.thearchive.wdl.adapter.OutlineDrawSet;
 import world.thearchive.wdl.adapter.OutlineRim;
 import world.thearchive.wdl.adapter.OutlineTracker;
 import world.thearchive.wdl.adapter.VersionAdapter;
@@ -24,6 +26,7 @@ import world.thearchive.wdl.core.CaptureController;
 import world.thearchive.wdl.core.CaptureState;
 import world.thearchive.wdl.core.CapturedContainers;
 import world.thearchive.wdl.core.DownloadTarget;
+import world.thearchive.wdl.core.MarkerHue;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.fabric.FabricPlatformBridge;
@@ -99,19 +102,10 @@ final class CaptureDriver {
         return context.computeOnClient(client -> query.test(controller.capturedContainers()));
     }
 
-    /**
-     * Not {@code Wdl.outlineDrawSet()}: that static draw-set is rebuilt only while the static {@code Wdl.controller} is
-     * recording, and this driver records on its own controller, so the static tracker stays cleared for a driver-run
-     * test's whole life.
-     */
     List<AABB> entityRimBoxes() {
         return context.computeOnClient(client -> {
-            OutlineTracker tracker = new OutlineTracker();
-            tracker.useBobbyFilter(BobbyChunkFilter.resolve(bridge));
-            tracker.tick(client.level, client.gameRenderer.getMainCamera().position(), liveConfig.outline(),
-                    controller.aidToggles(liveConfig), controller.capturedContainers(), controller.recoveredCoverage());
             List<AABB> boxes = new ArrayList<>();
-            for (List<OutlineRim> sectionRims : tracker.drawSet().sections().values()) {
+            for (List<OutlineRim> sectionRims : tickedDrawSet(client).sections().values()) {
                 for (OutlineRim rim : sectionRims) {
                     if (rim.isEntityRim()) {
                         boxes.add(rim.box());
@@ -120,6 +114,40 @@ final class CaptureDriver {
             }
             return List.copyOf(boxes);
         });
+    }
+
+    @Nullable
+    MarkerHue blockRimHue(BlockPos cell) {
+        AABB cellBox = new AABB(cell);
+        return context.computeOnClient(client -> {
+            for (List<OutlineRim> sectionRims : tickedDrawSet(client).sections().values()) {
+                for (OutlineRim rim : sectionRims) {
+                    if (!rim.isEntityRim() && rim.cellBox().equals(cellBox)) {
+                        return rim.hue();
+                    }
+                }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Not {@code Wdl.outlineDrawSet()}: that static draw-set is rebuilt only while the static {@code Wdl.controller} is
+     * recording, and this driver records on its own controller, so the static tracker stays cleared for a driver-run
+     * test's whole life.
+     */
+    private OutlineDrawSet tickedDrawSet(Minecraft client) {
+        OutlineTracker tracker = new OutlineTracker();
+        tracker.useBobbyFilter(BobbyChunkFilter.resolve(bridge));
+        // One tick rescans at most a fixed number of chunks, so tick once per chunk of the clamp square to rescan it
+        // all, which holds while the whole square is loaded: an unloaded chunk uses up a rescan on every tick.
+        int clampRadius = Math.ceilDiv(liveConfig.outline().outlineDistance(), 16);
+        int clampChunks = (2 * clampRadius + 1) * (2 * clampRadius + 1);
+        for (int tick = 0; tick < clampChunks; tick++) {
+            tracker.tick(client.level, client.gameRenderer.getMainCamera().position(), liveConfig.outline(),
+                    controller.aidToggles(liveConfig), controller.capturedContainers(), controller.recoveredCoverage());
+        }
+        return tracker.drawSet();
     }
 
     /**
