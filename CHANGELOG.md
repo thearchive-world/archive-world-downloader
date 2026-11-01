@@ -17,6 +17,9 @@ version's notes here before tagging; a release with no matching section fails ra
 - A villager riding a boat or minecart is no longer saved without its trades after the vehicle moves into another chunk.
 - Minecraft 1.10.2 to 1.15.2: a restore no longer replaces a world that was opened in singleplayer while the restore ran. Before, the world was swapped out under the running game and what was played in it was not saved.
 - On a resumed download, a container that replaced a different kind of container at the same spot is now outlined as unsaved, so you know to open it. Before, it was shown as saved earlier and was saved empty.
+- A container you place where another one stood, or as the second half of a double chest, is now outlined as unsaved until you open it, while that download runs, instead of showing as saved by an earlier download or as already opened. An ender chest keeps the outline of the shared ender inventory.
+- Minecraft 1.11.2 and later: a shulker box you place with items in it counts as saved with those items when Keep Chunks Current is Everywhere, or Nearby unless you left that area and came back; an empty one is outlined until you open it like any other container.
+- Minecraft 1.19.4 and later: a chiseled bookshelf placed where another one stood no longer shows as saved by an earlier download.
 
 ## 1.3.0
 
