@@ -15,8 +15,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A read-only view of the session's captured-set. The block keys are a primitive {@code LongSet} so the per-tick
- * {@link #containsBlock} test neither boxes its key nor allocates.
+ * A read-only view of the session's captured-set and of the cells the session recorded a placement into. The block keys
+ * are a primitive {@code LongSet} so the per-tick {@link #containsBlock} test neither boxes its key nor allocates.
  *
  * <p>Construct one per read, and do not cache it. The collection members wrap the session's live sets unmodifiable
  * rather than copying them (read and capture share the one client thread), so they track later mutation, but the
@@ -34,18 +34,21 @@ public final class CapturedContainers {
     private final boolean enderCaptured;
     private final Long2IntMap bookshelfCapturedSlots;
     private final Long2ObjectMap<String> blockTypes;
+    private final LongSet placedBlockKeys;
 
-    public CapturedContainers(LongSet blockKeys, Set<UUID> entityIds, boolean enderCaptured) {
-        this(blockKeys, entityIds, enderCaptured, Long2IntMaps.EMPTY_MAP, Long2ObjectMaps.emptyMap());
+    CapturedContainers(LongSet blockKeys, Set<UUID> entityIds, boolean enderCaptured) {
+        this(blockKeys, entityIds, enderCaptured, Long2IntMaps.EMPTY_MAP, Long2ObjectMaps.emptyMap(),
+                LongSets.EMPTY_SET);
     }
 
     public CapturedContainers(LongSet blockKeys, Set<UUID> entityIds, boolean enderCaptured,
-            Long2IntMap bookshelfCapturedSlots, Long2ObjectMap<String> blockTypes) {
+            Long2IntMap bookshelfCapturedSlots, Long2ObjectMap<String> blockTypes, LongSet placedBlockKeys) {
         this.blockKeys = LongSets.unmodifiable(blockKeys);
         this.entityIds = Collections.unmodifiableSet(entityIds);
         this.enderCaptured = enderCaptured;
         this.bookshelfCapturedSlots = Long2IntMaps.unmodifiable(bookshelfCapturedSlots);
         this.blockTypes = Long2ObjectMaps.unmodifiable(blockTypes);
+        this.placedBlockKeys = LongSets.unmodifiable(placedBlockKeys);
     }
 
     /** Whether the block at this packed position had its contents captured this session. */
@@ -63,13 +66,16 @@ public final class CapturedContainers {
         return enderCaptured;
     }
 
-    /** The mask of slots captured this session for the block at this pos (bit n = slot n), 0 if none. */
-    public int bookshelfCapturedSlots(long posKey) {
+    int bookshelfCapturedSlots(long posKey) {
         return bookshelfCapturedSlots.get(posKey);
     }
 
     @Nullable
     String capturedBlockType(long posKey) {
         return blockTypes.get(posKey);
+    }
+
+    boolean containsPlacedBlock(long blockKey) {
+        return placedBlockKeys.contains(blockKey);
     }
 }
