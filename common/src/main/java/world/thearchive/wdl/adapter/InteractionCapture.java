@@ -58,20 +58,6 @@ public final class InteractionCapture {
     private final ContainerSink containerSink;
     private final RegistryAccess registries;
 
-    /**
-     * Whether the recognizer is live, coupled to {@code recaptureChunks}: the reconcile gate confirms a candidate only
-     * against a post-interaction block-state, so without re-capture a candidate (insert or place) in an
-     * already-captured chunk fails the gate and is silently discarded. Record nothing in that combination rather than
-     * stash a doomed candidate.
-     */
-    private final boolean recaptureEnabled;
-
-    /**
-     * The per-chunk half of the same rule: whether the chunk an interaction lands in will still be captured, so the
-     * gate has a post-interaction block-state to confirm against and a flush to drain the candidate. A chunk already
-     * written and not eligible for re-capture has neither, so a candidate recorded there can only ever be dropped,
-     * while its optimistic mark, where it has one, has already told the outline the content is downloaded.
-     */
     private final ChunkCaptureGate chunkCaptureGate;
 
     private final Map<BlockPos, Candidate> insertStash = new LinkedHashMap<>();
@@ -83,6 +69,8 @@ public final class InteractionCapture {
     private final PlacedContainerSink placedContainerSink;
 
     private final PlacementSink placementSink;
+
+    private final ReplacementSink replacementSink;
 
     @FunctionalInterface
     interface BookshelfSlotSink {
@@ -100,24 +88,29 @@ public final class InteractionCapture {
     }
 
     @FunctionalInterface
+    interface ReplacementSink {
+        void blockReplacedAt(long posKey);
+    }
+
+    @FunctionalInterface
     interface ChunkCaptureGate {
         boolean isCapturable(ChunkPos chunk);
     }
 
-    InteractionCapture(ContainerSink containerSink, RegistryAccess registries, boolean recaptureEnabled,
-            ChunkCaptureGate chunkCaptureGate, BookshelfSlotSink bookshelfSlotSink,
-            PlacedContainerSink placedContainerSink, PlacementSink placementSink) {
+    InteractionCapture(ContainerSink containerSink, RegistryAccess registries, ChunkCaptureGate chunkCaptureGate,
+            BookshelfSlotSink bookshelfSlotSink, PlacedContainerSink placedContainerSink, PlacementSink placementSink,
+            ReplacementSink replacementSink) {
         this.containerSink = containerSink;
         this.registries = registries;
-        this.recaptureEnabled = recaptureEnabled;
         this.chunkCaptureGate = chunkCaptureGate;
         this.bookshelfSlotSink = bookshelfSlotSink;
         this.placedContainerSink = placedContainerSink;
         this.placementSink = placementSink;
+        this.replacementSink = replacementSink;
     }
 
     private boolean isCapturable(BlockPos pos) {
-        return recaptureEnabled && chunkCaptureGate.isCapturable(ChunkPos.containing(pos));
+        return chunkCaptureGate.isCapturable(ChunkPos.containing(pos));
     }
 
     static void activate(InteractionCapture capture) {
@@ -204,10 +197,9 @@ public final class InteractionCapture {
         } else if (state.getBlock() instanceof JukeboxBlock) {
             inserted = recordJukeboxInsert(state, clicked, stack);
         }
-        // A right-click on a jukebox that the block did not consume as an insert (a non-disc) still places a held block
-        // against that face, so fall through to recordPlace rather than returning: vanilla's useItemOn yields to item
-        // use on a non-consuming result.
-        if (!inserted && recaptureEnabled) {
+        // A click that recorded no insert can still place the held block against that face, since useItemOn yields to
+        // item use on a non-consuming result.
+        if (!inserted) {
             recordPlace(player, hand, hit, stack);
         }
     }
@@ -269,21 +261,19 @@ public final class InteractionCapture {
     }
 
     void recordPlaceAt(BlockPos placedPos, ItemStack stack) {
-        // A placement supersedes every prediction AND every open-time capture at this cell: the block they
-        // describe is being replaced, and a same-type replacement leaves both the position key and the
-        // merge-time block-entity type gate matching, so nothing downstream can tell the stale contents from
-        // the new block's. The supersede runs even where the cell can no longer be captured, since a stale
-        // prediction there is worse than none.
+        // A placement supersedes every prediction at this cell: the reconcile gate confirms a prediction on the block
+        // state alone, which a same-type replacement can still match, so a stale one would be written onto the new
+        // block.
         placeStash.remove(placedPos);
         insertStash.remove(placedPos);
+        placementSink.blockPlacedAt(placedPos.asLong());
         if (!isCapturable(placedPos)) {
-            // The open-time captures are not stale here, and this is the one place that inverts. An un-capturable cell
-            // is one whose chunk is already written and will not be captured again, so the block entity the residual
-            // sweep folds onto is the one on disk, which still predates this placement. Dropping the holder there would
-            // delete a capture that was about to land correctly and that nothing else can ever write.
+            // The open-time captures are kept here. The chunk will not be captured after this placement except by a
+            // first capture still pending, so a capture held for this cell folds onto whichever copy of the chunk the
+            // save ends with, and dropping it would delete a capture nothing else can write.
             return;
         }
-        placementSink.blockPlacedAt(placedPos.asLong());
+        replacementSink.blockReplacedAt(placedPos.asLong());
         Block block = Block.byItem(stack.getItem());
         if (block instanceof ShulkerBoxBlock && stack.has(DataComponents.CONTAINER)) {
             ItemContainerContents contents = stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
@@ -291,7 +281,9 @@ public final class InteractionCapture {
             contents.copyInto(items);
             CompoundTag holder = containerSink.captureItems(items, registries);
             placeStash.put(placedPos, new HolderCandidate(InteractionKind.SHULKER, holder));
-            placedContainerSink.containerCaptured(placedPos.asLong(), shulkerBlockEntityId());
+            if (contents.nonEmptyItemCopyStream().findAny().isPresent()) {
+                placedContainerSink.containerCaptured(placedPos.asLong(), shulkerBlockEntityId());
+            }
         } else if (block instanceof BeehiveBlock) {
             Bees bees = stack.getOrDefault(DataComponents.BEES, Bees.EMPTY);
             if (!bees.bees().isEmpty()) {
