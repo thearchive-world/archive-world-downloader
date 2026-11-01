@@ -249,6 +249,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private final Map<ResourceKey<Level>, LongOpenHashSet> replacedBlockKeysByDimension = new LinkedHashMap<>();
     private LongOpenHashSet replacedBlockKeys = new LongOpenHashSet();
 
+    /**
+     * Unlike the replaced set, nothing consumes or clears this one: it overrides the recovered coverage, which the save
+     * thread fills from disk and never shrinks, so dropping a mark would let that coverage claim the cell again.
+     */
+    private final Map<ResourceKey<Level>, LongOpenHashSet> placedBlockKeysByDimension = new LinkedHashMap<>();
+    private LongOpenHashSet placedBlockKeys = new LongOpenHashSet();
+
     private final Map<ResourceKey<Level>, LongOpenHashSet> capturedBlockKeysByDimension = new LinkedHashMap<>();
     private LongOpenHashSet capturedBlockKeys = new LongOpenHashSet();
     private final Map<ResourceKey<Level>, Long2ObjectMap<String>> capturedBlockTypesByDimension = new LinkedHashMap<>();
@@ -540,9 +547,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
             EntityPacketCapture.activate(this.packetCapture);
         }
         this.interactionCapture = config.captureContainers()
-                ? new InteractionCapture(adapter.containerSink(), registries,
-                        config.recaptureChunks().refreshesHotChunks(), this::isInteractionChunkCapturable,
-                        this::onBookshelfSlotCaptured, this::onPlacedContainerCaptured, this::onBlockPlacedAt)
+                ? new InteractionCapture(adapter.containerSink(), registries, this::isInteractionChunkCapturable,
+                        this::onBookshelfSlotCaptured, this::onPlacedContainerCaptured, this::onBlockPlacedAt,
+                        this::onBlockReplacedAt)
                 : null;
         if (this.interactionCapture != null) {
             InteractionCapture.activate(this.interactionCapture);
@@ -570,6 +577,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
         return replacedBlockKeysByDimension.computeIfAbsent(dimension, key -> new LongOpenHashSet());
     }
 
+    private LongOpenHashSet placedBlockKeysFor(ResourceKey<Level> dimension) {
+        return placedBlockKeysByDimension.computeIfAbsent(dimension, key -> new LongOpenHashSet());
+    }
+
     private LongOpenHashSet capturedBlockKeysFor(ResourceKey<Level> dimension) {
         return capturedBlockKeysByDimension.computeIfAbsent(dimension, key -> new LongOpenHashSet());
     }
@@ -583,14 +594,14 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     /**
-     * False for a chunk already written and frozen, where the reconcile gate has no post-interaction block-state to
-     * read and no flush ever drains the candidate. Recording one there clears the outline's rim and, for a bookshelf,
-     * counts a container for content that cannot be written, which tells the player the opposite of the truth; refusing
-     * it leaves the rim armed, which is what a re-visit needs to see.
+     * False with re-capture off, and otherwise for a chunk already written and frozen. The reconcile gate confirms a
+     * candidate only against a block-state captured after the interaction, which an already-captured chunk gets in
+     * neither case, so a candidate recorded there could clear the outline's rim (and, for a bookshelf, count a
+     * container) for content that cannot be written.
      */
     private boolean isInteractionChunkCapturable(ChunkPos chunk) {
-        return captured.containsKey(chunk) || !allCaptured.contains(chunk.toLong())
-                || config.recaptureChunks().overwritesRevisitedChunks();
+        return config.recaptureChunks().refreshesHotChunks() && (captured.containsKey(chunk)
+                || !allCaptured.contains(chunk.toLong()) || config.recaptureChunks().overwritesRevisitedChunks());
     }
 
     /**
@@ -633,15 +644,24 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     /**
-     * A replacement of the same block-entity type leaves both the position key and the merge-time type gate matching,
-     * so no downstream guard can tell the stale contents from the new block's. The outline sets go with it, so a rim
-     * cleared by the old block's capture does not keep claiming the new one is downloaded.
+     * Clears the cell's captured marks even where the old open-time capture is kept for the save: that capture
+     * describes the block that was replaced, so the rim must stop vouching for the cell. Moving the unmark into
+     * {@link #onBlockReplacedAt} would leave the rim cleared, in a cell that is not captured again, over a block whose
+     * contents the save does not hold.
      */
     private void onBlockPlacedAt(long posKey) {
+        placedBlockKeys.add(posKey);
+        unmarkCaptured(posKey);
+    }
+
+    /**
+     * A replacement of the same block-entity type leaves both the position key and the merge-time type gate matching,
+     * so no downstream guard can tell the stale contents from the new block's.
+     */
+    private void onBlockReplacedAt(long posKey) {
         BlockPos pos = BlockPos.of(posKey);
         containerStash.remove(pos);
         lecternStash.remove(pos);
-        unmarkCaptured(posKey);
         replacedBlockKeys.add(posKey);
     }
 
@@ -816,6 +836,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         dimensionRebind.registerSwap(dimension -> this.allCaptured = capturedFor(dimension));
         dimensionRebind.registerSwap(dimension -> this.capturedBlockKeys = capturedBlockKeysFor(dimension));
         dimensionRebind.registerSwap(dimension -> this.replacedBlockKeys = replacedBlockKeysFor(dimension));
+        dimensionRebind.registerSwap(dimension -> this.placedBlockKeys = placedBlockKeysFor(dimension));
         dimensionRebind.registerSwap(dimension -> this.bookshelfSlots = bookshelfSlotsFor(dimension));
         dimensionRebind.registerSwap(dimension -> this.capturedBlockTypes = capturedBlockTypesFor(dimension));
         dimensionRebind.registerClear(capturedThisTick::clear);
@@ -1219,7 +1240,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     @Override
     public CapturedContainers capturedContainers() {
         return new CapturedContainers(capturedBlockKeys, capturedEntityIds, enderChestStash != null, bookshelfSlots,
-                capturedBlockTypes);
+                capturedBlockTypes, placedBlockKeys);
     }
 
     @Override
