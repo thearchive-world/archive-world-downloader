@@ -20,7 +20,9 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemBlockSpecial;
 import net.minecraft.item.ItemRecord;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -45,20 +47,6 @@ public final class InteractionCapture {
 
     private final ContainerSink containerSink;
 
-    /**
-     * Whether the recognizer is live, coupled to {@code recaptureChunks}: the reconcile gate confirms a candidate only
-     * against a post-interaction block-state, so without re-capture a candidate (insert or place) in an
-     * already-captured chunk fails the gate and is silently discarded. Record nothing in that combination rather than
-     * stash a doomed candidate.
-     */
-    private final boolean recaptureEnabled;
-
-    /**
-     * The per-chunk half of the same rule: whether the chunk an interaction lands in will still be captured, so the
-     * gate has a post-interaction block-state to confirm against and a flush to drain the candidate. A chunk already
-     * written and not eligible for re-capture has neither, so a candidate recorded there can only ever be dropped,
-     * while its optimistic mark, where it has one, has already told the outline the content is downloaded.
-     */
     private final ChunkCaptureGate chunkCaptureGate;
 
     private final Map<BlockPos, Candidate> insertStash = new LinkedHashMap<>();
@@ -70,6 +58,8 @@ public final class InteractionCapture {
     private final PlacedContainerSink placedContainerSink;
 
     private final PlacementSink placementSink;
+
+    private final ReplacementSink replacementSink;
 
     @FunctionalInterface
     interface BookshelfSlotSink {
@@ -87,23 +77,28 @@ public final class InteractionCapture {
     }
 
     @FunctionalInterface
+    interface ReplacementSink {
+        void blockReplacedAt(long posKey);
+    }
+
+    @FunctionalInterface
     interface ChunkCaptureGate {
         boolean isCapturable(ChunkPos chunk);
     }
 
-    InteractionCapture(ContainerSink containerSink, boolean recaptureEnabled,
-            ChunkCaptureGate chunkCaptureGate, BookshelfSlotSink bookshelfSlotSink,
-            PlacedContainerSink placedContainerSink, PlacementSink placementSink) {
+    InteractionCapture(ContainerSink containerSink, ChunkCaptureGate chunkCaptureGate,
+            BookshelfSlotSink bookshelfSlotSink, PlacedContainerSink placedContainerSink, PlacementSink placementSink,
+            ReplacementSink replacementSink) {
         this.containerSink = containerSink;
-        this.recaptureEnabled = recaptureEnabled;
         this.chunkCaptureGate = chunkCaptureGate;
         this.bookshelfSlotSink = bookshelfSlotSink;
         this.placedContainerSink = placedContainerSink;
         this.placementSink = placementSink;
+        this.replacementSink = replacementSink;
     }
 
     private boolean isCapturable(BlockPos pos) {
-        return recaptureEnabled && chunkCaptureGate.isCapturable(new ChunkPos(pos));
+        return chunkCaptureGate.isCapturable(new ChunkPos(pos));
     }
 
     static void activate(InteractionCapture capture) {
@@ -216,10 +211,9 @@ public final class InteractionCapture {
         if (state.getBlock() instanceof BlockJukebox) {
             inserted = recordJukeboxInsert(state, clicked, stack);
         }
-        // A right-click on a jukebox that the block did not consume as an insert (a non-disc) still places a held block
-        // against that face, so fall through to recordPlace rather than returning: vanilla's use path yields to item
-        // use on a non-consuming result.
-        if (!inserted && recaptureEnabled) {
+        // A click that recorded no insert can still place the held block against that face, since the use path yields
+        // to item use on a non-consuming result.
+        if (!inserted) {
             recordPlace(player, hit, stack);
         }
     }
@@ -233,16 +227,22 @@ public final class InteractionCapture {
         return true;
     }
 
-    private void recordPlace(EntityPlayer player, RayTraceResult hit, ItemStack stack) {
-        if (!(stack.getItem() instanceof ItemBlock)) {
+    void recordPlace(EntityPlayer player, RayTraceResult hit, ItemStack stack) {
+        Item item = stack.getItem();
+        Block placeBlock;
+        if (item instanceof ItemBlock) {
+            placeBlock = Block.getBlockFromItem(item);
+        } else if (item instanceof ItemBlockSpecial) {
+            placeBlock = ((ItemBlockSpecial) item).getBlock();
+        } else {
             return;
         }
-        // The same question vanilla's own ItemBlock.onItemUse asks before it places, one step earlier on the same
-        // client state. The placement lands on the clicked cell when the clicked block is replaceable (grass, water),
-        // else the cell against the clicked face; the place is allowed only where the player may edit it and
-        // World.mayPlace accepts the block.
+        // The same question vanilla's own ItemBlock.onItemUse and ItemBlockSpecial.onItemUse ask before they place, one
+        // step earlier on the same client state. The placement lands on the clicked cell when the clicked block is
+        // replaceable (grass, water), else the cell against the clicked face; the place is allowed only where the
+        // player may edit it and World.mayPlace accepts the block. ItemBlockSpecial's extra snow test asks for fewer
+        // layers than a snow layer can hold, so it never picks another cell.
         World level = player.world;
-        Block placeBlock = Block.getBlockFromItem(stack.getItem());
         BlockPos clicked = hit.getBlockPos();
         EnumFacing facing = hit.sideHit;
         IBlockState clickedState = level.getBlockState(clicked);
@@ -255,21 +255,19 @@ public final class InteractionCapture {
     }
 
     void recordPlaceAt(BlockPos placedPos, ItemStack stack) {
-        // A placement supersedes every prediction AND every open-time capture at this cell: the block they
-        // describe is being replaced, and a same-type replacement leaves both the position key and the
-        // merge-time block-entity type gate matching, so nothing downstream can tell the stale contents from
-        // the new block's. The supersede runs even where the cell can no longer be captured, since a stale
-        // prediction there is worse than none.
+        // A placement supersedes every prediction at this cell: the reconcile gate confirms a prediction on the block
+        // state alone, which a same-type replacement can still match, so a stale one would be written onto the new
+        // block.
         placeStash.remove(placedPos);
         insertStash.remove(placedPos);
+        placementSink.blockPlacedAt(placedPos.toLong());
         if (!isCapturable(placedPos)) {
-            // The open-time captures are not stale here, and this is the one place that inverts. An un-capturable cell
-            // is one whose chunk is already written and will not be captured again, so the block entity the residual
-            // sweep folds onto is the one on disk, which still predates this placement. Dropping the holder there would
-            // delete a capture that was about to land correctly and that nothing else can ever write.
+            // The open-time captures are kept here. The chunk will not be captured after this placement except by a
+            // first capture still pending, so a capture held for this cell folds onto whichever copy of the chunk the
+            // save ends with, and dropping it would delete a capture nothing else can write.
             return;
         }
-        placementSink.blockPlacedAt(placedPos.toLong());
+        replacementSink.blockReplacedAt(placedPos.toLong());
         Block block = Block.getBlockFromItem(stack.getItem());
         if (block instanceof BlockShulkerBox) {
             NBTTagCompound blockEntityTag = stack.getSubCompound("BlockEntityTag");
@@ -278,7 +276,9 @@ public final class InteractionCapture {
                 ItemStackHelper.loadAllItems(blockEntityTag, items);
                 NBTTagCompound holder = containerSink.captureItems(items);
                 placeStash.put(placedPos, new HolderCandidate(InteractionKind.SHULKER, holder));
-                placedContainerSink.containerCaptured(placedPos.toLong(), shulkerBlockEntityId());
+                if (items.stream().anyMatch(item -> !item.isEmpty())) {
+                    placedContainerSink.containerCaptured(placedPos.toLong(), shulkerBlockEntityId());
+                }
             }
         }
     }
