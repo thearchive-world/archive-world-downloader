@@ -42,6 +42,11 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkSnapshotSource.java
 # is no shulker box and no ItemStack.EMPTY, so the placement path keeps no shulker candidate and the recognizers test
 # the held stack for null ahead of reading it. Java 8 has no sealed interface or pattern switch, so Candidate is a plain
 # interface and confirm is an instanceof chain.
+# Below 1.13 the brewing stand, cake, repeater, comparator, cauldron, flower pot, string and reeds items are
+# ItemBlockSpecial, which does not extend ItemBlock, and Block.getBlockFromItem does not return their block, so
+# recordPlace takes both kinds and asks ItemBlockSpecial.getBlock. It is package-private so a test can click through it.
+# Vanilla's ItemBlock and ItemBlockSpecial both pass no placer to the collision check here, so recordPlace passes
+# none either, where 1.12.2's pass the player.
 common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 
 # Below the 1.21 update a captured jukebox's play state is the IsPlaying note-particle flag rather than the
@@ -368,9 +373,16 @@ common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the prior write and the read-back open the
-# mod's own WdlRegionStorage through WorldPaths; the dimension is the classic DimensionType.OVERWORLD, the block state
-# comes from getDefaultState, the tags are NBTTagCompound and NBTTagList, and below 1.11 the chest id is the
-# unnamespaced Chest.
+# mod's own WdlRegionStorage through WorldPaths. At 1.10.2 there is no chiseled bookshelf item (first in 1.19.4's tree),
+# so the test that places over a shelf places a plain bookshelf. The placed chest and bookshelf items are Blocks.CHEST
+# and Blocks.BOOKSHELF, 1.10.2's Items having no constants for those blocks. No lectern exists below 1.14, so the
+# lectern test carries no note on a lectern inheriting the book of the one it replaced. Below 1.16 the dimension key is
+# the DimensionType, the codec and sinks take no registries and the writer takes no session-lock argument. The save
+# source is 1.10.2's AnvilSaveConverter(File, DataFixer) as the ISaveFormat, with a null fixer as in the sibling tests,
+# and the writer is opened with the saves directory passed in (1.10.2's ISaveFormat has no getBaseDir). The dimension is
+# the classic DimensionType.OVERWORLD, the block state comes from getDefaultState, and the tags are NBTTagCompound and
+# NBTTagList. Below 1.11 there is no shulker box, so there is no test of a placed shulker box, the chest id
+# is the unnamespaced Chest, and ChunkPos names its fields chunkXPos and chunkZPos.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the writer and the entity read-back open
@@ -565,6 +577,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityMergeTest.java
 # IBlockState. Below 1.11 there is no shulker box, so the placed-shulker confirm cases are dropped and the placed block
 # under test is a Blocks.CHEST, there is no NonNullList, so the holders are ItemStack arrays, and the beehive (1.15)
 # and chiseled-bookshelf (1.19.4) cases dev carries are absent.
+# Below 1.13 a test clicks the ItemBlockSpecial items, which are BlockItem from 1.13, through recordPlace, in a
+# WorldClient and EntityPlayerSP subclass.
 common/src/test/java/world/thearchive/wdl/adapter/InteractionStashMergeTest.java
 
 # Below 1.20.5 an item's data lives in its tag rather than a components map: the lodestone target is the raw
