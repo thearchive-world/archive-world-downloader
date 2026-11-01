@@ -39,6 +39,7 @@
       "world.thearchive.wdl.fabric.gametest.RestoreFlowTest",
       "world.thearchive.wdl.fabric.gametest.WdlSpectatorContainerCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlStalePlacementCaptureTest",
+      "world.thearchive.wdl.fabric.gametest.WdlPlacedContainerOutlineTest",
       "world.thearchive.wdl.fabric.gametest.WdlStatsAdvancementsCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlWorldOutputConfigTest",
       "world.thearchive.wdl.fabric.gametest.WdlCoverageOverlayIndexTest",
