@@ -161,6 +161,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlSpectateAnchorT
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMerchantCaptureTest.java
 # LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlIncapableEntityClickCascadeTest.java
+# LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPlacedContainerOutlineTest.java
 # Below 26.2 the camera is read through GameRenderer.getMainCamera; 26.2 renamed the accessor mainCamera.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/CaptureDriver.java
 
