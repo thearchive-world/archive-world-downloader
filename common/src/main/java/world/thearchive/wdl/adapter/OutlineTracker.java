@@ -308,8 +308,7 @@ public final class OutlineTracker {
                 if (occupiedMask == 0) {
                     continue;
                 }
-                classification = OutlineClassifier.classifyBookshelf(occupiedMask,
-                        captured.bookshelfCapturedSlots(posKey), recovered.bookshelfSavedSlots(posKey));
+                classification = OutlineClassifier.classifyBookshelf(posKey, occupiedMask, captured, recovered);
                 if (classification == OutlineClass.UNSAVED && !toggles.refreshesHotChunks()) {
                     continue; // with the interaction-capture axis off the rim is an unclearable to-do
                 }
