@@ -11,8 +11,24 @@ public final class OutlineClassifier {
 
     public static OutlineClass classify(long[] blockKeys, @Nullable String liveTypeId, @Nullable UUID entityId,
             boolean ender, CapturedContainers captured, RecoveredCoverage recovered) {
-        if (isCaptured(blockKeys, liveTypeId, entityId, ender, captured, recovered)) {
+        // No rim once any copy of the shared ender inventory exists, captured this session or carried forward from a
+        // prior download, and never the recovered hue: an ender chest has no per-position content to mark recovered.
+        if (ender && (captured.enderCaptured() || recovered.enderRecovered())) {
             return OutlineClass.CAPTURED;
+        }
+        if (entityId != null && captured.containsEntity(entityId)) {
+            return OutlineClass.CAPTURED;
+        }
+        for (long blockKey : blockKeys) {
+            if (captured.containsPlacedBlock(blockKey)
+                    && !(captured.containsBlock(blockKey) && capturedTypeMatches(captured, blockKey, liveTypeId))) {
+                return OutlineClass.UNSAVED;
+            }
+        }
+        for (long blockKey : blockKeys) {
+            if (captured.containsBlock(blockKey) && capturedTypeMatches(captured, blockKey, liveTypeId)) {
+                return OutlineClass.CAPTURED;
+            }
         }
         if (entityId != null && recovered.containsEntity(entityId)) {
             return OutlineClass.RECOVERED;
@@ -39,28 +55,15 @@ public final class OutlineClassifier {
         return OutlineClass.UNSAVED;
     }
 
+    public static OutlineClass classifyBookshelf(long posKey, int occupiedMask, CapturedContainers captured,
+            RecoveredCoverage recovered) {
+        int savedMask = captured.containsPlacedBlock(posKey) ? 0 : recovered.bookshelfSavedSlots(posKey);
+        return classifyBookshelf(occupiedMask, captured.bookshelfCapturedSlots(posKey), savedMask);
+    }
+
     /** The rim hue for a classification: the recovered hue for {@link OutlineClass#RECOVERED}, else the unsaved hue. */
     public static MarkerHue hueFor(OutlineClass classification, OutlineConfig config) {
         return classification == OutlineClass.RECOVERED ? config.recoveredColor() : config.unscannedColor();
-    }
-
-    private static boolean isCaptured(long[] blockKeys, @Nullable String liveTypeId, @Nullable UUID entityId,
-            boolean ender, CapturedContainers captured, RecoveredCoverage recovered) {
-        // No rim once any copy of the shared ender inventory exists: captured this session, or already saved by a
-        // prior download and carried forward on this resume. The restored fact routes here, to the no-rim class,
-        // not to the recovered hue: an ender chest has no per-position content to mark recovered.
-        if (ender && (captured.enderCaptured() || recovered.enderRecovered())) {
-            return true;
-        }
-        if (entityId != null && captured.containsEntity(entityId)) {
-            return true;
-        }
-        for (long blockKey : blockKeys) {
-            if (captured.containsBlock(blockKey) && capturedTypeMatches(captured, blockKey, liveTypeId)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -73,10 +76,6 @@ public final class OutlineClassifier {
         return recorded == null || recorded.equals(liveTypeId);
     }
 
-    /**
-     * Saved contents are carried forward only into a block entity of the type they were saved from, so a container
-     * replaced by another type at the same position is written empty and must keep its unsaved rim.
-     */
     private static boolean savedTypeMatches(RecoveredCoverage recovered, long blockKey,
             @Nullable String liveTypeId) {
         String saved = recovered.savedBlockType(blockKey);
