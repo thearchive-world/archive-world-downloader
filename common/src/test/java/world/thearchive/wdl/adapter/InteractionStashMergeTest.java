@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -50,15 +51,14 @@ class InteractionStashMergeTest {
         registries = TestRegistries.frozen();
     }
 
-    private static InteractionCapture plainCapture(ContainerSink sink, RegistryAccess registries,
-            boolean recaptureEnabled) {
-        return plainCapture(sink, registries, recaptureEnabled, chunk -> true);
+    private static InteractionCapture plainCapture(ContainerSink sink, RegistryAccess registries) {
+        return plainCapture(sink, registries, chunk -> true);
     }
 
     private static InteractionCapture plainCapture(ContainerSink sink, RegistryAccess registries,
-            boolean recaptureEnabled, InteractionCapture.ChunkCaptureGate gate) {
-        return new InteractionCapture(sink, registries, recaptureEnabled, gate,
-                (posKey, slot, occupiedMask) -> {}, (posKey, blockTypeId) -> {}, posKey -> {});
+            InteractionCapture.ChunkCaptureGate gate) {
+        return new InteractionCapture(sink, registries, gate, (posKey, slot, occupiedMask) -> {},
+                (posKey, blockTypeId) -> {}, posKey -> {}, posKey -> {});
     }
 
     private static BlockState bookshelf(int... occupiedSlots) {
@@ -356,7 +356,7 @@ class InteractionStashMergeTest {
     @Disabled("chiseled bookshelf is UPDATE_1_20-experimental at 1.19.4; bookshelf_books is empty headless")
     @Test
     void bookshelfInsertRecognizesBookAtHitSlot() {
-        InteractionCapture capture = plainCapture(sink, registries, true);
+        InteractionCapture capture = plainCapture(sink, registries);
         BlockPos pos = new BlockPos(0, 70, 0);
 
         boolean recorded = capture.recordBookshelfInsert(bookshelfBlock(), bookshelf(), pos,
@@ -368,7 +368,7 @@ class InteractionStashMergeTest {
 
     @Test
     void bookshelfClickHoldingPlaceableBlockIsNotInsert() {
-        InteractionCapture capture = plainCapture(sink, registries, true);
+        InteractionCapture capture = plainCapture(sink, registries);
         BlockPos pos = new BlockPos(0, 70, 0);
 
         boolean recorded = capture.recordBookshelfInsert(bookshelfBlock(), bookshelf(), pos,
@@ -384,12 +384,12 @@ class InteractionStashMergeTest {
         long[] sinkPos = { 0L };
         int[] sinkSlot = { -1 };
         int[] sinkOccupied = { -1 };
-        InteractionCapture capture = new InteractionCapture(sink, registries, true, chunk -> true,
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
                 (posKey, slot, occupied) -> {
                     sinkPos[0] = posKey;
                     sinkSlot[0] = slot;
                     sinkOccupied[0] = occupied;
-                }, (posKey, blockTypeId) -> {}, posKey -> {});
+                }, (posKey, blockTypeId) -> {}, posKey -> {}, posKey -> {});
         BlockPos pos = new BlockPos(0, 70, 0);
 
         capture.recordBookshelfInsert(bookshelfBlock(), bookshelf(0), pos, bookshelfHit(pos, 2),
@@ -403,8 +403,9 @@ class InteractionStashMergeTest {
     @Test
     void rejectedBookshelfInsertDoesNotNotifyTheSink() {
         int[] sinkSlot = { -1 };
-        InteractionCapture capture = new InteractionCapture(sink, registries, true, chunk -> true,
-                (posKey, slot, occupied) -> sinkSlot[0] = slot, (posKey, blockTypeId) -> {}, posKey -> {});
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
+                (posKey, slot, occupied) -> sinkSlot[0] = slot, (posKey, blockTypeId) -> {}, posKey -> {},
+                posKey -> {});
         BlockPos pos = new BlockPos(0, 70, 0);
 
         capture.recordBookshelfInsert(bookshelfBlock(), bookshelf(), pos, bookshelfHit(pos, 0),
@@ -417,11 +418,11 @@ class InteractionStashMergeTest {
     void placedShulkerNotifiesThePlacedContainerSink() {
         long[] sinkPos = { -1L };
         String[] sinkType = { null };
-        InteractionCapture capture = new InteractionCapture(sink, registries, true, chunk -> true,
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
                 (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> {
                     sinkPos[0] = posKey;
                     sinkType[0] = blockTypeId;
-                }, posKey -> {});
+                }, posKey -> {}, posKey -> {});
         BlockPos pos = new BlockPos(4, 70, 8);
         ItemStack shulker = shulkerHolding(new ItemStack(Items.DIAMOND));
 
@@ -433,43 +434,43 @@ class InteractionStashMergeTest {
                 "and records its block-entity type so Gate 2 can re-rim a later cross-type replacement");
     }
 
-    /**
-     * A placement in a cell whose chunk will never be captured again must NOT drop what the session already captured
-     * there. That chunk is on disk and the residual sweep folds onto the copy that predates this placement, so the
-     * captured contents still belong to the block entity the fold will find. Dropping them would delete a capture that
-     * was about to land correctly and that nothing else can ever write.
-     */
     @Test
-    void aPlacementInAnUncapturableCellDoesNotDropWhatWasCapturedThere() {
-        long[] sinkPos = { -1L };
-        InteractionCapture capture = new InteractionCapture(sink, registries, true, chunk -> false,
-                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> {}, posKey -> sinkPos[0] = posKey);
+    void aPlacementInAnUncapturableCellIsHeardButReplacesNothing() {
+        long[] placedPos = { -1L };
+        long[] replacedPos = { -1L };
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> false,
+                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> {}, posKey -> placedPos[0] = posKey,
+                posKey -> replacedPos[0] = posKey);
         BlockPos pos = new BlockPos(9, 70, 9);
 
         capture.recordPlaceAt(pos, new ItemStack(Items.CHEST));
 
-        assertEquals(-1L, sinkPos[0],
-                "the chunk is written and frozen, so the block on disk still predates this placement");
+        assertEquals(pos.asLong(), placedPos[0], "the outline hears every placement, captured again or not");
+        assertEquals(-1L, replacedPos[0], "but an uncapturable cell fires no replacement");
     }
 
     @Test
-    void aPlacementInTheRecapturedCellDropsWhatWasCapturedThere() {
-        long[] sinkPos = { -1L };
-        InteractionCapture capture = new InteractionCapture(sink, registries, true, chunk -> true,
-                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> {}, posKey -> sinkPos[0] = posKey);
+    void aPlacementInTheRecapturedCellIsHeardAndReplacesIt() {
+        long[] placedPos = { -1L };
+        long[] replacedPos = { -1L };
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
+                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> {}, posKey -> placedPos[0] = posKey,
+                posKey -> replacedPos[0] = posKey);
         BlockPos pos = new BlockPos(9, 70, 9);
 
         capture.recordPlaceAt(pos, new ItemStack(Items.CHEST));
 
-        assertEquals(pos.asLong(), sinkPos[0],
-                "the chunk re-captures with the new block, so the old block's capture is stale there");
+        assertEquals(pos.asLong(), placedPos[0], "the outline hears the placement at its cell");
+        assertEquals(pos.asLong(), replacedPos[0],
+                "and a capturable cell fires the replacement too");
     }
 
     @Test
     void placedBeehiveDoesNotNotifyThePlacedContainerSink() {
         long[] sinkPos = { -1L };
-        InteractionCapture capture = new InteractionCapture(sink, registries, true, chunk -> true,
-                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> sinkPos[0] = posKey, posKey -> {});
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
+                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> sinkPos[0] = posKey, posKey -> {},
+                posKey -> {});
         BlockPos pos = new BlockPos(3, 70, 5);
         ItemStack hive = beehiveWithBees(120);
 
@@ -480,7 +481,7 @@ class InteractionStashMergeTest {
 
     @Test
     void jukeboxInsertRecognizesPlayableDisc() {
-        InteractionCapture capture = plainCapture(sink, registries, true);
+        InteractionCapture capture = plainCapture(sink, registries);
         BlockState emptyJukebox = Blocks.JUKEBOX.defaultBlockState().setValue(JukeboxBlock.HAS_RECORD, false);
 
         boolean recorded = capture.recordJukeboxInsert(emptyJukebox, new BlockPos(0, 70, 0),
@@ -492,7 +493,7 @@ class InteractionStashMergeTest {
 
     @Test
     void jukeboxClickHoldingPlaceableBlockIsNotInsert() {
-        InteractionCapture capture = plainCapture(sink, registries, true);
+        InteractionCapture capture = plainCapture(sink, registries);
         BlockState emptyJukebox = Blocks.JUKEBOX.defaultBlockState().setValue(JukeboxBlock.HAS_RECORD, false);
 
         boolean recorded = capture.recordJukeboxInsert(emptyJukebox, new BlockPos(0, 70, 0),
@@ -503,20 +504,8 @@ class InteractionStashMergeTest {
     }
 
     @Test
-    void noInsertIsRecordedWhenRecaptureIsOff() {
-        InteractionCapture capture = plainCapture(sink, registries, false);
-        BlockState emptyJukebox = Blocks.JUKEBOX.defaultBlockState().setValue(JukeboxBlock.HAS_RECORD, false);
-
-        boolean recorded = capture.recordJukeboxInsert(emptyJukebox, new BlockPos(0, 70, 0),
-                new ItemStack(Items.MUSIC_DISC_CAT));
-
-        assertFalse(recorded, "a disc insert is not recorded when re-capture (the gate's snapshot refresh) is off");
-        assertTrue(capture.pendingCandidateChunks().isEmpty(), "no candidate is stashed when re-capture is off");
-    }
-
-    @Test
     void emptyHiveReplacementDropsStaleBeehivePrediction() {
-        InteractionCapture capture = plainCapture(sink, registries, true);
+        InteractionCapture capture = plainCapture(sink, registries);
         BlockPos pos = new BlockPos(3, 70, 5);
         ItemStack filled = beehiveWithBees(120);
 
@@ -535,7 +524,7 @@ class InteractionStashMergeTest {
     @Disabled("chiseled bookshelf is UPDATE_1_20-experimental at 1.19.4; bookshelf_books is empty headless")
     @Test
     void bookshelfInsertCapturesOneBookNotTheWholeStack() {
-        InteractionCapture capture = plainCapture(sink, registries, true);
+        InteractionCapture capture = plainCapture(sink, registries);
         BlockPos pos = new BlockPos(0, 70, 0);
 
         capture.recordBookshelfInsert(bookshelfBlock(), bookshelf(), pos, bookshelfHit(pos, 0),
@@ -549,7 +538,7 @@ class InteractionStashMergeTest {
 
     @Test
     void throwingRecognitionIsSwallowedFailSoft() {
-        InteractionCapture capture = plainCapture(sink, registries, true);
+        InteractionCapture capture = plainCapture(sink, registries);
         assertDoesNotThrow(() -> capture.recordFailSoft(new BlockPos(0, 70, 0), () -> {
             throw new IllegalStateException("encode blew up");
         }));
@@ -557,7 +546,7 @@ class InteractionStashMergeTest {
 
     @Test
     void theResidualDrainDropsEveryPendingCandidateAndNamesWhereItStood() {
-        InteractionCapture capture = plainCapture(sink, registries, true);
+        InteractionCapture capture = plainCapture(sink, registries);
         BlockPos pos = new BlockPos(0, 70, 0);
         capture.recordJukeboxInsert(Blocks.JUKEBOX.defaultBlockState().setValue(JukeboxBlock.HAS_RECORD, false),
                 pos, new ItemStack(Items.MUSIC_DISC_CAT));
@@ -573,8 +562,9 @@ class InteractionStashMergeTest {
     @Test
     void aBookshelfInsertInAnUncapturableChunkIsNeitherStashedNorMarked() {
         int[] sinkSlot = { -1 };
-        InteractionCapture capture = new InteractionCapture(sink, registries, true, chunk -> false,
-                (posKey, slot, occupied) -> sinkSlot[0] = slot, (posKey, blockTypeId) -> {}, posKey -> {});
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> false,
+                (posKey, slot, occupied) -> sinkSlot[0] = slot, (posKey, blockTypeId) -> {}, posKey -> {},
+                posKey -> {});
         BlockPos pos = new BlockPos(0, 70, 0);
 
         boolean recorded = capture.recordBookshelfInsert(bookshelfBlock(), bookshelf(), pos, bookshelfHit(pos, 0),
@@ -587,7 +577,7 @@ class InteractionStashMergeTest {
 
     @Test
     void aJukeboxInsertInAnUncapturableChunkIsNotStashed() {
-        InteractionCapture capture = plainCapture(sink, registries, true, chunk -> false);
+        InteractionCapture capture = plainCapture(sink, registries, chunk -> false);
 
         boolean recorded = capture.recordJukeboxInsert(
                 Blocks.JUKEBOX.defaultBlockState().setValue(JukeboxBlock.HAS_RECORD, false),
@@ -598,10 +588,74 @@ class InteractionStashMergeTest {
     }
 
     @Test
+    void anEmptyPlacedShulkerStaysPendingWithoutTheCapturedMark() {
+        long[] sinkPos = { -1L };
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
+                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> sinkPos[0] = posKey, posKey -> {},
+                posKey -> {});
+        BlockPos pos = new BlockPos(4, 70, 8);
+
+        capture.recordPlaceAt(pos, shulkerHolding());
+
+        assertEquals(Set.of(new ChunkPos(pos)), capture.pendingCandidateChunks(),
+                "the save still takes the empty box's prediction");
+        assertEquals(-1L, sinkPos[0], "but an empty box does not mark the outline captured");
+    }
+
+    @Test
+    void anEmptyPlacedShulkerWithNoItemListIsNeitherPendingNorMarked() {
+        long[] sinkPos = { -1L };
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
+                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> sinkPos[0] = posKey, posKey -> {},
+                posKey -> {});
+        BlockPos pos = new BlockPos(4, 70, 8);
+
+        capture.recordPlaceAt(pos, new ItemStack(Items.SHULKER_BOX));
+
+        assertTrue(capture.pendingCandidateChunks().isEmpty(), "a box with no item list makes no prediction");
+        assertEquals(-1L, sinkPos[0], "and does not mark the outline captured");
+    }
+
+    @Test
+    void aPlacedLootTableShulkerWithNoItemListIsNeitherPendingNorMarked() {
+        long[] sinkPos = { -1L };
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
+                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> sinkPos[0] = posKey, posKey -> {},
+                posKey -> {});
+        BlockPos pos = new BlockPos(4, 70, 8);
+        ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
+        CompoundTag blockEntityTag = new CompoundTag();
+        blockEntityTag.putString("LootTable", "minecraft:chests/simple_dungeon");
+        shulker.getOrCreateTag().put("BlockEntityTag", blockEntityTag);
+
+        capture.recordPlaceAt(pos, shulker);
+
+        assertTrue(capture.pendingCandidateChunks().isEmpty(), "a tag with no item list makes no prediction");
+        assertEquals(-1L, sinkPos[0], "and does not mark the outline captured");
+    }
+
+    @Test
+    void aFilledPlacedShulkerStaysPendingWithTheCapturedMark() {
+        long[] sinkPos = { -1L };
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> true,
+                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> sinkPos[0] = posKey, posKey -> {},
+                posKey -> {});
+        BlockPos pos = new BlockPos(4, 70, 8);
+        ItemStack shulker = shulkerHolding(new ItemStack(Items.DIAMOND));
+
+        capture.recordPlaceAt(pos, shulker);
+
+        assertEquals(Set.of(new ChunkPos(pos)), capture.pendingCandidateChunks(),
+                "the save takes the filled box's prediction");
+        assertEquals(pos.asLong(), sinkPos[0], "and the items it holds mark the outline captured");
+    }
+
+    @Test
     void aPlacedShulkerInAnUncapturableChunkIsNeitherStashedNorMarked() {
         long[] sinkPos = { -1L };
-        InteractionCapture capture = new InteractionCapture(sink, registries, true, chunk -> false,
-                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> sinkPos[0] = posKey, posKey -> {});
+        InteractionCapture capture = new InteractionCapture(sink, registries, chunk -> false,
+                (posKey, slot, occupied) -> {}, (posKey, blockTypeId) -> sinkPos[0] = posKey, posKey -> {},
+                posKey -> {});
         BlockPos pos = new BlockPos(4, 70, 8);
         ItemStack shulker = shulkerHolding(new ItemStack(Items.DIAMOND));
 
@@ -616,7 +670,7 @@ class InteractionStashMergeTest {
         // Leaving a stale prediction at a cell a new block now occupies is how one block's contents get written onto
         // another.
         boolean[] capturable = { true };
-        InteractionCapture capture = plainCapture(sink, registries, true, chunk -> capturable[0]);
+        InteractionCapture capture = plainCapture(sink, registries, chunk -> capturable[0]);
         BlockPos pos = new BlockPos(4, 70, 8);
         ItemStack shulker = shulkerHolding(new ItemStack(Items.DIAMOND));
         capture.recordPlaceAt(pos, shulker);
