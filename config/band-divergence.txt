@@ -276,7 +276,8 @@ common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the prior-write and read-back open the vanilla IOWorker through
-# WorldPaths rather than constructing one directly.
+# WorldPaths rather than constructing one directly. Below 1.20.5 there are no item components either, so the placed
+# shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla IOWorker through
