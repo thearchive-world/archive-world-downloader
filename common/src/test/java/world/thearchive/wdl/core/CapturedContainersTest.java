@@ -26,6 +26,7 @@ class CapturedContainersTest {
         assertFalse(CapturedContainers.EMPTY.containsBlock(42L));
         assertFalse(CapturedContainers.EMPTY.containsEntity(PRESENT));
         assertFalse(CapturedContainers.EMPTY.enderCaptured());
+        assertFalse(CapturedContainers.EMPTY.containsPlacedBlock(42L));
     }
 
     @Test
@@ -54,7 +55,7 @@ class CapturedContainersTest {
         Long2IntMap masks = new Long2IntOpenHashMap();
         masks.put(7L, 0b101);
         CapturedContainers captured = new CapturedContainers(LongSet.of(), Set.of(), false, masks,
-                new Long2ObjectOpenHashMap<>());
+                new Long2ObjectOpenHashMap<>(), LongSet.of());
         assertEquals(0b101, captured.bookshelfCapturedSlots(7L));
         assertEquals(0, captured.bookshelfCapturedSlots(8L));
     }
@@ -69,9 +70,18 @@ class CapturedContainersTest {
         Long2ObjectMap<String> types = new Long2ObjectOpenHashMap<>();
         types.put(7L, "minecraft:barrel");
         CapturedContainers captured = new CapturedContainers(LongSet.of(7L), Set.of(), false,
-                new Long2IntOpenHashMap(), types);
+                new Long2IntOpenHashMap(), types, LongSet.of());
         assertEquals("minecraft:barrel", captured.capturedBlockType(7L));
         assertNull(captured.capturedBlockType(8L));
+    }
+
+    @Test
+    void reportsPlacedBlocks() {
+        CapturedContainers captured = new CapturedContainers(LongSet.of(), Set.of(), false, new Long2IntOpenHashMap(),
+                new Long2ObjectOpenHashMap<>(), LongSet.of(7L));
+        assertTrue(captured.containsPlacedBlock(7L));
+        assertFalse(captured.containsPlacedBlock(8L));
+        assertFalse(captured.containsBlock(7L));
     }
 
     @Test
