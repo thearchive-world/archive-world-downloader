@@ -63,7 +63,8 @@ common/src/main/java/world/thearchive/wdl/adapter/ContainerMerge.java
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # 1.21.11's ChunkPos is a class, so a chunk is built with new ChunkPos(BlockPos); 26.1 made it a record with
 # ChunkPos.containing. And 1.21.11 keeps the block entity type constants on BlockEntityType; 26.2 moved them to
-# BlockEntityTypes.
+# BlockEntityTypes. And 1.21.11's ItemContainerContents names its non-empty item stream nonEmptyStream; 26.1 renamed it
+# nonEmptyItemCopyStream.
 common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # 1.21.11's ChunkPos is a class, so a chunk key is ChunkPos.asLong(x, z); 26.1 made it a record keyed with pack().
 common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
@@ -115,8 +116,8 @@ fabric/src/main/resources/wdl.accesswidener
 # 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos); 26.1 made it a record with
 # ChunkPos.containing.
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.java
-# 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos); 26.1 made it a record with
-# ChunkPos.containing.
+# 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos), keys it with toLong and reads
+# the x and z fields; 26.1 made it a record (containing, pack, x() and z()).
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 # 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos); 26.1 made it a record with
 # ChunkPos.containing.
