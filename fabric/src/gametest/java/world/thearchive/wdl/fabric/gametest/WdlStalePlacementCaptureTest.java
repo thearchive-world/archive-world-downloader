@@ -5,13 +5,10 @@ package world.thearchive.wdl.fabric.gametest;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +17,6 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
@@ -42,8 +38,8 @@ public class WdlStalePlacementCaptureTest implements FabricClientGameTest {
             BlockPos standingShulker = slab.above();
 
             ContainerDriver.placeFilledChest(server, replacedChest);
-            setBlock(server, slab, "minecraft:smooth_stone_slab[type=bottom]");
-            setBlock(server, standingShulker, "minecraft:shulker_box");
+            ContainerDriver.setBlock(server, slab, "minecraft:smooth_stone_slab[type=bottom]");
+            ContainerDriver.setBlock(server, standingShulker, "minecraft:shulker_box");
             context.waitFor(client -> client.level.getBlockEntity(replacedChest) instanceof ChestBlockEntity
                     && client.level.getBlockEntity(standingShulker) instanceof ShulkerBoxBlockEntity);
 
@@ -94,15 +90,16 @@ public class WdlStalePlacementCaptureTest implements FabricClientGameTest {
 
     private static void replaceCapturedChest(ClientGameTestContext context, TestServerContext server,
             CaptureDriver run, BlockPos chest) {
-        setBlock(server, chest, "minecraft:air");
+        ContainerDriver.setBlock(server, chest, "minecraft:air");
         context.waitFor(client -> client.level.getBlockEntity(chest) == null);
-        giveMainHand(context, server, "minecraft:chest", client -> client.player.getMainHandItem().is(Items.CHEST));
+        ContainerDriver.giveMainHand(context, server, "minecraft:chest",
+                client -> client.player.getMainHandItem().is(Items.CHEST));
 
         BlockPos floor = chest.below();
-        aimAtTopFace(context, floor);
+        ContainerDriver.aimAtTopFace(context, floor);
         context.runOnClient(client -> {
             client.hitResult = client.player.raycastHitResult(1.0f, client.getCameraEntity());
-            Check.that(isLookingAtTopFaceOf(client, floor), "crosshair is not on the floor's top face: "
+            Check.that(ContainerDriver.isLookingAtTopFaceOf(client, floor), "crosshair is not on the floor's top face: "
                     + client.hitResult);
             client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, (BlockHitResult) client.hitResult);
         });
@@ -112,15 +109,15 @@ public class WdlStalePlacementCaptureTest implements FabricClientGameTest {
 
     private static void clickIntoTheOccupiedCell(ClientGameTestContext context, TestServerContext server,
             CaptureDriver run, BlockPos slab) {
-        giveMainHand(context, server, FILLED_SHULKER, client -> {
+        ContainerDriver.giveMainHand(context, server, FILLED_SHULKER, client -> {
             ItemStack held = client.player.getMainHandItem();
             return held.is(Items.SHULKER_BOX) && held.getOrDefault(DataComponents.CONTAINER,
                     ItemContainerContents.EMPTY).nonEmptyItemCopyStream().anyMatch(item -> item.is(Items.DIAMOND));
         });
-        aimAtTopFace(context, slab);
+        ContainerDriver.aimAtTopFace(context, slab);
         context.runOnClient(client -> {
             client.hitResult = client.player.raycastHitResult(1.0f, client.getCameraEntity());
-            Check.that(isLookingAtTopFaceOf(client, slab), "crosshair is not on the slab's top face: "
+            Check.that(ContainerDriver.isLookingAtTopFaceOf(client, slab), "crosshair is not on the slab's top face: "
                     + client.hitResult);
             client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, (BlockHitResult) client.hitResult);
         });
@@ -128,33 +125,5 @@ public class WdlStalePlacementCaptureTest implements FabricClientGameTest {
         context.runOnClient(client -> Check.that(
                 client.level.getBlockEntity(slab.above()) instanceof ShulkerBoxBlockEntity,
                 "the occupied cell must still hold the standing shulker box, or the click placed after all"));
-    }
-
-    private static void aimAtTopFace(ClientGameTestContext context, BlockPos block) {
-        Vec3 face = new Vec3(block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5);
-        ContainerDriver.aimEyesAt(context, face);
-        ContainerDriver.awaitCrosshair(context, client -> isLookingAtTopFaceOf(client, block),
-                "top face of " + block);
-    }
-
-    private static boolean isLookingAtTopFaceOf(Minecraft client, BlockPos block) {
-        return ContainerDriver.isLookingAt(client, block)
-                && ((BlockHitResult) client.hitResult).getDirection() == Direction.UP;
-    }
-
-    private static void giveMainHand(ClientGameTestContext context, TestServerContext server, String itemSpecification,
-            Predicate<Minecraft> holding) {
-        server.runCommand("item replace entity @a weapon.mainhand with " + itemSpecification);
-        for (int tick = 0; tick <= ClientGameTestContext.DEFAULT_TIMEOUT; tick++) {
-            if (context.computeOnClient(holding::test)) {
-                return;
-            }
-            context.waitTick();
-        }
-        throw new AssertionError("the main hand never held " + itemSpecification + "; the setup command did not take");
-    }
-
-    private static void setBlock(TestServerContext server, BlockPos pos, String block) {
-        server.runCommand("setblock " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " " + block);
     }
 }

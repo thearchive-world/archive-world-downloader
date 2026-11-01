@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ItemFrame;
@@ -34,6 +35,11 @@ final class ContainerDriver {
 
     static void aimEyesAt(ClientGameTestContext context, Vec3 target) {
         context.runOnClient(client -> client.player.lookAt(EntityAnchorArgument.Anchor.EYES, target));
+    }
+
+    static void aimAtTopFace(ClientGameTestContext context, BlockPos block) {
+        aimEyesAt(context, center(block));
+        awaitCrosshair(context, client -> isLookingAtTopFaceOf(client, block), "top face of " + block);
     }
 
     static void awaitCrosshair(ClientGameTestContext context, Predicate<Minecraft> onTarget, String target) {
@@ -73,6 +79,10 @@ final class ContainerDriver {
                 && blockHit.getBlockPos().equals(pos);
     }
 
+    static boolean isLookingAtTopFaceOf(Minecraft client, BlockPos block) {
+        return isLookingAt(client, block) && ((BlockHitResult) client.hitResult).getDirection() == Direction.UP;
+    }
+
     static Vec3 center(BlockPos block) {
         return new Vec3(block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5);
     }
@@ -81,6 +91,22 @@ final class ContainerDriver {
         String at = pos.getX() + " " + pos.getY() + " " + pos.getZ();
         server.runCommand("setblock " + at + " minecraft:chest");
         server.runCommand("item replace block " + at + " container.0 with " + PLANTED_ITEM + " 7");
+    }
+
+    static void giveMainHand(ClientGameTestContext context, TestServerContext server, String itemSpecification,
+            Predicate<Minecraft> holding) {
+        server.runCommand("item replace entity @a weapon.mainhand with " + itemSpecification);
+        for (int tick = 0; tick <= ClientGameTestContext.DEFAULT_TIMEOUT; tick++) {
+            if (context.computeOnClient(holding::test)) {
+                return;
+            }
+            context.waitTick();
+        }
+        throw new AssertionError("the main hand never held " + itemSpecification + "; the setup command did not take");
+    }
+
+    static void setBlock(TestServerContext server, BlockPos pos, String block) {
+        server.runCommand("setblock " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " " + block);
     }
 
     static List<String> capturedChestItems(Path saveRoot, BlockPos pos) {
