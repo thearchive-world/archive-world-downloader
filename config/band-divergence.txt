@@ -317,9 +317,16 @@ common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the prior-write and read-back open the
-# mod's own WdlRegionStorage through WorldPaths; the placed chest item is Blocks.CHEST, 1.13.2's Items having no CHEST
-# constant. No lectern exists below 1.14, so the lectern test carries no note on a lectern inheriting the book of the
-# one it replaced.
+# mod's own WdlRegionStorage through WorldPaths. Below 1.20.5 there are no item components either, so the placed
+# shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER. At 1.13.2 there
+# is no chiseled bookshelf item (first in 1.19.4's tree), so the test that places over a shelf places a plain bookshelf.
+# The placed chest, shulker box and bookshelf items are Blocks.CHEST, Blocks.SHULKER_BOX and Blocks.BOOKSHELF, 1.13.2's
+# Items having no constants for those blocks. No lectern exists below 1.14, so the lectern test carries no note on a
+# lectern inheriting the book of the one it replaced. Below 1.16 the dimension key is the DimensionType, the codec and
+# sinks take no registries and the writer takes no session-lock argument. The overworld DimensionType is unnamed in the
+# bridge mapping at 1.13.2 (field_18954), so the fixtures name that constant; LevelStorageSource is an interface at
+# 1.13.2, its class the unnamed class_99, and the writer is opened with the saves directory passed in (1.13.2's
+# LevelStorageSource has no getBaseDir).
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the writer and the entity read-back open
