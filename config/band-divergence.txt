@@ -671,7 +671,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 # At 1.11.2 the level.dat is written through the ISaveHandler that AnvilSaveConverter(File, DataFixer).getSaveLoader
 # returns rather than a LevelStorage, read back with CompressedStreamTools.readCompressed over an InputStream (no
 # NbtAccounter below 1.20.3), and the game type is compared by GameType.getID with the difficulty as EnumDifficulty,
-# whose id is getDifficultyId (the 32-1.11 name of 1.12.2's getId).
+# whose id is getDifficultyId (the 32-1.11 name of 1.12.2's getId). At 1.11.2 NBTTagList's emptiness check is hasNoTags
+# (the 32-1.11 name of 1.12.2's isEmpty).
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
 # At 1.11.2 the round trip is classic CompressedStreamTools rather than NbtIo, the map file's data envelope carries no
