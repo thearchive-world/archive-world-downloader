@@ -2146,7 +2146,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private CapturedPlayer assembleSalvagedPlayer(LocalPlayer player, Minecraft minecraft) {
-        return assemblePlayer(player, minecraft, adapter.playerSink().captureInventory(player.inventory));
+        return assemblePlayer(player, minecraft,
+                adapter.playerSink().captureInventory(player.inventory, currentDataVersion()));
     }
 
     private CapturedPlayer assemblePlayer(LocalPlayer player, Minecraft minecraft, CompoundTag raw) {
