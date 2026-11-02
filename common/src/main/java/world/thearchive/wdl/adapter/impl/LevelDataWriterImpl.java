@@ -204,6 +204,11 @@ public final class LevelDataWriterImpl implements LevelDataWriter {
         worldInfo.setGameType(player.gameType());
         worldInfo.setSpawn(player.spawnPos());
         worldInfo.setDifficulty(player.difficulty());
+        // A Player with a UUID here makes Minecraft 26.1 and later drop the record on their first open of this world,
+        // expecting the player's own file beside it, which a download does not have. The inventory and the mount go
+        // with it.
+        player.playerTag().removeTag("UUIDMost");
+        player.playerTag().removeTag("UUIDLeast");
         storage.saveWorldInfoWithPlayer(worldInfo, player.playerTag());
     }
 

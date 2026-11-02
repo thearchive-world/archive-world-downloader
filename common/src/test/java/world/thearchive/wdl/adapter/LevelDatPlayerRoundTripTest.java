@@ -22,16 +22,25 @@ import net.minecraft.world.GameType;
 import net.minecraft.world.chunk.storage.AnvilSaveConverter;
 import net.minecraft.world.storage.ISaveHandler;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import world.thearchive.wdl.adapter.impl.LevelDataWriterImpl;
 import world.thearchive.wdl.core.WorldOutputConfig;
 import world.thearchive.wdl.testsupport.EntityFixtures;
+import world.thearchive.wdl.testsupport.ItemFixtures;
 import world.thearchive.wdl.testsupport.TestRegistries;
 
 class LevelDatPlayerRoundTripTest {
+    private static final UUID MOUNT = UUID.fromString("0fedcba9-8765-4321-fedc-ba9876543210");
+
     private final LevelDataWriter writer = new LevelDataWriterImpl();
+
+    @BeforeAll
+    static void bootstrapVanilla() {
+        TestRegistries.bootstrap();
+    }
 
     private static NBTTagCompound capturedPlayerTag() {
         NBTTagCompound tag = new NBTTagCompound();
@@ -61,7 +70,7 @@ class LevelDatPlayerRoundTripTest {
 
         assertTrue(data.hasKey("Player"), "the captured player is routed into the Player slot");
         assertEquals("captured-player", data.getCompoundTag("Player").getString("wdlMarker"),
-                "the Player slot is exactly the captured tag");
+                "the Player slot holds the captured tag");
         assertEquals(GameType.CREATIVE.getID(), (data.hasKey("GameType") ? data.getInteger("GameType") : -99),
                 "GameType flips to creative");
         assertEquals((byte) EnumDifficulty.HARD.getDifficultyId(),
@@ -127,5 +136,76 @@ class LevelDatPlayerRoundTripTest {
         assertEquals(boat,
                 rootVehicle.getUniqueId("Attach"),
                 "Attach round-trips through NBTTagCompound.getUniqueId as the direct vehicle UUID the re-seat matches");
+    }
+
+    private static NBTTagCompound recordWithPlayerUuid() {
+        NBTTagCompound tag = capturedPlayerTag();
+        tag.setLong("UUIDMost", 1L);
+        tag.setLong("UUIDLeast", 2L);
+        return tag;
+    }
+
+    private static NBTTagCompound recordWithPlayerUuidAndMount() {
+        NBTTagCompound tag = recordWithPlayerUuid();
+        tag.setTag("Inventory", ItemFixtures.items("minecraft:diamond"));
+        tag.setTag("EnderItems", ItemFixtures.items("minecraft:emerald"));
+        PlayerTag.setRootVehicle(tag, MOUNT, EntityFixtures.entityAt("minecraft:chest_boat", MOUNT, 0.5, 64.0, 0.5));
+        return tag;
+    }
+
+    private static CapturedPlayer capturedFrom(NBTTagCompound tag) {
+        return new CapturedPlayer(tag, BlockPos.ORIGIN, 0.0F, 0.0F, DimensionType.OVERWORLD, GameType.CREATIVE,
+                EnumDifficulty.NORMAL);
+    }
+
+    @Test
+    void savingLeavesNoPlayerUuidInLevelDat(@TempDir Path saves) throws IOException {
+        NBTTagCompound data = saveAndReadBack(saves, "playeruuid", capturedFrom(recordWithPlayerUuidAndMount()));
+
+        NBTTagCompound player = data.getCompoundTag("Player");
+        assertFalse(player.hasKey("UUIDMost"), "the player's UUIDMost is not saved in level.dat");
+        assertFalse(player.hasKey("UUIDLeast"), "the player's UUIDLeast is not saved in level.dat");
+    }
+
+    @Test
+    void savingWithNoInventoryStillRemovesTheUuid(@TempDir Path saves) throws IOException {
+        NBTTagCompound withoutInventory = recordWithPlayerUuid();
+        withoutInventory.removeTag("Inventory");
+
+        NBTTagCompound data = saveAndReadBack(saves, "noinventory", capturedFrom(withoutInventory));
+
+        NBTTagCompound player = data.getCompoundTag("Player");
+        assertFalse(player.hasKey("Inventory"), "precondition: this record has no inventory");
+        assertFalse(player.hasKey("UUIDMost"), "the player's UUIDMost is not saved in level.dat");
+        assertFalse(player.hasKey("UUIDLeast"), "the player's UUIDLeast is not saved in level.dat");
+    }
+
+    @Test
+    void savingKeepsTheItemsAndTheMountsOwnUuid(@TempDir Path saves) throws IOException {
+        NBTTagCompound data = saveAndReadBack(saves, "keepsrest", capturedFrom(recordWithPlayerUuidAndMount()));
+
+        NBTTagCompound player = data.getCompoundTag("Player");
+        assertFalse(player.getTagList("Inventory", 10).hasNoTags(), "the inventory stays");
+        assertFalse(player.getTagList("EnderItems", 10).hasNoTags(), "the ender chest stays");
+        NBTTagCompound rootVehicle = player.getCompoundTag("RootVehicle");
+        assertEquals(MOUNT, rootVehicle.getUniqueId("Attach"), "the re-seat's Attach stays");
+        NBTTagCompound mount = rootVehicle.getCompoundTag("Entity");
+        assertTrue(mount.hasKey("UUIDMost"), "the mount keeps its own UUIDMost");
+        assertTrue(mount.hasKey("UUIDLeast"), "the mount keeps its own UUIDLeast");
+    }
+
+    @Test
+    void savingSalvagedRecordOnPriorWithUuidLeavesNone(@TempDir Path saves) throws IOException {
+        NBTTagCompound salvaged = PlayerTag.salvagedMount(recordWithPlayerUuidAndMount(), 1234, DimensionType.OVERWORLD,
+                BlockPos.ORIGIN, 0.0F, 0.0F, MOUNT,
+                EntityFixtures.entityAt("minecraft:chest_boat", MOUNT, 0.5, 64.0, 0.5));
+        assertTrue(salvaged.hasKey("UUIDMost"), "the salvage copies the prior's UUIDMost");
+        assertTrue(salvaged.hasKey("UUIDLeast"), "the salvage copies the prior's UUIDLeast");
+
+        NBTTagCompound data = saveAndReadBack(saves, "salvaged", capturedFrom(salvaged));
+
+        NBTTagCompound player = data.getCompoundTag("Player");
+        assertFalse(player.hasKey("UUIDMost"), "the player's UUIDMost is not saved in level.dat");
+        assertFalse(player.hasKey("UUIDLeast"), "the player's UUIDLeast is not saved in level.dat");
     }
 }
