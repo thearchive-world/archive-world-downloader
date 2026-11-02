@@ -441,7 +441,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatCuratedGameRulesTest.j
 # Below 1.21.5 CompoundTag.getCompound, getInt, getByte and getString return the value itself (Optional at 1.21.5, with
 # the getCompoundOrEmpty, getIntOr, getByteOr and getStringOr defaults). Below 1.21.9 level.dat carries the world spawn
 # as SpawnX, SpawnY and SpawnZ; 1.21.9 replaced them with a spawn compound holding LevelData.RespawnData. Below 1.21.5
-# CompoundTag has no store and read with a Codec, so codec values go through NbtOps directly.
+# CompoundTag has no store and read with a Codec, so codec values go through NbtOps directly. Below 1.21.5
+# CompoundTag.getList takes the element type (getListOrEmpty at 1.21.5).
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 # Below 1.21.5 CompoundTag.getCompound, getInt and getString return the value itself (Optional at 1.21.5, with the
 # getCompoundOrEmpty and getIntOr defaults). Below 1.21.9 level.dat carries the world spawn as SpawnX, SpawnY and
