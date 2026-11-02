@@ -672,6 +672,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 # At 1.12.2 the level.dat is written through the ISaveHandler that AnvilSaveConverter(File, DataFixer).getSaveLoader
 # returns rather than a LevelStorage, read back with CompressedStreamTools.readCompressed over an InputStream (no
 # NbtAccounter below 1.20.3), and the game type is compared by GameType.getID with the difficulty as EnumDifficulty.
+# PlayerTag.salvagedMount exists at 1.12.2, so the salvaged mount case 1.13 to 1.15 lack returns, in the classic MCP
+# spelling: the save drops the player's UUIDMost/UUIDLeast pair with removeTag, read back with hasKey.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
 # At 1.12.2 the round trip is classic CompressedStreamTools rather than NbtIo, the map file's data envelope carries no
