@@ -19,10 +19,11 @@ public final class PlayerSinkImpl implements PlayerSink {
     }
 
     @Override
-    public CompoundTag captureInventory(Inventory inventory) {
+    public CompoundTag captureInventory(Inventory inventory, int dataVersion) {
         CompoundTag tag = new CompoundTag();
         tag.put("Inventory", inventory.save(new ListTag()));
         tag.putInt("SelectedItemSlot", inventory.selected);
+        tag.putInt("DataVersion", dataVersion);
         return tag;
     }
 }

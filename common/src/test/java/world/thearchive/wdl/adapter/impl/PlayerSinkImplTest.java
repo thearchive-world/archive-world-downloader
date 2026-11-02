@@ -39,7 +39,7 @@ class PlayerSinkImplTest {
         live.offhand.set(0, new ItemStack(Items.SHIELD));
         live.selected = 4;
 
-        CompoundTag captured = sink.captureInventory(live);
+        CompoundTag captured = sink.captureInventory(live, 1234);
 
         Inventory back = inventory();
         back.load(captured.getList("Inventory", 10));
@@ -55,10 +55,12 @@ class PlayerSinkImplTest {
         Inventory live = inventory();
         live.items.set(0, new ItemStack(Items.ENDER_PEARL));
 
-        CompoundTag captured = sink.captureInventory(live);
+        CompoundTag captured = sink.captureInventory(live, 1234);
 
-        assertEquals(new HashSet<>(Arrays.asList("Inventory", "SelectedItemSlot")), captured.getAllKeys(),
-                "a salvage source carries only what it read; every other player key is the serialize's to write");
+        assertEquals(new HashSet<>(Arrays.asList("Inventory", "SelectedItemSlot", "DataVersion")),
+                captured.getAllKeys(),
+                "a salvage source carries its version and what it read;"
+                        + " every other player key is the serialize's to write");
     }
 
     @Test
@@ -68,7 +70,7 @@ class PlayerSinkImplTest {
         stack.getOrCreateTag().putInt("wdl_test_marker", 1);
         live.items.set(0, stack);
 
-        CompoundTag captured = sink.captureInventory(live);
+        CompoundTag captured = sink.captureInventory(live, 1234);
         stack.getOrCreateTag().putInt("wdl_test_marker", 2);
 
         CompoundTag capturedItem = captured.getList("Inventory", 10).getCompound(0);
@@ -77,5 +79,11 @@ class PlayerSinkImplTest {
                 "a later edit of the live stack must not reach the captured record");
         assertFalse(capturedItem.getCompound("tag") == stack.getTag(),
                 "the captured tag is a copy, not the live stack's own compound");
+    }
+
+    @Test
+    void captureInventoryStampsTheDataVersion() {
+        assertEquals(1234, sink.captureInventory(inventory(), 1234).getInt("DataVersion"),
+                "the upgrade reads a record with no version of its own as older than every fix");
     }
 }
