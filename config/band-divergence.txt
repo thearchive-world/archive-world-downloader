@@ -75,7 +75,7 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 common/src/main/java/world/thearchive/wdl/adapter/LevelDataWriter.java
 
 # Through 1.21.11 the player record is level.dat's Player slot, which vanilla loads with or without a UUID, so the
-# salvaged mount record carries none; 26.1 files the record under players/data/<uuid>.dat, so 26.x's stamps the
+# salvaged mount record stamps none; 26.1 files the record under players/data/<uuid>.dat, so 26.x's stamps the
 # player's UUID. Below 26.1.2 the helper takes its data version from the caller, the one shape every band from 1.10.2
 # shares (the oldest pass a literal), where 26.x's stamps the current version itself.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
@@ -198,9 +198,10 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatRoundTripTest.java
 # 1.21.11 routes the captured player into level.dat's Player slot and the difficulty into its Difficulty byte through
 # saveDataTag(RegistryAccess, WorldData, CompoundTag); 26.1 moved the player to players/data/<uuid>.dat with a
 # singleplayer_uuid stamp in level.dat, the difficulty into difficulty_settings, and saveDataTag to (WorldData, UUID).
-# So only 26.x saves the salvaged mount record under the UUID that file is named by.
+# So only 26.x saves the salvaged mount record under the UUID that file is named by. Through 1.21.11 the save removes
+# the player's UUID and the test asserts it; 26.x keeps it.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
-# Through 1.21.11 the salvaged mount record carries no UUID and takes its data version from the caller (see
+# Through 1.21.11 the salvaged mount record stamps no UUID and takes its data version from the caller (see
 # PlayerTag), so its case passes one in and checks it back in a single test, where 26.x's two read the current
 # version the helper stamps itself.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
