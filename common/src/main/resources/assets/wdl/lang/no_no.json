@@ -94,6 +94,7 @@
   "wdl.chat.resume_cancelled": "Gjenopptak avbrutt.",
   "wdl.chat.nothing_captured": "Ingenting lastet ned. Ingen verdensstykker ble lagret.",
   "wdl.chat.capture_partially_disabled": "Obs: noen innholdsvalg er slått av, så denne nedlastingen vil mangle det innholdet.",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Obs: denne nedlastingen er ufullstendig. Lagring av %s mislyktes; se loggen.",
   "wdl.chat.world_name_fallback": "Kunne ikke lese det eksisterende verdensnavnet, så det forvalgte navnet brukes.",
   "wdl.chat.gamerule_overrides_skipped": "Noen spilleregeloverstyringer gjelder ikke for denne Minecraft-versjonen og ble hoppet over: %s",

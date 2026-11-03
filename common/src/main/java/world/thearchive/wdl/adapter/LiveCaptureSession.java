@@ -258,6 +258,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private Long2ObjectMap<String> capturedBlockTypes = new Long2ObjectOpenHashMap<>();
     private final Map<ResourceKey<Level>, Long2IntOpenHashMap> bookshelfSlotsByDimension = new LinkedHashMap<>();
     private Long2IntOpenHashMap bookshelfSlots = new Long2IntOpenHashMap();
+    private final Map<ResourceKey<Level>, Long2ObjectMap<String>> writtenBlockEntityTypesByDimension = new HashMap<>();
+    private Long2ObjectMap<String> writtenBlockEntityTypes = new Long2ObjectOpenHashMap<>();
     private final Set<UUID> capturedEntityIds = new HashSet<>();
 
     private final RecoveredScan recoveredScan = new RecoveredScan();
@@ -586,6 +588,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
         return capturedBlockTypesByDimension.computeIfAbsent(dimension, key -> new Long2ObjectOpenHashMap<>());
     }
 
+    private Long2ObjectMap<String> writtenBlockEntityTypesFor(ResourceKey<Level> dimension) {
+        return writtenBlockEntityTypesByDimension.computeIfAbsent(dimension, key -> new Long2ObjectOpenHashMap<>());
+    }
+
     /**
      * False with re-capture off, and otherwise for a chunk already written and frozen. The reconcile gate confirms a
      * candidate only against a block-state captured after the interaction, which an already-captured chunk gets in
@@ -832,6 +838,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         dimensionRebind.registerSwap(dimension -> this.placedBlockKeys = placedBlockKeysFor(dimension));
         dimensionRebind.registerSwap(dimension -> this.bookshelfSlots = bookshelfSlotsFor(dimension));
         dimensionRebind.registerSwap(dimension -> this.capturedBlockTypes = capturedBlockTypesFor(dimension));
+        dimensionRebind.registerSwap(dimension -> this.writtenBlockEntityTypes = writtenBlockEntityTypesFor(dimension));
         dimensionRebind.registerClear(capturedThisTick::clear);
         dimensionRebind.registerClear(floorQueue::clear);
         dimensionRebind.registerClear(recoveryScanned::clear);
@@ -1288,6 +1295,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             association.close();
             stashChangeTracker.reset();
             openContainerId = NO_MENU;
+            onContainerScreenClosed();
             return;
         }
         if (menu.containerId != openContainerId) {
@@ -1545,20 +1553,25 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     @SuppressWarnings("NullAway") // getKey is non-null for a live block entity's registered type
-    private void recordBlockType(BlockPos pos, CompoundTag holder) {
+    private @Nullable String liveBlockEntityTypeId(BlockPos pos) {
         BlockEntity blockEntity = level().getBlockEntity(pos);
-        if (blockEntity != null) {
-            String typeId = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString();
-            holder.putString("wdl_block_entity_id", typeId);
-            capturedBlockTypes.put(pos.asLong(), typeId);
+        if (blockEntity == null) {
+            return null;
         }
+        return BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString();
     }
 
-    private void stashBlockHolder(Map<BlockPos, StashHolder> stash, BlockPos pos, CompoundTag holder) {
-        recordBlockType(pos, holder);
-        stash.put(pos, StashHolder.of(holder));
+    void stashOpenedBlock(Map<BlockPos, StashHolder> stash, BlockPos pos, CompoundTag holder,
+            @Nullable String liveTypeId, String countKey) {
+        if (liveTypeId != null) {
+            holder.putString("wdl_block_entity_id", liveTypeId);
+            capturedBlockTypes.put(pos.asLong(), liveTypeId);
+        }
+        stash.put(pos, StashHolder.of(holder, liveTypeId));
         capturedBlockKeys.add(pos.asLong());
     }
+
+    void onContainerScreenClosed() {}
 
     private void stashContainerItems(AbstractContainerMenu menu, LocalPlayer player, long posKey) {
         CompoundTag holder = containerCapture.captureBlockSlots(menu, player);
@@ -1567,14 +1580,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 ContainerCapture.putBrewingState(holder, brewingStand.getBrewingTicks(),
                         brewingStand.getFuel());
             }
-            stashBlockHolder(containerStash, BlockPos.of(posKey), holder);
+            BlockPos pos = BlockPos.of(posKey);
+            stashOpenedBlock(containerStash, pos, holder, liveBlockEntityTypeId(pos), "b:" + posKey);
         }
     }
 
     private void stashCrafterItems(CrafterMenu menu, long posKey) {
         CompoundTag holder = containerCapture.captureCrafterSlots(menu);
         if (holder != null) {
-            stashBlockHolder(containerStash, BlockPos.of(posKey), holder);
+            BlockPos pos = BlockPos.of(posKey);
+            stashOpenedBlock(containerStash, pos, holder, liveBlockEntityTypeId(pos), "b:" + posKey);
         }
     }
 
@@ -1602,11 +1617,14 @@ public final class LiveCaptureSession implements CaptureController.Session {
         int half = ContainerCapture.countBlockSlots(menu, player) / 2;
         CompoundTag firstHolder = containerCapture.captureHalfSlots(menu, player, 0, half);
         CompoundTag secondHolder = containerCapture.captureHalfSlots(menu, player, half, 2 * half);
+        String countKey = "d:" + first.getAsLong();
         if (firstHolder != null) {
-            stashBlockHolder(containerStash, BlockPos.of(first.getAsLong()), firstHolder);
+            BlockPos firstPos = BlockPos.of(first.getAsLong());
+            stashOpenedBlock(containerStash, firstPos, firstHolder, liveBlockEntityTypeId(firstPos), countKey);
         }
         if (secondHolder != null) {
-            stashBlockHolder(containerStash, BlockPos.of(second.getAsLong()), secondHolder);
+            BlockPos secondPos = BlockPos.of(second.getAsLong());
+            stashOpenedBlock(containerStash, secondPos, secondHolder, liveBlockEntityTypeId(secondPos), countKey);
         }
     }
 
@@ -1685,7 +1703,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             return;
         }
         CompoundTag holder = adapter.lecternSink().captureBook(book, menu.getPage(), registries);
-        stashBlockHolder(lecternStash, pos, holder);
+        stashOpenedBlock(lecternStash, pos, holder, liveBlockEntityTypeId(pos), "l:" + posKey);
     }
 
     private void pumpFlush(@Nullable ChunkPos hotCenter) {
