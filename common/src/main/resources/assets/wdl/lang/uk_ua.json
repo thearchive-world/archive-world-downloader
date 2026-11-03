@@ -9,6 +9,8 @@
   "wdl.hud.phase.chunks": "чанки",
   "wdl.hud.phase.maps": "мапи",
   "wdl.hud.phase.compressing": "стиснення",
+  "wdl.screen.save_wait.title": "Завершення завантаження",
+  "wdl.screen.save_wait.skip": "Продовжити без очікування",
   "wdl.hud.label.chunks": "чанки",
   "wdl.hud.label.entities": "сутності",
   "wdl.hud.label.containers": "контейнери",
