@@ -9,6 +9,8 @@
   "wdl.hud.phase.chunks": "klodser",
   "wdl.hud.phase.maps": "kort",
   "wdl.hud.phase.compressing": "komprimerer",
+  "wdl.screen.save_wait.title": "Afslutter downloaden",
+  "wdl.screen.save_wait.skip": "Fortsæt uden at vente",
   "wdl.hud.label.chunks": "klodser",
   "wdl.hud.label.entities": "objekter",
   "wdl.hud.label.containers": "beholdere",
