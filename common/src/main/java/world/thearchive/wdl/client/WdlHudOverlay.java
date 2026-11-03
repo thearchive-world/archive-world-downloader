@@ -328,7 +328,7 @@ public final class WdlHudOverlay {
         }
     }
 
-    private static Component phaseLabel(SaveStage stage) {
+    static Component phaseLabel(SaveStage stage) {
         switch (stage) {
             case WRITING_CHUNKS:
                 return new TranslatableComponent("wdl.hud.phase.chunks");
