@@ -258,6 +258,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private Long2IntOpenHashMap bookshelfSlots = new Long2IntOpenHashMap();
     private final Map<ResourceKey<Level>, Long2ObjectMap<String>> writtenBlockEntityTypesByDimension = new HashMap<>();
     private Long2ObjectMap<String> writtenBlockEntityTypes = new Long2ObjectOpenHashMap<>();
+    private final Map<String, String> canonicalTypeIds = new HashMap<>();
+    private boolean containerNotSavedPending;
+    private boolean containerNotSavedShown;
     private final Set<UUID> capturedEntityIds = new HashSet<>();
 
     private final RecoveredScan recoveredScan = new RecoveredScan();
@@ -1383,7 +1386,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
         OptionalLong bound = association.open(atBlock, posKey, menuSlotCount, blockContainerSize);
         if (bound.isPresent()) {
-            reportCounts.addContainer("b:" + bound.getAsLong());
             LOGGER.debug("bound open container to {}", BlockPos.of(bound.getAsLong()));
         } else if (target != null) {
             LOGGER.info("dropped open container at {}: menuSlots={}, blockContainerSize={}, chunkLoaded={}",
@@ -1407,7 +1409,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
         OptionalLong bound = association.openLectern(atBlock, posKey, blockIsLectern, menuSlotCount,
                 ContainerCapture.LECTERN_CONTAINER_SIZE);
         if (bound.isPresent()) {
-            reportCounts.addContainer("l:" + bound.getAsLong());
             LOGGER.debug("bound open lectern to {}", BlockPos.of(bound.getAsLong()));
         }
     }
@@ -1462,7 +1463,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
         if (association.openDoubleChest(atBlock, atRightHalf, targetPosKey, partnerPosKey,
                 menuSlotCount, combinedContainerSize)) {
-            reportCounts.addContainer("d:" + targetPosKey);
             LOGGER.debug("bound double chest at {} + {}", BlockPos.of(targetPosKey), BlockPos.of(partnerPosKey));
         }
     }
@@ -1528,13 +1528,51 @@ public final class LiveCaptureSession implements CaptureController.Session {
             @Nullable String liveTypeId, String countKey) {
         if (liveTypeId != null) {
             holder.putString("wdl_block_entity_id", liveTypeId);
-            capturedBlockTypes.put(pos.asLong(), liveTypeId);
         }
-        stash.put(pos, StashHolder.of(holder, liveTypeId));
-        capturedBlockKeys.add(pos.asLong());
+        boolean saved = openIsSaved(pos, holder, liveTypeId, stash == lecternStash);
+        if (saved) {
+            capturedBlockKeys.add(pos.asLong());
+            if (liveTypeId != null) {
+                capturedBlockTypes.put(pos.asLong(), liveTypeId);
+            }
+            reportCounts.addContainer(countKey);
+        } else if (!containerNotSavedShown) {
+            containerNotSavedPending = true;
+        }
+        StashHolder held = stash.get(pos);
+        String heldTypeId = held == null ? null : held.recordedTypeId();
+        boolean keepsHeld = !saved && liveTypeId != null && heldTypeId != null && !heldTypeId.equals(liveTypeId);
+        if (!keepsHeld) {
+            stash.put(pos, StashHolder.of(holder, liveTypeId));
+        }
     }
 
-    void onContainerScreenClosed() {}
+    private boolean openIsSaved(BlockPos pos, CompoundTag holder, @Nullable String liveTypeId, boolean lectern) {
+        ChunkPos chunk = new ChunkPos(pos);
+        ChunkSnapshotSource snapshot = captured.get(chunk);
+        if (snapshot != null) {
+            if (config.recaptureChunks().refreshesHotChunks()) {
+                return true;
+            }
+            return ChunkFlushPlan.holderLandsAt(snapshot, pos, holder)
+                    && (!lectern || ChunkFlushPlan.snapshotLecternHasBook(snapshot, pos));
+        }
+        if (!allCaptured.contains(chunk.toLong())) {
+            return true;
+        }
+        if (config.recaptureChunks().overwritesRevisitedChunks()) {
+            return true;
+        }
+        return ChunkFlushPlan.writtenMatch(writtenBlockEntityTypes, pos.asLong(), liveTypeId, lectern);
+    }
+
+    void onContainerScreenClosed() {
+        if (containerNotSavedPending && !containerNotSavedShown && config.showChatMessages()) {
+            bridge.sendChat(ChatCopy.containerNotSaved());
+            containerNotSavedShown = true;
+        }
+        containerNotSavedPending = false;
+    }
 
     private void stashContainerItems(AbstractContainerMenu menu, LocalPlayer player, long posKey) {
         CompoundTag holder = containerCapture.captureBlockSlots(menu, player);
@@ -2899,6 +2937,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
             // suppress forever, which erases what this download archived on every later pass.
             LongSet replacedHere = ChunkFlushPlan.replacedIn(pos, replacedBlockKeys);
             replacedBlockKeys.removeAll(replacedHere);
+            if (config.captureContainers() && !config.recaptureChunks().overwritesRevisitedChunks()) {
+                ChunkFlushPlan.recordWrittenBlockEntities(snapshot, writtenBlockEntityTypes, canonicalTypeIds);
+            }
             activeWriter.submitChunk(targetDimension, pos,
                     () -> {
                         CompoundTag tag = codec.encode(snapshot, registries, synthesizeBlending);
