@@ -597,6 +597,8 @@ forge/src/main/java/world/thearchive/wdl/forge/WdlForge.java
 # GuiScreenEvent.InitGuiEvent.Post (getGui/addWidget) rather than the 1.18.2 ScreenEvent.InitScreenEvent.Post, the login
 # and logout events are ClientPlayerNetworkEvent.LoggedInEvent and LoggedOutEvent, and the /wdl client command is a
 # no-op because Forge 37 has no client-command event.
+# Below 1.18 the saving screen's hold listens to Forge's GuiOpenEvent, read and set through getGui and setGui, rather
+# than ScreenOpenEvent.
 forge/src/main/java/world/thearchive/wdl/forge/ForgePlatformBridge.java
 
 # Below 1.19 the pre-download warm gate warms the void default alongside DEFAULT and FLAT, the void generator
