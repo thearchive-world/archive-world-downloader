@@ -322,9 +322,11 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.ja
 # is no chiseled bookshelf item (first in 1.19.4's tree), so the test that places over a shelf places a plain bookshelf.
 # The placed chest, shulker box and bookshelf items are Blocks.CHEST, Blocks.SHULKER_BOX and Blocks.BOOKSHELF, 1.13.2's
 # Items having no constants for those blocks. No lectern exists below 1.14, so the lectern test carries no note on a
-# lectern inheriting the book of the one it replaced. Below 1.16 the dimension key is the DimensionType, the codec and
-# sinks take no registries and the writer takes no session-lock argument. The overworld DimensionType is unnamed in the
-# bridge mapping at 1.13.2 (field_18954), so the fixtures name that constant; LevelStorageSource is an interface at
+# lectern inheriting the book of the one it replaced, and the tests that open a lectern over its snapshot or its written
+# record are absent. No barrel exists below 1.14, so the container of another kind placed over the opened chest is a
+# furnace, by 1.13.2's block-entity id minecraft:furnace. Below 1.16 the dimension key is the DimensionType, the codec
+# and sinks take no registries and the writer takes no session-lock argument. The overworld DimensionType is unnamed in
+# the bridge mapping at 1.13.2 (field_18954), so the fixtures name that constant; LevelStorageSource is an interface at
 # 1.13.2, its class the unnamed class_99, and the writer is opened with the saves directory passed in (1.13.2's
 # LevelStorageSource has no getBaseDir).
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
@@ -600,7 +602,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerCaptureTest.java
 
 # Below 1.20.3 there is no Crafter block entity, so this flush-plan test builds its state-bearing block-entity
 # fixtures on the brewing stand (BrewTime/Fuel) rather than the crafter. Below 1.14 there is no lectern or barrel,
-# so the lectern fixture is an ender chest and the barrel a shulker box.
+# so the lectern fixture is an ender chest and the barrel a shulker box, the bookless-lectern marker tests are
+# absent, and writtenMatch is called without a lectern flag.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 
 # Below 1.20.3 NbtIo.readCompressed takes an InputStream with no NbtAccounter argument; LevelStorageSource is an

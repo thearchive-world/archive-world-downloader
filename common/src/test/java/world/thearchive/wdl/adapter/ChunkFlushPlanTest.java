@@ -5,6 +5,7 @@ package world.thearchive.wdl.adapter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static world.thearchive.wdl.testsupport.BlockEntityFixtures.blockEntity;
 import static world.thearchive.wdl.testsupport.BlockEntityFixtures.chunkTagWith;
@@ -12,9 +13,12 @@ import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPos;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -279,6 +283,61 @@ class ChunkFlushPlanTest {
 
         assertEquals(ImmutableList.of(new BlockPos(1, 64, 1)), landing,
                 "a type-changed position and a position with no captured block entity both drop out");
+    }
+
+    @Test
+    void writtenMatchIsNotSavedWhereTheRecordHoldsNothing() {
+        assertFalse(ChunkFlushPlan.writtenMatch(new Long2ObjectOpenHashMap<>(), cell(), "minecraft:chest"),
+                "no entry is not saved");
+    }
+
+    @Test
+    void writtenMatchIsSavedForTheUntypedOpenOverAnyEntry() {
+        assertTrue(ChunkFlushPlan.writtenMatch(recordOf("minecraft:furnace"), cell(), null),
+                "an untyped holder matches any block entity");
+    }
+
+    @Test
+    void writtenMatchIsSavedWhereTheRecordedTypeMatches() {
+        assertTrue(ChunkFlushPlan.writtenMatch(recordOf("minecraft:chest"), cell(), "minecraft:chest"),
+                "the same type is saved");
+    }
+
+    @Test
+    void writtenMatchIsNotSavedWhereTheRecordedTypeDiffers() {
+        assertFalse(ChunkFlushPlan.writtenMatch(recordOf("minecraft:chest"), cell(), "minecraft:furnace"),
+                "another type is not saved");
+    }
+
+    @Test
+    void theWrittenRecordHoldsEveryBlockEntityByCellAndType() {
+        BlockPos firstChest = new BlockPos(1, 64, 1);
+        BlockPos secondChest = new BlockPos(2, 64, 2);
+        BlockPos furnace = new BlockPos(3, 64, 3);
+        ChunkSnapshotSource snapshot = snapshotOf(blockEntity("minecraft:chest", 1, 64, 1),
+                blockEntity("minecraft:chest", 2, 64, 2), blockEntity("minecraft:furnace", 3, 64, 3));
+
+        Long2ObjectMap<String> record = writtenRecordOf(snapshot);
+
+        assertEquals(ImmutableMap.of(firstChest.asLong(), "minecraft:chest", secondChest.asLong(), "minecraft:chest",
+                furnace.asLong(), "minecraft:furnace"), record, "every block entity is recorded");
+        assertSame(record.get(firstChest.asLong()), record.get(secondChest.asLong()), "type ids are shared");
+    }
+
+    private static long cell() {
+        return new BlockPos(6, 64, 11).asLong();
+    }
+
+    private static Long2ObjectMap<String> recordOf(String typeId) {
+        Long2ObjectMap<String> record = new Long2ObjectOpenHashMap<>();
+        record.put(cell(), typeId);
+        return record;
+    }
+
+    private static Long2ObjectMap<String> writtenRecordOf(ChunkSnapshotSource snapshot) {
+        Long2ObjectMap<String> record = new Long2ObjectOpenHashMap<>();
+        ChunkFlushPlan.recordWrittenBlockEntities(snapshot, record, new HashMap<>());
+        return record;
     }
 
     private static ChunkSnapshotSource snapshotOf(CompoundTag... blockEntities) {
