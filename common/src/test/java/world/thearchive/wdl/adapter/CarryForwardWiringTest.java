@@ -10,8 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static world.thearchive.wdl.testsupport.BlockEntityFixtures.blockEntity;
 import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPos;
+import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPosOrNull;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -19,6 +21,7 @@ import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,15 +37,20 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LecternBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.storage.IOWorker;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import world.thearchive.wdl.adapter.impl.LecternSinkImpl;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
+import world.thearchive.wdl.core.ChatCopy;
 import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
@@ -52,6 +60,7 @@ import world.thearchive.wdl.core.RecaptureMode;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
+import world.thearchive.wdl.core.ToastCopy;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.testsupport.BlockEntityFixtures;
 import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
@@ -65,9 +74,18 @@ import world.thearchive.wdl.testsupport.TestRegistries;
  * mis-wired call site does not change.
  */
 class CarryForwardWiringTest {
+    private static final String KEPT = "an open the save cannot hold must not clear the rim";
+    private static final String CLEARED = "an open the save holds clears the rim";
+    private static final String ZERO = "an open the save cannot hold is not counted";
+    private static final String ONE = "an open the save holds is counted once";
+    private static final String PUT = "the open still puts its holder";
+    private static final String NOTE_KEY = "wdl.chat.container_not_saved";
+
     private static RegistryAccess registries;
 
     private final BlockPos chest = new BlockPos(6, 64, 11);
+    private final BlockPos beside = chest.east();
+    private final BlockPos apart = chest.south();
 
     @BeforeAll
     static void bootstrapVanilla() {
@@ -369,7 +387,7 @@ class CarryForwardWiringTest {
     }
 
     @Test
-    void aSeededOpenAfterThePlacementLandsOnDiskThoughTheCellWasReplaced(@TempDir Path saves,
+    void anOpenAfterThePlacementLandsOnDiskThoughTheCellWasReplaced(@TempDir Path saves,
             @TempDir Path configDirectory) throws Exception {
         LevelStorageSource source = LevelStorageSource.createDefault(saves);
         ChunkPos pos = new ChunkPos(chest);
@@ -385,11 +403,11 @@ class CarryForwardWiringTest {
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
 
         assertEquals(ImmutableList.of("minecraft:emerald"), itemsOnDisk(paths, pos),
-                "the capture seeded as an open after the placement lands on the new chest");
+                "the open after the placement lands on the new chest");
     }
 
     @Test
-    void aSeededOpenAfterThePlacementWithRecaptureOffLandsOnTheChestTheChunkHolds(@TempDir Path saves,
+    void anOpenAfterThePlacementWithRecaptureOffLandsOnTheChestTheChunkHolds(@TempDir Path saves,
             @TempDir Path configDirectory) throws Exception {
         LevelStorageSource source = LevelStorageSource.createDefault(saves);
         ChunkPos pos = new ChunkPos(chest);
@@ -404,11 +422,11 @@ class CarryForwardWiringTest {
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
 
         assertEquals(ImmutableList.of("minecraft:emerald"), itemsOnDisk(paths, pos),
-                "the capture seeded as an open after the placement lands on the chest the chunk's snapshot holds");
+                "the open after the placement lands on the chest the chunk's snapshot holds");
     }
 
     @Test
-    void aSeededOpenAfterThePlacementWhereTheChunkIsNotCapturedAgainLandsOnTheChestOnDisk(@TempDir Path saves,
+    void aSameKindChestPlacedInTheFrozenChunkAndOpenedIsCapturedCountedAndLandsOnDisk(@TempDir Path saves,
             @TempDir Path configDirectory) throws Exception {
         LevelStorageSource source = LevelStorageSource.createDefault(saves);
         ChunkPos pos = new ChunkPos(chest);
@@ -424,11 +442,13 @@ class CarryForwardWiringTest {
 
         placeBlockAt(resumed, chest);
         openCell(resumed, chest, "minecraft:emerald");
+        assertEquals(OutlineClass.CAPTURED, chestOutline(resumed), CLEARED);
+        assertEquals(1, containers(resumed), ONE);
         resumed.flushBuffer(writer, true, 0, 0, 0);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
 
         assertEquals(ImmutableList.of("minecraft:emerald"), itemsOnDisk(paths, pos),
-                "the capture seeded as an open after the placement lands on the chest on disk");
+                "the open after the placement lands on the chest on disk");
     }
 
     @Test
@@ -516,12 +536,490 @@ class CarryForwardWiringTest {
                 "with re-capture off no prediction is made, so the filled box reads unsaved until opened");
     }
 
+    @Test
+    void aChestPlacedIntoAnEmptyCellWithRecaptureOffKeepsItsRimAndIsNotCounted(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.OFF);
+        WorldPaths paths = paths(saves.resolve("save"));
+        bufferChunk(session, pos, snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+        assertEquals(OutlineClass.UNSAVED, chestOutline(session),
+                "guard: the placed chest reads unsaved before the open");
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.UNSAVED, chestOutline(session), KEPT);
+        assertEquals(ImmutableList.of("minecraft:emerald"), stashedItems(session, "containerStash", chest), PUT);
+        assertEquals(0, containers(session), ZERO);
+        AsyncSaveWriter writer = saveWriter(paths);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
+        assertNull(findByPosOrNull(chunkOnDisk(paths, pos), chest.getX(), chest.getY(), chest.getZ()),
+                "guard: the chunk is on disk with no block entity at the cell");
+        openCell(session, chest, "minecraft:diamond");
+        assertEquals(OutlineClass.UNSAVED, chestOutline(session),
+                "a re-open once the chunk is written still keeps the rim");
+        assertFalse(session.isPartialSave(0, 0), "these opens do not make the download incomplete");
+    }
+
+    @Test
+    void aChestPlacedIntoAnEmptyCellOfTheWrittenChunkWithRecaptureOffKeepsItsRim(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        assertAnEmptyCellOfTheWrittenChunkKeepsItsRim(saves, configDirectory, RecaptureMode.OFF);
+    }
+
+    @Test
+    void aChestPlacedIntoAnEmptyCellOfTheFrozenNearbyChunkKeepsItsRim(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        assertAnEmptyCellOfTheWrittenChunkKeepsItsRim(saves, configDirectory, RecaptureMode.NEARBY);
+    }
+
+    private void assertAnEmptyCellOfTheWrittenChunkKeepsItsRim(Path saves, Path configDirectory,
+            RecaptureMode recapture) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, recapture);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+        assertEquals(OutlineClass.UNSAVED, chestOutline(session),
+                "guard: the placed chest reads unsaved before the open");
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.UNSAVED, chestOutline(session), KEPT);
+        assertEquals(0, containers(session), ZERO);
+        openCell(session, chest, "minecraft:diamond");
+        assertEquals(OutlineClass.UNSAVED, chestOutline(session), "a re-open still keeps the rim");
+    }
+
+    @Test
+    void anOpenWhereTheChunkIsNotYetCapturedWithRecaptureOffIsCapturedAndCounted(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.OFF);
+        WorldPaths paths = paths(saves.resolve("save"));
+        placeBlockAt(session, chest);
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.CAPTURED, chestOutline(session), CLEARED);
+        assertEquals(1, containers(session), ONE);
+        bufferChunk(session, pos, snapshotWithEmptyChest());
+        AsyncSaveWriter writer = saveWriter(paths);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
+        assertEquals(ImmutableList.of("minecraft:emerald"), itemsOnDisk(paths, pos),
+                "the first capture after the open lands its items");
+    }
+
+    @Test
+    void anOpenInTheWrittenChunkWithRecaptureEverywhereIsCapturedAndCountedAndLeavesNoRecord(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithEmptyChest());
+        assertEquals(ImmutableMap.of(), writtenRecord(session), "the record is skipped under Everywhere");
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.CAPTURED, chestOutline(session), CLEARED);
+        assertEquals(1, containers(session), ONE);
+    }
+
+    @Test
+    void aChestPlacedIntoAnEmptyCellOfTheBufferedChunkWithRecaptureEverywhereIsCapturedAndCounted(
+            @TempDir Path saves, @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.EVERYWHERE);
+        bufferChunk(session, new ChunkPos(chest), snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.CAPTURED, chestOutline(session), CLEARED);
+        assertEquals(1, containers(session), ONE);
+    }
+
+    @Test
+    void aContainerOfAnotherKindPlacedOverAnOpenedChestWithRecaptureOffLeavesTheChestItsOpenTimeItems(
+            @TempDir Path saves, @TempDir Path configDirectory) throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.OFF);
+        WorldPaths paths = paths(saves.resolve("save"));
+        bufferChunk(session, pos, snapshotWithEmptyChest());
+        openCell(session, chest, "minecraft:emerald");
+        placeBlockAt(session, chest, new ItemStack(Items.BARREL));
+
+        openBlock(session, "containerStash", chest, "minecraft:barrel", "b:" + chest.asLong(), "minecraft:diamond");
+
+        assertEquals(OutlineClass.UNSAVED, outlineOf(session, "minecraft:barrel", chest), KEPT);
+        AsyncSaveWriter writer = saveWriter(paths);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
+        assertEquals(ImmutableList.of("minecraft:emerald"), itemsOnDisk(paths, pos),
+                "the chest keeps the items its own open captured");
+    }
+
+    @Test
+    void aContainerOfAnotherKindPlacedOverAnOpenedChestInTheFrozenNearbyChunkLeavesTheChestItsOpenTimeItems(
+            @TempDir Path saves, @TempDir Path configDirectory) throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        WorldPaths paths = paths(saves.resolve("save"));
+        AsyncSaveWriter writer = saveWriter(paths);
+        writeChunk(session, writer, pos, snapshotWithEmptyChest());
+        openCell(session, chest, "minecraft:emerald");
+        placeBlockAt(session, chest, new ItemStack(Items.BARREL));
+
+        openBlock(session, "containerStash", chest, "minecraft:barrel", "b:" + chest.asLong(), "minecraft:diamond");
+
+        assertEquals(OutlineClass.UNSAVED, outlineOf(session, "minecraft:barrel", chest), KEPT);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
+        assertEquals(ImmutableList.of("minecraft:emerald"), itemsOnDisk(paths, pos),
+                "the chest keeps the items its own open captured");
+    }
+
+    @Test
+    void aNonLandingOpenStillPutsItsHolderAndTheNextStashReplacesIt(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.OFF);
+        bufferChunk(session, new ChunkPos(chest), snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+        openCell(session, chest, "minecraft:emerald");
+
+        openCell(session, chest, "minecraft:diamond");
+
+        assertEquals(ImmutableList.of("minecraft:diamond"), stashedItems(session, "containerStash", chest),
+                "a second stash of the open replaces the first");
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        session.flushBuffer(writer, true, 0, 0, 0);
+        drain(writer);
+        assertNull(stashedItems(session, "containerStash", chest), "guard: the flush drains the held capture");
+    }
+
+    @Test
+    void aHeldCaptureWithNoRecordedTypeIsReplacedByTheNonLandingOpen(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.OFF);
+        bufferChunk(session, new ChunkPos(chest), snapshotWithoutBlockEntities());
+        stashContainer(session, chest, ItemFixtures.itemsHolder("minecraft:emerald"));
+        placeBlockAt(session, chest);
+
+        openCell(session, chest, "minecraft:diamond");
+
+        assertEquals(ImmutableList.of("minecraft:diamond"), stashedItems(session, "containerStash", chest),
+                "a held capture with no recorded type is replaced");
+    }
+
+    @Test
+    void anUntypedNonLandingOpenReplacesTheHeldCaptureOfAnotherKind(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithEmptyChest());
+        StashHolder heldFurnace = StashHolder.of(ItemFixtures.itemsHolder("minecraft:emerald"), "minecraft:furnace");
+        stash(session, "containerStash").put(apart, heldFurnace);
+
+        openBlock(session, "containerStash", apart, null, "b:" + apart.asLong(), "minecraft:diamond");
+
+        assertEquals(0, containers(session), ZERO);
+        assertEquals(ImmutableList.of("minecraft:diamond"), stashedItems(session, "containerStash", apart),
+                "an open with no live type replaces the held capture of another kind");
+    }
+
+    @Test
+    void aContainerOfAnotherKindOpenedOverTheChestOfTheWrittenChunkKeepsItsRim(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithEmptyChest());
+        placeBlockAt(session, chest, new ItemStack(Items.FURNACE));
+
+        openBlock(session, "containerStash", chest, "minecraft:furnace", "b:" + chest.asLong(), "minecraft:coal");
+
+        assertEquals(OutlineClass.UNSAVED, outlineOf(session, "minecraft:furnace", chest), KEPT);
+        assertEquals(0, containers(session), ZERO);
+    }
+
+    @Test
+    void aChestOpenedOverTheChestOfTheWrittenChunkIsCapturedAndCounted(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithEmptyChest());
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.CAPTURED, chestOutline(session), CLEARED);
+        assertEquals(1, containers(session), ONE);
+    }
+
+    @Test
+    void anUntypedOpenOverTheChestOfTheWrittenChunkIsCapturedAndCounted(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithEmptyChest());
+
+        openBlock(session, "containerStash", chest, null, "b:" + chest.asLong(), "minecraft:emerald");
+
+        assertEquals(OutlineClass.CAPTURED, chestOutline(session), CLEARED);
+        assertEquals(1, containers(session), ONE);
+    }
+
+    @Test
+    void aChestPlacedBesideTheSavedChestOfTheFrozenChunkKeepsThePairRedAndCountsItOnce(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        WorldPaths paths = paths(saves.resolve("save"));
+        AsyncSaveWriter writer = saveWriter(paths);
+        writeChunk(session, writer, pos, snapshotWithEmptyChest());
+        placeBlockAt(session, beside);
+        String pairKey = "d:" + beside.asLong();
+
+        openBlock(session, "containerStash", chest, "minecraft:chest", pairKey, "minecraft:emerald");
+        openBlock(session, "containerStash", beside, "minecraft:chest", pairKey, "minecraft:diamond");
+
+        assertEquals(OutlineClass.UNSAVED, outlineOf(session, "minecraft:chest", chest, beside),
+                "a pair with a half the save cannot hold keeps its rim");
+        assertEquals(1, containers(session), "the pair is counted once, from its saved half");
+        assertEquals(OutlineClass.CAPTURED, outlineOf(session, "minecraft:chest", chest),
+                "with the placed half broken, the saved chest reads saved");
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
+        assertEquals(ImmutableList.of("minecraft:emerald"), itemsOnDisk(paths, pos),
+                "the saved half's items reach the disk");
+    }
+
+    @Test
+    void aDoubleChestPlacedWholeInTheWrittenChunkKeepsItsRimAndIsNotCounted(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.OFF);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+        placeBlockAt(session, beside);
+        String pairKey = "d:" + beside.asLong();
+
+        openBlock(session, "containerStash", chest, "minecraft:chest", pairKey, "minecraft:emerald");
+        openBlock(session, "containerStash", beside, "minecraft:chest", pairKey, "minecraft:diamond");
+
+        assertEquals(OutlineClass.UNSAVED, outlineOf(session, "minecraft:chest", chest, beside), KEPT);
+        assertEquals(0, containers(session), ZERO);
+        assertEquals(ImmutableList.of(ImmutableList.of("minecraft:emerald"), ImmutableList.of("minecraft:diamond")),
+                Arrays.asList(stashedItems(session, "containerStash", chest),
+                        stashedItems(session, "containerStash", beside)),
+                PUT);
+    }
+
+    @Test
+    void aLecternGivenItsBookInTheBufferedChunkWithRecaptureOffKeepsItsRimAndItsBookIsWritten(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.OFF);
+        WorldPaths paths = paths(saves.resolve("save"));
+        bufferChunk(session, pos, snapshotWithLectern(false));
+
+        openLectern(session, chest);
+
+        assertEquals(OutlineClass.UNSAVED, outlineOf(session, "minecraft:lectern", chest),
+                "a lectern whose copy shows no book keeps its rim");
+        assertEquals(0, containers(session), ZERO);
+        AsyncSaveWriter writer = saveWriter(paths);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
+        CompoundTag lectern = findByPosOrNull(chunkOnDisk(paths, pos), chest.getX(), chest.getY(), chest.getZ());
+        assertTrue(lectern != null && lectern.contains("Book"), "the book's data is still written");
+    }
+
+    @Test
+    void aLecternWhoseCopyHasItsBookInTheBufferedChunkWithRecaptureOffIsCaptured(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.OFF);
+        bufferChunk(session, new ChunkPos(chest), snapshotWithLectern(true));
+
+        openLectern(session, chest);
+
+        assertEquals(OutlineClass.CAPTURED, outlineOf(session, "minecraft:lectern", chest), CLEARED);
+        assertEquals(1, containers(session), ONE);
+    }
+
+    @Test
+    void aLecternGivenItsBookInTheWrittenChunkKeepsItsRimAndItsBookIsWritten(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        WorldPaths paths = paths(saves.resolve("save"));
+        AsyncSaveWriter writer = saveWriter(paths);
+        writeChunk(session, writer, pos, snapshotWithLectern(false));
+
+        openLectern(session, chest);
+
+        assertEquals(OutlineClass.UNSAVED, outlineOf(session, "minecraft:lectern", chest),
+                "a lectern whose copy shows no book keeps its rim");
+        assertEquals(0, containers(session), ZERO);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
+        CompoundTag lectern = findByPosOrNull(chunkOnDisk(paths, pos), chest.getX(), chest.getY(), chest.getZ());
+        assertTrue(lectern != null && lectern.contains("Book"), "the book's data is still written");
+    }
+
+    @Test
+    void aLecternWhoseCopyHasItsBookInTheWrittenChunkIsCaptured(@TempDir Path saves, @TempDir Path configDirectory)
+            throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithLectern(true));
+
+        openLectern(session, chest);
+
+        assertEquals(OutlineClass.CAPTURED, outlineOf(session, "minecraft:lectern", chest), CLEARED);
+        assertEquals(1, containers(session), ONE);
+    }
+
+    @Test
+    void aNonLandingOpenSendsTheNoteOnceWhenTheScreenCloses(@TempDir Path saves, @TempDir Path configDirectory)
+            throws Exception {
+        RecordingBridge bridge = new RecordingBridge(configDirectory);
+        LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF, bridge);
+        bufferChunk(session, new ChunkPos(chest), snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(ImmutableList.of(), bridge.sentKeys(), "the note waits for the screen to close");
+        session.onContainerScreenClosed();
+        assertEquals(ImmutableList.of(NOTE_KEY), bridge.sentKeys(), "the close sends the note");
+        openCell(session, chest, "minecraft:diamond");
+        session.onContainerScreenClosed();
+        assertEquals(1, bridge.sent.size(), "the note is shown once per download");
+    }
+
+    @Test
+    void aLandingOpenSendsNoNote(@TempDir Path saves, @TempDir Path configDirectory) throws Exception {
+        RecordingBridge bridge = new RecordingBridge(configDirectory);
+        LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF, bridge);
+        placeBlockAt(session, chest);
+
+        openCell(session, chest, "minecraft:emerald");
+        session.onContainerScreenClosed();
+
+        assertEquals(ImmutableList.of(), bridge.sentKeys(), "an open the save holds sends no note");
+    }
+
+    @Test
+    void noNoteIsSentWithChatMessagesOff(@TempDir Path saves, @TempDir Path configDirectory) throws Exception {
+        RecordingBridge bridge = new RecordingBridge(configDirectory);
+        LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF, bridge, "showChatMessages=false");
+        bufferChunk(session, new ChunkPos(chest), snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+
+        openCell(session, chest, "minecraft:emerald");
+        session.onContainerScreenClosed();
+
+        assertEquals(ImmutableList.of(), bridge.sentKeys(), "the note follows Show Chat Messages");
+    }
+
+    @Test
+    void theNoteIsSentOnceAcrossTheDimensionChange(@TempDir Path saves, @TempDir Path configDirectory)
+            throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        RecordingBridge bridge = new RecordingBridge(configDirectory);
+        LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF, bridge);
+        AsyncSaveWriter writer = openNewWorld(session, LevelStorageSource.createDefault(saves));
+        bufferChunk(session, pos, snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+        openCell(session, chest, "minecraft:emerald");
+        session.onContainerScreenClosed();
+        assertEquals(ImmutableList.of(NOTE_KEY), bridge.sentKeys(), "the close sends the note");
+
+        session.rebindDimension(Level.NETHER, Level.NETHER);
+        bufferChunk(session, pos, snapshotWithoutBlockEntities());
+        placeBlockAt(session, chest);
+        openCell(session, chest, "minecraft:diamond");
+        session.onContainerScreenClosed();
+
+        assertEquals(1, bridge.sent.size(), "the note is shown once per download, across dimensions");
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the download drains cleanly");
+    }
+
+    @Test
+    void theRecordIsNotFilledWithContainerCaptureOff(@TempDir Path saves, @TempDir Path configDirectory)
+            throws Exception {
+        LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF,
+                new HeadlessPlatformBridge(configDirectory), "captureContainers=false");
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithEmptyChest());
+
+        assertEquals(ImmutableMap.of(), writtenRecord(session), "the record is skipped with container capture off");
+    }
+
+    @Test
+    void aNearbyDimensionRoundTripKeepsTheRecordOfTheDimensionLeft(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        AsyncSaveWriter writer = openNewWorld(session, LevelStorageSource.createDefault(saves));
+        bufferChunk(session, new ChunkPos(chest), snapshotWithEmptyChest());
+        session.rebindDimension(Level.NETHER, Level.NETHER);
+        session.rebindDimension(Level.OVERWORLD, Level.OVERWORLD);
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.CAPTURED, chestOutline(session),
+                "the leaving flush's record answers in the dimension left");
+        assertEquals(1, containers(session), ONE);
+        placeBlockAt(session, apart);
+        openCell(session, apart, "minecraft:diamond");
+        assertEquals(OutlineClass.UNSAVED, outlineOf(session, "minecraft:chest", apart), KEPT);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the download drains cleanly");
+    }
+
+    @Test
+    void aContainerLeftUnsavedIsSavedWhenTheResumeOpensItAgain(@TempDir Path saves, @TempDir Path configDirectory)
+            throws Exception {
+        LevelStorageSource source = LevelStorageSource.createDefault(saves);
+        ChunkPos pos = new ChunkPos(chest);
+        WorldPaths paths = seedEmptyEarlierDownload(source, saves, configDirectory, pos);
+        LiveCaptureSession resumed = session(configDirectory, DownloadMode.RESUME, RecaptureMode.OFF);
+        AsyncSaveWriter writer = openResume(resumed, source);
+        bufferChunk(resumed, pos, snapshotWithEmptyChest());
+
+        openCell(resumed, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.CAPTURED, chestOutline(resumed), CLEARED);
+        assertEquals(1, containers(resumed), ONE);
+        resumed.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the flush landed");
+        assertEquals(ImmutableList.of("minecraft:emerald"), itemsOnDisk(paths, pos), "the resumed open lands");
+    }
+
+    @Test
+    void aChestPlacedInTheVoidChunkTheFlushDroppedIsCapturedAndCounted(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        ChunkPos pos = new ChunkPos(chest);
+        LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF,
+                new HeadlessPlatformBridge(configDirectory), "skipVoidChunks=true");
+        bufferChunk(session, pos, SyntheticChunks.withBlockAt(registries, chest, Blocks.AIR.defaultBlockState()));
+        session.flushBuffer(saveWriter(paths(saves.resolve("save"))), true, 0, 0, 0);
+        assertFalse(allCaptured(session).contains(pos.toLong()), "guard: the flush dropped the void chunk");
+        placeBlockAt(session, chest);
+
+        openCell(session, chest, "minecraft:emerald");
+
+        assertEquals(OutlineClass.CAPTURED, chestOutline(session), CLEARED);
+        assertEquals(1, containers(session), ONE);
+    }
+
     @SuppressWarnings("unchecked")
+    private static Map<BlockPos, StashHolder> stash(LiveCaptureSession session, String stashField) throws Exception {
+        return (Map<BlockPos, StashHolder>) state(session, stashField);
+    }
+
     private static void stashContainer(LiveCaptureSession session, BlockPos pos, CompoundTag holder)
             throws Exception {
-        Field field = LiveCaptureSession.class.getDeclaredField("containerStash");
-        field.setAccessible(true);
-        ((Map<BlockPos, StashHolder>) field.get(session)).put(pos, StashHolder.of(holder));
+        stash(session, "containerStash").put(pos, StashHolder.of(holder));
     }
 
     /**
@@ -540,17 +1038,57 @@ class CarryForwardWiringTest {
         capture.recordPlaceAt(pos, stack);
     }
 
-    @SuppressWarnings("unchecked")
     private static void openCell(LiveCaptureSession session, BlockPos pos, String... itemIds) throws Exception {
-        CompoundTag holder = ItemFixtures.itemsHolder(itemIds);
-        holder.putString("wdl_block_entity_id", "minecraft:chest");
-        stashContainer(session, pos, holder);
-        ((LongSet) state(session, "capturedBlockKeys")).add(pos.asLong());
-        ((Long2ObjectMap<String>) state(session, "capturedBlockTypes")).put(pos.asLong(), "minecraft:chest");
+        openBlock(session, "containerStash", pos, "minecraft:chest", "b:" + pos.asLong(), itemIds);
+    }
+
+    private static void openBlock(LiveCaptureSession session, String stashField, BlockPos pos,
+            @Nullable String liveTypeId, String countKey, String... itemIds) throws Exception {
+        session.stashOpenedBlock(stash(session, stashField), pos, ItemFixtures.itemsHolder(itemIds), liveTypeId,
+                countKey);
+    }
+
+    private static void openLectern(LiveCaptureSession session, BlockPos pos) throws Exception {
+        CompoundTag book = new LecternSinkImpl().captureBook(ItemFixtures.writtenBook(2), 1, registries);
+        session.stashOpenedBlock(stash(session, "lecternStash"), pos, book, "minecraft:lectern",
+                "l:" + pos.asLong());
+    }
+
+    private static @Nullable List<String> stashedItems(LiveCaptureSession session, String stashField, BlockPos pos)
+            throws Exception {
+        StashHolder held = stash(session, stashField).get(pos);
+        return held == null ? null : itemIdsOf(held.unpack());
+    }
+
+    private static int containers(LiveCaptureSession session) {
+        return session.counts().containers();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Long2ObjectMap<String> writtenRecord(LiveCaptureSession session) throws Exception {
+        return (Long2ObjectMap<String>) state(session, "writtenBlockEntityTypes");
+    }
+
+    private static LongSet allCaptured(LiveCaptureSession session) throws Exception {
+        return (LongSet) state(session, "allCaptured");
     }
 
     private static void freezeChunk(LiveCaptureSession session, ChunkPos pos) throws Exception {
-        ((LongSet) state(session, "allCaptured")).add(pos.toLong());
+        allCaptured(session).add(pos.toLong());
+    }
+
+    /** Buffered as the real capture leaves a chunk: in the keep-hot map and in the set of chunks captured. */
+    private static void bufferChunk(LiveCaptureSession session, ChunkPos pos, ChunkSnapshotSource snapshot)
+            throws Exception {
+        captureChunk(session, pos, snapshot);
+        freezeChunk(session, pos);
+    }
+
+    private static void writeChunk(LiveCaptureSession session, AsyncSaveWriter writer, ChunkPos pos,
+            ChunkSnapshotSource snapshot) throws Exception {
+        bufferChunk(session, pos, snapshot);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        drain(writer);
     }
 
     private static LongSet replacedBlockKeys(LiveCaptureSession session) throws Exception {
@@ -568,8 +1106,7 @@ class CarryForwardWiringTest {
     }
 
     private OutlineClass chestOutline(LiveCaptureSession session) {
-        return OutlineClassifier.classify(new long[] { chest.asLong() }, "minecraft:chest", null, false,
-                session.capturedContainers(), session.recoveredCoverage());
+        return outlineOf(session, "minecraft:chest", chest);
     }
 
     private static ItemStack shulkerWithBlockEntityTag(CompoundTag blockEntityTag) {
@@ -579,8 +1116,16 @@ class CarryForwardWiringTest {
     }
 
     private OutlineClass shulkerOutline(LiveCaptureSession session) {
-        return OutlineClassifier.classify(new long[] { chest.asLong() }, "minecraft:shulker_box", null, false,
-                session.capturedContainers(), session.recoveredCoverage());
+        return outlineOf(session, "minecraft:shulker_box", chest);
+    }
+
+    private static OutlineClass outlineOf(LiveCaptureSession session, String liveTypeId, BlockPos... cells) {
+        long[] blockKeys = new long[cells.length];
+        for (int i = 0; i < cells.length; i++) {
+            blockKeys[i] = cells[i].asLong();
+        }
+        return OutlineClassifier.classify(blockKeys, liveTypeId, null, false, session.capturedContainers(),
+                session.recoveredCoverage());
     }
 
     private WorldPaths seedEarlierDownload(LevelStorageSource source, Path saves, Path configDirectory, ChunkPos pos)
@@ -590,15 +1135,35 @@ class CarryForwardWiringTest {
 
     private WorldPaths seedEarlierDownload(LevelStorageSource source, Path saves, Path configDirectory, ChunkPos pos,
             CompoundTag saved) throws Exception {
-        LiveCaptureSession first = session(configDirectory, DownloadMode.NEW, RecaptureMode.EVERYWHERE);
-        AsyncSaveWriter firstWriter = first.openWorld(source, saveRoot -> {});
-        assertNotNull(firstWriter, "the first download must open its world");
-        assertFalse(firstWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the first download drains cleanly");
-        WorldPaths paths = new VersionAdapterImpl().worldPaths(saves.resolve("headless"));
+        WorldPaths paths = finishFirstDownload(source, saves, configDirectory);
         writePrior(paths, pos, saved);
         assertEquals(ImmutableList.of("minecraft:diamond"), itemsOnDisk(paths, pos),
                 "guard: the region file standing in for an earlier download holds the container with its contents");
         return paths;
+    }
+
+    private WorldPaths seedEmptyEarlierDownload(LevelStorageSource source, Path saves, Path configDirectory,
+            ChunkPos pos) throws Exception {
+        WorldPaths paths = finishFirstDownload(source, saves, configDirectory);
+        writeRegionChunk(paths, pos, BlockEntityFixtures.chunkTagWith());
+        assertNull(findByPosOrNull(chunkOnDisk(paths, pos), chest.getX(), chest.getY(), chest.getZ()),
+                "guard: the region file standing in for an earlier download holds no block entity at the cell");
+        return paths;
+    }
+
+    private static WorldPaths finishFirstDownload(LevelStorageSource source, Path saves, Path configDirectory)
+            throws Exception {
+        LiveCaptureSession first = session(configDirectory, DownloadMode.NEW, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter firstWriter = first.openWorld(source, saveRoot -> {});
+        assertNotNull(firstWriter, "the first download must open its world");
+        assertFalse(firstWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the first download drains cleanly");
+        return new VersionAdapterImpl().worldPaths(saves.resolve("headless"));
+    }
+
+    private static AsyncSaveWriter openNewWorld(LiveCaptureSession session, LevelStorageSource source) {
+        AsyncSaveWriter writer = session.openWorld(source, saveRoot -> {});
+        assertNotNull(writer, "the download must open its world");
+        return writer;
     }
 
     private static AsyncSaveWriter openResume(LiveCaptureSession resumed, LevelStorageSource source) {
@@ -619,12 +1184,9 @@ class CarryForwardWiringTest {
         assertTrue(drained.await(30, TimeUnit.SECONDS), "the writer drained its queue");
     }
 
-    @SuppressWarnings("unchecked")
     private static void stashLectern(LiveCaptureSession session, BlockPos pos, CompoundTag holder)
             throws Exception {
-        Field field = LiveCaptureSession.class.getDeclaredField("lecternStash");
-        field.setAccessible(true);
-        ((Map<BlockPos, StashHolder>) field.get(session)).put(pos, StashHolder.of(holder));
+        stash(session, "lecternStash").put(pos, StashHolder.of(holder));
     }
 
     /**
@@ -642,27 +1204,44 @@ class CarryForwardWiringTest {
                 "the lectern the placement built over no longer describes anything at that cell");
     }
 
-    @SuppressWarnings("unchecked")
     private static int lecternStashSize(LiveCaptureSession session) throws Exception {
-        Field field = LiveCaptureSession.class.getDeclaredField("lecternStash");
-        field.setAccessible(true);
-        return ((Map<BlockPos, StashHolder>) field.get(session)).size();
+        return stash(session, "lecternStash").size();
     }
 
     /** A captured chunk holding one chest exactly as the client saves it, which is with no contents. */
     private ChunkSnapshotSource snapshotWithEmptyChest() {
-        return SyntheticChunks.withBlockEntityAt(registries, chest, Blocks.CHEST.defaultBlockState(),
-                blockEntity("minecraft:chest", chest.getX(), chest.getY(), chest.getZ()));
+        return snapshotWithBlockEntity(chest, Blocks.CHEST.defaultBlockState(), blockEntityAtChest("minecraft:chest"));
+    }
+
+    private static ChunkSnapshotSource snapshotWithoutBlockEntities() {
+        return SyntheticChunks.full(registries, true);
+    }
+
+    private static ChunkSnapshotSource snapshotWithBlockEntity(BlockPos pos, BlockState state,
+            CompoundTag blockEntity) {
+        return SyntheticChunks.withBlockEntityAt(registries, pos, state, blockEntity);
+    }
+
+    private ChunkSnapshotSource snapshotWithLectern(boolean hasBook) {
+        return snapshotWithBlockEntity(chest, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.HAS_BOOK,
+                hasBook), blockEntityAtChest("minecraft:lectern"));
+    }
+
+    private CompoundTag blockEntityAtChest(String blockEntityId) {
+        return blockEntity(blockEntityId, chest.getX(), chest.getY(), chest.getZ());
     }
 
     private CompoundTag chestHolding(String... itemIds) {
-        CompoundTag tag = blockEntity("minecraft:chest", chest.getX(), chest.getY(), chest.getZ());
+        CompoundTag tag = blockEntityAtChest("minecraft:chest");
         tag.put("Items", ItemFixtures.items(itemIds));
         return tag;
     }
 
     private static void writePrior(WorldPaths paths, ChunkPos pos, CompoundTag blockEntity) throws Exception {
-        CompoundTag chunk = BlockEntityFixtures.chunkTagWith(blockEntity);
+        writeRegionChunk(paths, pos, BlockEntityFixtures.chunkTagWith(blockEntity));
+    }
+
+    private static void writeRegionChunk(WorldPaths paths, ChunkPos pos, CompoundTag chunk) throws Exception {
         try (IOWorker storage = regionStorage(paths)) {
             storage.store(pos, chunk).join();
             storage.synchronize().join();
@@ -670,10 +1249,13 @@ class CarryForwardWiringTest {
     }
 
     private List<String> itemsOnDisk(WorldPaths paths, ChunkPos pos) throws Exception {
+        return itemIdsOf(blockEntityOnDisk(paths, pos));
+    }
+
+    private static List<String> itemIdsOf(CompoundTag tag) {
         List<String> ids = new ArrayList<>();
-        CompoundTag written = blockEntityOnDisk(paths, pos);
-        if (written.get("Items") instanceof ListTag) {
-            ListTag items = (ListTag) written.get("Items");
+        if (tag.get("Items") instanceof ListTag) {
+            ListTag items = (ListTag) tag.get("Items");
             for (int i = 0; i < items.size(); i++) {
                 ids.add(((CompoundTag) items.get(i)).getString("id"));
             }
@@ -682,10 +1264,12 @@ class CarryForwardWiringTest {
     }
 
     private CompoundTag blockEntityOnDisk(WorldPaths paths, ChunkPos pos) throws Exception {
+        return findByPos(chunkOnDisk(paths, pos), chest.getX(), chest.getY(), chest.getZ());
+    }
+
+    private static CompoundTag chunkOnDisk(WorldPaths paths, ChunkPos pos) throws Exception {
         try (IOWorker storage = regionStorage(paths)) {
-            CompoundTag chunk = Optional.ofNullable(storage.load(pos))
-                    .orElseThrow(() -> new AssertionError("chunk not on disk"));
-            return findByPos(chunk, chest.getX(), chest.getY(), chest.getZ());
+            return Optional.ofNullable(storage.load(pos)).orElseThrow(() -> new AssertionError("chunk not on disk"));
         }
     }
 
@@ -698,12 +1282,22 @@ class CarryForwardWiringTest {
     }
 
     private static LiveCaptureSession session(Path configDirectory, DownloadMode mode, RecaptureMode recapture) {
+        return session(mode, recapture, new HeadlessPlatformBridge(configDirectory));
+    }
+
+    /** Each setting is {@code key=value}, applied over the fixture's own. */
+    private static LiveCaptureSession session(DownloadMode mode, RecaptureMode recapture,
+            HeadlessPlatformBridge bridge, String... settings) {
         Properties properties = new Properties();
         properties.setProperty("captureEntities", "false");
         properties.setProperty("zipOnResume", "false");
         properties.setProperty("recaptureChunks", recapture.name());
+        for (String setting : settings) {
+            int separator = setting.indexOf('=');
+            properties.setProperty(setting.substring(0, separator), setting.substring(separator + 1));
+        }
         WdlConfig config = WdlConfig.parse(properties);
-        return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
+        return new LiveCaptureSession(new VersionAdapterImpl(), bridge,
                 config, null, Level.OVERWORLD, Level.OVERWORLD, TestRegistries.frozen(),
                 new DownloadTarget("headless", null, mode), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
@@ -728,5 +1322,29 @@ class CarryForwardWiringTest {
         Field field = LiveCaptureSession.class.getDeclaredField("captured");
         field.setAccessible(true);
         ((Map<ChunkPos, ChunkSnapshotSource>) field.get(session)).put(pos, snapshot);
+    }
+
+    private static final class RecordingBridge extends HeadlessPlatformBridge {
+        private final List<ChatCopy> sent = new ArrayList<>();
+
+        private RecordingBridge(Path configDirectory) {
+            super(configDirectory);
+        }
+
+        @Override
+        public void sendChat(ChatCopy line) {
+            sent.add(line);
+        }
+
+        @Override
+        public void sendToast(ToastCopy toast) {}
+
+        private List<String> sentKeys() {
+            List<String> keys = new ArrayList<>();
+            for (ChatCopy line : sent) {
+                keys.add(line.translationKey());
+            }
+            return keys;
+        }
     }
 }
