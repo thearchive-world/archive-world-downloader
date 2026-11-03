@@ -252,6 +252,11 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # follow the row right edge, GuiSlot's default being the fixed width / 2 + 124 that cuts through a wider row.
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
+# At 1.12.2 the saving screen is built on the pre-1.13 GuiScreen model: it extends GuiScreen, its skip is a GuiButton
+# pressed through actionPerformed, it ticks in updateScreen, swallows Escape in keyTyped, draws drawDefaultBackground
+# itself, and builds its text as TextComponentTranslation.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
 # Added: 1.12.2 binds the journeymap.api.v2 generation dev binds (journeymap_api_v2_coordinate 1.12.2-2.0.0, the API
 # JourneyMap 6.x for 1.12.2 carries) in a v2 subpackage, where 1.13.2 binds the 1.x journeymap.client.api generation in
 # the base package. The entry point is dev's, implementing IClientPlugin under the JourneyMapPlugin annotation, with its
@@ -821,6 +826,8 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 # Executor, so the completion poke goes through addScheduledTask; and the client API is classic MCP
 # (Minecraft.getMinecraft, displayGuiScreen, currentScreen, getRenderViewEntity, getPositionEyes,
 # getCurrentServerData().serverName).
+# stopForLeave stops the download for the Forge bridge when the hardcore death screen opens the title screen with the
+# world still loaded, a leave with no disconnect at 1.13.2 and below; from 1.14 that button disconnects first.
 common/src/main/java/world/thearchive/wdl/Wdl.java
 
 # At 1.12.2 the resume and confirm flow names the classic Minecraft API: Minecraft.getMinecraft, displayGuiScreen for
@@ -888,6 +895,8 @@ forge/src/main/java/world/thearchive/wdl/forge/WdlForge.java
 # through ClientCommandHandler as a classic ICommand; and onLevelTeardown fires from WorldEvent.Unload, gated on the
 # client world, which Minecraft.loadWorld posts at its head, ahead of the FMLClientHandler.handleClientWorldClosing
 # registry revert and of the player it nulls later in that method.
+# ReplayMod restarts a backward seek through loadWorld, which arms the saving screen, and the replay's paused timer
+# then runs no tick to lift it, so a GuiDownloadTerrain request disarms the hold until the next leave.
 forge/src/main/java/world/thearchive/wdl/forge/ForgePlatformBridge.java
 
 # Below 1.19 the pre-download warm gate warms the void default alongside DEFAULT and FLAT (from 1.19 up only DEFAULT
