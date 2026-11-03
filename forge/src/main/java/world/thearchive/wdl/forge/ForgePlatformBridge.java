@@ -9,21 +9,32 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiDownloadTerrain;
 import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiScreenWorking;
+import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.client.ClientCommandHandler;
+import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.ModContainer;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.input.Keyboard;
 
+import world.thearchive.wdl.Wdl;
+import world.thearchive.wdl.client.SaveWaitGate;
 import world.thearchive.wdl.client.WdlKeyBinds;
+import world.thearchive.wdl.client.WdlSaveWaitScreen;
+import world.thearchive.wdl.core.CaptureState;
 import world.thearchive.wdl.platform.AbstractPlatformBridge;
 import world.thearchive.wdl.platform.WdlCommands;
 
@@ -38,14 +49,47 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     private final List<Runnable> disconnectCallbacks = new ArrayList<>();
     private final List<Runnable> serverJoinCallbacks = new ArrayList<>();
     private final List<Runnable> levelTeardownCallbacks = new ArrayList<>();
+    private final SaveWaitGate<GuiScreen> saveWait = new SaveWaitGate<>();
     private boolean connected;
     private @Nullable Supplier<String> primaryLabelKey;
     private @Nullable BooleanSupplier primaryEnabled;
     private @Nullable Runnable onPrimary;
     private @Nullable Runnable onConfig;
+    private @Nullable WdlSaveWaitScreen saveWaitScreen;
 
     ForgePlatformBridge() {
         MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    private void armSaveWait() {
+        CaptureState state = Wdl.state();
+        saveWait.armIfSaving(state);
+        if (state == CaptureState.SAVING) {
+            saveWaitScreen = new WdlSaveWaitScreen(saveWait);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = false)
+    public void holdForSave(GuiOpenEvent event) {
+        GuiScreen requested = event.getGui();
+        if (requested instanceof GuiMainMenu && Minecraft.getMinecraft().world != null) {
+            Wdl.stopForLeave();
+            armSaveWait();
+        }
+        WdlSaveWaitScreen waitScreen = saveWaitScreen;
+        if (waitScreen == null || requested instanceof WdlSaveWaitScreen || requested instanceof GuiConnecting
+                || requested instanceof GuiScreenWorking) {
+            return;
+        }
+        if (saveWait.holds(Wdl.state(), Wdl.saveStage())) {
+            if (requested instanceof GuiDownloadTerrain) {
+                // A world is already loading, and a replay restart's paused timer would freeze this screen.
+                saveWait.disarm();
+                return;
+            }
+            saveWait.remember(requested);
+            event.setGui(waitScreen);
+        }
     }
 
     @Override
@@ -119,19 +163,23 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
         for (Runnable callback : levelTeardownCallbacks) {
             callback.run();
         }
+        if (isConnectionClosed()) {
+            armSaveWait();
+        }
     }
 
     /**
-     * The one client-tick-end listener this bridge needs: polls every registered keybind, runs the plain tick-end
-     * callbacks, then detects the connection edge off {@code Minecraft.getMinecraft().getConnection()}, which is null
-     * until the local player is assigned and stays non-null across a dimension change, so its null edge is the
-     * once-per-connection join and disconnect signal.
+     * The one client-tick-end listener this bridge needs: feeds the saving screen's gate the capture state, polls every
+     * registered keybind, runs the plain tick-end callbacks, then detects the connection edge off
+     * {@code Minecraft.getMinecraft().getConnection()}, which is null until the local player is assigned and stays
+     * non-null across a dimension change, so its null edge is the once-per-connection join and disconnect signal.
      */
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        saveWait.observe(Wdl.state());
         for (int i = 0; i < keys.size(); i++) {
             if (keys.get(i).isPressed()) {
                 keyCallbacks.get(i).run();

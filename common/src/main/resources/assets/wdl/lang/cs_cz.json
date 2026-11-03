@@ -9,6 +9,8 @@
   "wdl.hud.phase.chunks": "chunky",
   "wdl.hud.phase.maps": "mapy",
   "wdl.hud.phase.compressing": "komprese",
+  "wdl.screen.save_wait.title": "Dokončování stahování",
+  "wdl.screen.save_wait.skip": "Pokračovat bez čekání",
   "wdl.hud.label.chunks": "chunky",
   "wdl.hud.label.entities": "entity",
   "wdl.hud.label.containers": "schránky",
