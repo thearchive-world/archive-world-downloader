@@ -94,6 +94,7 @@
   "wdl.chat.resume_cancelled": "Reanudaçión cançelá.",
   "wdl.chat.nothing_captured": "No ç'a dêccargao ná. No ç'a guardao ningún chunk.",
   "wdl.chat.capture_partially_disabled": "Atençión: argunâ ôççionê de contenío êttán deçâttibâh, açí que a êtta dêccarga le fartará eçe contenío.",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Atençión: êtta dêccarga êttá incompleta. No çe pudo guardâh %s; rebiça'r rehîttro.",
   "wdl.chat.world_name_fallback": "No ç'a podío leêh er nombre der mundo eççîttente, açí que çe uça'r nombre por defêtto.",
   "wdl.chat.gamerule_overrides_skipped": "Argunâ anulaçionê de reglâ der huego no ç'aplican a êtta berçión de Minecraft y ç'an omitío: %s",

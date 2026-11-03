@@ -94,6 +94,7 @@
   "wdl.chat.resume_cancelled": "Продовження скасовано.",
   "wdl.chat.nothing_captured": "Нічого не завантажено. Жодного чанка не збережено.",
   "wdl.chat.capture_partially_disabled": "Примітка: деякі перемикачі вмісту вимкнено, тож у цьому завантаженні бракуватиме того вмісту.",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Примітка: це завантаження неповне. Не вдалося зберегти %s; перегляньте журнал.",
   "wdl.chat.world_name_fallback": "Не вдалося прочитати назву наявного світу, тож використано типову назву.",
   "wdl.chat.gamerule_overrides_skipped": "Деякі перевизначення ігрових правил не застосовуються до цієї версії Minecraft і були пропущені: %s",
