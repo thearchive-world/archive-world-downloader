@@ -102,6 +102,10 @@ final class CaptureDriver {
         return context.computeOnClient(client -> query.test(controller.capturedContainers()));
     }
 
+    int containerCount() {
+        return context.computeOnClient(client -> controller.counts().containers());
+    }
+
     List<AABB> entityRimBoxes() {
         return context.computeOnClient(client -> {
             List<AABB> boxes = new ArrayList<>();
