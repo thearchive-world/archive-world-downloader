@@ -320,6 +320,13 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # records (Java 16), Set.of (the hidden set is a Collections.singleton), List.of or Map.entry (Java 9).
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
+# Below 1.20.2 Screen.render paints no background, so the saving screen's render calls renderBackground itself, as
+# the settings screen does; below 1.20 it renders through a PoseStack rather than a GuiGraphics; below 1.19.3 its skip
+# button is built with the Button constructor rather than Button.builder; below 1.19 its text is built with the
+# TranslatableComponent constructor rather than Component.translatable; and below 1.17 Screen has no
+# addRenderableWidget, so the button goes through addButton.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
 # JourneyMap 6.x for 1.16.5 carries the 2.0 API (journeymap.api.v2, pinned as journeymap_api_v2_coordinate
 # 1.16.5-2.0.0), not the 1.x API (journeymap.client.api) the 1.17.1 plugin binds, so the binding is re-homed under
 # compat/journeymap/v2. This entry point implements journeymap.api.v2.client.IClientPlugin under the
