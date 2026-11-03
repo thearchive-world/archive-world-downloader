@@ -9,6 +9,8 @@
   "wdl.hud.phase.chunks": "lohkot",
   "wdl.hud.phase.maps": "kartat",
   "wdl.hud.phase.compressing": "pakataan",
+  "wdl.screen.save_wait.title": "Viimeistellään latausta",
+  "wdl.screen.save_wait.skip": "Jatka odottamatta",
   "wdl.hud.label.chunks": "lohko",
   "wdl.hud.label.entities": "oliot",
   "wdl.hud.label.containers": "säiliöt",
