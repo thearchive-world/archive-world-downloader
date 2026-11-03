@@ -94,6 +94,7 @@
   "wdl.chat.resume_cancelled": "Pressin' on be belayed.",
   "wdl.chat.nothing_captured": "Naught plundered. No chunks were stowed.",
   "wdl.chat.capture_partially_disabled": "Avast: some booty switches be off, so this plunder be missin' that booty.",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Avast: this plunder be incomplete. %s couldn't be stowed; check yer log.",
   "wdl.chat.world_name_fallback": "Couldn't read th' existin' sea's name, so th' standard name be used.",
   "wdl.chat.gamerule_overrides_skipped": "Some overrides o' th' rules o' th' sea don't fit this Minecraft version an' were skipped: %s",
