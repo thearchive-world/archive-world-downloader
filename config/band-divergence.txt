@@ -391,6 +391,14 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # records (Java 16), Set.of, List.of or Map.entry (Java 9).
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
+# Below 1.20.2 Screen.render paints no background, so the saving screen's render calls renderBackground itself, as
+# the settings screen does; below 1.19.3 its skip button is built with the Button constructor rather than
+# Button.builder; below 1.19 its text is built with the TranslatableComponent constructor rather than
+# Component.translatable; below 1.17 Screen has no addRenderableWidget, so the button goes through addButton; and
+# below 1.16 there is no PoseStack on the render path, Button takes a String label (resolved through I18n.get) and
+# Font.width measures a String.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
 # Below 1.16 ConfirmScreen takes its two button labels as Strings rather than Components, so the labels pass through
 # getString; below 1.21.6 ConfirmScreen exposes yesButton and noButton only as the labels and its setDelay holds every
 # exit button inert together, so the confirm delays both choices through setDelay.
