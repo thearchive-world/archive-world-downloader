@@ -330,7 +330,7 @@ public final class WdlHudOverlay {
         }
     }
 
-    private static ITextComponent phaseLabel(SaveStage stage) {
+    static ITextComponent phaseLabel(SaveStage stage) {
         switch (stage) {
             case WRITING_CHUNKS:
                 return new TextComponentTranslation("wdl.hud.phase.chunks");

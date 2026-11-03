@@ -9,6 +9,8 @@
   "wdl.hud.phase.chunks": "yığınlar",
   "wdl.hud.phase.maps": "haritalar",
   "wdl.hud.phase.compressing": "sıkıştırılıyor",
+  "wdl.screen.save_wait.title": "İndirme tamamlanıyor",
+  "wdl.screen.save_wait.skip": "Beklemeden Devam Et",
   "wdl.hud.label.chunks": "Yığın",
   "wdl.hud.label.entities": "Varlık",
   "wdl.hud.label.containers": "Kap",

@@ -260,6 +260,10 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # WdlToastOverlay from its own render, 1.11.2 having no vanilla toast host.
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
+# Below 1.12 there is no vanilla toast host, so the saving screen draws WdlToastOverlay from its own render, as the
+# settings screen does.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
 # Added, absent from dev and 1.12.2: below 1.12 there is no vanilla toast host (net.minecraft.client.gui.toasts arrives
 # at 1.12), so this tray draws both notification streams itself through FontRenderer and the RenderSurface seam: three
 # top-right slots, the refusal dedup a vanilla toast id gives from 1.12 up (the SystemToast.Type enum at 1.12.2,

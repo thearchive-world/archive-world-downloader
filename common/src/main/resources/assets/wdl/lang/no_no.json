@@ -9,6 +9,8 @@
   "wdl.hud.phase.chunks": "stykker",
   "wdl.hud.phase.maps": "kart",
   "wdl.hud.phase.compressing": "komprimerer",
+  "wdl.screen.save_wait.title": "Fullfører nedlastingen",
+  "wdl.screen.save_wait.skip": "Fortsett uten å vente",
   "wdl.hud.label.chunks": "stykker",
   "wdl.hud.label.entities": "enheter",
   "wdl.hud.label.containers": "beholdere",
