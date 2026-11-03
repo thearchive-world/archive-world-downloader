@@ -393,6 +393,7 @@ class LiveCaptureSessionLossTallyTest {
         assertBoundToStartingDimension(session, "placedBlockKeys", "placedBlockKeysByDimension");
         assertBoundToStartingDimension(session, "bookshelfSlots", "bookshelfSlotsByDimension");
         assertBoundToStartingDimension(session, "capturedBlockTypes", "capturedBlockTypesByDimension");
+        assertBoundToStartingDimension(session, "writtenBlockEntityTypes", "writtenBlockEntityTypesByDimension");
     }
 
     /**
