@@ -94,6 +94,7 @@
   "wdl.chat.resume_cancelled": "Jatkaminen peruttu.",
   "wdl.chat.nothing_captured": "Mitään ei ladattu. Yhtään lohkoa ei tallennettu.",
   "wdl.chat.capture_partially_disabled": "Huomio: osa sisältövalinnoista on pois päältä, joten tästä latauksesta puuttuu kyseinen sisältö.",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Huomio: tämä lataus on epätäydellinen. %s ei voitu tallentaa; katso loki.",
   "wdl.chat.world_name_fallback": "Olemassa olevan maailman nimeä ei voitu lukea, joten käytetään oletusnimeä.",
   "wdl.chat.gamerule_overrides_skipped": "Jotkin pelisääntöjen korvaukset eivät sovi tähän Minecraft-versioon ja ohitettiin: %s",
