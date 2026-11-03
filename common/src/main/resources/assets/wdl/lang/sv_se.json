@@ -9,6 +9,8 @@
   "wdl.hud.phase.chunks": "datablock",
   "wdl.hud.phase.maps": "kartor",
   "wdl.hud.phase.compressing": "komprimerar",
+  "wdl.screen.save_wait.title": "Slutför nedladdningen",
+  "wdl.screen.save_wait.skip": "Fortsätt utan att vänta",
   "wdl.hud.label.chunks": "datablock",
   "wdl.hud.label.entities": "entiteter",
   "wdl.hud.label.containers": "behållare",
