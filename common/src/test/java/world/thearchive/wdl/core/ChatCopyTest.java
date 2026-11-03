@@ -283,6 +283,16 @@ class ChatCopyTest {
     }
 
     @Test
+    void containerNotSavedIsWhollyAmber() {
+        ChatCopy line = ChatCopy.containerNotSaved();
+
+        assertEquals("Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area "
+                + "as it was first downloaded. To save it, resume this download later and open it again.",
+                resolve(line), "the note's text is the en_us value");
+        assertEquals(OptionalInt.of(BrandColors.AMBER), line.templateColor(), "the caution rides the amber template");
+    }
+
+    @Test
     void saveFailedIsWhollyRust() {
         ChatCopy line = ChatCopy.saveFailed(SaveFailureReason.keyed("wdl.reason.access_denied"));
 
