@@ -54,4 +54,13 @@ class StashHolderTest {
         assertTrue(holder.isPacked());
         assertEquals(nestedHolder(), holder.unpack());
     }
+
+    @Test
+    void aCompactedHolderKeepsItsRecordedType() throws IOException {
+        StashHolder holder = StashHolder.of(nestedHolder(), "minecraft:chest");
+
+        holder.compact();
+
+        assertEquals("minecraft:chest", holder.recordedTypeId(), "compaction keeps the recorded type");
+    }
 }
