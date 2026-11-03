@@ -94,6 +94,7 @@
   "wdl.chat.resume_cancelled": "Anulowano wznawianie.",
   "wdl.chat.nothing_captured": "Nic nie pobrano. Nie zapisano żadnych chunków.",
   "wdl.chat.capture_partially_disabled": "Uwaga: część przełączników zawartości jest wyłączona, więc w tym pobraniu zabraknie tej zawartości.",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Uwaga: to pobieranie jest niekompletne. Nie udało się zapisać %s; sprawdź dziennik.",
   "wdl.chat.world_name_fallback": "Nie udało się odczytać nazwy istniejącego świata, więc użyto nazwy domyślnej.",
   "wdl.chat.gamerule_overrides_skipped": "Niektóre nadpisania zasad gry nie dotyczą tej wersji Minecrafta i zostały pominięte: %s",
