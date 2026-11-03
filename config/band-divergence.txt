@@ -222,6 +222,12 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # Component.empty factories.
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
+# Below 1.20.2 Screen.render paints no background, so the saving screen's render calls renderBackground itself, as
+# the settings screen does; below 1.20 it renders through a PoseStack rather than a GuiGraphics; below 1.19.3 its skip
+# button is built with the Button constructor rather than Button.builder; and below 1.19 its text is built with the
+# TranslatableComponent constructor rather than Component.translatable.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
 # The journeymap_api_coordinate pin 1.18.2-1.9 is the 1.9 JourneyMap API generation (journeymap.client.api), so this
 # plugin binds the @ClientPlugin annotation and the IClientPlugin.onEvent push model rather than the journeymap.api.v2
 # forms.
@@ -612,6 +618,8 @@ forge/src/main/java/world/thearchive/wdl/forge/WdlForge.java
 # RegisterKeyMappingsEvent added at 1.19, the screen-init event is ScreenEvent.InitScreenEvent.Post rather than the
 # flattened ScreenEvent.Init.Post, and the login and logout events are ClientPlayerNetworkEvent.LoggedInEvent and
 # LoggedOutEvent rather than LoggingIn and LoggingOut.
+# Below 1.19 the saving screen's hold listens to Forge's ScreenOpenEvent, read and set through getScreen and setScreen,
+# rather than ScreenEvent.Opening, and it arms on LoggedOutEvent rather than LoggingOut.
 forge/src/main/java/world/thearchive/wdl/forge/ForgePlatformBridge.java
 
 # Below 1.19 the void generator reconstructs the vanilla worldgen registries too (its biome needs a Forge registry name
