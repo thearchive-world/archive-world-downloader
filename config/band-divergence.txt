@@ -189,6 +189,10 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # PoseStack rather than a GuiGraphics.
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
+# Below 1.20.2 Screen.render paints no background, so the saving screen's render calls renderBackground itself, as
+# the settings screen does; below 1.20 it renders through a PoseStack rather than a GuiGraphics.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
 # The journeymap_api_coordinate pin 1.19.4-1.9 is the 1.9 JourneyMap API generation (journeymap.client.api), so this
 # plugin binds the @ClientPlugin annotation and the IClientPlugin.onEvent push model rather than the journeymap.api.v2
 # forms.
