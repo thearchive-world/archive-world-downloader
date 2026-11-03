@@ -232,7 +232,7 @@
   "wdl.settings.option.hud_background.tooltip": "Draw a panel behind the HUD.\nDisabling draws the text with a drop shadow instead.",
   "wdl.settings.option.hud_panel_opacity.tooltip": "How opaque the HUD panel is when shown.",
   "wdl.settings.option.hud_done_linger_seconds.tooltip": "How long the finished HUD lingers after a save before it fades.",
-  "wdl.settings.option.render_unsaved_outline.tooltip": "Outline containers you have not opened yet this download, so you can see which Chests still need opening.",
+  "wdl.settings.option.render_unsaved_outline.tooltip": "Outline containers you have not opened yet this download, so you can see which Chests still need opening. A container you open stays outlined if this download can't save it.",
   "wdl.settings.option.outline_distance.tooltip": "How far the container outline reaches from you, in blocks.",
   "wdl.settings.option.unscanned_color.tooltip": "Outline hue for a container still missing from the save.",
   "wdl.settings.option.recovered_color.tooltip": "Outline hue for a container recovered from a prior download.",
