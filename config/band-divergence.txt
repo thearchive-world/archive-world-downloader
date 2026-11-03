@@ -242,6 +242,12 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # hides its unclipped row overflow (the list does not scissor).
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
+# The saving screen's skip button is 1.13.2's unnamed class_356, pressed through method_18374 and shown through
+# field_1056, added through method_13411, and its layout reads the unnamed Screen members field_1230, field_1231 and
+# field_1234; the title is the screen's own field, since 1.13.2's Screen takes no title, and the background is
+# method_1043, called by hand because Screen.render paints only its buttons and labels.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
 # The JourneyMap API pin is the journeymap.client.api generation (journeymap_api_coordinate 1.14.4-1.5), not the
 # journeymap.api.v2 dev binds, so the entry point implements journeymap.client.api.IClientPlugin under the
 # journeymap.client.api.ClientPlugin annotation JourneyMap's annotation scan discovers on Forge.
@@ -719,6 +725,8 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 # runs controller.stop rather than onDisconnect. 1.13.2's SharedConstants has no getCurrentVersion, so the game
 # version is RealmsSharedConstants.VERSION_STRING; its LevelStorageSource has no getBaseDir, so the saves directory is
 # getLevelPath(""); and Minecraft is no Executor, so the completion poke is scheduled through method_6635.
+# stopForLeave stops the download for the Forge bridge when the hardcore death screen opens the title screen with the
+# world still loaded, a leave with no disconnect at 1.13.2 and below; from 1.14 that button disconnects first.
 common/src/main/java/world/thearchive/wdl/Wdl.java
 
 # 1.13.2's LevelStorageSource has no getBaseDir (1.14.4), so the saves directory is read as getLevelPath(""), the base
@@ -786,6 +794,8 @@ forge/src/main/java/world/thearchive/wdl/forge/WdlForge.java
 # PlatformBridge.onLevelTeardown, from Forge's WorldEvent.Unload, which Forge 25 posts at the head of the level-install
 # method (Minecraft.method_18206) and so ahead of the player it nulls there; gated on the client's own level, an
 # integrated server posting the same event for its worlds off the client thread.
+# The saving screen arms in the WorldEvent.Unload listener when isConnectionClosed is true, Forge 25 having no client
+# logout event, and its hold treats a title screen opened with a world loaded as a leave, the hardcore death route.
 forge/src/main/java/world/thearchive/wdl/forge/ForgePlatformBridge.java
 
 # Below 1.19 the pre-download warm gate warms the void default alongside DEFAULT and FLAT (from 1.19 up only DEFAULT
