@@ -22,6 +22,7 @@ version's notes here before tagging; a release with no matching section fails ra
 - Minecraft 1.19.4 and later: a chiseled bookshelf placed where another one stood no longer shows as saved by an earlier download.
 - Minecraft 1.10.2 to 1.21.11: a download opened in Minecraft 26.1 or later keeps your inventory, ender chest and the mount you were riding. Before, they were gone after that first open. For a world downloaded with an earlier version of the mod, before opening it in 26.1 or later, open it once in singleplayer on the Minecraft version that made it, which blocks resuming it by default, or resume the download there.
 - Minecraft 1.13.2 to 1.15.2: a download that could save only part of your player data, such as one stopped in the Nether on 1.13.2, no longer has items in your inventory changed when first opened in Minecraft 26.1 or later.
+- With Keep Chunks Current set to Off, or to Nearby in an area you left, a container you place where there was none or over a different kind and then open now stays outlined as unsaved and is not counted, since that download keeps the area as it was first downloaded; a chat note says so once, and resuming the download later and opening it again saves it. Before, opening it cleared the outline and counted it though the save did not hold it, and the container it replaced lost the contents an earlier opening had saved.
 
 ## 1.3.0
 
