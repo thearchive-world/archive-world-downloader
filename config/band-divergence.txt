@@ -546,7 +546,8 @@ common/src/main/java/world/thearchive/wdl/adapter/VanillaDimensions.java
 
 # Below 1.19 there is no chiseled bookshelf, so the per-chunk bookshelf-occupancy producer is dropped and the
 # read-merge composer passes an empty occupancy map (ChunkMerge.occupancyMap); the ChunkMerge per-slot union stays as
-# unused-but-compiling code, the way the crafter open-bind stays below 1.20.3.
+# unused-but-compiling code, the way the crafter open-bind stays below 1.20.3. The written-chunk record reads its
+# coordinate tags with casts rather than pattern matching, so the file stays Java 8 clean for 1.14.4 to 1.16.5.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkFlushPlan.java
 
 # Below 1.19 the entity read-merge keys the entities/ target UUID through SerializableUUID.CODEC, the pre-1.19 name for
