@@ -95,6 +95,7 @@
   "wdl.chat.resume_cancelled": "已取消繼續。",
   "wdl.chat.nothing_captured": "未下載任何內容。沒有儲存任何區塊。",
   "wdl.chat.capture_partially_disabled": "提示：部分內容開關已關閉，因此本次下載將缺少這些內容。",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "提示：本次下載不完整。%s項未能儲存，請查看記錄檔。",
   "wdl.chat.world_name_fallback": "無法讀取現有世界名稱，將使用預設名稱。",
   "wdl.chat.gamerule_overrides_skipped": "部分遊戲規則覆寫不適用於此 Minecraft 版本，已略過：%s",

@@ -17,13 +17,24 @@ final class StashHolder {
     private @Nullable NBTTagCompound tag;
     private byte @Nullable [] packed;
     private boolean packFailed;
+    private final @Nullable String recordedTypeId;
 
-    private StashHolder(NBTTagCompound tag) {
+    private StashHolder(NBTTagCompound tag, @Nullable String recordedTypeId) {
         this.tag = tag;
+        this.recordedTypeId = recordedTypeId;
     }
 
     static StashHolder of(NBTTagCompound tag) {
-        return new StashHolder(tag);
+        return of(tag, null);
+    }
+
+    static StashHolder of(NBTTagCompound tag, @Nullable String recordedTypeId) {
+        return new StashHolder(tag, recordedTypeId);
+    }
+
+    @Nullable
+    String recordedTypeId() {
+        return recordedTypeId;
     }
 
     boolean isPacked() {

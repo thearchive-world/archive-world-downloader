@@ -95,6 +95,7 @@
   "wdl.chat.resume_cancelled": "Devam iptal edildi.",
   "wdl.chat.nothing_captured": "Hiçbir şey indirilmedi. Hiç yığın kaydedilmedi.",
   "wdl.chat.capture_partially_disabled": "Not: bazı içerik seçenekleri kapalı, bu yüzden bu indirmede o içerik eksik olacak.",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Not: bu indirme tamamlanmadı. %s kaydedilemedi; günlüğü kontrol edin.",
   "wdl.chat.world_name_fallback": "Mevcut dünya adı okunamadı, bu yüzden varsayılan ad kullanılıyor.",
   "wdl.chat.gamerule_overrides_skipped": "Bazı oyun kuralı ayarları bu Minecraft sürümü için geçerli değil ve atlandı: %s",

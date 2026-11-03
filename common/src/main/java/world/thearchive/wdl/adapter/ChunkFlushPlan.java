@@ -4,6 +4,7 @@
 package world.thearchive.wdl.adapter;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
@@ -12,8 +13,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagInt;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Every member is static, with no session, client or writer state of its own, which is what lets the call sites be
@@ -88,15 +91,43 @@ final class ChunkFlushPlan {
             Map<BlockPos, NBTTagCompound> holders) {
         List<BlockPos> landing = new ArrayList<>();
         for (Map.Entry<BlockPos, NBTTagCompound> holder : holders.entrySet()) {
-            for (NBTTagCompound blockEntity : snapshot.blockEntities()) {
-                if (NbtMerge.isBlockEntityAt(blockEntity, holder.getKey())
-                        && ContainerMerge.recordedTypeMatches(holder.getValue(), blockEntity)) {
-                    landing.add(holder.getKey());
-                    break;
-                }
+            if (holderLandsAt(snapshot, holder.getKey(), holder.getValue())) {
+                landing.add(holder.getKey());
             }
         }
         return landing;
+    }
+
+    static boolean holderLandsAt(ChunkSnapshotSource snapshot, BlockPos pos, NBTTagCompound holder) {
+        for (NBTTagCompound blockEntity : snapshot.blockEntities()) {
+            if (NbtMerge.isBlockEntityAt(blockEntity, pos) && ContainerMerge.recordedTypeMatches(holder, blockEntity)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void recordWrittenBlockEntities(ChunkSnapshotSource snapshot, Long2ObjectMap<String> record,
+            Map<String, String> canonicalTypeIds) {
+        for (NBTTagCompound blockEntity : snapshot.blockEntities()) {
+            NBTTagInt x = blockEntity.getTag("x") instanceof NBTTagInt ? (NBTTagInt) blockEntity.getTag("x") : null;
+            NBTTagInt y = blockEntity.getTag("y") instanceof NBTTagInt ? (NBTTagInt) blockEntity.getTag("y") : null;
+            NBTTagInt z = blockEntity.getTag("z") instanceof NBTTagInt ? (NBTTagInt) blockEntity.getTag("z") : null;
+            if (x == null || y == null || z == null) {
+                continue;
+            }
+            BlockPos pos = new BlockPos(x.getInt(), y.getInt(), z.getInt());
+            String id = blockEntity.getString("id");
+            record.put(pos.toLong(), canonicalTypeIds.computeIfAbsent(id, key -> key));
+        }
+    }
+
+    static boolean writtenMatch(Long2ObjectMap<String> record, long cellKey, @Nullable String recordedTypeId) {
+        String written = record.get(cellKey);
+        if (written == null) {
+            return false;
+        }
+        return recordedTypeId == null || written.equals(recordedTypeId);
     }
 
     static Set<ChunkPos> residualHolderChunks(Set<BlockPos> containerPositions,

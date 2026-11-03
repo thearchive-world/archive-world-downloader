@@ -798,7 +798,8 @@ common/src/main/java/world/thearchive/wdl/adapter/VanillaDimensions.java
 # At 1.19 and below there is no chiseled bookshelf (ChiseledBookShelfBlock is present from 1.19.4's tree), so the
 # per-chunk bookshelf-occupancy producer is dropped and the read-merge composer passes an empty occupancy map
 # (ChunkMerge.occupancyMap), the per-slot union staying as unused code. At 1.12.2 BlockPos and ChunkPos are the classic
-# net.minecraft.util.math types, a packed position unpacks through BlockPos.fromLong, and the tags are NBTTagCompound.
+# net.minecraft.util.math types, a position packs through BlockPos.toLong and unpacks through BlockPos.fromLong, and the
+# tags are NBTTagCompound and NBTTagInt (read through getTag and getInt).
 common/src/main/java/world/thearchive/wdl/adapter/ChunkFlushPlan.java
 
 # Below 1.17 the merge folds into the in-chunk Level.Entities rather than a separate entities region, its Entities
