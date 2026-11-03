@@ -160,7 +160,8 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkRootVehicleTest
 common/src/test/java/world/thearchive/wdl/adapter/impl/NaturalEquipmentTest.java
 
 # Below the 1.21 update the HUD render callback carries a float partial-tick rather than a DeltaTracker, so the
-# shared overlay's render entry point takes a float.
+# shared overlay's render entry point takes a float. On the Forge bands, 1.10.2 to 1.20.2, phaseLabel is
+# package-private, so the saving screen builds its stage line from the HUD's own label.
 common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 
 # Below the 1.21 update Util.OS has no openPath(Path), so the open-folder affordances call openFile(File). Below 1.20.5
@@ -458,6 +459,26 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlModMenuUpdateChecker.java
 # island built by forge/gradlew, outside the root's include list. The directory pattern is right: nothing under forge/
 # is shared with 1.20.4 or dev.
 forge/
+
+# Added. On the Forge bands, 1.10.2 to 1.20.2, leaving a world while a download is still being written shows a saving
+# screen that holds the menus until the world data is on disk, because Forge rebuilds its block registry as the next
+# world starts and a chunk encoded across that rebuild loses its blocks. 1.20.4, the mint parent, and dev ship no
+# Forge, so neither carries the screen's decision class.
+common/src/main/java/world/thearchive/wdl/client/SaveWaitGate.java
+
+# Added. On the Forge bands, 1.10.2 to 1.20.2, leaving a world while a download is still being written shows this
+# saving screen, which holds the menus until the world data is on disk, because Forge rebuilds its block registry as
+# the next world starts. 1.20.4, the mint parent, and dev ship no Forge, so neither carries the screen.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
+# Added. The tests of the Forge bands' saving-screen decision class, which 1.20.4, the mint parent, and dev do not
+# carry because they ship no Forge.
+common/src/test/java/world/thearchive/wdl/client/SaveWaitGateTest.java
+
+# Every locale carries the two wdl.screen.save_wait keys of the Forge bands' saving screen, right after
+# wdl.hud.phase.compressing; 1.20.4, the mint parent, and dev ship no Forge and no such screen, so their catalogs lack
+# both keys.
+common/src/main/resources/assets/wdl/lang/*.json
 
 # Deleted. 1.20.4, the mint parent, and dev both ship the neoforge/ tree; 1.20.2 ships Forge as its second loader
 # instead, so the whole tree is absent. The directory pattern is safe: no file under neoforge/ exists to mask real
