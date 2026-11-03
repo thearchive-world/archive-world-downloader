@@ -9,6 +9,8 @@
   "wdl.hud.phase.chunks": "chunks",
   "wdl.hud.phase.maps": "mapas",
   "wdl.hud.phase.compressing": "a comprimir",
+  "wdl.screen.save_wait.title": "A terminar a transferência",
+  "wdl.screen.save_wait.skip": "Continuar sem aguardar",
   "wdl.hud.label.chunks": "chunks",
   "wdl.hud.label.entities": "entidades",
   "wdl.hud.label.containers": "contentores",
