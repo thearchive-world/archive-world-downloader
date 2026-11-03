@@ -253,6 +253,10 @@ public final class ChatCopy {
                 new ArrayList<>());
     }
 
+    public static ChatCopy containerNotSaved() {
+        return new ChatCopy("wdl.chat.container_not_saved", OptionalInt.of(BrandColors.AMBER), new ArrayList<>());
+    }
+
     public static ChatCopy worldNameFallback() {
         return ivoryLine("wdl.chat.world_name_fallback", new ArrayList<>());
     }
