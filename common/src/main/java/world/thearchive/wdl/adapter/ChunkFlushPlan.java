@@ -4,6 +4,7 @@
 package world.thearchive.wdl.adapter;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
@@ -13,7 +14,11 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.LecternBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Every member is static, with no session, client or writer state of its own, which is what lets the call sites be
@@ -22,6 +27,9 @@ import net.minecraft.world.level.ChunkPos;
  * making it at all is neither a deletion nor a compile error, so nothing but a test of the call site itself sees it.
  */
 final class ChunkFlushPlan {
+    static final String LECTERN_WITHOUT_BOOK = "wdl:lectern_without_book";
+    private static final String LECTERN_ID = "minecraft:lectern";
+
     private ChunkFlushPlan() {}
 
     /**
@@ -88,15 +96,56 @@ final class ChunkFlushPlan {
             Map<BlockPos, CompoundTag> holders) {
         List<BlockPos> landing = new ArrayList<>();
         for (Map.Entry<BlockPos, CompoundTag> holder : holders.entrySet()) {
-            for (CompoundTag blockEntity : snapshot.blockEntities()) {
-                if (NbtMerge.isBlockEntityAt(blockEntity, holder.getKey())
-                        && ContainerMerge.recordedTypeMatches(holder.getValue(), blockEntity)) {
-                    landing.add(holder.getKey());
-                    break;
-                }
+            if (holderLandsAt(snapshot, holder.getKey(), holder.getValue())) {
+                landing.add(holder.getKey());
             }
         }
         return landing;
+    }
+
+    static boolean holderLandsAt(ChunkSnapshotSource snapshot, BlockPos pos, CompoundTag holder) {
+        for (CompoundTag blockEntity : snapshot.blockEntities()) {
+            if (NbtMerge.isBlockEntityAt(blockEntity, pos) && ContainerMerge.recordedTypeMatches(holder, blockEntity)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean snapshotLecternHasBook(ChunkSnapshotSource snapshot, BlockPos pos) {
+        BlockState state = InteractionCapture.blockStateAt(snapshot, pos);
+        return state != null && state.hasProperty(LecternBlock.HAS_BOOK) && state.getValue(LecternBlock.HAS_BOOK);
+    }
+
+    static void recordWrittenBlockEntities(ChunkSnapshotSource snapshot, Long2ObjectMap<String> record,
+            Map<String, String> canonicalTypeIds) {
+        for (CompoundTag blockEntity : snapshot.blockEntities()) {
+            IntTag x = blockEntity.get("x") instanceof IntTag ? (IntTag) blockEntity.get("x") : null;
+            IntTag y = blockEntity.get("y") instanceof IntTag ? (IntTag) blockEntity.get("y") : null;
+            IntTag z = blockEntity.get("z") instanceof IntTag ? (IntTag) blockEntity.get("z") : null;
+            if (x == null || y == null || z == null) {
+                continue;
+            }
+            BlockPos pos = new BlockPos(x.getAsInt(), y.getAsInt(), z.getAsInt());
+            String id = blockEntity.getString("id");
+            if (LECTERN_ID.equals(id) && !snapshotLecternHasBook(snapshot, pos)) {
+                record.put(pos.asLong(), LECTERN_WITHOUT_BOOK);
+            } else {
+                record.put(pos.asLong(), canonicalTypeIds.computeIfAbsent(id, key -> key));
+            }
+        }
+    }
+
+    static boolean writtenMatch(Long2ObjectMap<String> record, long cellKey, @Nullable String recordedTypeId,
+            boolean lectern) {
+        String written = record.get(cellKey);
+        if (written == null) {
+            return false;
+        }
+        if (lectern && LECTERN_WITHOUT_BOOK.equals(written)) {
+            return false;
+        }
+        return recordedTypeId == null || written.equals(recordedTypeId);
     }
 
     static Set<ChunkPos> residualHolderChunks(Set<BlockPos> containerPositions,
