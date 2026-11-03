@@ -54,4 +54,13 @@ class StashHolderTest {
         assertTrue(holder.isPacked());
         assertEquals(nestedHolder(), holder.unpack());
     }
+
+    @Test
+    void aCompactedHolderKeepsItsRecordedType() throws IOException {
+        StashHolder holder = StashHolder.of(nestedHolder(), "Chest");
+
+        holder.compact();
+
+        assertEquals("Chest", holder.recordedTypeId(), "compaction keeps the recorded type");
+    }
 }

@@ -381,8 +381,8 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.ja
 # source is 1.10.2's AnvilSaveConverter(File, DataFixer) as the ISaveFormat, with a null fixer as in the sibling tests,
 # and the writer is opened with the saves directory passed in (1.10.2's ISaveFormat has no getBaseDir). The dimension is
 # the classic DimensionType.OVERWORLD, the block state comes from getDefaultState, and the tags are NBTTagCompound and
-# NBTTagList. Below 1.11 there is no shulker box, so there is no test of a placed shulker box, the chest id
-# is the unnamespaced Chest, and ChunkPos names its fields chunkXPos and chunkZPos.
+# NBTTagList. Below 1.11 there is no shulker box, so there is no test of a placed shulker box, the chest and furnace ids
+# are the unnamespaced Chest and Furnace, and ChunkPos names its fields chunkXPos and chunkZPos.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the writer and the entity read-back open
@@ -702,7 +702,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerCaptureTest.java
 # Below 1.20.3 there is no Crafter block entity, so the flush-plan test builds its state-bearing block-entity fixtures
 # on the brewing stand (BrewTime, Fuel) rather than the crafter; the disc id is minecraft:record_cat and the tags are
 # classic MCP NBTTagCompound, an empty Items list tested by hasNoTags. Below 1.11 the container double's captureItems
-# takes an ItemStack array and the block-entity ids are the unnamespaced Cauldron, Chest, EnderChest and RecordPlayer.
+# takes an ItemStack array and the block-entity ids are the unnamespaced Cauldron, Chest, EnderChest, Furnace and
+# RecordPlayer.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 
 # Below 1.13 the level.dat is written through the ISaveHandler that AnvilSaveConverter(File, DataFixer).getSaveLoader
