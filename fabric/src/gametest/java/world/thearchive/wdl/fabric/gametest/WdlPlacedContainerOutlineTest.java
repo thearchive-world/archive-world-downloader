@@ -6,6 +6,7 @@ package world.thearchive.wdl.fabric.gametest;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -14,11 +15,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.locale.Language;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.ChiseledBookShelfBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -26,6 +31,7 @@ import net.minecraft.world.level.block.entity.ChiseledBookShelfBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.apache.logging.log4j.core.LogEvent;
 
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
@@ -36,6 +42,7 @@ import world.thearchive.wdl.core.WdlConfig;
 @SuppressWarnings("UnstableApiUsage")
 public class WdlPlacedContainerOutlineTest implements FabricClientGameTest {
     private static final String FOLDER = "wdl-placed-outline";
+    private static final String BRIDGE_LOGGER = "world.thearchive.wdl.platform.AbstractPlatformBridge";
     private static final int SCAN_TIMEOUT_TICKS = 200;
 
     @Override
@@ -106,6 +113,35 @@ public class WdlPlacedContainerOutlineTest implements FabricClientGameTest {
             context.runOnClient(client -> client.player.closeContainer());
             resumed.tick(3);
 
+            int dx = Math.floorMod(stand.getX(), 16) <= 13 ? 2 : -2;
+            int dz = Math.floorMod(stand.getZ(), 16) <= 13 ? 2 : -2;
+            BlockPos fresh = stand.offset(dx, 0, dz);
+            Check.that(new ChunkPos(fresh).equals(new ChunkPos(stand)), "the empty cell " + fresh
+                    + " is not in the player's chunk");
+            replaceWith(context, server, fresh, "minecraft:chest", Items.CHEST, ChestBlockEntity.class);
+            server.runCommand("item replace block " + fresh.getX() + " " + fresh.getY() + " " + fresh.getZ()
+                    + " container.0 with minecraft:emerald");
+            try (LogCapture chat = new LogCapture(BRIDGE_LOGGER)) {
+                String note = resolved("wdl.chat.container_not_saved");
+                int before = resumed.containerCount();
+                ContainerDriver.aimEyesAt(context, ContainerDriver.center(fresh));
+                clickTarget(context, client -> ContainerDriver.isLookingAt(client, fresh), "chest " + fresh);
+                ContainerDriver.awaitMenuSlotItem(context, resumed, Items.EMERALD);
+                resumed.tick(3);
+                MarkerHue freshHue = resumed.blockRimHue(fresh);
+                Check.that(freshHue == unsavedHue, "opening the chest placed into an empty cell with re-capture off "
+                        + "left it reading " + freshHue + " at " + fresh + ", not the unsaved " + unsavedHue);
+                int after = resumed.containerCount();
+                Check.that(after == before, "opening the chest placed into an empty cell counted it: containers "
+                        + "went from " + before + " to " + after);
+                int notesWhileOpen = chatCount(chat, note);
+                Check.that(notesWhileOpen == 0, "the unsaved note was sent while the container screen was open");
+                context.runOnClient(client -> client.player.closeContainer());
+                resumed.tick(3);
+                int notes = chatCount(chat, note);
+                Check.that(notes == 1, "closing the container sent the unsaved note " + notes + " times, not once");
+            }
+
             replaceWith(context, server, chest, "minecraft:chest", Items.CHEST, ChestBlockEntity.class);
             MarkerHue chestHue = resumed.blockRimHue(chest);
             Check.that(chestHue == unsavedHue, "the chest the player placed over the saved one reads " + chestHue
@@ -125,7 +161,26 @@ public class WdlPlacedContainerOutlineTest implements FabricClientGameTest {
             List<String> chestItems = ContainerDriver.capturedChestItems(saveRoot, chest);
             Check.that(chestItems.contains(ContainerDriver.PLANTED_ITEM),
                     "with re-capture off the chest on disk lost the earlier download's contents: " + chestItems);
+            Optional<CompoundTag> written = CaptureReadback.readChunk(saveRoot, new ChunkPos(fresh));
+            Check.that(written.isPresent(), "the chunk holding " + fresh + " is not on disk");
+            Check.that(CaptureReadback.blockEntityAt(written.get(), fresh).isEmpty(),
+                    "the save holds a block entity at " + fresh + " though this download could not save it");
         }
+    }
+
+    private static String resolved(String key) {
+        Check.that(Language.getInstance().has(key), "no catalog entry for " + key);
+        return Component.translatable(key).getString();
+    }
+
+    private static int chatCount(LogCapture chat, String expected) {
+        int count = 0;
+        for (LogEvent event : chat.events()) {
+            if (event.getMessage().getFormattedMessage().contains(expected)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static void openAndClose(ClientGameTestContext context, CaptureDriver run, BlockPos chest) {
