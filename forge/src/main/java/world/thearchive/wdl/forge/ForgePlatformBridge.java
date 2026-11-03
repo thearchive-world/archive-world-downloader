@@ -10,20 +10,32 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.ProgressScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.class_385;
+import net.minecraft.client.gui.screens.class_4157;
 import net.minecraft.realms.class_356;
+import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.DeferredWorkQueue;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
+import world.thearchive.wdl.Wdl;
+import world.thearchive.wdl.client.SaveWaitGate;
 import world.thearchive.wdl.client.WdlKeyBinds;
+import world.thearchive.wdl.client.WdlSaveWaitScreen;
+import world.thearchive.wdl.core.CaptureState;
 import world.thearchive.wdl.platform.AbstractPlatformBridge;
 import world.thearchive.wdl.platform.WdlCommands;
 
@@ -32,9 +44,43 @@ import world.thearchive.wdl.platform.WdlCommands;
  */
 final class ForgePlatformBridge extends AbstractPlatformBridge {
     private final IEventBus modEventBus;
+    private final SaveWaitGate<Screen> saveWait = new SaveWaitGate<>();
+    private @Nullable WdlSaveWaitScreen saveWaitScreen;
 
     ForgePlatformBridge(IEventBus modEventBus) {
         this.modEventBus = Objects.requireNonNull(modEventBus, "modEventBus");
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, GuiOpenEvent.class,
+                this::holdForSave);
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                saveWait.observe(Wdl.state());
+            }
+        });
+    }
+
+    private void armSaveWait() {
+        CaptureState state = Wdl.state();
+        saveWait.armIfSaving(state);
+        if (state == CaptureState.SAVING) {
+            saveWaitScreen = new WdlSaveWaitScreen(saveWait);
+        }
+    }
+
+    private void holdForSave(GuiOpenEvent event) {
+        Screen requested = event.getGui();
+        if (requested instanceof TitleScreen && Minecraft.getInstance().level != null) {
+            Wdl.stopForLeave();
+            armSaveWait();
+        }
+        WdlSaveWaitScreen waitScreen = saveWaitScreen;
+        if (waitScreen == null || requested instanceof WdlSaveWaitScreen || requested instanceof ConnectScreen
+                || requested instanceof ProgressScreen || requested instanceof class_4157) {
+            return;
+        }
+        if (saveWait.holds(Wdl.state(), Wdl.saveStage())) {
+            saveWait.remember(requested);
+            event.setGui(waitScreen);
+        }
     }
 
     /** The mapping registers on the mod bus; its clicks poll on the game bus once per client tick. */
@@ -98,6 +144,9 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
         MinecraftForge.EVENT_BUS.addListener((WorldEvent.Unload event) -> {
             if (event.getWorld() == Minecraft.getInstance().level) {
                 callback.run();
+                if (isConnectionClosed()) {
+                    armSaveWait();
+                }
             }
         });
     }

@@ -865,6 +865,11 @@ public final class Wdl {
                 + ", saveItemCoordinates=" + config.saveItemCoordinates()));
     }
 
+    /** Stops the download on the hardcore death route, which opens the title screen with the world still loaded. */
+    public static void stopForLeave() {
+        controller.stop();
+    }
+
     /** The current capture state. */
     public static CaptureState state() {
         return controller.state();
