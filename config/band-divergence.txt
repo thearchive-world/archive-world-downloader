@@ -348,6 +348,9 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlLightCaptureTes
 # 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos) and keys it with toLong; 26.1
 # made it a record with ChunkPos.containing and pack().
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlSpectateAnchorTest.java
+# 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos); 26.1 made it a record with
+# ChunkPos.containing.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPlacedContainerOutlineTest.java
 
 # 1.21.11 keeps the overworld at the save root and the nether under DIM-1, maps at data/map_<id>.dat with the index at
 # data/idcounts.dat, the player and world metadata in level.dat, and advancements/ and stats/ at the root; 26.1 moved
