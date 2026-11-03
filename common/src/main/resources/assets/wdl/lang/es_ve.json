@@ -94,6 +94,7 @@
   "wdl.chat.resume_cancelled": "Reanudación cancelada.",
   "wdl.chat.nothing_captured": "No se ha descargado nada. No se ha guardado ningún chunk.",
   "wdl.chat.capture_partially_disabled": "Atención: algunas opciones de contenido están desactivadas, así que a esta descarga le faltará ese contenido.",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Atención: esta descarga está incompleta. No se pudo guardar %s; revisa el registro.",
   "wdl.chat.world_name_fallback": "No se pudo leer el nombre del mundo existente, así que se usa el nombre por defecto.",
   "wdl.chat.gamerule_overrides_skipped": "Algunas sobrescrituras de reglas del juego no se aplican a esta versión de Minecraft y se omitieron: %s",
