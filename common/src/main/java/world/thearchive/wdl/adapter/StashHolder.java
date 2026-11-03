@@ -14,13 +14,24 @@ final class StashHolder {
     private @Nullable CompoundTag tag;
     private byte @Nullable [] packed;
     private boolean packFailed;
+    private final @Nullable String recordedTypeId;
 
-    private StashHolder(CompoundTag tag) {
+    private StashHolder(CompoundTag tag, @Nullable String recordedTypeId) {
         this.tag = tag;
+        this.recordedTypeId = recordedTypeId;
     }
 
     static StashHolder of(CompoundTag tag) {
-        return new StashHolder(tag);
+        return of(tag, null);
+    }
+
+    static StashHolder of(CompoundTag tag, @Nullable String recordedTypeId) {
+        return new StashHolder(tag, recordedTypeId);
+    }
+
+    @Nullable
+    String recordedTypeId() {
+        return recordedTypeId;
     }
 
     boolean isPacked() {
