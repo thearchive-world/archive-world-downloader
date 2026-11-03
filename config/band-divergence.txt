@@ -699,7 +699,8 @@ common/src/main/java/world/thearchive/wdl/adapter/VanillaDimensions.java
 # Below 1.19 there is no chiseled bookshelf, so the per-chunk bookshelf-occupancy producer is dropped and the
 # read-merge composer passes an empty occupancy map (ChunkMerge.occupancyMap); the ChunkMerge per-slot union stays as
 # unused-but-compiling code, the way the crafter open-bind stays below 1.20.3. BlockPos.of is the unnamed
-# method_10488 at 1.13.2.
+# method_10488 at 1.13.2. 1.13.2 has no lectern (LecternBlock is 1.14), so the written block-entity record carries no
+# bookless-lectern marker and its match takes no lectern flag.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkFlushPlan.java
 
 # Below 1.16 an entity's UUID is the UUIDMost/UUIDLeast long pair, so the read-merge keys the captured entity through
