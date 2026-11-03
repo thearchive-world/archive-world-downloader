@@ -95,6 +95,7 @@
   "wdl.chat.resume_cancelled": "再開をキャンセルしました。",
   "wdl.chat.nothing_captured": "何もダウンロードされていません。チャンクは保存されませんでした。",
   "wdl.chat.capture_partially_disabled": "注意：一部のコンテンツの項目がオフになっているため、このダウンロードにはそのコンテンツが含まれません。",
+  "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "注意：このダウンロードは不完全です。%s件を保存できませんでした。ログを確認してください。",
   "wdl.chat.world_name_fallback": "既存のワールド名を読み取れなかったため、デフォルトの名前を使用します。",
   "wdl.chat.gamerule_overrides_skipped": "一部のゲームルールの上書きは、このMinecraftバージョンに適用できないためスキップされました：%s",
