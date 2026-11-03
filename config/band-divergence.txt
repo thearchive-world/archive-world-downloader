@@ -273,6 +273,11 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # position fields are xPosition and yPosition and the font renderer is fontRendererObj.
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
+# At 1.12.2 and below the saving screen is built on the pre-1.13 GuiScreen model (GuiButton, actionPerformed,
+# updateScreen, keyTyped, drawDefaultBackground, TextComponentTranslation); below 1.11 its font renderer is
+# fontRendererObj.
+common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
+
 # The JourneyMap build for 1.10.2 bundles the 1.x journeymap.client.api (1.10.2-1.4, the pinned
 # journeymap_api_coordinate) and no journeymap.api.v2, so the entry point implements journeymap.client.api.IClientPlugin
 # under the ClientPlugin annotation with an onEvent push callback, where dev's is the 2.0 API's under JourneyMapPlugin.
