@@ -93,6 +93,10 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # 1.18 there is no server simulation distance, so the report environment carries the render distance in its place.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
+# 1.17.1's User has only the four-string constructor (name, uuid, access token, type), so the singleplayer id
+# test builds its accounts with it rather than the six-argument form 1.18.2 carries.
+common/src/test/java/world/thearchive/wdl/adapter/SingleplayerIdTest.java
+
 # Below 1.21.2 the toast host is Minecraft.getToasts (ToastComponent), not getToastManager. Below 1.20.3 SystemToast has
 # no custom-id class, so the two toast streams reuse two distinct vanilla SystemToastIds enum categories, and
 # MutableComponent has no withColor(int), so toast text colors go through withStyle. Forge 1.17.1 has no client-command
