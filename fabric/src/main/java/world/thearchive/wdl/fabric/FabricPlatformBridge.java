@@ -4,12 +4,15 @@
 package world.thearchive.wdl.fabric;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.logging.LogUtils;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -17,16 +20,25 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 import world.thearchive.wdl.client.WdlKeyBinds;
 import world.thearchive.wdl.platform.AbstractPlatformBridge;
+import world.thearchive.wdl.platform.LeaveEdge;
 import world.thearchive.wdl.platform.WdlCommands;
 
 public final class FabricPlatformBridge extends AbstractPlatformBridge {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    private final LeaveEdge<ClientPacketListener> leaveEdge = new LeaveEdge<>();
+    private final List<Runnable> disconnectCallbacks = new ArrayList<>();
+
     @Override
     protected void registerKeybind(String keyId, Runnable onPress) {
         KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -60,9 +72,37 @@ public final class FabricPlatformBridge extends AbstractPlatformBridge {
         ClientTickEvents.END_CLIENT_TICK.register(client -> callback.run());
     }
 
+    /**
+     * Delivered on the client thread inside the leave teardown, before the client's level is cleared and before Fabric
+     * unmaps the server's registry ids. A leave that point misses is delivered later, at the end of a client tick.
+     */
     @Override
     public void onDisconnect(Runnable callback) {
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> callback.run());
+        if (disconnectCallbacks.isEmpty()) {
+            ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+                Minecraft client = Minecraft.getInstance();
+                ClientPacketListener listener = client.getConnection();
+                if (listener != null && leaveEdge.shouldFireAtUnload(listener, level == client.level,
+                        listener.getConnection().isConnected(), entity.isRemoved())) {
+                    runDisconnectCallbacks();
+                }
+            });
+            ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                if (leaveEdge.shouldFireAtTickEnd(client.getConnection(),
+                        listener -> listener.getConnection().isConnected())) {
+                    LOGGER.info("a leave was caught late, after the client had torn the world down; a download still "
+                            + "recording then saves no player record");
+                    runDisconnectCallbacks();
+                }
+            });
+        }
+        disconnectCallbacks.add(callback);
+    }
+
+    private void runDisconnectCallbacks() {
+        for (Runnable callback : disconnectCallbacks) {
+            callback.run();
+        }
     }
 
     @Override
