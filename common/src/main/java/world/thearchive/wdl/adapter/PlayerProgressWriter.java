@@ -5,6 +5,10 @@ package world.thearchive.wdl.adapter;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -12,8 +16,8 @@ import org.jspecify.annotations.Nullable;
 import world.thearchive.wdl.core.AtomicFileWrite;
 
 /**
- * It is written fail-soft: a throw is logged and swallowed, never propagated, because this runs inside the
- * {@link AsyncSaveWriter} finalizer where a throw would mark the whole save FAILED. The write goes through
+ * Each file is written fail-soft and per file: a throw is logged and swallowed, never propagated, because this runs
+ * inside the {@link AsyncSaveWriter} finalizer where a throw would mark the whole save FAILED. Each file goes through
  * {@link AtomicFileWrite} so a swallowed failure cannot also destroy the copy a resume found on disk.
  */
 final class PlayerProgressWriter {
@@ -25,9 +29,13 @@ final class PlayerProgressWriter {
         if (progress == null) {
             return;
         }
-        String fileName = progress.playerUuid() + ".json";
-        if (progress.statsJson() != null) {
-            writeFile(saveRoot.resolve("stats"), fileName, progress.statsJson());
+        List<UUID> ids = progress.playerUuid().equals(progress.singleplayerUuid())
+                ? Collections.singletonList(progress.playerUuid())
+                : Arrays.asList(progress.playerUuid(), progress.singleplayerUuid());
+        for (UUID id : ids) {
+            if (progress.statsJson() != null) {
+                writeFile(saveRoot.resolve("stats"), id + ".json", progress.statsJson());
+            }
         }
     }
 

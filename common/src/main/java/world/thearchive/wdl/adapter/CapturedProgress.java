@@ -8,15 +8,21 @@ import org.jspecify.annotations.Nullable;
 
 final class CapturedProgress {
     private final UUID playerUuid;
+    private final UUID singleplayerUuid;
     private final byte @Nullable [] statsJson;
 
-    CapturedProgress(UUID playerUuid, byte @Nullable [] statsJson) {
+    CapturedProgress(UUID playerUuid, UUID singleplayerUuid, byte @Nullable [] statsJson) {
         this.playerUuid = playerUuid;
+        this.singleplayerUuid = singleplayerUuid;
         this.statsJson = statsJson;
     }
 
     UUID playerUuid() {
         return playerUuid;
+    }
+
+    UUID singleplayerUuid() {
+        return singleplayerUuid;
     }
 
     byte @Nullable [] statsJson() {
