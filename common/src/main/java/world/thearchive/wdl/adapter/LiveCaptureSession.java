@@ -200,7 +200,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private long encodeDeadlineNanos = Long.MAX_VALUE;
 
-    private volatile boolean encodeQuiesced;
+    private boolean encodeQuiesced;
 
     private int @Nullable [] ringOffsetsCache;
     private int ringOffsetsRadius = -1;
@@ -1881,8 +1881,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this.finishMapWrites = null;
         this.finishBatchClosed = true;
         // INFO because a field report of a missing player record is undiagnosable without it, and never has debug.log.
-        LOGGER.info("finish: the live client state was read {} ms in, the entity drain and flush finished {} ms "
-                + "in; the first figure is the window a concurrent client teardown has to beat",
+        LOGGER.info("finish: the live client state was read {} ms in, the entity drain and flush finished {} ms in",
                 (liveStateNanos - finishStartNanos) / 1_000_000L, (drainDoneNanos - finishStartNanos) / 1_000_000L);
     }
 
