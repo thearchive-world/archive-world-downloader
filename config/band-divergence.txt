@@ -95,6 +95,16 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # report environment reads the server brand through LocalPlayer.getServerBrand().
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
+# Below 1.20.2 Minecraft has no getGameProfile(), and the integrated server is handed getUser().getGameProfile(),
+# whose id is null when the account id does not parse, so the singleplayer id that names the progress files is
+# resolved by UUIDUtil.getOrCreatePlayerUUID on that profile, vanilla's own fallback to the name-derived id.
+# From 1.20.2 the id is read inline from Minecraft.getGameProfile() and this class does not exist.
+common/src/main/java/world/thearchive/wdl/adapter/SingleplayerId.java
+
+# Tests the band-local SingleplayerId resolver above (below 1.20.2 only), with the six-argument User
+# constructor that 1.18.2 to 1.20.1 carry.
+common/src/test/java/world/thearchive/wdl/adapter/SingleplayerIdTest.java
+
 # Below 1.21.2 the toast host is Minecraft.getToasts (ToastComponent), not getToastManager. Below 1.20.3
 # SystemToast has no custom-id class, so the two toast streams reuse two distinct vanilla SystemToastIds enum
 # categories, and MutableComponent has no withColor(int), so toast text colors go through withStyle.
