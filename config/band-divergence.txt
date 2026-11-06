@@ -89,6 +89,11 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # field rather than the level() accessor, so the camera-anchor level guard reads camera.level directly.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
+# 1.18.2 and below have no UUIDUtil (1.19.4 has it), so the singleplayer id resolver calls
+# Player.createPlayerUUID(GameProfile), the same fallback to the name-derived id for a profile with no id, rather
+# than UUIDUtil.getOrCreatePlayerUUID.
+common/src/main/java/world/thearchive/wdl/adapter/SingleplayerId.java
+
 # Below 1.19 there is no Component.literal factory, so a literal text component is built with the TextComponent
 # constructor; this MOTD fixture uses that form.
 common/src/test/java/world/thearchive/wdl/adapter/ReportSourceMotdTest.java
