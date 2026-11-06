@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -91,6 +92,27 @@ class CaptureControllerTest {
         public float saveProgress() {
             return saveProgress;
         }
+    }
+
+    @Test
+    void aThrowingStopStillLetsTheTickReleaseTheHold() {
+        CaptureController controller = controller();
+        FakeSession session = new FakeSession() {
+            private boolean threw;
+
+            @Override
+            public CaptureCounts counts() {
+                if (!threw) {
+                    threw = true;
+                    throw new IllegalStateException("counts");
+                }
+                return super.counts();
+            }
+        };
+        controller.start(() -> session);
+        assertThrows(IllegalStateException.class, controller::onDisconnect);
+        controller.tick();
+        assertEquals(1, session.releases);
     }
 
     @Test

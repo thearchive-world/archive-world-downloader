@@ -166,7 +166,7 @@ public final class Wdl {
         bridge.addPauseMenuButtons(Wdl::pausePrimaryLabelKey, Wdl::isPausePrimaryEnabled, Wdl::onPausePrimary,
                 Wdl::openSettingsScreen);
         bridge.onClientTickEnd(Wdl::onClientTick);
-        bridge.onDisconnect(controller::onDisconnect);
+        bridge.onDisconnect(() -> onDisconnectFailSoft(controller::onDisconnect));
         // Where the version has a configuration phase, a backend transfer re-enters it and fires no disconnect hook, so
         // the tee raises its own signal and the controller polls it each tick, stopping the download.
         controller.setTransferStopPoll(ConnectionTee::consumeTransferSignal);
@@ -202,6 +202,15 @@ public final class Wdl {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Run a disconnect consumer, logging and swallowing a runtime failure so the client's leave goes on. */
+    static void onDisconnectFailSoft(Runnable consumer) {
+        try {
+            consumer.run();
+        } catch (RuntimeException e) {
+            LOGGER.warn("the disconnect handling threw; the client's leave goes on", e);
         }
     }
 
