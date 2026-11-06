@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.minecraft.client.gui.screens.TitleScreen;
 
 /**
  * It stands up an in-process dedicated server and connects the client to it over a real connection, so
@@ -50,6 +51,13 @@ final class MultiplayerFixture implements AutoCloseable {
 
     void waitForChunksDownload() {
         connection.waitForChunksDownload();
+    }
+
+    void closeAfterKick(ClientGameTestContext context) {
+        context.waitFor(client -> client.level == null);
+        server.close();
+        context.waitTicks(2);
+        context.setScreen(TitleScreen::new);
     }
 
     @Override
