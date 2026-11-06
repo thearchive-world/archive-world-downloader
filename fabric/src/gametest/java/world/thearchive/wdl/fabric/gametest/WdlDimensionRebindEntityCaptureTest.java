@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
+import world.thearchive.wdl.core.CaptureState;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.WdlConfig;
@@ -40,6 +41,7 @@ public class WdlDimensionRebindEntityCaptureTest implements FabricClientGameTest
             CaptureDriver run = CaptureDriver.start(context,
                     new DownloadTarget("wdl-dimension-rebind", "wdl-dimension-rebind", DownloadMode.NEW),
                     WdlConfig.DEFAULTS);
+            run.armDisconnectAutoStop();
             run.tick(5);
 
             warpTo(context, server, NETHER_KEY, NETHER_STAND);
@@ -54,6 +56,8 @@ public class WdlDimensionRebindEntityCaptureTest implements FabricClientGameTest
 
             warpTo(context, server, "minecraft:overworld", OVERWORLD_RETURN);
             run.tick(45);
+            Check.that(run.state() == CaptureState.RECORDING,
+                    "a dimension change stopped the download, which is now " + run.state());
             Path saveRoot = run.stopAndAwaitSave();
 
             Optional<CompoundTag> nether = CaptureReadback.readEntityChunkIn(saveRoot, "DIM-1", SHARED_CHUNK);
