@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.phys.Vec3;
 
+import world.thearchive.wdl.core.CaptureState;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.WdlConfig;
@@ -41,6 +42,7 @@ public class WdlCoverageOverlayRespawnFloodTest implements FabricClientGameTest 
             CaptureDriver driver = CaptureDriver.start(context,
                     new DownloadTarget("wdl-respawn-flood", "wdl-respawn-flood", DownloadMode.NEW),
                     WdlConfig.DEFAULTS, true);
+            driver.armDisconnectAutoStop();
             driver.tickUntilWindowExpired();
 
             // A frame 20 blocks west, hung on a constructed wall block and anchored on the player's block position. It
@@ -63,6 +65,8 @@ public class WdlCoverageOverlayRespawnFloodTest implements FabricClientGameTest 
             context.clickScreenButton("deathScreen.respawn");
             context.waitFor(client -> client.player != null && client.player.isAlive() && client.gui.screen() == null);
             driver.tick(20);
+            Check.that(driver.state() == CaptureState.RECORDING,
+                    "the respawn stopped the download, which is now " + driver.state());
 
             Check.that(driver.rangeRadiusChunks(dimension, 5) == 3,
                     "the pre-respawn death flood must calibrate radius 3 and survive the book clear, got "
