@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import org.apache.logging.log4j.Level;
 
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
@@ -16,50 +17,62 @@ import world.thearchive.wdl.core.report.DownloadReportLog;
 import world.thearchive.wdl.core.report.DownloadSession;
 
 /**
- * Disconnect axis: a download still recording when the connection ends must not report itself finished while missing
- * the player. The finish reads the player from the live client, and the disconnect tears that client down alongside the
- * finish, so the read can lose the race; what must never happen is losing it silently.
+ * Disconnect axis: a download still recording when the player leaves must save with the player record. The leave-time
+ * stop runs on the client thread before the client tears down its world and player, so the finish reads both and the
+ * record must be present.
  *
- * <p>Do not strengthen this to require the record itself. Whether the read wins depends on how far the client's
- * teardown has already run when the loader delivers the event, so asserting it goes red on a slow machine while the mod
- * behaved exactly as designed.
- *
- * <p>Do not replace the fixture's own close with a hand-called auto-stop: this arm is the one where the event can
- * arrive off the client thread, and hand-calling it exercises the safe arm while looking like it covered this one.
+ * <p>Do not replace the fixture's own close with a hand-called auto-stop: the close takes the real Disconnect-button
+ * leave, and a hand-called stop would pass without exercising it.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class WdlDisconnectFlushTest implements FabricClientGameTest {
+    private static final String BRIDGE_LOGGER = "world.thearchive.wdl.fabric.FabricPlatformBridge";
+    private static final String CAUGHT_LATE = "caught late";
+
     @Override
     public void runTest(ClientGameTestContext context) {
-        CaptureDriver run;
-        try (MultiplayerFixture fixture = MultiplayerFixture.connect(context)) {
-            fixture.clientWorld().waitForChunksDownload();
-            run = CaptureDriver.start(context,
-                    new DownloadTarget("wdl-disconnect-flush", "wdl-disconnect-flush", DownloadMode.NEW),
-                    WdlConfig.DEFAULTS);
-            run.tick(20);
-            // The capture ticks run before the close so the download has chunks: one that captured nothing exits the
-            // finish before the player record is ever read.
-            run.armDisconnectAutoStop();
-        }
-        Path saveRoot = run.awaitSaveAfterDisconnect();
+        try (LogCapture bridgeLog = new LogCapture(BRIDGE_LOGGER)) {
+            CaptureDriver run;
+            try (MultiplayerFixture fixture = MultiplayerFixture.connect(context)) {
+                fixture.clientWorld().waitForChunksDownload();
+                run = CaptureDriver.start(context,
+                        new DownloadTarget("wdl-disconnect-flush", "wdl-disconnect-flush", DownloadMode.NEW),
+                        WdlConfig.DEFAULTS);
+                run.armDisconnectAutoStop();
+                // The capture ticks run before the close so the download has chunks: one that captured nothing exits
+                // the finish before the player record is ever read.
+                run.tick(20);
+            }
+            Path saveRoot = run.awaitSaveAfterDisconnect();
+            completionRecord(saveRoot);
 
-        boolean playerRecorded = hasPlayerRecord(saveRoot);
-        DownloadSession recorded = completionRecord(saveRoot);
-        Check.that(playerRecorded || !recorded.isClean(),
-                "the download flushed at disconnect kept no player record and still recorded a clean finish, so "
-                        + "the save opens at its default spawn with none of the player state and nothing tells "
-                        + "the user to resume it");
-        Check.that(playerRecorded || recorded.losses().containsKey("player_records"),
-                "the record reports partial without naming the player as what it lost, so the report cannot tell "
-                        + "the user what to come back for: " + recorded.losses());
+            String clientThread = context.computeOnClient(client -> Thread.currentThread().getName());
+            Check.that(clientThread.equals(run.firstDisconnectThread()),
+                    "the leave-time stop ran on thread " + run.firstDisconnectThread() + ", not on the client thread "
+                            + clientThread + ", so it raced the client's teardown");
+            Check.that(run.firstDisconnectHadLevel() && run.firstDisconnectHadPlayer(),
+                    "the leave-time stop ran after the client cleared its world or player (level set: "
+                            + run.firstDisconnectHadLevel() + ", player set: " + run.firstDisconnectHadPlayer()
+                            + "), so the finish could not read the player");
+            Check.that(hasPlayerRecord(saveRoot), "the download flushed at disconnect kept no player record, so the "
+                    + "save opens at its default spawn with none of the player state");
+            Check.that(run.disconnectRuns() == 1, "one leave ran the disconnect hook " + run.disconnectRuns()
+                    + " times, so the writer hold was taken more than once");
+            List<String> caughtLate = bridgeLog.events().stream()
+                    .filter(event -> event.getLevel() == Level.INFO)
+                    .map(event -> event.getMessage().getFormattedMessage())
+                    .filter(message -> message.contains(CAUGHT_LATE))
+                    .toList();
+            Check.that(caughtLate.isEmpty(), "the leave was caught late at a tick end rather than inside the client's "
+                    + "teardown: " + caughtLate);
+        }
     }
 
-    private static boolean hasPlayerRecord(Path saveRoot) {
+    static boolean hasPlayerRecord(Path saveRoot) {
         return !CaptureReadback.levelData(saveRoot).getCompoundOrEmpty("Player").isEmpty();
     }
 
-    private static DownloadSession completionRecord(Path saveRoot) {
+    static DownloadSession completionRecord(Path saveRoot) {
         List<DownloadSession> downloads;
         try {
             downloads = DownloadReportLog.readDownloads(saveRoot);
@@ -70,7 +83,7 @@ public class WdlDisconnectFlushTest implements FabricClientGameTest {
         DownloadSession recorded = downloads.get(downloads.size() - 1);
         Check.that(recorded.isComplete(),
                 "the disconnect flush left its record interrupted rather than completed, so the save reached no "
-                        + "terminal state and neither verdict below can be read from it");
+                        + "terminal state");
         return recorded;
     }
 }

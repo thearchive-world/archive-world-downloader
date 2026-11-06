@@ -30,6 +30,7 @@
       "world.thearchive.wdl.fabric.gametest.WdlOrderedToSitCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlOutlineRenderSmokeTest",
       "world.thearchive.wdl.fabric.gametest.WdlDisconnectFlushTest",
+      "world.thearchive.wdl.fabric.gametest.WdlKickFlushTest",
       "world.thearchive.wdl.fabric.gametest.WdlPlayerDataCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlPreexistingEntityCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlPlayerMapFinishStreamTest",
@@ -55,7 +56,8 @@
       "world.thearchive.wdl.fabric.gametest.WdlCoverageOverlayBoostedPairingTest",
       "world.thearchive.wdl.fabric.gametest.WdlSpectateAnchorTest",
       "world.thearchive.wdl.fabric.gametest.WdlCustomLevelKeyRoutingTest",
-      "world.thearchive.wdl.fabric.gametest.WdlDimensionRebindEntityCaptureTest"
+      "world.thearchive.wdl.fabric.gametest.WdlDimensionRebindEntityCaptureTest",
+      "world.thearchive.wdl.fabric.gametest.WdlReconfigureKeepsRecordingTest"
     ]
   },
   "depends": {
