@@ -214,11 +214,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private long encodeDeadlineNanos = Long.MAX_VALUE;
 
-    /**
-     * Volatile because a disconnect the player did not initiate can deliver the hold on the network IO thread while the
-     * client main thread runs its own teardown, so the two ends of this flag are not always the same thread.
-     */
-    private volatile boolean encodeQuiesced;
+    private boolean encodeQuiesced;
 
     private int @Nullable [] ringOffsetsCache;
     private int ringOffsetsRadius = -1;
@@ -1793,8 +1789,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private void finishCapture() {
-        // Stamped here rather than at the drain, because the save-time burst below is itself a live-state read
-        // racing the same teardown: a window measured from the drain would leave it out and read low.
+        // Stamped here rather than at the drain, so the figures the finish logs count the save-time burst below too.
         long finishStartNanos = System.nanoTime();
         // The finish drain must encode everything still loaded, so the per-tick encode budget does not apply
         // here (the burst below and the entity refresh run unbounded).
@@ -1930,18 +1925,15 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this.finishMapWrites = null;
         this.finishBatchClosed = true;
         // INFO because a field report of a missing player record is undiagnosable without it, and never has debug.log.
-        LOGGER.info("finish: the live client state was read {} ms in, the entity drain and flush finished {} ms "
-                + "in; the first figure is the window a concurrent client teardown has to beat",
+        LOGGER.info("finish: the live client state was read {} ms in, the entity drain and flush finished {} ms in",
                 (liveStateNanos - finishStartNanos) / 1_000_000L, (drainDoneNanos - finishStartNanos) / 1_000_000L);
     }
 
     /**
      * Everything this finish must read from the live client, taken before the entity drain rather than after it.
      *
-     * <p>Do not move any of it back behind the drain. A disconnect the player did not initiate can deliver this finish
-     * on the network IO thread while the client main thread is inside the client's disconnect teardown, so the two run
-     * concurrently and every read here is void once the field it needs is nulled. Being early shortens that window
-     * without closing it: a client already torn down when the finish is entered still loses the player record.
+     * <p>The ridden mount has to be read before the drain, which leaves it out of the entity write because the player
+     * record carries it.
      */
     private void captureLiveClientState(Minecraft minecraft, @Nullable LocalPlayer player) {
         if (player != null && minecraft.level == level()) {
@@ -2289,8 +2281,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (target.mode() == DownloadMode.RESUME) {
             restoreSeatedMountContents(raw);
         }
-        // Holding a player local does not keep gameMode alive: the teardown nulls it before the level field this
-        // assembly was admitted by, so the survival fallback here is reachable rather than defensive.
+        // A finish that reaches this assembly runs before the client nulls gameMode, so the survival fallback here is
+        // defensive.
         GameType gameType = GameType.CREATIVE;
         if (!config.worldOutput().overrideWorldDefaults() || !config.worldOutput().openInCreative()) {
             MultiPlayerGameMode gameMode = minecraft.gameMode;
