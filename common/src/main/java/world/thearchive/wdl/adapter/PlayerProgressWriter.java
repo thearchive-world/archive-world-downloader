@@ -5,6 +5,10 @@ package world.thearchive.wdl.adapter;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -25,12 +29,17 @@ final class PlayerProgressWriter {
         if (progress == null) {
             return;
         }
-        String fileName = progress.playerUuid() + ".json";
-        if (progress.advancementsJson() != null) {
-            writeFile(saveRoot.resolve("advancements"), fileName, progress.advancementsJson());
-        }
-        if (progress.statsJson() != null) {
-            writeFile(saveRoot.resolve("stats"), fileName, progress.statsJson());
+        List<UUID> ids = progress.playerUuid().equals(progress.singleplayerUuid())
+                ? Collections.singletonList(progress.playerUuid())
+                : Arrays.asList(progress.playerUuid(), progress.singleplayerUuid());
+        for (UUID id : ids) {
+            String fileName = id + ".json";
+            if (progress.advancementsJson() != null) {
+                writeFile(saveRoot.resolve("advancements"), fileName, progress.advancementsJson());
+            }
+            if (progress.statsJson() != null) {
+                writeFile(saveRoot.resolve("stats"), fileName, progress.statsJson());
+            }
         }
     }
 
