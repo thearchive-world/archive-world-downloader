@@ -275,10 +275,14 @@ public final class JourneyMapOverlayDriver {
     }
 
     private void onDisconnect() {
-        hideAll(api);
-        mapping = false;
-        lastGeneration = NO_GENERATION;
-        lastDimension = null;
+        try {
+            hideAll(api);
+            mapping = false;
+            lastGeneration = NO_GENERATION;
+            lastDimension = null;
+        } catch (Throwable e) {
+            LOGGER.warn("the JourneyMap overlay's disconnect handling threw; the client's leave goes on", e);
+        }
     }
 
     private record ToneLayer(ShapeProperties style, List<MapPolygonWithHoles> hulls) {}
