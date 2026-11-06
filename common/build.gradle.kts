@@ -116,6 +116,7 @@ pitest {
         "world.thearchive.wdl.adapter.RecoveredScan",
         "world.thearchive.wdl.adapter.SectionKey",
         "world.thearchive.wdl.adapter.VanillaDimensions",
+        "world.thearchive.wdl.adapter.SingleplayerId",
         "world.thearchive.wdl.adapter.impl.NaturalEquipment",
     ))
 
