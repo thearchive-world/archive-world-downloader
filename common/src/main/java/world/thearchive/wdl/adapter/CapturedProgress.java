@@ -6,4 +6,5 @@ package world.thearchive.wdl.adapter;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-record CapturedProgress(UUID playerUuid, byte @Nullable [] advancementsJson, byte @Nullable [] statsJson) {}
+record CapturedProgress(
+        UUID playerUuid, UUID singleplayerUuid, byte @Nullable [] advancementsJson, byte @Nullable [] statsJson) {}
