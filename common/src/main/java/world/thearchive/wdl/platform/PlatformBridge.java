@@ -29,7 +29,7 @@ public interface PlatformBridge {
     /** Run {@code callback} at the end of every client tick (client main thread). */
     void onClientTickEnd(Runnable callback);
 
-    /** Run {@code callback} when the client disconnects from a world/server. */
+    /** Run {@code callback} on the client main thread when the client disconnects from a world/server. */
     void onDisconnect(Runnable callback);
 
     /** Run {@code callback} when the client finishes joining a world/server. */
