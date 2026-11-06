@@ -1206,3 +1206,12 @@ build.gradle.kts
 # entry (dev's carries loom, moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool-library
 # entries match dev's, and asm, which dev lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11.
 gradle/libs.versions.toml
+
+# Deleted: the leave edge decides, at Fabric API's entity unload and at the end of a client tick, when the client has
+# left a play connection, and only the Fabric bridge from 1.16.5 drives it. Below 1.16.5 the leave is stopped by Fabric
+# API's disconnect event and a mixin at the client's world teardown on Fabric 1.14.4 and 1.15.2, and by the Forge
+# bridge's own leave hooks on Forge 1.10.2 to 1.15.2.
+common/src/main/java/world/thearchive/wdl/platform/LeaveEdge.java
+
+# Deleted with the leave edge: the test drives the class above, which this band does not carry.
+common/src/test/java/world/thearchive/wdl/platform/LeaveEdgeTest.java
