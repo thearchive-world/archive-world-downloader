@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Threading: the client main thread drives {@link #tick()}, and the controller holds no locks. Apart from its
  * volatile fields and the three overlay stores, which are safe from any thread, it is written for that one thread and
- * marshals nothing itself: {@link #onDisconnect} runs on whatever thread delivers the disconnect, and the stop, the
- * finish and any re-poll the finish makes inline run there with it.
+ * marshals nothing itself: {@link #onDisconnect} is delivered on the client main thread, so the stop, the finish and
+ * any re-poll the finish makes inline run there with it.
  *
  * <p>The save is asynchronous: {@link Session#finish()} returns without waiting for the background write, and the
  * controller stays {@link CaptureState#SAVING} until the write reports done, then returns to {@link CaptureState#IDLE}.
@@ -327,10 +327,11 @@ public final class CaptureController {
      */
     public void tick() {
         // Ahead of every guard below, including the null-session one: the session that was held may already have been
-        // dropped, and the writer it owns still has to be let go. Where the disconnect arrives inside the client's own
-        // teardown, a tick cannot begin until that teardown has returned, which is what makes this the safe side of the
-        // rebuild; a re-entrant tick from inside the finish is not, so it is excluded rather than allowed to release
-        // early.
+        // dropped, and the writer it owns still has to be let go. A completion re-poll run inside the client's leave
+        // only finds a write already finished, and the writer's own timed self-release is the one release that bypasses
+        // the tick: it counts the save as degraded. The client tick cannot begin until the client's leave has returned,
+        // which is what makes the tick the safe side of a rebuild; a re-entrant tick from inside the finish is not, so
+        // it is excluded rather than allowed to release early.
         Session held = encodeHeld;
         if (held != null && !finishing) {
             encodeHeld = null;
@@ -372,13 +373,13 @@ public final class CaptureController {
      */
     public void stop() {
         if (state == CaptureState.RECORDING) {
-            finishing = true;
             Session active = Objects.requireNonNull(session, "session is set whenever state is RECORDING");
             // Snapshot the counts and elapsed time before finish() tears the live session down.
             frozenCounts = active.counts();
             frozenElapsedMillis = Math.max(0L, clockMillis.getAsLong() - startMillis);
             state = CaptureState.SAVING;
             try {
+                finishing = true;
                 active.finish(); // does not wait for the write, but may already have re-entered tick() and reached IDLE
             } finally {
                 finishing = false;
