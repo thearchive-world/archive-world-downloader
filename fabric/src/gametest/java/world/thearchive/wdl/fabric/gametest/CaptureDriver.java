@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -48,8 +49,12 @@ final class CaptureDriver {
     private final DownloadTarget target;
     private final PlatformBridge bridge;
     private final AtomicReference<@Nullable Thread> pokeThread;
+    private final AtomicInteger disconnectRuns = new AtomicInteger();
 
     private volatile WdlConfig liveConfig;
+    private volatile @Nullable String firstDisconnectThread;
+    private volatile boolean firstDisconnectHadLevel;
+    private volatile boolean firstDisconnectHadPlayer;
 
     private CaptureDriver(ClientGameTestContext context, CaptureController controller, DownloadTarget target,
             PlatformBridge bridge, WdlConfig config, AtomicReference<@Nullable Thread> pokeThread) {
@@ -195,12 +200,43 @@ final class CaptureDriver {
         tick((int) ticks);
     }
 
+    CaptureState state() {
+        return context.computeOnClient(client -> controller.state());
+    }
+
     /**
-     * Wire this driver's controller to the loader's disconnect event, the one line production runs at startup. Without
-     * it a disconnect leaves the driver recording, because the driver deliberately runs its own controller.
+     * Wire this driver's controller to the bridge's disconnect hook, as production's startup does, through a wrapper
+     * that records the first run's thread, world and player, and counts every run. Without it a disconnect leaves the
+     * driver recording, because the driver deliberately runs its own controller.
      */
     void armDisconnectAutoStop() {
-        bridge.onDisconnect(controller::onDisconnect);
+        bridge.onDisconnect(() -> {
+            if (disconnectRuns.get() == 0) {
+                Minecraft minecraft = Minecraft.getInstance();
+                firstDisconnectHadLevel = minecraft.level != null;
+                firstDisconnectHadPlayer = minecraft.player != null;
+                firstDisconnectThread = Thread.currentThread().getName();
+            }
+            disconnectRuns.incrementAndGet();
+            controller.onDisconnect();
+        });
+    }
+
+    @Nullable
+    String firstDisconnectThread() {
+        return firstDisconnectThread;
+    }
+
+    boolean firstDisconnectHadLevel() {
+        return firstDisconnectHadLevel;
+    }
+
+    boolean firstDisconnectHadPlayer() {
+        return firstDisconnectHadPlayer;
+    }
+
+    int disconnectRuns() {
+        return disconnectRuns.get();
     }
 
     Path awaitSaveAfterDisconnect() {
