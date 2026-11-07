@@ -141,6 +141,8 @@
   "wdl.refuse.join_multiplayer.body": "Anslut till en flerspelarserver för att ladda ned dess värld.",
   "wdl.refuse.tainted.title": "Kan inte återuppta",
   "wdl.refuse.tainted.body": "Den här världen öppnades i enspelarläge och kan innehålla genererade datablock som inte kommer från servern. Starta en ny nedladdning i stället för att återuppta.",
+  "wdl.refuse.version.title": "Annan Minecraft-version",
+  "wdl.refuse.version.body": "Den här nedladdningen gjordes med Minecraft %s. Återuppta den i den versionen, eller starta en ny nedladdning.",
   "wdl.refuse.occupant.title": "Namnet används",
   "wdl.refuse.occupant.body": "\"%s\" används redan av något som inte är en nedladdning.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" används redan av något som inte är en nedladdning. Välj ett annat namn, eller flytta undan mappen.",
