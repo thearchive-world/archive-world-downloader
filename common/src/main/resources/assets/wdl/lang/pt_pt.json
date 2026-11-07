@@ -141,6 +141,8 @@
   "wdl.refuse.join_multiplayer.body": "Entra num servidor multijogador para transferir o respetivo mundo.",
   "wdl.refuse.tainted.title": "Não é possível retomar",
   "wdl.refuse.tainted.body": "Este mundo foi aberto no modo um jogador e pode conter chunks gerados que não vêm do servidor. Começa uma nova transferência em vez de retomar.",
+  "wdl.refuse.version.title": "Versão do Minecraft diferente",
+  "wdl.refuse.version.body": "Esta transferência foi feita com o Minecraft %s. Retoma-a nessa versão ou começa uma nova transferência.",
   "wdl.refuse.occupant.title": "Nome em uso",
   "wdl.refuse.occupant.body": "\"%s\" está ocupado por algo que não é uma transferência.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" está ocupado por algo que não é uma transferência. Escolhe outro nome ou move a pasta para outro lado.",
