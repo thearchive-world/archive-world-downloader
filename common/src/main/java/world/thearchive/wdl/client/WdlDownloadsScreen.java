@@ -59,6 +59,7 @@ import world.thearchive.wdl.core.ToastCopy;
 import world.thearchive.wdl.core.browse.DownloadEntry;
 import world.thearchive.wdl.core.browse.DownloadFolders;
 import world.thearchive.wdl.core.browse.DownloadHealth;
+import world.thearchive.wdl.core.browse.ResumeVersion;
 import world.thearchive.wdl.core.browse.SinglePlayerTaint;
 import world.thearchive.wdl.core.browse.TargetResolver;
 import world.thearchive.wdl.core.export.FinalizeOutputs;
@@ -510,9 +511,9 @@ public final class WdlDownloadsScreen extends Screen {
 
     /**
      * The screen's resume junction, the front-loaded guards so a resume that will be refused never flashes a backup
-     * warning first: the remote-world test, then the managed stat, then the tainted gate. The typed-name tail passes
-     * {@code suggestRename} so an occupant refusal carries the name-choosing advice; the row and Recover paths pass
-     * false, since a selected row involves no typed name to change.
+     * warning first: the remote-world test, then the managed stat, then the tainted gate and the different-version
+     * refusal. The typed-name tail passes {@code suggestRename} so an occupant refusal carries the name-choosing
+     * advice; the row and Recover paths pass false, since a selected row involves no typed name to change.
      */
     private void resumeFolder(String folderName, boolean suggestRename) {
         if (!this.remoteWorld.getAsBoolean()) {
@@ -536,9 +537,10 @@ public final class WdlDownloadsScreen extends Screen {
     }
 
     /**
-     * A CONFIRM shows the tainted confirm whose Continue runs the map-id mismatch gate then a direct start (so the
-     * tainted confirm stands in for the merge confirm, one prompt not two), picking the restorable tip variant when the
-     * folder is tainted and a source exists (an unknown taint keeps the plain tainted copy).
+     * The different-version refusal follows the tainted one, ahead of the tainted confirm, the map-id gate, the merge
+     * confirm and any backup. A CONFIRM shows the tainted confirm whose Continue runs the map-id mismatch gate then a
+     * direct start (so the tainted confirm stands in for the merge confirm, one prompt not two), picking the restorable
+     * tip variant when the folder is tainted and a source exists (an unknown taint keeps the plain tainted copy).
      */
     private void gateTaintedThenResume(String folderName, Runnable allowDownstream) {
         SinglePlayerTaint.TaintState taint = SinglePlayerTaint.classify(this.savesDirectory.resolve(folderName));
@@ -559,6 +561,11 @@ public final class WdlDownloadsScreen extends Screen {
                 return;
             }
             refuseTainted();
+            return;
+        }
+        String madeWith = ResumeVersion.refusingVersion(this.savesDirectory.resolve(folderName), Wdl.mcVersion());
+        if (madeWith != null) {
+            this.onRefusal.accept(ToastCopy.refuseVersion(madeWith));
             return;
         }
         boolean mismatch = MapManifest.schemeMismatch(this.savesDirectory.resolve(folderName), this.remapMapIds);
