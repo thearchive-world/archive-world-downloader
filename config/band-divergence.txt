@@ -1092,3 +1092,18 @@ build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 # scripts and generator source) that composes the intermediary-to-Mojmap mapping jar common's Loom toolchain
 # consumes below the Mojmap floor, generated at settings evaluation through that wrapper.
 tools/
+
+# 1.13.2 has no fox (Fox arrives at 1.14.4), so the sink saves no trust list and its Javadoc names the owner alone.
+common/src/main/java/world/thearchive/wdl/adapter/EntitySink.java
+
+# 1.13.2 has no fox (Fox arrives at 1.14.4), so the rewrite test has no trust cases and its another-key case carries
+# only the owner forms.
+common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
+
+# 1.13.2 has no fox, so the sink test has no trusting-fox case, and its Wolf and Boat constructors take only the level
+# (the EntityType argument arrives at 1.14.4).
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+
+# 1.13.2's Wolf constructor takes only the level (the EntityType argument arrives at 1.14.4), and the overworld
+# DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture names it by that field.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
