@@ -1165,3 +1165,15 @@ gradle/libs.versions.toml
 # No Bobby release for Minecraft 1.16 has a FakeChunk class (Bobby adds it in 2.0.2, for 1.17), so at 1.16.5 the test
 # stand-in at that class name carries no Javadoc calling it Bobby's.
 common/src/test/java/de/johni0702/minecraft/bobby/FakeChunk.java
+
+# Java 8 form (java_version 8): no records (Java 16), so the pair of player ids is a final class with a constructor and
+# the serverId, singleplayerId and differ accessors.
+common/src/main/java/world/thearchive/wdl/adapter/PlayerIds.java
+
+# Java 8 form (java_version 8): no List.of or Stream.toList, so the lists are ImmutableList.of and Collectors.toList;
+# and 1.16.5's Tag has no TAG_* type constants, so list reads pass the type ids 10 and 11.
+common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
+
+# Java 8 form (java_version 8): no List.of or Stream.toList, so the lists are ImmutableList.of and Collectors.toList;
+# and 1.16.5's Tag has no TAG_* type constants, so list reads pass the type ids 10 and 11.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
