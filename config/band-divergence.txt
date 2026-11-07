@@ -1110,8 +1110,9 @@ common/src/main/java/world/thearchive/wdl/adapter/NbtMerge.java
 # Added on 1.10.2, absent from dev and 1.11.2: the Iterable view of an NBTTagList, which implements Iterable from 1.11
 # up and below 1.11 extends NBTBase alone; the cursor bounds itself because below 1.14 the list's get answers an
 # out-of-range index with a fresh NBTTagEnd rather than throwing; the twenty-two tag-list walk sites across eleven
-# adapter files go through it. It is a top-level class so that the mutation allowlist enrolls it, a nested cursor
-# matching no glob.
+# adapter files and the passenger walk in adapter.impl.PlayerIdRewrite go through it. It is a top-level class so that
+# the mutation allowlist enrolls it, a nested cursor matching no glob, and public so that the per-band plug package
+# reaches it.
 common/src/main/java/world/thearchive/wdl/adapter/NbtElements.java
 
 # Added on 1.10.2, absent from dev and 1.11.2, with the view it covers: pins that the NbtElements view is repeatable and
