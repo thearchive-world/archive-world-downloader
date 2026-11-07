@@ -143,6 +143,8 @@
   "wdl.refuse.join_multiplayer.body": "Kopla til ein fleirspelartenar for å lasta ned verda hans.",
   "wdl.refuse.tainted.title": "Kan ikkje ta opp att",
   "wdl.refuse.tainted.body": "Denne verda vart opna i einspelar og kan innehalda genererte verdsbitar som ikkje kjem frå tenaren. Start ei ny nedlasting i staden for å taka opp att.",
+  "wdl.refuse.version.title": "Anna Minecraft-utgåve",
+  "wdl.refuse.version.body": "Denne nedlastinga vart gjord med Minecraft %s. Tak ho opp att i den utgåva, eller start ei ny nedlasting.",
   "wdl.refuse.occupant.title": "Namnet er i bruk",
   "wdl.refuse.occupant.body": "\"%s\" er oppteke av noko som ikkje er ei nedlasting.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" er oppteke av noko som ikkje er ei nedlasting. Vel eit anna namn, eller flytt mappa til side.",
