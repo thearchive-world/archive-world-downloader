@@ -450,7 +450,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
         return new LiveCaptureSession(adapter, new HeadlessPlatformBridge(configDirectory), config, null,
                 finishedIn, finishedIn, registries, new DownloadTarget("headless", null, mode), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {});
+                () -> {}, null);
     }
 
     private static LiveCaptureSession resumingSession(VersionAdapter adapter, Path configDirectory,
@@ -608,13 +608,13 @@ class LiveCaptureSessionResumedMountReleaseTest {
     private abstract static class StubEntitySink implements EntitySink {
         @Override
         public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos,
-                RegistryAccess entityRegistries, boolean forceMobPersistence) {
+                RegistryAccess entityRegistries, boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
             throw new AssertionError("the release encodes an already-serialized tag, never a live entity");
         }
 
         @Override
         public @Nullable CompoundTag captureRootVehicle(Entity vehicle,
-                RegistryAccess vehicleRegistries, boolean forceMobPersistence) {
+                RegistryAccess vehicleRegistries, boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
             throw new AssertionError("the release reads the prior tag, it does not capture a live mount");
         }
     }
