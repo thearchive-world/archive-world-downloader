@@ -285,7 +285,7 @@ class EntityResumeContentCarryTest {
                 config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget(FOLDER, null, mode), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {});
+                () -> {}, null);
     }
 
     private CompoundTag capturedItems(ItemStack stack) {
