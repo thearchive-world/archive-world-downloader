@@ -659,3 +659,17 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlSpectatorContai
 # getCompoundOrEmpty defaults). Below 1.21.11 level.dat stores the game rules under GameRules; 1.21.11 renamed the key
 # game_rules.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlWorldOutputConfigTest.java
+
+# Below 1.21.5 a UUID is written and read through CompoundTag.putUUID and getUUID and NbtUtils.createUUID and loadUUID,
+# and list reads take a tag type and return the value itself, where 1.21.5 reads and writes it through UUIDUtil.CODEC.
+common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
+
+# Below 1.21.5 there is no EntityReference, so the pet takes its owner through setOwnerUUID and the saved owner reads
+# back through getUUID; below 1.21.5 Wolf sits in the flat animal package, moved to animal.wolf at 1.21.5.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
+
+# Below 1.21.5 there is no EntityReference, so the pet takes its owner through setOwnerUUID, a UUID is read and written
+# through putUUID, getUUID and NbtUtils, and list reads take a tag type; below 1.21.9 there is no three-argument
+# startRiding; below 1.21.11 Fox and Boat sit in the flat animal and vehicle packages, and below 1.21.5 Wolf sits in the
+# flat animal package, moved to animal.wolf at 1.21.5.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
