@@ -141,6 +141,8 @@
   "wdl.refuse.join_multiplayer.body": "Connectez-vous à un serveur multijoueur pour télécharger son monde.",
   "wdl.refuse.tainted.title": "Reprise impossible",
   "wdl.refuse.tainted.body": "Ce monde a été ouvert en solo et peut contenir des chunks générés qui ne proviennent pas du serveur. Commencez un nouveau téléchargement au lieu de reprendre.",
+  "wdl.refuse.version.title": "Version de Minecraft différente",
+  "wdl.refuse.version.body": "Ce téléchargement a été réalisé avec Minecraft %s. Reprenez-le dans cette version-là, ou commencez un nouveau téléchargement.",
   "wdl.refuse.occupant.title": "Nom déjà utilisé",
   "wdl.refuse.occupant.body": "\"%s\" est occupé par quelque chose qui n'est pas un téléchargement.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" est occupé par quelque chose qui n'est pas un téléchargement. Choisissez un autre nom, ou déplacez le dossier ailleurs.",
