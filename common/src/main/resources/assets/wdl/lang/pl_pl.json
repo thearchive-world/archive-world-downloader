@@ -144,6 +144,8 @@
   "wdl.refuse.join_multiplayer.body": "Dołącz do serwera wieloosobowego, aby pobrać jego świat.",
   "wdl.refuse.tainted.title": "Nie można wznowić",
   "wdl.refuse.tainted.body": "Ten świat został otwarty w trybie jednoosobowym i może zawierać wygenerowane chunki, które nie pochodzą z serwera. Zamiast wznawiać, rozpocznij nowe pobieranie.",
+  "wdl.refuse.version.title": "Inna wersja Minecrafta",
+  "wdl.refuse.version.body": "To pobranie utworzono w wersji Minecrafta %s. Wznów je w tamtej wersji albo rozpocznij nowe pobieranie.",
   "wdl.refuse.occupant.title": "Nazwa w użyciu",
   "wdl.refuse.occupant.body": "„%s” jest zajęte przez coś, co nie jest pobraniem.",
   "wdl.refuse.occupant.body_named_advice": "„%s” jest zajęte przez coś, co nie jest pobraniem. Wybierz inną nazwę albo odsuń folder na bok.",

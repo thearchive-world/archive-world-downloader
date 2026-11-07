@@ -144,6 +144,8 @@
   "wdl.refuse.join_multiplayer.body": "ワールドをダウンロードするには、マルチプレイサーバーに参加してください。",
   "wdl.refuse.tainted.title": "再開できません",
   "wdl.refuse.tainted.body": "このワールドはシングルプレイで開かれており、サーバーから受信したものではなく生成されたチャンクが含まれている可能性があります。再開する代わりに、新しいダウンロードを開始してください。",
+  "wdl.refuse.version.title": "Minecraftのバージョンが異なります",
+  "wdl.refuse.version.body": "このダウンロードは、次のMinecraftバージョンで作成されました：%s。そのバージョンで再開するか、新しいダウンロードを開始してください。",
   "wdl.refuse.occupant.title": "名前が使用中",
   "wdl.refuse.occupant.body": "「%s」はダウンロードではないものに使われています。",
   "wdl.refuse.occupant.body_named_advice": "「%s」はダウンロードではないものに使われています。別の名前を選ぶか、フォルダを別の場所に移動してください。",

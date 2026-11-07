@@ -254,6 +254,18 @@ class ChatCopyTest {
     }
 
     @Test
+    void refuseVersionNamesTheVersionInAmberAsAnIvoryLine() {
+        ChatCopy line = ChatCopy.refuseVersion("1.21.11");
+
+        assertEquals("wdl.refuse.version.body", line.translationKey());
+        assertEquals("This download was made with Minecraft 1.21.11. "
+                + "Resume it on that version, or start a fresh download.", resolve(line));
+        assertEquals(OptionalInt.of(BrandColors.IVORY), line.templateColor());
+        assertEquals("1.21.11", line.arguments().get(0).text());
+        assertEquals(OptionalInt.of(BrandColors.AMBER), line.arguments().get(0).color());
+    }
+
+    @Test
     void noSuchDownloadTintsTheNameAmber() {
         ChatCopy line = ChatCopy.noSuchDownload("w");
 
