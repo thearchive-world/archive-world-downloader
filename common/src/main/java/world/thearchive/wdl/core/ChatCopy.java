@@ -272,6 +272,13 @@ public final class ChatCopy {
         return ivoryLine("wdl.refuse.tainted.body", new ArrayList<>());
     }
 
+    /** The refusal for resuming a download that was made on another game version; {@code version} names it. */
+    public static ChatCopy refuseVersion(String version) {
+        List<Argument> arguments = new ArrayList<>();
+        arguments.add(amber(version));
+        return ivoryLine("wdl.refuse.version.body", arguments);
+    }
+
     /** The command/auto refusal for a target that is the currently-open world. */
     public static ChatCopy refuseLoaded() {
         return ivoryLine("wdl.refuse.loaded_world.body", new ArrayList<>());
