@@ -76,7 +76,7 @@ class LiveCaptureSessionLossLogWiringTest {
                 config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {});
+                () -> {}, null);
     }
 
     private static AsyncSaveWriter mapOnlyWriter() {

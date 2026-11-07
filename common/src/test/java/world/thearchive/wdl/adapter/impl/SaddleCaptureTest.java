@@ -51,7 +51,7 @@ class SaddleCaptureTest {
     void aSaddledMountIsWrittenSaddledThoughItsInventoryIsEmpty() {
         EntityHorse horse = saddledHorse();
 
-        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false);
+        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the horse is written at all");
         NBTTagCompound saved = chunk.getTagList("Entities", 10).getCompoundTagAt(0);
@@ -70,7 +70,7 @@ class SaddleCaptureTest {
         EntityHorse horse = new EntityHorse(HeadlessLevel.get());
         assertFalse(horse.isHorseSaddled(), "precondition: the client sees this mount as unsaddled");
 
-        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false);
+        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the horse is written at all");
         NBTTagCompound saved = chunk.getTagList("Entities", 10).getCompoundTagAt(0);
@@ -88,7 +88,7 @@ class SaddleCaptureTest {
         horse.startRiding(cart, true);
         assertTrue(horse.isRiding() && cart.isBeingRidden(), "precondition: the mount rides the cart");
 
-        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false);
+        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the vehicle group is written at all");
         NBTTagList entities = chunk.getTagList("Entities", 10);
@@ -107,7 +107,7 @@ class SaddleCaptureTest {
      */
     @Test
     void aRiddenSaddledMountIsWrittenSaddledOnTheRootVehiclePath() {
-        NBTTagCompound saved = sink.captureRootVehicle(saddledHorse(), false);
+        NBTTagCompound saved = sink.captureRootVehicle(saddledHorse(), false, null);
 
         assertNotNull(saved, "precondition: the ridden mount is serialized at all");
         assertTrue(saved.hasKey("SaddleItem", 10),
