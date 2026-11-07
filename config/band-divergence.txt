@@ -750,3 +750,6 @@ fabric/build.gradle.kts
 # entry (dev's carries loom, moddev and mod-publish-plugin for its fabric and neoforge subprojects); the
 # tool-library entries match dev's.
 gradle/libs.versions.toml
+
+# Below 1.18 the test registries are plain RegistryAccess (RegistryAccess.Frozen is a 1.18.2 addition).
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
