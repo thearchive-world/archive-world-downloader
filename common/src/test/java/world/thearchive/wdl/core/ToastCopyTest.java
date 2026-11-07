@@ -296,6 +296,19 @@ class ToastCopyTest {
     }
 
     @Test
+    void refuseVersionNamesTheVersionInAmber() {
+        ToastCopy toast = ToastCopy.refuseVersion("1.21.11");
+
+        assertEquals("Different Minecraft version", requireKey(toast.titleKey()));
+        assertEquals("This download was made with Minecraft 1.21.11. "
+                + "Resume it on that version, or start a fresh download.", resolve(toast));
+        assertEquals(OptionalInt.of(BrandColors.RUST), toast.bodyColor());
+        assertEquals("1.21.11", toast.arguments().get(0).text());
+        assertEquals(OptionalInt.of(BrandColors.AMBER), toast.arguments().get(0).color());
+        assertTrue(toast.refusal());
+    }
+
+    @Test
     void jobDoneToastsAreNotRefusals() {
         ToastCopy completion = ToastCopy.completion(true, 1, 7_000, "w");
 
