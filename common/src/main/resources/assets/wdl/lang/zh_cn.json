@@ -141,6 +141,8 @@
   "wdl.refuse.join_multiplayer.body": "请加入多人游戏服务器以下载其世界。",
   "wdl.refuse.tainted.title": "无法继续下载",
   "wdl.refuse.tainted.body": "此世界曾在单人游戏中打开，可能包含本地生成、并非来自服务器的区块。请重新下载，而不要继续之前的下载。",
+  "wdl.refuse.version.title": "Minecraft版本不同",
+  "wdl.refuse.version.body": "此下载是在Minecraft %s版本中创建的。请在该版本中继续下载，或重新下载。",
   "wdl.refuse.occupant.title": "名称已被占用",
   "wdl.refuse.occupant.body": "“%s”已被并非下载的内容占用。",
   "wdl.refuse.occupant.body_named_advice": "“%s”已被并非下载的内容占用。请另选一个名称，或将该文件夹移到别处。",
