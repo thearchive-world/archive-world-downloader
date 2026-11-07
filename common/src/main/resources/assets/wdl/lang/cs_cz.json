@@ -141,6 +141,8 @@
   "wdl.refuse.join_multiplayer.body": "Připoj se k serveru pro více hráčů, abys stáhl jeho svět.",
   "wdl.refuse.tainted.title": "Nelze pokračovat",
   "wdl.refuse.tainted.body": "Tento svět byl otevřen ve hře jednoho hráče a může obsahovat vygenerované chunky, které nepocházejí ze serveru. Místo pokračování začni nové stahování.",
+  "wdl.refuse.version.title": "Jiná verze Minecraftu",
+  "wdl.refuse.version.body": "Toto stažení bylo vytvořeno ve verzi Minecraftu %s. Pokračuj v něm v té verzi, nebo začni nové stahování.",
   "wdl.refuse.occupant.title": "Název se používá",
   "wdl.refuse.occupant.body": "„%s“ je obsazeno něčím, co není stažení.",
   "wdl.refuse.occupant.body_named_advice": "„%s“ je obsazeno něčím, co není stažení. Zvol jiný název, nebo přesuň složku jinam.",
