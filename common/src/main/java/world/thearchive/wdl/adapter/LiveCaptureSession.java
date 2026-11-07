@@ -2368,7 +2368,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (captureStatistics && stats == null) {
             LOGGER.warn("statistics not captured: no stats reply received before finish");
         }
-        return new CapturedProgress(player.getUUID(), minecraft.getGameProfile().id(), advancements, stats);
+        return new CapturedProgress(player.getUUID(), singleplayerId(minecraft), advancements, stats);
+    }
+
+    private static UUID singleplayerId(Minecraft minecraft) {
+        return SingleplayerId.of(minecraft.getGameProfile(), minecraft.getUser().getName());
     }
 
     private static int currentDataVersion() {
