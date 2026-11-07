@@ -8,7 +8,7 @@ import java.util.NoSuchElementException;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagList;
 
-final class NbtElements implements Iterator<NBTBase> {
+public final class NbtElements implements Iterator<NBTBase> {
     private final NBTTagList list;
     private int index;
 
@@ -16,7 +16,7 @@ final class NbtElements implements Iterator<NBTBase> {
         this.list = list;
     }
 
-    static Iterable<NBTBase> of(NBTTagList list) {
+    public static Iterable<NBTBase> of(NBTTagList list) {
         return () -> new NbtElements(list);
     }
 

@@ -63,10 +63,10 @@ class EntitySinkRootVehicleTest {
         EntityPig vehicle = riddenByOnePlayer();
         assertTrue(vehicle.isBeingRidden(), "precondition: a vehicle carrying exactly one player");
 
-        assertNull(sink.encodeChunk(ImmutableList.of(vehicle), new ChunkPos(0, 0), false),
+        assertNull(sink.encodeChunk(ImmutableList.of(vehicle), new ChunkPos(0, 0), false, null),
                 "the chunk path drops it, exactly the loss the RootVehicle capture fixes");
 
-        NBTTagCompound tag = sink.captureRootVehicle(vehicle, false);
+        NBTTagCompound tag = sink.captureRootVehicle(vehicle, false, null);
         assertNotNull(tag, "captureRootVehicle serializes it regardless, the RootVehicle way vanilla persists a mount");
         assertEquals("Pig", tag.getString("id"),
                 "the vehicle NBT carries its type id so loadAndSpawnParentVehicle can respawn it");
@@ -77,7 +77,7 @@ class EntitySinkRootVehicleTest {
         TestRegistries.bootstrap();
         EntityPig vehicle = riddenByOnePlayer();
 
-        NBTTagCompound tag = sink.captureRootVehicle(vehicle, false);
+        NBTTagCompound tag = sink.captureRootVehicle(vehicle, false, null);
         assertNotNull(tag);
         assertEquals(0, tag.getTagList("Items", 10).tagCount(),
                 "the captured mount serializes no Items of its own, so the fold is required");
@@ -102,7 +102,7 @@ class EntitySinkRootVehicleTest {
         EntityPig mount = new EntityPig(HeadlessLevel.get());
         mount.setCustomNameTag("Rocinante");
 
-        NBTTagCompound tag = sink.captureRootVehicle(mount, false);
+        NBTTagCompound tag = sink.captureRootVehicle(mount, false, null);
         assertNotNull(tag);
         assertTrue(tag.getBoolean("PersistenceRequired"),
                 "a name-tagged mount is persistence-required server-side, a flag the client entity arrives without, "
@@ -114,7 +114,7 @@ class EntitySinkRootVehicleTest {
         TestRegistries.bootstrap();
         EntityPig mount = new EntityPig(HeadlessLevel.get());
 
-        NBTTagCompound tag = sink.captureRootVehicle(mount, false);
+        NBTTagCompound tag = sink.captureRootVehicle(mount, false, null);
         assertNotNull(tag);
         assertFalse(tag.getBoolean("PersistenceRequired"),
                 "an un-named mount has nothing proving server persistence, so it keeps vanilla despawn behavior");
@@ -125,7 +125,7 @@ class EntitySinkRootVehicleTest {
         TestRegistries.bootstrap();
         EntityPig mount = new EntityPig(HeadlessLevel.get());
 
-        NBTTagCompound tag = sink.captureRootVehicle(mount, true);
+        NBTTagCompound tag = sink.captureRootVehicle(mount, true, null);
         assertNotNull(tag);
         assertTrue(tag.getBoolean("PersistenceRequired"),
                 "with forceMobPersistence set every captured mob keeps PersistenceRequired, named or not, so the "

@@ -141,6 +141,7 @@ pitest {
         "world.thearchive.wdl.adapter.SectionKey",
         "world.thearchive.wdl.adapter.VanillaDimensions",
         "world.thearchive.wdl.adapter.impl.NaturalEquipment",
+        "world.thearchive.wdl.adapter.impl.PlayerIdRewrite",
     ))
 
     // This is NOT the plugin default, which mirrors targetClasses. The *Test suffix is load-bearing, not decoration:

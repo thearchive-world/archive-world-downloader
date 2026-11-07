@@ -1,0 +1,80 @@
+// Copyright (C) Archive World Downloader contributors
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+package world.thearchive.wdl.adapter;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import java.nio.file.Path;
+import java.util.Properties;
+import java.util.UUID;
+import net.minecraft.entity.passive.EntityWolf;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.DimensionType;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
+import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
+import world.thearchive.wdl.core.CoveredChunkIndex;
+import world.thearchive.wdl.core.DownloadMode;
+import world.thearchive.wdl.core.DownloadTarget;
+import world.thearchive.wdl.core.SavedChunkIndex;
+import world.thearchive.wdl.core.SendRangeEstimator;
+import world.thearchive.wdl.core.WdlConfig;
+import world.thearchive.wdl.testsupport.HeadlessLevel;
+import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
+import world.thearchive.wdl.testsupport.TestRegistries;
+
+class LiveCaptureSessionPlayerIdsTest {
+    private static final UUID SERVER = UUID.fromString("5a0c3e7d-91b2-3f46-8d15-c2e7a9b04f61");
+    private static final UUID SINGLEPLAYER = UUID.fromString("c41f9a62-07d3-4e58-b9a1-6e2d8f305c17");
+
+    @BeforeAll
+    static void bootstrapVanilla() {
+        TestRegistries.bootstrap();
+    }
+
+    private static LiveCaptureSession session(Path configDirectory, @Nullable PlayerIds playerIds) {
+        Properties properties = new Properties();
+        properties.setProperty("captureEntities", "false");
+        properties.setProperty("captureContainers", "false");
+        WdlConfig config = WdlConfig.parse(properties);
+        assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
+        assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
+        return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory), config,
+                null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
+                new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
+                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
+                () -> {}, playerIds);
+    }
+
+    private static String savedOwner(LiveCaptureSession session) {
+        EntityWolf wolf = new EntityWolf(HeadlessLevel.get());
+        wolf.setTamed(true);
+        wolf.setOwnerId(SERVER);
+        NBTTagCompound saved = session.encodeSingleEntity(wolf, new ChunkPos(0, 0),
+                LiveCaptureSession.EntitySource.RECONSTRUCTED);
+        assertNotNull(saved);
+        return saved.getString("OwnerUUID");
+    }
+
+    @Test
+    void aSessionWithIdsSavesThePetUnderTheSingleplayerId(@TempDir Path temporary) {
+        LiveCaptureSession session = session(temporary, new PlayerIds(SERVER, SINGLEPLAYER));
+
+        assertEquals(SINGLEPLAYER.toString(), savedOwner(session));
+    }
+
+    @Test
+    void aSessionWithoutIdsSavesThePetAsCaptured(@TempDir Path temporary) {
+        LiveCaptureSession session = session(temporary, null);
+
+        assertEquals(SERVER.toString(), savedOwner(session));
+    }
+}

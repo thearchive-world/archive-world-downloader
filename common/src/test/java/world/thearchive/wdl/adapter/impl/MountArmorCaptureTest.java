@@ -54,7 +54,7 @@ class MountArmorCaptureTest {
         EntityHorse horse = armoredHorse(armor);
 
         NBTTagCompound saved = onlyEntityOf(
-                sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false));
+                sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null));
 
         assertTrue(saved.hasKey("ArmorItem", 10),
                 "a horse the client sees armored must reach disk carrying the key vanilla reads its armor from");
@@ -73,7 +73,7 @@ class MountArmorCaptureTest {
                 "precondition: the client sees this horse wearing nothing");
 
         NBTTagCompound saved = onlyEntityOf(
-                sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false));
+                sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null));
 
         assertFalse(saved.hasKey("ArmorItem"), "a bare horse must not be given armor it never wore");
     }
@@ -86,7 +86,7 @@ class MountArmorCaptureTest {
         assertTrue(horse.isRiding() && cart.isBeingRidden(), "precondition: the mount rides the cart");
 
         NBTTagCompound savedCart = onlyEntityOf(
-                sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false));
+                sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false, null));
 
         assertFalse(savedCart.hasKey("ArmorItem"), "the vehicle itself wears nothing");
         NBTTagCompound savedHorse = savedCart.getTagList("Passengers", 10).getCompoundTagAt(0);
@@ -100,7 +100,8 @@ class MountArmorCaptureTest {
      */
     @Test
     void anArmoredMountIsWrittenArmoredOnTheRootVehiclePath() {
-        NBTTagCompound saved = sink.captureRootVehicle(armoredHorse(new ItemStack(Items.IRON_HORSE_ARMOR)), false);
+        NBTTagCompound saved = sink.captureRootVehicle(armoredHorse(new ItemStack(Items.IRON_HORSE_ARMOR)), false,
+                null);
 
         assertNotNull(saved, "precondition: the mount is serialized at all");
         assertTrue(saved.hasKey("ArmorItem", 10),
@@ -122,7 +123,7 @@ class MountArmorCaptureTest {
         assertEquals(2, cart.getPassengers().size(), "precondition: the live list still holds both passengers");
 
         NBTTagCompound savedCart = onlyEntityOf(
-                sink.encodeChunk(ImmutableList.<Entity>of(cart, refused, horse), new ChunkPos(0, 0), false));
+                sink.encodeChunk(ImmutableList.<Entity>of(cart, refused, horse), new ChunkPos(0, 0), false, null));
 
         NBTTagList passengers = savedCart.getTagList("Passengers", 10);
         assertEquals(1, passengers.tagCount(), "precondition: the refused passenger is dropped from the saved list");
