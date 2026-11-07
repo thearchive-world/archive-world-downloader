@@ -65,6 +65,7 @@ import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.core.browse.DownloadCatalog;
 import world.thearchive.wdl.core.browse.DownloadEntry;
 import world.thearchive.wdl.core.browse.DownloadFolders;
+import world.thearchive.wdl.core.browse.ResumeVersion;
 import world.thearchive.wdl.core.browse.SinglePlayerTaint;
 import world.thearchive.wdl.core.browse.TargetResolver;
 import world.thearchive.wdl.core.export.RestoreOperation;
@@ -386,8 +387,8 @@ public final class Wdl {
         if (target.mode() == DownloadMode.RESUME) {
             Path saveFolder = savesDirectory.resolve(target.folderName());
             if (!DownloadFolders.isWdlManaged(saveFolder)) {
-                // The managed re-test ahead of the taint re-test: the folder may have changed since the confirm cascade
-                // classified it.
+                // The managed re-test ahead of the taint and version re-tests: the folder may have changed since the
+                // confirm cascade classified it.
                 if (Files.exists(saveFolder)) {
                     boolean suggestRename = target.origin() != DownloadTarget.Origin.SCREEN;
                     sendRefusal(target.origin(), ToastCopy.refuseOccupant(target.folderName(), suggestRename),
@@ -402,6 +403,11 @@ public final class Wdl {
             if (SinglePlayerTaint.decide(SinglePlayerTaint.classify(saveFolder),
                     config.blockTaintedResume()) == SinglePlayerTaint.Decision.REFUSE) {
                 sendRefusal(target.origin(), ToastCopy.refuseTainted(), ChatCopy.refuseTainted());
+                return;
+            }
+            String madeWith = ResumeVersion.refusingVersion(saveFolder, mcVersion());
+            if (madeWith != null) {
+                sendRefusal(target.origin(), ToastCopy.refuseVersion(madeWith), ChatCopy.refuseVersion(madeWith));
                 return;
             }
         }
