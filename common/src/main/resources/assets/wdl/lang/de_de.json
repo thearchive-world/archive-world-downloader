@@ -143,6 +143,8 @@
   "wdl.refuse.join_multiplayer.body": "Tritt einem Mehrspieler-Server bei, um dessen Welt herunterzuladen.",
   "wdl.refuse.tainted.title": "Fortsetzen nicht möglich",
   "wdl.refuse.tainted.body": "Diese Welt wurde im Einzelspieler geöffnet und kann selbst erzeugte Chunks enthalten, die nicht vom Server stammen. Beginne einen neuen Download, statt sie fortzusetzen.",
+  "wdl.refuse.version.title": "Andere Minecraft-Version",
+  "wdl.refuse.version.body": "Dieser Download wurde mit Minecraft %s erstellt. Setze ihn in jener Version fort oder beginne einen neuen Download.",
   "wdl.refuse.occupant.title": "Name belegt",
   "wdl.refuse.occupant.body": "\"%s\" ist durch etwas belegt, das kein Download ist.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" ist durch etwas belegt, das kein Download ist. Wähle einen anderen Namen, oder verschiebe den Ordner beiseite.",
