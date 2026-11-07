@@ -173,3 +173,8 @@ neoforge/src/main/resources/META-INF/accesstransformer.cfg
 # Below 1.21.2 the worldgen reconstruction's loader creates any tag it reads on demand, so it needs no tags bound at
 # join, and the class Javadoc drops the auto-download paragraph that 1.21.3 and up carry.
 common/src/main/java/world/thearchive/wdl/WorldgenWarmup.java
+
+# Below 1.21.2 one Boat class serves every wood through EntityType.BOAT, oak by default, with no item-supplier
+# constructor (1.21.2 split it into OAK_BOAT and the other per-wood types); as everywhere below 1.21.5, the test sets
+# the owner through setOwnerUUID and reads UUIDs through getUUID and NbtUtils.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
