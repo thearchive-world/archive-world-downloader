@@ -24,11 +24,12 @@ import net.minecraft.world.level.ChunkPos;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.EntitySink;
+import world.thearchive.wdl.adapter.PlayerIds;
 
 public final class EntitySinkImpl implements EntitySink {
     @Override
     public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos, RegistryAccess registries,
-            boolean forceMobPersistence) {
+            boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
         List<CompoundTag> entityTags = new ArrayList<>();
         for (Entity entity : entities) {
             if (!entity.shouldBeSaved()) {
@@ -36,6 +37,9 @@ public final class EntitySinkImpl implements EntitySink {
             }
             CompoundTag entityTag = new CompoundTag();
             if (saveDroppingUnsavableLeashes(entity, entityTag)) {
+                if (playerIds != null) {
+                    PlayerIdRewrite.apply(entityTag, playerIds);
+                }
                 applyMobPersistence(entityTag, entity, forceMobPersistence);
                 entityTags.add(entityTag);
             }
@@ -45,7 +49,7 @@ public final class EntitySinkImpl implements EntitySink {
 
     @Override
     public @Nullable CompoundTag captureRootVehicle(Entity vehicle, RegistryAccess registries,
-            boolean forceMobPersistence) {
+            boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
         // Vanilla saveParentVehicle serializes the root vehicle via root.save, bypassing shouldBeSaved (a one-player
         // vehicle fails it). A ridden mount that finishes then gets dismounted in the downloaded world can despawn like
         // any other captured mob, so it gets the same server-side PersistenceRequired restoration the standalone entity
@@ -54,6 +58,9 @@ public final class EntitySinkImpl implements EntitySink {
         CompoundTag tag = new CompoundTag();
         if (!saveDroppingUnsavableLeashes(vehicle, tag)) {
             return null;
+        }
+        if (playerIds != null) {
+            PlayerIdRewrite.apply(tag, playerIds);
         }
         applyMobPersistence(tag, vehicle, forceMobPersistence);
         return tag;
