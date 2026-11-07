@@ -19,6 +19,7 @@ import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.MapManifest;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.core.browse.DownloadFolders;
+import world.thearchive.wdl.core.browse.ResumeVersion;
 import world.thearchive.wdl.core.browse.SinglePlayerTaint;
 import world.thearchive.wdl.core.browse.TargetClassification;
 import world.thearchive.wdl.core.browse.TargetResolver;
@@ -99,7 +100,7 @@ final class ResumeFlow {
 
     /**
      * The guards (already-running, remote-world, currently-open world) run before the confirm, so a resume they refuse
-     * never flashes the backup warning first.
+     * never flashes the backup warning first. The tainted and different-version refusals run first inside the confirm.
      */
     void resume(String name) {
         CaptureState state = controller.state();
@@ -150,11 +151,12 @@ final class ResumeFlow {
     private record NewStart(DownloadTarget target, TargetClassification classification) {}
 
     /**
-     * The tainted decision (fresh disk read) is the outermost gate, so a hard refusal comes before any advisory warn. A
-     * REFUSE stops with the refusal chat, unless the resume was deliberate (the origin tag) and a fresh source
-     * discovery finds a clean backup, in which case the refusal becomes the blocked-offer screen; the auto join never
-     * opens it. The pre-resume backup reassurance rides on the terminal prompt only (the one whose Continue starts the
-     * download), so a two-screen cascade shows it once.
+     * The tainted decision (fresh disk read) is the outermost gate, so a hard refusal comes before any advisory warn,
+     * and the different-version refusal follows it, ahead of the tainted confirm, the map-id gate, the merge confirm
+     * and any backup. A REFUSE stops with the refusal chat, unless the resume was deliberate (the origin tag) and a
+     * fresh source discovery finds a clean backup, in which case the refusal becomes the blocked-offer screen; the auto
+     * join never opens it. The pre-resume backup reassurance rides on the terminal prompt only (the one whose Continue
+     * starts the download), so a two-screen cascade shows it once.
      */
     private void confirmThenResume(DownloadTarget target, String folderName) {
         WdlConfig config = configSupplier.get();
@@ -186,6 +188,11 @@ final class ResumeFlow {
                 }
             }
             bridge.sendChat(ChatCopy.refuseTainted());
+            return;
+        }
+        String madeWith = ResumeVersion.refusingVersion(saveFolder, Wdl.mcVersion());
+        if (madeWith != null) {
+            bridge.sendChat(ChatCopy.refuseVersion(madeWith));
             return;
         }
         boolean mismatch = MapManifest.schemeMismatch(saveFolder, config.remapMapIds());
