@@ -1422,3 +1422,7 @@ gradle/libs.versions.toml
 # Deleted: the source-merge consumer plugin's only appliers are dev's fabric and neoforge subprojects, neither of which
 # the Forge-only 1.10.2 root includes, and the island merges common by direct path.
 build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
+
+# Below 1.11 an entity id is its unnamespaced EntityList registry name (Wolf, Boat, MinecartRideable, Item), so the
+# rewrite test tags its fixtures with those ids.
+common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
