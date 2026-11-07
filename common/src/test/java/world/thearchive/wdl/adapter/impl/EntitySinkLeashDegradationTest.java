@@ -55,7 +55,7 @@ class EntitySinkLeashDegradationTest {
         assertTrue(mob.mayBeLeashed(), "precondition: the mob carries a leash");
         assertFalse(mob.isLeashed(), "precondition: its holder is unresolved (the rejecting state)");
 
-        CompoundTag chunk = sink.encodeChunk(List.of(mob), pos, registries, false);
+        CompoundTag chunk = sink.encodeChunk(List.of(mob), pos, registries, false, null);
 
         assertNotNull(chunk, "the leashed container entity must not be dropped");
         ListTag entities = chunk.getListOrEmpty("Entities");
@@ -79,7 +79,7 @@ class EntitySinkLeashDegradationTest {
         ContainerLeashableEntity vehicle = new ContainerLeashableEntity();
         seatPassenger(rider, vehicle);
 
-        CompoundTag chunk = sink.encodeChunk(List.of(vehicle), pos, registries, false);
+        CompoundTag chunk = sink.encodeChunk(List.of(vehicle), pos, registries, false, null);
 
         assertNotNull(chunk, "the vehicle group must not be dropped by the passenger's unsavable leash");
         CompoundTag savedVehicle = chunk.getListOrEmpty("Entities").getCompoundOrEmpty(0);
@@ -103,7 +103,7 @@ class EntitySinkLeashDegradationTest {
         mob.setLeashedTo(holder, false); // a leash whose holder the client did resolve
         assertTrue(mob.isLeashed(), "precondition: the holder is resolved (a savable leash)");
 
-        CompoundTag chunk = sink.encodeChunk(List.of(mob), pos, registries, false);
+        CompoundTag chunk = sink.encodeChunk(List.of(mob), pos, registries, false, null);
 
         assertNotNull(chunk, "a resolvably leashed entity must still be written");
         CompoundTag saved = chunk.getListOrEmpty("Entities").getCompoundOrEmpty(0);
@@ -122,7 +122,7 @@ class EntitySinkLeashDegradationTest {
         mob.readLeashData(TagValueInput.create(ProblemReporter.DISCARDING, registries, leashInput));
         assertTrue(mob.mayBeLeashed() && !mob.isLeashed(), "precondition: holder null, but a savable attachment");
 
-        CompoundTag chunk = sink.encodeChunk(List.of(mob), pos, registries, false);
+        CompoundTag chunk = sink.encodeChunk(List.of(mob), pos, registries, false, null);
 
         assertNotNull(chunk, "a delayed-attachment leash still saves the entity");
         CompoundTag saved = chunk.getListOrEmpty("Entities").getCompoundOrEmpty(0);

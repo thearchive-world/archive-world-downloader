@@ -62,7 +62,7 @@ class EntitySinkItemDegradationTest {
         assertTrue(ItemStack.CODEC.encodeStart(BadStacks.ops(registries), bow).error().isPresent(),
                 "precondition: the equipped bow is genuinely unsavable");
 
-        CompoundTag chunk = sink.encodeChunk(List.of(mob), new ChunkPos(0, 0), registries, false);
+        CompoundTag chunk = sink.encodeChunk(List.of(mob), new ChunkPos(0, 0), registries, false, null);
 
         assertNotNull(chunk, "the mob is saved");
         CompoundTag entityTag = chunk.getListOrEmpty("Entities").getCompoundOrEmpty(0);
@@ -88,7 +88,7 @@ class EntitySinkItemDegradationTest {
         assertTrue(ItemStack.CODEC.encodeStart(BadStacks.ops(registries), sword).error().isPresent(),
                 "precondition: the carried item is genuinely unsavable");
 
-        CompoundTag chunk = sink.encodeChunk(List.of(drop), new ChunkPos(0, 0), registries, false);
+        CompoundTag chunk = sink.encodeChunk(List.of(drop), new ChunkPos(0, 0), registries, false, null);
 
         assertNotNull(chunk, "the item entity is saved");
         CompoundTag entityTag = chunk.getListOrEmpty("Entities").getCompoundOrEmpty(0);
