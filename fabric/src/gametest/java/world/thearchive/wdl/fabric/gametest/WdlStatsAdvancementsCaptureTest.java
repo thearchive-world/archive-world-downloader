@@ -5,6 +5,8 @@ package world.thearchive.wdl.fabric.gametest;
 
 import com.google.gson.JsonObject;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -26,6 +28,9 @@ public class WdlStatsAdvancementsCaptureTest implements FabricClientGameTest {
             TestServerContext server = fixture.server();
             server.runCommand("advancement grant @a only " + GRANTED);
             UUID uuid = context.computeOnClient(client -> client.player.getUUID());
+            UUID accountUuid = context.computeOnClient(client -> client.getUser().getProfileId());
+            Check.that(!accountUuid.equals(uuid), "the account id equals the server-given id " + uuid
+                    + ", so the run was launched without the fixed --uuid argument (see the clientGameTest run)");
 
             // The first driver.tick() pumps the controller, which sends REQUEST_STATS (start() does not pump).
             CaptureDriver driver = CaptureDriver.start(context,
@@ -51,17 +56,28 @@ public class WdlStatsAdvancementsCaptureTest implements FabricClientGameTest {
                     && stats.getAsJsonObject("minecraft:custom").get("minecraft:play_time").getAsInt() > 0,
                     "captured stats lack a positive play_time: " + stats);
 
+            List<String> bothIds = List.of(uuid + ".json", accountUuid + ".json").stream().sorted().toList();
+            for (String directory : List.of("advancements", "stats")) {
+                Check.that(CaptureReadback.progressFileNames(saveRoot, directory).equals(bothIds),
+                        directory + " folder holds " + CaptureReadback.progressFileNames(saveRoot, directory)
+                                + ", expected one file each under the server id and the account id: " + bothIds);
+                Check.that(Arrays.equals(CaptureReadback.progressFileBytes(saveRoot, directory, uuid),
+                        CaptureReadback.progressFileBytes(saveRoot, directory, accountUuid)),
+                        directory + " files under the server id and the account id differ in bytes");
+            }
+
             Properties offProperties = new Properties();
             offProperties.setProperty("captureAdvancements", "false");
             offProperties.setProperty("captureStatistics", "false");
             WdlConfig off = WdlConfig.parse(offProperties);
             Path offRoot = CaptureDriver.capture(context,
                     new DownloadTarget("wdl-progress-off", "wdl-progress-off", DownloadMode.NEW), off, 6);
-            UUID offUuid = context.computeOnClient(client -> client.player.getUUID());
-            Check.that(!CaptureReadback.progressFileExists(offRoot, "advancements", offUuid),
-                    "captureAdvancements=false still wrote an advancements file");
-            Check.that(!CaptureReadback.progressFileExists(offRoot, "stats", offUuid),
-                    "captureStatistics=false still wrote a stats file");
+            Check.that(CaptureReadback.progressFileNames(offRoot, "advancements").isEmpty(),
+                    "captureAdvancements=false still wrote an advancements file: "
+                            + CaptureReadback.progressFileNames(offRoot, "advancements"));
+            Check.that(CaptureReadback.progressFileNames(offRoot, "stats").isEmpty(),
+                    "captureStatistics=false still wrote a stats file: "
+                            + CaptureReadback.progressFileNames(offRoot, "stats"));
         }
     }
 }
