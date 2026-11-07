@@ -104,8 +104,8 @@ tasks.named<ProcessResources>("processResources") {
     filesMatching("wdl-publishing.properties") { expand(tokens) }
 }
 
-// Coordinates come from band() (the island reads the root gradle.properties), not providers.gradleProperty. No github
-// block: the release workflow funnels every band's jars into one shared GitHub release with gh.
+// Coordinates come from band() (the island reads the root gradle.properties), not providers.gradleProperty. There is no
+// github block: the release workflow funnels every band's jars into one shared GitHub release with gh.
 publishMods {
     // Resolve the shipped jar by path: every island build system emits build/libs/archive-wdl-forge-<version>.jar, and
     // the release job builds the island before invoking publishMods, so one path form works on every band without a
