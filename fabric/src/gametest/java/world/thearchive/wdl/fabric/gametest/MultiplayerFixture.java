@@ -26,7 +26,9 @@ final class MultiplayerFixture implements AutoCloseable {
     }
 
     static MultiplayerFixture connect(ClientGameTestContext context) {
-        TestDedicatedServerContext server = context.worldBuilder().createServer();
+        Properties properties = new Properties();
+        properties.setProperty("white-list", "false");
+        TestDedicatedServerContext server = context.worldBuilder().createServer(properties);
         TestDedicatedServerConnection connection = server.connect();
         connection.waitForChunksDownload();
         context.waitFor(client -> client.player != null && client.level != null);
@@ -37,6 +39,7 @@ final class MultiplayerFixture implements AutoCloseable {
     static MultiplayerFixture connectWithEntityRange(ClientGameTestContext context, int broadcastPercentage) {
         Properties properties = new Properties();
         properties.setProperty("entity-broadcast-range-percentage", Integer.toString(broadcastPercentage));
+        properties.setProperty("white-list", "false");
         TestDedicatedServerContext server = context.worldBuilder().createServer(properties);
         TestDedicatedServerConnection connection = server.connect();
         connection.waitForChunksDownload();
