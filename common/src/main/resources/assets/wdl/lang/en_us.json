@@ -144,6 +144,8 @@
   "wdl.refuse.join_multiplayer.body": "Join a multiplayer server to download its world.",
   "wdl.refuse.tainted.title": "Can't resume",
   "wdl.refuse.tainted.body": "This world was opened in singleplayer and may contain generated (non-server) chunks. Start a fresh download instead of resuming.",
+  "wdl.refuse.version.title": "Different Minecraft version",
+  "wdl.refuse.version.body": "This download was made with Minecraft %s. Resume it on that version, or start a fresh download.",
   "wdl.refuse.occupant.title": "Name in use",
   "wdl.refuse.occupant.body": "\"%s\" is taken by something that isn't a download.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" is taken by something that isn't a download. Choose another name, or move the folder aside.",

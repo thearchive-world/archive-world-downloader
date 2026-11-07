@@ -144,6 +144,8 @@
   "wdl.refuse.join_multiplayer.body": "Entra nun sirvior multijubaor pa descargar el su mundu.",
   "wdl.refuse.tainted.title": "Nu se pue reanudar",
   "wdl.refuse.tainted.body": "Esti mundu abrióse en Juegar solu y pue contener chunks generaos que nu vienin del sirvior. Empieza una descarga nueva en vez de reanudar.",
+  "wdl.refuse.version.title": "Virsión de Minecraft distinta",
+  "wdl.refuse.version.body": "Esta descarga creóse con Minecraft %s. Reanúdala en esa virsión o empieza una descarga nueva.",
   "wdl.refuse.occupant.title": "Llamatu n'usu",
   "wdl.refuse.occupant.body": "«%s» está ocupáu por daqui que nu es una descarga.",
   "wdl.refuse.occupant.body_named_advice": "«%s» está ocupáu por daqui que nu es una descarga. Iligi otru llamatu o aparta la carpeta.",

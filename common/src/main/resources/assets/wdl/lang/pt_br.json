@@ -144,6 +144,8 @@
   "wdl.refuse.join_multiplayer.body": "Entre em um servidor multijogador para baixar o mundo dele.",
   "wdl.refuse.tainted.title": "Não é possível retomar",
   "wdl.refuse.tainted.body": "Este mundo foi aberto no modo um jogador e pode conter chunks gerados que não vêm do servidor. Comece um novo download em vez de retomar.",
+  "wdl.refuse.version.title": "Versão do Minecraft diferente",
+  "wdl.refuse.version.body": "Este download foi feito com o Minecraft %s. Retome-o naquela versão ou comece um novo download.",
   "wdl.refuse.occupant.title": "Nome em uso",
   "wdl.refuse.occupant.body": "\"%s\" está ocupado por algo que não é um download.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" está ocupado por algo que não é um download. Escolha outro nome ou mova a pasta para outro lugar.",

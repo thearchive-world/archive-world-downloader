@@ -144,6 +144,8 @@
   "wdl.refuse.join_multiplayer.body": "Únete a un servidor multijugador para descargar su mundo.",
   "wdl.refuse.tainted.title": "No se puede reanudar",
   "wdl.refuse.tainted.body": "Este mundo se abrió en modo Un jugador y puede contener chunks generados que no provienen del servidor. Empieza una descarga nueva en vez de reanudar.",
+  "wdl.refuse.version.title": "Versión de Minecraft distinta",
+  "wdl.refuse.version.body": "Esta descarga se creó con Minecraft %s. Reanúdala en esa versión o empieza una descarga nueva.",
   "wdl.refuse.occupant.title": "Nombre en uso",
   "wdl.refuse.occupant.body": "\"%s\" está ocupado por algo que no es una descarga.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" está ocupado por algo que no es una descarga. Elige otro nombre o aparta la carpeta.",
