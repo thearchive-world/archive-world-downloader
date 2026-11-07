@@ -438,3 +438,7 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTes
 # its addPassenger fires a mount game event that HeadlessLevel rejects, so the test builds the owner reference with
 # its constructor, forces the ride with startRiding(boat, true) and gives the boat a no-op gameEvent.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+
+# Below 1.21.9 GameProfile reads as getName and getId (the record accessors name and id from 1.21.9), so the test reads
+# the account id with getId.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlOrderedToSitCaptureTest.java
