@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.EntitySink;
+import world.thearchive.wdl.adapter.PlayerIds;
 
 public final class EntitySinkImpl implements EntitySink {
     /** Carpet blocks in {@link DyeColor#getId()} order, vanilla shipping no inverse of its carpet-to-color map. */
@@ -48,7 +49,8 @@ public final class EntitySinkImpl implements EntitySink {
      * the coordinate scrub or the save writer could reach.
      */
     @Override
-    public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos, boolean forceMobPersistence) {
+    public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos, boolean forceMobPersistence,
+            @Nullable PlayerIds playerIds) {
         List<CompoundTag> entityTags = new ArrayList<>();
         for (Entity entity : entities) {
             if (!shouldSaveEntity(entity)) {
@@ -56,6 +58,9 @@ public final class EntitySinkImpl implements EntitySink {
             }
             CompoundTag entityTag = new CompoundTag();
             if (entity.save(entityTag)) {
+                if (playerIds != null) {
+                    PlayerIdRewrite.apply(entityTag, playerIds);
+                }
                 applySaddleItem(entityTag, entity);
                 applyMountArmor(entityTag, entity);
                 applyMobPersistence(entityTag, entity, forceMobPersistence);
@@ -66,10 +71,14 @@ public final class EntitySinkImpl implements EntitySink {
     }
 
     @Override
-    public @Nullable CompoundTag captureRootVehicle(Entity vehicle, boolean forceMobPersistence) {
+    public @Nullable CompoundTag captureRootVehicle(Entity vehicle, boolean forceMobPersistence,
+            @Nullable PlayerIds playerIds) {
         CompoundTag tag = new CompoundTag();
         if (!vehicle.save(tag)) {
             return null;
+        }
+        if (playerIds != null) {
+            PlayerIdRewrite.apply(tag, playerIds);
         }
         applySaddleItem(tag, vehicle);
         applyMountArmor(tag, vehicle);

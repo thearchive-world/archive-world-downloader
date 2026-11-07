@@ -49,7 +49,7 @@ class LiveCaptureSessionDimensionRebindTest {
                 config, null, DimensionType.field_18954, DimensionType.field_18954,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {});
+                () -> {}, null);
     }
 
     @Test

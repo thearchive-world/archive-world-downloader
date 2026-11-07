@@ -51,7 +51,7 @@ class SaddleCaptureTest {
     void aSaddledMountIsWrittenSaddledThoughItsInventoryIsEmpty() {
         Horse horse = saddledHorse();
 
-        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false);
+        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the horse is written at all");
         CompoundTag saved = chunk.getList("Entities", 10).getCompound(0);
@@ -70,7 +70,7 @@ class SaddleCaptureTest {
         Horse horse = new Horse(HeadlessLevel.get());
         assertFalse(horse.isSaddled(), "precondition: the client sees this mount as unsaddled");
 
-        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false);
+        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the horse is written at all");
         CompoundTag saved = chunk.getList("Entities", 10).getCompound(0);
@@ -88,7 +88,7 @@ class SaddleCaptureTest {
         horse.startRiding(cart, true);
         assertTrue(horse.isPassenger() && cart.isVehicle(), "precondition: the mount rides the cart");
 
-        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false);
+        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the vehicle group is written at all");
         ListTag entities = chunk.getList("Entities", 10);
@@ -102,7 +102,7 @@ class SaddleCaptureTest {
 
     @Test
     void aRiddenSaddledMountIsWrittenSaddledOnTheRootVehiclePath() {
-        CompoundTag saved = sink.captureRootVehicle(saddledHorse(), false);
+        CompoundTag saved = sink.captureRootVehicle(saddledHorse(), false, null);
 
         assertNotNull(saved, "precondition: the ridden mount is serialized at all");
         assertTrue(saved.contains("SaddleItem", 10),
