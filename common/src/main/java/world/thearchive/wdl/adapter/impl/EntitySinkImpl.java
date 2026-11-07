@@ -30,6 +30,7 @@ import net.minecraft.world.level.ChunkPos;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.EntitySink;
+import world.thearchive.wdl.adapter.PlayerIds;
 
 public final class EntitySinkImpl implements EntitySink {
     /** Carpet items in {@link DyeColor#getId()} order, vanilla shipping no inverse of its carpet-to-color map. */
@@ -46,7 +47,7 @@ public final class EntitySinkImpl implements EntitySink {
 
     @Override
     public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos, RegistryAccess registries,
-            boolean forceMobPersistence) {
+            boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
         List<CompoundTag> entityTags = new ArrayList<>();
         for (Entity entity : entities) {
             if (!shouldSaveEntity(entity)) {
@@ -54,6 +55,9 @@ public final class EntitySinkImpl implements EntitySink {
             }
             CompoundTag entityTag = new CompoundTag();
             if (saveOrderingPetsToSit(entity, entityTag)) {
+                if (playerIds != null) {
+                    PlayerIdRewrite.apply(entityTag, playerIds);
+                }
                 applySaddleItem(entityTag, entity);
                 applyMountArmor(entityTag, entity);
                 applyMobPersistence(entityTag, entity, forceMobPersistence);
@@ -65,10 +69,13 @@ public final class EntitySinkImpl implements EntitySink {
 
     @Override
     public @Nullable CompoundTag captureRootVehicle(Entity vehicle, RegistryAccess registries,
-            boolean forceMobPersistence) {
+            boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
         CompoundTag tag = new CompoundTag();
         if (!saveOrderingPetsToSit(vehicle, tag)) {
             return null;
+        }
+        if (playerIds != null) {
+            PlayerIdRewrite.apply(tag, playerIds);
         }
         applySaddleItem(tag, vehicle);
         applyMountArmor(tag, vehicle);
