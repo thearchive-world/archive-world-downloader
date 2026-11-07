@@ -84,7 +84,7 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPos.java
 # the leash is rebound with EntityLiving.setLeashHolder, Minecraft is no Executor (finishes are scheduled with
 # addScheduledTask), the advancements are NetHandlerPlayClient.getAdvancementManager, the stats are
 # EntityPlayerSP.getStatFileWriter and getServerBrand is on the player, neither progress surface carries a DataVersion,
-# the singleplayer id is Minecraft.getSession().getProfile().getId() inline (Forge's Session.getProfile already
+# the singleplayer id is Minecraft.getSession().getProfile().getId() (Forge's Session.getProfile already
 # falls back to the name-derived EntityPlayer.getUUID for an unparsable account id, so there is no SingleplayerId),
 # the camera guard reads camera.world, and ServerData.serverMOTD is a null-guarded String. encodeQuiesced is not
 # volatile: with no Fabric tree, every path that takes or reads the hold is the client thread.
@@ -1365,11 +1365,11 @@ gradle/wrapper/gradle-wrapper.properties
 # .gradle/unimined caches when a build fails before compileJava.
 .github/workflows/ci.yml
 
-# Deleted: 1.12.2 reads the singleplayer id as Minecraft.getSession().getProfile().getId() inline (Forge's
+# Deleted: 1.12.2 reads the singleplayer id straight from Minecraft.getSession().getProfile().getId() (Forge's
 # Session.getProfile already falls back to the name-derived id), so there is no SingleplayerId resolver.
 common/src/main/java/world/thearchive/wdl/adapter/SingleplayerId.java
 
-# Deleted: 1.12.2 has no SingleplayerId resolver to test (the id is read inline from the session profile).
+# Deleted: 1.12.2 has no SingleplayerId resolver to test (the id is read straight from the session profile).
 common/src/test/java/world/thearchive/wdl/adapter/SingleplayerIdTest.java
 
 # 1.12.2 is classic MCP, so the rewrite test builds its tags as NBTTagCompound and NBTTagList; below 1.16.5 the owner is
