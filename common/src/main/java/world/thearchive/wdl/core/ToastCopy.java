@@ -107,6 +107,13 @@ public final class ToastCopy {
                 OptionalInt.of(BrandColors.RUST), new ArrayList<>(), true);
     }
 
+    public static ToastCopy refuseVersion(String version) {
+        List<Argument> arguments = new ArrayList<>();
+        arguments.add(amber(version));
+        return new ToastCopy("wdl.refuse.version.title", "wdl.refuse.version.body",
+                OptionalInt.of(BrandColors.RUST), arguments, true);
+    }
+
     public static ToastCopy refuseLoaded() {
         return refusal("wdl.refuse.loaded_world.body");
     }

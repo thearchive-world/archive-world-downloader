@@ -143,6 +143,8 @@
   "wdl.refuse.join_multiplayer.body": "Verbind met een multiplayerserver om zijn wereld te downloaden.",
   "wdl.refuse.tainted.title": "Hervatten niet mogelijk",
   "wdl.refuse.tainted.body": "Deze wereld is geopend in Alleen spelen en kan gegenereerde chunks bevatten die niet van de server komen. Begin een nieuwe download in plaats van te hervatten.",
+  "wdl.refuse.version.title": "Andere Minecraft-versie",
+  "wdl.refuse.version.body": "Deze download is gemaakt met Minecraft %s. Hervat in die versie, of begin een nieuwe download.",
   "wdl.refuse.occupant.title": "Naam in gebruik",
   "wdl.refuse.occupant.body": "\"%s\" is bezet door iets dat geen download is.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" is bezet door iets dat geen download is. Kies een andere naam, of zet de map opzij.",

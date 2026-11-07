@@ -143,6 +143,8 @@
   "wdl.refuse.join_multiplayer.body": "Dünyasını indirmek için bir çok oyunculu sunucuya katılın.",
   "wdl.refuse.tainted.title": "Devam edilemiyor",
   "wdl.refuse.tainted.body": "Bu dünya tek oyunculuda açıldı ve sunucudan gelmeyen, yerel olarak oluşturulmuş yığınlar içerebilir. Devam etmek yerine yeni bir indirme başlatın.",
+  "wdl.refuse.version.title": "Farklı Minecraft sürümü",
+  "wdl.refuse.version.body": "Bu indirme şu Minecraft sürümüyle yapıldı: %s. O sürümde devam edin ya da yeni bir indirme başlatın.",
   "wdl.refuse.occupant.title": "Ad kullanımda",
   "wdl.refuse.occupant.body": "“%s” bir indirme olmayan bir şey tarafından kullanılıyor.",
   "wdl.refuse.occupant.body_named_advice": "“%s” bir indirme olmayan bir şey tarafından kullanılıyor. Başka bir ad seçin ya da klasörü başka yere taşıyın.",
