@@ -159,6 +159,6 @@ class RiddenMountContentsFoldTest {
                 config, null, Level.OVERWORLD, Level.OVERWORLD, TestRegistries.frozen(),
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {});
+                () -> {}, null);
     }
 }
