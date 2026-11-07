@@ -716,3 +716,7 @@ gradle/libs.versions.toml
 
 # At 1.18.2 there is no chiseled bookshelf (first in 1.19.4's tree), so capturesPerSlot's Javadoc names no bookshelf.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
+
+# 1.18.2 and below have no UUIDUtil (1.19.4 has it), so the test turns the server id into its int-array form with
+# SerializableUUID.uuidToIntArray.
+common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
