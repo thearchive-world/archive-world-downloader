@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeSet;
@@ -186,6 +187,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     // world it was announced in rather than against a position set from another world.
     private String liveDimensionId;
     private final RegistryAccess registries;
+    private final @Nullable PlayerIds playerIds;
 
     private final DimensionRebind<ResourceKey<Level>> dimensionRebind = new DimensionRebind<>();
 
@@ -506,14 +508,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this(adapter, bridge, config, level,
                 VanillaDimensions.forType(level.dimensionType()),
                 level.dimension(), level.registryAccess(), target, overlayIndex, coveredIndex, sendRange,
-                overlayActive, cameraDetachedAtStart, bobbyFilter, saveCompletePoke);
+                overlayActive, cameraDetachedAtStart, bobbyFilter, saveCompletePoke,
+                resolvePlayerIds(Minecraft.getInstance()));
     }
 
     LiveCaptureSession(VersionAdapter adapter, PlatformBridge bridge, WdlConfig config,
             @Nullable ClientLevel level, ResourceKey<Level> targetDimension, ResourceKey<Level> liveDimension,
             RegistryAccess registries, DownloadTarget target, SavedChunkIndex overlayIndex,
             CoveredChunkIndex coveredIndex, SendRangeEstimator sendRange, boolean overlayActive,
-            boolean cameraDetachedAtStart, BobbyChunkFilter bobbyFilter, Runnable saveCompletePoke) {
+            boolean cameraDetachedAtStart, BobbyChunkFilter bobbyFilter, Runnable saveCompletePoke,
+            @Nullable PlayerIds playerIds) {
         this.adapter = adapter;
         this.bridge = bridge;
         this.bobbyFilter = bobbyFilter;
@@ -529,6 +533,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this.targetDimension = targetDimension;
         this.liveDimensionId = liveDimension.location().toString();
         this.registries = registries;
+        this.playerIds = playerIds;
         registerDimensionScopedStores();
         dimensionRebind.bind(targetDimension);
         SendRangeSampler sampler = new SendRangeSampler(System::nanoTime, cameraDetachedAtStart);
@@ -2120,7 +2125,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 }
             });
             CompoundTag entityTag = adapter.entitySink().captureRootVehicle(root, registries,
-                    config.forceMobPersistence());
+                    config.forceMobPersistence(), playerIds);
             if (entityTag == null) {
                 return;
             }
@@ -2314,7 +2319,15 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (captureStatistics && stats == null) {
             LOGGER.warn("statistics not captured: no stats reply received before finish");
         }
-        return new CapturedProgress(player.getUUID(), SingleplayerId.of(minecraft.getUser()), advancements, stats);
+        return new CapturedProgress(player.getUUID(), singleplayerId(minecraft), advancements, stats);
+    }
+
+    private static UUID singleplayerId(Minecraft minecraft) {
+        return SingleplayerId.of(minecraft.getUser());
+    }
+
+    private static PlayerIds resolvePlayerIds(Minecraft minecraft) {
+        return new PlayerIds(Objects.requireNonNull(minecraft.player).getUUID(), singleplayerId(minecraft));
     }
 
     private static int currentDataVersion() {
@@ -3223,7 +3236,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
     CompoundTag encodeSingleEntity(Entity entity, ChunkPos pos, EntitySource source) {
         CompoundTag envelope;
         try {
-            envelope = adapter.entitySink().encodeChunk(List.of(entity), pos, registries, config.forceMobPersistence());
+            envelope = adapter.entitySink().encodeChunk(List.of(entity), pos, registries, config.forceMobPersistence(),
+                    playerIds);
         } catch (RuntimeException e) {
             recordEntityEncodeFailure(source);
             LOGGER.warn("skipping entity {}: capture failed", entity.getUUID(), e);
