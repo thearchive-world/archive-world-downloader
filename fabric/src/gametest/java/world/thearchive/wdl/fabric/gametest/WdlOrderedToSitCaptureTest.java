@@ -22,10 +22,12 @@ import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.WdlConfig;
 
 /**
- * The cats are {@code NoAI}, so nothing walks them out of the chunk.
+ * The mobs are {@code NoAI}, so nothing walks them out of the chunk.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class WdlOrderedToSitCaptureTest implements FabricClientGameTest {
+    private static final UUID STRANGER = UUID.fromString("2d7a9c41-6e3b-4f85-b0d2-8c1e5a7f3b96");
+
     @Override
     public void runTest(ClientGameTestContext context) {
         try (MultiplayerFixture fixture = MultiplayerFixture.connect(context)) {
@@ -34,13 +36,15 @@ public class WdlOrderedToSitCaptureTest implements FabricClientGameTest {
             ChunkPos playerChunk = context.computeOnClient(client -> client.player.chunkPosition());
             BlockPos base = context.computeOnClient(client -> client.player.blockPosition());
             UUID owner = context.computeOnClient(client -> client.player.getUUID());
-            // A boat with a free seat boards a cat it touches, so the cats stand four blocks from it, all inside the
+            UUID account = context.computeOnClient(client -> client.getGameProfile().getId());
+            Check.that(!owner.equals(account), "the server id " + owner + " must differ from the account id " + account
+                    + ", or the owner checks pass without a rewrite");
+            // A boat with a free seat boards a mob it touches, so the mobs stand four blocks from it, all inside the
             // player's chunk.
-            BlockPos cats = playerChunk.getMiddleBlockPosition(base.getY());
-            String at = (cats.getX() + 0.5) + " " + cats.getY() + " " + (cats.getZ() + 0.5);
-            String boatAt = (cats.getX() + 4.5) + " " + cats.getY() + " " + (cats.getZ() + 0.5);
-            String pet = "NoAI:1b,Owner:[I;" + Arrays.stream(UUIDUtil.uuidToIntArray(owner))
-                    .mapToObj(Integer::toString).collect(Collectors.joining(",")) + "]";
+            BlockPos mobs = playerChunk.getMiddleBlockPosition(base.getY());
+            String at = (mobs.getX() + 0.5) + " " + mobs.getY() + " " + (mobs.getZ() + 0.5);
+            String boatAt = (mobs.getX() + 4.5) + " " + mobs.getY() + " " + (mobs.getZ() + 0.5);
+            String pet = "NoAI:1b,Owner:" + intArray(owner);
 
             CaptureDriver run = CaptureDriver.start(context,
                     new DownloadTarget("wdl-ordered-to-sit", "wdl-ordered-to-sit", DownloadMode.NEW),
@@ -50,31 +54,57 @@ public class WdlOrderedToSitCaptureTest implements FabricClientGameTest {
             server.runCommand("summon minecraft:cat " + at + " {" + pet + ",Sitting:0b,CustomName:\"Stander\"}");
             server.runCommand("summon minecraft:oak_boat " + boatAt + " {Passengers:[{id:\"minecraft:cat\"," + pet
                     + ",Sitting:1b,CustomName:\"Rider\"}]}");
+            server.runCommand("summon minecraft:cat " + at + " {NoAI:1b,Owner:" + intArray(STRANGER)
+                    + ",CustomName:\"Stranger\"}");
+            server.runCommand("summon minecraft:fox " + at + " {NoAI:1b,Trusted:[" + intArray(owner) + ","
+                    + intArray(STRANGER) + "],CustomName:\"Truster\"}");
             Path saveRoot = run.tick(60).stopAndAwaitSave();
 
             Optional<CompoundTag> entityChunk = CaptureReadback.readEntityChunk(saveRoot, playerChunk);
             Check.that(entityChunk.isPresent(), "entity chunk " + playerChunk + " is missing from the save");
             List<CompoundTag> entities = CaptureReadback.entities(entityChunk.get());
 
-            Check.that(sitting(findCat(entities, "Sitter")),
+            CompoundTag sitter = findMob(entities, "minecraft:cat", "Sitter");
+            CompoundTag stander = findMob(entities, "minecraft:cat", "Stander");
+            CompoundTag rider = findMob(passengers(findBoat(entities)), "minecraft:cat", "Rider");
+            Check.that(sitting(sitter),
                     "the cat ordered to sit must read back Sitting:1b, or it stands up and teleports to its owner");
-            Check.that(!sitting(findCat(entities, "Stander")),
-                    "the standing cat is the control and must not be ordered to sit");
-            Check.that(sitting(findCat(passengers(findBoat(entities)), "Rider")),
+            Check.that(!sitting(stander), "the standing cat is the control and must not be ordered to sit");
+            Check.that(sitting(rider),
                     "the sitting cat riding the boat must read back Sitting:1b under the boat's Passengers");
+
+            for (CompoundTag cat : List.of(sitter, stander, rider)) {
+                Optional<UUID> saved = cat.read("Owner", UUIDUtil.CODEC);
+                Check.that(saved.equals(Optional.of(account)), cat.getString("CustomName").orElse("?")
+                        + " must be saved owned by the account id " + account + ", read " + saved);
+            }
+            Optional<UUID> strangerOwner = findMob(entities, "minecraft:cat", "Stranger").read("Owner", UUIDUtil.CODEC);
+            Check.that(strangerOwner.equals(Optional.of(STRANGER)),
+                    "a cat owned by another id must keep it, read " + strangerOwner);
+            Optional<List<UUID>> trusted = findMob(entities, "minecraft:fox", "Truster").read("Trusted",
+                    UUIDUtil.CODEC.listOf());
+            Check.that(trusted.equals(Optional.of(List.of(account, STRANGER))),
+                    "the fox must trust the account id in the server id's place and keep the other id, read "
+                            + trusted);
         }
+    }
+
+    private static String intArray(UUID id) {
+        return Arrays.stream(UUIDUtil.uuidToIntArray(id))
+                .mapToObj(Integer::toString)
+                .collect(Collectors.joining(",", "[I;", "]"));
     }
 
     private static boolean sitting(CompoundTag entity) {
         return entity.getBoolean("Sitting").orElse(false);
     }
 
-    private static CompoundTag findCat(List<CompoundTag> entities, String customName) {
+    private static CompoundTag findMob(List<CompoundTag> entities, String type, String customName) {
         return entities.stream()
-                .filter(entity -> entity.getString("id").orElse("").equals("minecraft:cat"))
+                .filter(entity -> entity.getString("id").orElse("").equals(type))
                 .filter(entity -> customName.equals(entity.getString("CustomName").orElse("")))
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("no captured cat named " + customName + " in: "
+                .orElseThrow(() -> new AssertionError("no captured " + type + " named " + customName + " in: "
                         + entities.stream().map(entity -> entity.getString("id").orElse("?")).toList()));
     }
 
