@@ -143,6 +143,8 @@
   "wdl.refuse.join_multiplayer.body": "Board a server t' plunder its sea.",
   "wdl.refuse.tainted.title": "Can't press on",
   "wdl.refuse.tainted.body": "This sea was opened on a lonely voyage and may carry chunks made on yer own, not from th' ship. Start a fresh plunder instead o' pressin' on.",
+  "wdl.refuse.version.title": "Different version o' Minecraft",
+  "wdl.refuse.version.body": "This plunder was made wit' Minecraft %s. Press on in that version, or start a fresh plunder.",
   "wdl.refuse.occupant.title": "Name be taken",
   "wdl.refuse.occupant.body": "\"%s\" be taken by somethin' that ain't plunder.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" be taken by somethin' that ain't plunder. Pick another name, or move th' folder aside.",

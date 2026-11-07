@@ -143,6 +143,8 @@
   "wdl.refuse.join_multiplayer.body": "Liity moninpelipalvelimelle ladataksesi sen maailman.",
   "wdl.refuse.tainted.title": "Ei voi jatkaa",
   "wdl.refuse.tainted.body": "Tämä maailma avattiin yksinpelissä ja voi sisältää luotuja lohkoja, jotka eivät ole peräisin palvelimelta. Aloita uusi lataus jatkamisen sijaan.",
+  "wdl.refuse.version.title": "Eri Minecraft-versio",
+  "wdl.refuse.version.body": "Tämä lataus on tehty Minecraft-versiolla %s. Jatka sitä kyseisellä versiolla tai aloita uusi lataus.",
   "wdl.refuse.occupant.title": "Nimi käytössä",
   "wdl.refuse.occupant.body": "\"%s\" on varattu jollekin, joka ei ole lataus.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" on varattu jollekin, joka ei ole lataus. Valitse toinen nimi tai siirrä kansio pois tieltä.",

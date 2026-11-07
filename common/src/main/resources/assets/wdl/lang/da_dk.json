@@ -143,6 +143,8 @@
   "wdl.refuse.join_multiplayer.body": "Tilslut dig en multiplayer-server for at downloade dens verden.",
   "wdl.refuse.tainted.title": "Kan ikke genoptage",
   "wdl.refuse.tainted.body": "Denne verden blev åbnet i singleplayer og kan indeholde genererede klodser, der ikke kommer fra serveren. Start en ny download i stedet for at genoptage.",
+  "wdl.refuse.version.title": "Anden Minecraft-version",
+  "wdl.refuse.version.body": "Denne download blev lavet med Minecraft %s. Genoptag den i den version, eller start en ny download.",
   "wdl.refuse.occupant.title": "Navnet er i brug",
   "wdl.refuse.occupant.body": "\"%s\" er optaget af noget, der ikke er en download.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" er optaget af noget, der ikke er en download. Vælg et andet navn, eller flyt mappen til side.",
