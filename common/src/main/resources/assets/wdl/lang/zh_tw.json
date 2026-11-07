@@ -141,6 +141,8 @@
   "wdl.refuse.join_multiplayer.body": "請加入多人遊戲伺服器以下載其世界。",
   "wdl.refuse.tainted.title": "無法繼續下載",
   "wdl.refuse.tainted.body": "此世界曾在單人遊戲中開啟，可能包含本地生成、並非來自伺服器的區塊。請重新下載，而不要繼續之前的下載。",
+  "wdl.refuse.version.title": "Minecraft 版本不同",
+  "wdl.refuse.version.body": "此下載是在 Minecraft %s 版本中建立的。請在該版本中繼續下載，或重新下載。",
   "wdl.refuse.occupant.title": "名稱已被使用",
   "wdl.refuse.occupant.body": "\"%s\" 已被並非下載的內容佔用。",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" 已被並非下載的內容佔用。請另選一個名稱，或將該資料夾移到別處。",
