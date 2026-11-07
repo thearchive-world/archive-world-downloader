@@ -1364,3 +1364,21 @@ gradle/wrapper/gradle-wrapper.properties
 # gates where dev uploads its jars ungated; against 1.13.2's the root and island builds each retry once after wiping the
 # .gradle/unimined caches when a build fails before compileJava.
 .github/workflows/ci.yml
+
+# Deleted: 1.12.2 reads the singleplayer id as Minecraft.getSession().getProfile().getId() inline (Forge's
+# Session.getProfile already falls back to the name-derived id), so there is no SingleplayerId resolver.
+common/src/main/java/world/thearchive/wdl/adapter/SingleplayerId.java
+
+# Deleted: 1.12.2 has no SingleplayerId resolver to test (the id is read inline from the session profile).
+common/src/test/java/world/thearchive/wdl/adapter/SingleplayerIdTest.java
+
+# 1.12.2 is classic MCP, so the rewrite test builds its tags as NBTTagCompound and NBTTagList; below 1.16.5 the owner is
+# the OwnerUUID string, and 1.12.2 has no fox, so there are no trust cases.
+common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
+
+# 1.12.2 is classic MCP, so the sink test tames an EntityWolf, rides it in an EntityBoat and reads NBTTagCompound; the
+# owner reads back as the OwnerUUID string, and 1.12.2 has no fox, so there is no trusting-fox case.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+
+# 1.12.2 is classic MCP, so the session test tames an EntityWolf and reads the OwnerUUID string from an NBTTagCompound.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
