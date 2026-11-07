@@ -1215,3 +1215,16 @@ common/src/main/java/world/thearchive/wdl/platform/LeaveEdge.java
 
 # Deleted with the leave edge: the test drives the class above, which this band does not carry.
 common/src/test/java/world/thearchive/wdl/platform/LeaveEdgeTest.java
+
+# Below 1.16.5 a pet owner is saved as the OwnerUUID string (empty when untamed) and fox trust as TrustedUUIDs, a list
+# of {M, L} long-pair compounds, so the rewrite cases build and read those forms and add the untamed empty-owner case.
+common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
+
+# Below 1.16.5 the owner reads back as the OwnerUUID string and the sink methods take no RegistryAccess, and 1.15.2's
+# Fox loading a tag rebuilds its target goals, which needs a server level, so the test seeds the fox's synced trust
+# slot by reflection, as MountArmorCaptureTest seeds its synced data.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+
+# Below 1.16.5 the owner reads back as the OwnerUUID string, the test registries are bootstrapped rather than frozen and
+# the session takes DimensionType.OVERWORLD keys, as the other session tests on this band do.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
