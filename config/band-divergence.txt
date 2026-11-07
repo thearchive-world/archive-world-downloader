@@ -502,3 +502,11 @@ common/src/test/java/world/thearchive/wdl/adapter/RiddenMountContentsFoldTest.ja
 # java_version 17 gates NullAway behind errorProneUsable and runs annotations-only, where dev runs the checker
 # unconditionally and carries no such gate.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
+
+# 1.20.4's TamableAnimal.setTame takes one argument and always applies the tame side effects (1.20.6 adds a second
+# argument that can skip them), so the test tames the wolf with setTame(true).
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
+
+# 1.20.4's TamableAnimal.setTame takes one argument and always applies the tame side effects (1.20.6 adds a second
+# argument that can skip them), so the test tames the wolf with setTame(true).
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
