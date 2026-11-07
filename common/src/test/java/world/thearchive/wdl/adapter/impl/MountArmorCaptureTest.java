@@ -59,7 +59,8 @@ class MountArmorCaptureTest {
         armor.setHoverName(new TextComponent("Old Faithful"));
         Horse horse = armoredHorse(armor);
 
-        CompoundTag saved = onlyEntityOf(sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false));
+        CompoundTag saved = onlyEntityOf(
+                sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null));
 
         assertTrue(saved.contains("ArmorItem", 10),
                 "a horse the client sees armored must reach disk carrying the key vanilla reads its armor from");
@@ -72,7 +73,8 @@ class MountArmorCaptureTest {
         Horse horse = new Horse(EntityType.HORSE, HeadlessLevel.get());
         assertTrue(horse.getArmor().isEmpty(), "precondition: the client sees this horse wearing nothing");
 
-        CompoundTag saved = onlyEntityOf(sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false));
+        CompoundTag saved = onlyEntityOf(
+                sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null));
 
         assertFalse(saved.contains("ArmorItem"), "a bare horse must not be given armor it never wore");
     }
@@ -81,7 +83,8 @@ class MountArmorCaptureTest {
     void aCarpetedLlamaIsWrittenWithThePlainCarpetOfItsSyncedColor() {
         Llama llama = carpetedLlama(DyeColor.RED);
 
-        CompoundTag saved = onlyEntityOf(sink.encodeChunk(ImmutableList.<Entity>of(llama), new ChunkPos(0, 0), false));
+        CompoundTag saved = onlyEntityOf(
+                sink.encodeChunk(ImmutableList.<Entity>of(llama), new ChunkPos(0, 0), false, null));
 
         assertTrue(saved.contains("DecorItem", 10),
                 "a llama the client sees carpeted must reach disk carrying the key vanilla reads its carpet from");
@@ -98,7 +101,8 @@ class MountArmorCaptureTest {
         Llama llama = new Llama(EntityType.LLAMA, HeadlessLevel.get());
         assertTrue(llama.getSwag() == null, "precondition: the client sees this llama wearing nothing");
 
-        CompoundTag saved = onlyEntityOf(sink.encodeChunk(ImmutableList.<Entity>of(llama), new ChunkPos(0, 0), false));
+        CompoundTag saved = onlyEntityOf(
+                sink.encodeChunk(ImmutableList.<Entity>of(llama), new ChunkPos(0, 0), false, null));
 
         assertFalse(saved.contains("DecorItem"), "a bare llama must not be given a carpet it never wore");
     }
@@ -107,7 +111,7 @@ class MountArmorCaptureTest {
     void everyDyeColorWritesTheCarpetThatColorNames() {
         for (DyeColor color : DyeColor.values()) {
             CompoundTag saved = onlyEntityOf(
-                    sink.encodeChunk(ImmutableList.<Entity>of(carpetedLlama(color)), new ChunkPos(0, 0), false));
+                    sink.encodeChunk(ImmutableList.<Entity>of(carpetedLlama(color)), new ChunkPos(0, 0), false, null));
 
             assertEquals("minecraft:" + color.getName() + "_carpet", saved.getCompound("DecorItem").getString("id"),
                     "the carpet written for " + color.getName() + " must be that color's own carpet");
@@ -119,7 +123,8 @@ class MountArmorCaptureTest {
         TraderLlama llama = new TraderLlama(EntityType.TRADER_LLAMA, HeadlessLevel.get());
         setSwag(llama, DyeColor.CYAN);
 
-        CompoundTag saved = onlyEntityOf(sink.encodeChunk(ImmutableList.<Entity>of(llama), new ChunkPos(0, 0), false));
+        CompoundTag saved = onlyEntityOf(
+                sink.encodeChunk(ImmutableList.<Entity>of(llama), new ChunkPos(0, 0), false, null));
 
         assertEquals("minecraft:cyan_carpet", saved.getCompound("DecorItem").getString("id"),
                 "a trader llama inherits the carpet path whole");
@@ -133,7 +138,7 @@ class MountArmorCaptureTest {
         assertTrue(horse.isPassenger() && cart.isVehicle(), "precondition: the mount rides the cart");
 
         CompoundTag savedCart = onlyEntityOf(
-                sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false));
+                sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false, null));
 
         assertFalse(savedCart.contains("ArmorItem"), "the vehicle itself wears nothing");
         CompoundTag savedHorse = savedCart.getList("Passengers", 10).getCompound(0);
@@ -143,7 +148,7 @@ class MountArmorCaptureTest {
 
     @Test
     void aCarpetedMountIsWrittenCarpetedOnTheRootVehiclePath() {
-        CompoundTag saved = sink.captureRootVehicle(carpetedLlama(DyeColor.PURPLE), false);
+        CompoundTag saved = sink.captureRootVehicle(carpetedLlama(DyeColor.PURPLE), false, null);
 
         assertNotNull(saved, "precondition: the mount is serialized at all");
         assertTrue(saved.contains("DecorItem", 10),
@@ -165,7 +170,7 @@ class MountArmorCaptureTest {
         assertEquals(2, cart.getPassengers().size(), "precondition: the live list still holds both passengers");
 
         CompoundTag savedCart = onlyEntityOf(
-                sink.encodeChunk(ImmutableList.<Entity>of(cart, refused, horse), new ChunkPos(0, 0), false));
+                sink.encodeChunk(ImmutableList.<Entity>of(cart, refused, horse), new ChunkPos(0, 0), false, null));
 
         ListTag passengers = savedCart.getList("Passengers", 10);
         assertEquals(1, passengers.size(), "precondition: the refused passenger is dropped from the saved list");

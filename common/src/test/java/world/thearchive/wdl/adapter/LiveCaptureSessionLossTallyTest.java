@@ -104,7 +104,7 @@ class LiveCaptureSessionLossTallyTest {
                 DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                BobbyChunkFilter.INACTIVE, () -> {});
+                BobbyChunkFilter.INACTIVE, () -> {}, null);
     }
 
     private static LiveCaptureSession voidSkippingSession(Path configDirectory) {
@@ -120,7 +120,7 @@ class LiveCaptureSessionLossTallyTest {
                 config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {});
+                () -> {}, null);
     }
 
     private ChunkSnapshotSource voidChunk() {
@@ -245,7 +245,7 @@ class LiveCaptureSessionLossTallyTest {
         private final EntitySink nullEnvelopeSink = new EntitySink() {
             @Override
             public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos,
-                    boolean forceMobPersistence) {
+                    boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 throw new AssertionError("a headless drain has no live entity to serialize");
             }
 
@@ -256,7 +256,7 @@ class LiveCaptureSessionLossTallyTest {
 
             @Override
             public @Nullable CompoundTag captureRootVehicle(Entity vehicle,
-                    boolean forceMobPersistence) {
+                    boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 throw new AssertionError("a headless drain has no ridden vehicle to serialize");
             }
         };
@@ -271,7 +271,7 @@ class LiveCaptureSessionLossTallyTest {
         private final EntitySink throwingSink = new EntitySink() {
             @Override
             public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos,
-                    boolean forceMobPersistence) {
+                    boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 throw new IllegalStateException("the vanilla save codec rejected this entity");
             }
 
@@ -282,7 +282,7 @@ class LiveCaptureSessionLossTallyTest {
 
             @Override
             public @Nullable CompoundTag captureRootVehicle(Entity vehicle,
-                    boolean forceMobPersistence) {
+                    boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 throw new AssertionError("this fixture drives no ridden vehicle");
             }
         };
@@ -297,7 +297,7 @@ class LiveCaptureSessionLossTallyTest {
         private final EntitySink refusingSink = new EntitySink() {
             @Override
             public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos,
-                    boolean forceMobPersistence) {
+                    boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 return null;
             }
 
@@ -308,7 +308,7 @@ class LiveCaptureSessionLossTallyTest {
 
             @Override
             public @Nullable CompoundTag captureRootVehicle(Entity vehicle,
-                    boolean forceMobPersistence) {
+                    boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 throw new AssertionError("this fixture drives no ridden vehicle");
             }
         };
