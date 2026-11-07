@@ -226,8 +226,25 @@ final class CaptureReadback {
         return readJson(saveRoot.resolve("players").resolve("stats").resolve(uuid + ".json"));
     }
 
-    static boolean progressFileExists(Path saveRoot, String directory, UUID uuid) {
-        return Files.isRegularFile(saveRoot.resolve("players").resolve(directory).resolve(uuid + ".json"));
+    static List<String> progressFileNames(Path saveRoot, String directory) {
+        Path folder = saveRoot.resolve("players").resolve(directory);
+        if (!Files.isDirectory(folder)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.map(file -> file.getFileName().toString()).sorted().toList();
+        } catch (IOException e) {
+            throw new RuntimeException("failed listing players/" + directory + "/ under " + saveRoot, e);
+        }
+    }
+
+    static byte[] progressFileBytes(Path saveRoot, String directory, UUID uuid) {
+        Path file = saveRoot.resolve("players").resolve(directory).resolve(uuid + ".json");
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw new RuntimeException("failed reading " + file, e);
+        }
     }
 
     private static JsonObject readJson(Path file) {
