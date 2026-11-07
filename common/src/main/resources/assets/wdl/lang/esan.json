@@ -144,6 +144,8 @@
   "wdl.refuse.join_multiplayer.body": "Únete a un çerbidôh murtihugadôh pa dêccargâh çu mundo.",
   "wdl.refuse.tainted.title": "No çe puede reanudâh",
   "wdl.refuse.tainted.body": "Êtte mundo ç'abrió en modo Un hugadôh y puede contenêh chunks heneráô que no probienen der çerbidôh. Empieça una dêccarga nueba en bêh de reanudâh.",
+  "wdl.refuse.version.title": "Berçión de Minecraft dîttinta",
+  "wdl.refuse.version.body": "Êtta dêccarga çe creó con Minecraft %s. Reanúdala en eça berçión o empieça una dêccarga nueba.",
   "wdl.refuse.occupant.title": "Nombre en uço",
   "wdl.refuse.occupant.body": "«%s» êttá ocupao por argo que no êh una dêccarga.",
   "wdl.refuse.occupant.body_named_advice": "«%s» êttá ocupao por argo que no êh una dêccarga. Elihe otro nombre o aparta la carpeta.",

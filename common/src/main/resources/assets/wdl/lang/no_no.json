@@ -144,6 +144,8 @@
   "wdl.refuse.join_multiplayer.body": "Koble til en flerspillerserver for å laste ned verdenen dens.",
   "wdl.refuse.tainted.title": "Kan ikke gjenoppta",
   "wdl.refuse.tainted.body": "Denne verdenen ble åpnet i enkeltspiller og kan inneholde genererte verdensstykker som ikke kommer fra serveren. Start en ny nedlasting i stedet for å gjenoppta.",
+  "wdl.refuse.version.title": "Annen Minecraft-versjon",
+  "wdl.refuse.version.body": "Denne nedlastingen ble gjort med Minecraft %s. Gjenoppta den i den versjonen, eller start en ny nedlasting.",
   "wdl.refuse.occupant.title": "Navnet er i bruk",
   "wdl.refuse.occupant.body": "\"%s\" er opptatt av noe som ikke er en nedlasting.",
   "wdl.refuse.occupant.body_named_advice": "\"%s\" er opptatt av noe som ikke er en nedlasting. Velg et annet navn, eller flytt mappen til side.",
