@@ -19,6 +19,7 @@ import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -57,7 +58,8 @@ class ContainerRecaptureSynergyTest {
 
     @Test
     void withoutRecaptureNothingMergesOntoTheMissingChest() {
-        CompoundTag snapshotOnceTag = codec.encode(SyntheticChunks.full(registries, false), registries, false);
+        CompoundTag snapshotOnceTag = codec.encode(SyntheticChunks.full(registries, false), registries, false,
+                Level.OVERWORLD);
 
         Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
         stash.put(new BlockPos(CHEST_X, CHEST_Y, CHEST_Z), stashHolderWith(2, new ItemStack(Items.EMERALD, 7)));
@@ -72,7 +74,7 @@ class ContainerRecaptureSynergyTest {
     void reCapturingThePlacedChestLetsTheStashMergeOntoIt() {
         ChunkSnapshotSource snapshot = SyntheticChunks.fullWithBlockEntities(registries, false,
                 List.of(blockEntity("minecraft:chest", CHEST_X, CHEST_Y, CHEST_Z)));
-        CompoundTag recapturedTag = codec.encode(snapshot, registries, false);
+        CompoundTag recapturedTag = codec.encode(snapshot, registries, false, Level.OVERWORLD);
 
         Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
         stash.put(new BlockPos(CHEST_X, CHEST_Y, CHEST_Z), stashHolderWith(2, new ItemStack(Items.EMERALD, 7)));
@@ -92,7 +94,7 @@ class ContainerRecaptureSynergyTest {
         for (int reencode = 0; reencode < 3; reencode++) {
             ChunkSnapshotSource snapshot = SyntheticChunks.fullWithBlockEntities(registries, false,
                     List.of(blockEntity("minecraft:chest", CHEST_X, CHEST_Y, CHEST_Z)));
-            latestRecapture = codec.encode(snapshot, registries, false);
+            latestRecapture = codec.encode(snapshot, registries, false, Level.OVERWORLD);
         }
 
         Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
