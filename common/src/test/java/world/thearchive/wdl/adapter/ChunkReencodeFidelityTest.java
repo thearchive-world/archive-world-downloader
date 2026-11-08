@@ -11,6 +11,7 @@ import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPosOrNu
 import java.util.List;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.impl.ChunkCodecImpl;
@@ -36,7 +37,7 @@ class ChunkReencodeFidelityTest {
         CompoundTag tag = codec.encode(
                 SyntheticChunks.fullWithMalformedBlockEntities(registries, false, List.of(sign(2, 64, 2, "hello"))),
                 registries,
-                false);
+                false, Level.OVERWORLD);
 
         CompoundTag blockEntity = findByPosOrNull(tag, 2, 64, 2);
         assertNotNull(blockEntity, "the captured sign block entity is present in the encoded tag");
@@ -51,11 +52,11 @@ class ChunkReencodeFidelityTest {
         CompoundTag before = codec.encode(
                 SyntheticChunks.fullWithMalformedBlockEntities(registries, false, List.of(sign(2, 64, 2, "hello"))),
                 registries,
-                false);
+                false, Level.OVERWORLD);
         CompoundTag after = codec.encode(
                 SyntheticChunks.fullWithMalformedBlockEntities(registries, false, List.of(sign(2, 64, 2, "world"))),
                 registries,
-                false);
+                false, Level.OVERWORLD);
 
         assertEquals("hello", findByPosOrNull(before, 2, 64, 2).getString("wdl_test_text"));
         assertEquals("world", findByPosOrNull(after, 2, 64, 2).getString("wdl_test_text"),
@@ -69,9 +70,10 @@ class ChunkReencodeFidelityTest {
         CompoundTag withSign = codec.encode(
                 SyntheticChunks.fullWithMalformedBlockEntities(registries, false, List.of(sign(2, 64, 2, "hello"))),
                 registries,
-                false);
+                false, Level.OVERWORLD);
         CompoundTag withoutSign = codec.encode(
-                SyntheticChunks.fullWithBlockEntities(registries, false, List.of()), registries, false);
+                SyntheticChunks.fullWithBlockEntities(registries, false, List.of()), registries, false,
+                Level.OVERWORLD);
 
         assertNotNull(findByPosOrNull(withSign, 2, 64, 2), "captured while present");
         assertNull(findByPosOrNull(withoutSign, 2, 64, 2),
