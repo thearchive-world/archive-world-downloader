@@ -991,7 +991,7 @@ class LiveCaptureSessionLossTallyTest {
     private void flushPriorChunk(WorldPaths paths) throws Exception {
         AsyncSaveWriter prior = saveWriter(paths);
         ChunkCodec codec = new VersionAdapterImpl().chunkCodec();
-        prior.submitChunk(Level.OVERWORLD, chunk, () -> codec.encode(chestChunk(), registries, false),
+        prior.submitChunk(Level.OVERWORLD, chunk, () -> codec.encode(chestChunk(), registries, false, Level.OVERWORLD),
                 ChunkMerge::merge);
         assertFalse(prior.finish().get(30, TimeUnit.SECONDS).failed(), "the prior chunk reached disk");
     }
