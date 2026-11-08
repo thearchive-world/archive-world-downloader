@@ -89,9 +89,11 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(31, 31),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the drain succeeded");
@@ -136,11 +138,14 @@ class AsyncSaveWriterTest {
                 new SaveProgress());
 
         writer.submitChunk(Level.NETHER, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         writer.submitChunk(Level.NETHER, new ChunkPos(1, 1),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(2, 2),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertEquals(2, finalizedChunksFailed.get(),
@@ -255,9 +260,11 @@ class AsyncSaveWriterTest {
                 progress);
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(31, 31),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         writer.finish().get(30, TimeUnit.SECONDS);
 
         assertEquals(SaveStage.WRITING_CHUNKS, progress.stage(), "the drain reports the chunks phase");
@@ -286,7 +293,7 @@ class AsyncSaveWriterTest {
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0), () -> {
             order.add("chunk");
-            return codec.encode(SyntheticChunks.full(registries, true), registries, false);
+            return codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD);
         }, ChunkMerge::merge);
         writer.submitMapBatch(List.of(
                 () -> {
@@ -355,7 +362,8 @@ class AsyncSaveWriterTest {
                 progress);
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         writer.submitMapBatch(List.of());
         writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -378,7 +386,8 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(2, 2),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         CompoundTag entityChunk = new CompoundTag();
         entityChunk.putInt("DataVersion", 1);
         writer.submitEntity(Level.OVERWORLD, new ChunkPos(2, 2), entityChunk);
@@ -412,9 +421,11 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         writer.submitChunk(Level.NETHER, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed());
@@ -447,11 +458,11 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         ChunkSnapshotSource snapshot = SyntheticChunks.full(registries, true);
-        CompoundTag onThread = codec.encode(snapshot, registries, false);
+        CompoundTag onThread = codec.encode(snapshot, registries, false, Level.OVERWORLD);
         AtomicReference<Thread> encodedOn = new AtomicReference<>();
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0), () -> {
             encodedOn.set(Thread.currentThread());
-            return codec.encode(snapshot, registries, false);
+            return codec.encode(snapshot, registries, false, Level.OVERWORLD);
         }, ChunkMerge::merge);
         writer.submitChunk(Level.NETHER, new ChunkPos(0, 0), () -> onThread, ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
@@ -490,7 +501,8 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(1, 1), () -> {
             throw new RuntimeException("encode blew up for this one chunk");
         }, ChunkMerge::merge);
@@ -532,7 +544,8 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "one chunk's write failing must not abort the save");
@@ -599,7 +612,7 @@ class AsyncSaveWriterTest {
         holders.put(new BlockPos(2, 64, 2), sink.captureItems(items, registries));
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0), () -> {
-            CompoundTag tag = codec.encode(snapshot, registries, false);
+            CompoundTag tag = codec.encode(snapshot, registries, false, Level.OVERWORLD);
             ContainerMerge.mergeChunkStash(sink, tag, new ChunkPos(0, 0), holders);
             return tag;
         }, ChunkMerge::merge);
@@ -640,7 +653,7 @@ class AsyncSaveWriterTest {
         holders.put(new BlockPos(3, 64, 3), sink.captureBook(new ItemStack(Items.WRITABLE_BOOK), 4, registries));
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0), () -> {
-            CompoundTag tag = codec.encode(snapshot, registries, false);
+            CompoundTag tag = codec.encode(snapshot, registries, false, Level.OVERWORLD);
             ContainerMerge.mergeLecternChunkStash(sink, tag, new ChunkPos(0, 0), holders);
             return tag;
         }, ChunkMerge::merge);
@@ -679,7 +692,8 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed());
@@ -712,7 +726,8 @@ class AsyncSaveWriterTest {
                 () -> accessCloseAt.set(order.getAndIncrement()), new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed());
@@ -738,7 +753,8 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed());
@@ -765,7 +781,8 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "a failed finalize-output (the zip) never fails the openable save");
@@ -792,7 +809,8 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "a failed pre-merge backup never aborts the save");
@@ -825,7 +843,8 @@ class AsyncSaveWriterTest {
                 () -> {}, new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertTrue(result.failed(), "the finalizer failure aborts the save");
@@ -852,7 +871,7 @@ class AsyncSaveWriterTest {
         Map<BlockPos, CompoundTag> holders = new LinkedHashMap<>();
         holders.put(new BlockPos(2, 64, 2), sink.captureItems(items, registries));
         first.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0), () -> {
-            CompoundTag tag = codec.encode(snapshot, registries, false);
+            CompoundTag tag = codec.encode(snapshot, registries, false, Level.OVERWORLD);
             ContainerMerge.mergeChunkStash(sink, tag, new ChunkPos(0, 0), holders);
             return tag;
         }, ChunkMerge::merge);
@@ -973,7 +992,8 @@ class AsyncSaveWriterTest {
                 },
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, () -> {}, new SaveProgress());
         first.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         assertFalse(first.finish().get(30, TimeUnit.SECONDS).failed());
 
         AsyncSaveWriter second = new AsyncSaveWriter(
@@ -983,9 +1003,11 @@ class AsyncSaveWriterTest {
                 },
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, () -> {}, new SaveProgress());
         second.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         second.submitChunk(Level.OVERWORLD, new ChunkPos(1, 1),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = second.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed());
@@ -1006,7 +1028,8 @@ class AsyncSaveWriterTest {
                 },
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, () -> {}, new SaveProgress());
         first.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         assertFalse(first.finish().get(30, TimeUnit.SECONDS).failed());
 
         AsyncSaveWriter second = new AsyncSaveWriter(
@@ -1050,7 +1073,8 @@ class AsyncSaveWriterTest {
             throw new IllegalStateException("an off-thread task failure the drain must absorb");
         });
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the task throw never aborts the save");
@@ -1129,7 +1153,7 @@ class AsyncSaveWriterTest {
                 new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(snapshot, registries, false), ChunkMerge::merge);
+                () -> codec.encode(snapshot, registries, false, Level.OVERWORLD), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertEquals(1, result.chunksFailed(), "the capture never reached the save, so it counts like a failure");
@@ -1231,7 +1255,7 @@ class AsyncSaveWriterTest {
                 new SaveProgress());
         // Reaching one chest and then throwing is the state the real merges leave, since both carry in place.
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(snapshot, registries, false),
+                () -> codec.encode(snapshot, registries, false, Level.OVERWORLD),
                 (onDisk, fresh) -> {
                     merged.set(true);
                     findByPos(fresh, carried.getX(), carried.getY(), carried.getZ()).put("Items",
@@ -1273,12 +1297,12 @@ class AsyncSaveWriterTest {
         }
         AsyncSaveWriter writer = newWriter(region);
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0), () -> {
-            CompoundTag tag = codec.encode(snapshot, registries, false);
+            CompoundTag tag = codec.encode(snapshot, registries, false, Level.OVERWORLD);
             ContainerMerge.mergeChunkStash(sink, tag, new ChunkPos(0, 0), holders);
             return tag;
         }, ChunkMerge::merge);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed());
-        CompoundTag revisit = codec.encode(snapshot, registries, false);
+        CompoundTag revisit = codec.encode(snapshot, registries, false, Level.OVERWORLD);
         try (IOWorker in = storage(region, "chunk")) {
             for (BlockPos chest : chests) {
                 assertEquals(Items.DIAMOND, firstItemOf(in, registries, new ChunkPos(0, 0), chest.getX(),
@@ -1321,7 +1345,8 @@ class AsyncSaveWriterTest {
                 new SaveProgress());
 
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), ChunkMerge::merge);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertEquals(0, finalizedChunksFailed.get(),
@@ -1353,13 +1378,15 @@ class AsyncSaveWriterTest {
 
         AsyncSaveWriter first = newWriter(region);
         first.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), recording);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                recording);
         first.finish().get(30, TimeUnit.SECONDS);
         assertEquals(0, applied[0], "no prior on disk, so no read-merge runs");
 
         AsyncSaveWriter second = newWriter(region);
         second.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false), recording);
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                recording);
         second.finish().get(30, TimeUnit.SECONDS);
 
         assertEquals(1, applied[0], "the second write reads the prior and applies the merge THIS submit supplied");
@@ -1384,7 +1411,7 @@ class AsyncSaveWriterTest {
         writer.submitChunk(Level.OVERWORLD, new ChunkPos(5, 5), () -> {
             encodes.incrementAndGet();
             firstEncoded.countDown();
-            return codec.encode(SyntheticChunks.full(registries, true), registries, false);
+            return codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD);
         }, ChunkMerge::merge);
         assertTrue(firstEncoded.await(30, TimeUnit.SECONDS), "the writer is live and consuming the queue");
 
@@ -1396,7 +1423,7 @@ class AsyncSaveWriterTest {
             if (!loaderStateAvailable.get()) {
                 encodesDuringRebuild.incrementAndGet();
             }
-            return codec.encode(SyntheticChunks.full(registries, true), registries, false);
+            return codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD);
         }, ChunkMerge::merge);
 
         for (int i = 0; i < 50 && encodes.get() == 1; i++) {
@@ -1431,7 +1458,7 @@ class AsyncSaveWriterTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            CompoundTag tag = codec.encode(SyntheticChunks.full(registries, true), registries, false);
+            CompoundTag tag = codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD);
             encodeFinished.set(true);
             return tag;
         }, ChunkMerge::merge);
@@ -1476,7 +1503,7 @@ class AsyncSaveWriterTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            return codec.encode(SyntheticChunks.full(registries, true), registries, false);
+            return codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD);
         }, ChunkMerge::merge);
         assertTrue(encodeStarted.await(30, TimeUnit.SECONDS), "the writer picked the chunk up");
 
