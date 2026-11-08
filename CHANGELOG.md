@@ -28,6 +28,9 @@ version's notes here before tagging; a release with no matching section fails ra
 - A world downloaded from an offline-mode server now keeps your statistics in singleplayer, and from Minecraft 1.12.2 your advancements too. Before, they were missing when you opened the world.
 - A world downloaded from an offline-mode server now keeps your tamed pets yours in singleplayer, and from Minecraft 1.14.4 the foxes that trust you. Before, they ignored you.
 - Resume now refuses a download made on a different Minecraft version, and says which version made it. Before, the resume went ahead and could leave everything downloaded before the update missing from the world.
+- Minecraft 1.17.1 and later: a world downloaded from a server with a different world height, such as a pre-1.18 server joined through a version-translating mod, no longer records its terrain heights offset by the height difference (64 blocks for such a server).
+- Minecraft 1.21.5 and later: a world downloaded from a server older than 1.21.5 through a version-translating mod no longer records one of its terrain heights as the bottom of the world.
+- Minecraft 26.3 and later: a world downloaded from an older server through a version-translating mod no longer records a terrain height as the bottom of the world where a block changed while you were nearby.
 
 ## 1.3.0
 
