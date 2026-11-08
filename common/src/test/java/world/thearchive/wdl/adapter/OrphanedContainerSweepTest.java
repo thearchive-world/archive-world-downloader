@@ -100,7 +100,7 @@ class OrphanedContainerSweepTest {
         AsyncSaveWriter flush = regionWriter(region);
         flush.submitChunk(Level.OVERWORLD, chunk,
                 () -> codec.encode(SyntheticChunks.fullWithBlockEntities(registries, true, blockEntities), registries,
-                        false),
+                        false, Level.OVERWORLD),
                 ChunkMerge::merge);
         assertFalse(flush.finish().get(30, TimeUnit.SECONDS).failed(), "the empty-container chunk flushed to disk");
     }
@@ -232,7 +232,7 @@ class OrphanedContainerSweepTest {
         writer.submitChunk(Level.OVERWORLD, chunk, () -> codec.encode(
                 SyntheticChunks.fullWithBlockEntities(registries, true,
                         ImmutableList.of(blockEntity("minecraft:chest", 2, 64, 2))),
-                registries, false), ChunkMerge::merge);
+                registries, false, Level.OVERWORLD), ChunkMerge::merge);
         writer.submitChunkRewrite(Level.OVERWORLD, chunk,
                 onDisk -> ContainerMerge.mergeChunkStash(sink, onDisk, chunk, holders).merged());
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);

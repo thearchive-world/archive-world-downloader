@@ -6,22 +6,20 @@ package world.thearchive.wdl.adapter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.impl.ChunkCodecImpl;
@@ -42,7 +40,8 @@ class ChunkSectionClampTest {
         sections.add(new ChunkSnapshotSource.SectionData(16, null, null, filledLight()));
         sections.add(new ChunkSnapshotSource.SectionData(17, blockSection(17), null, null));
 
-        CompoundTag level = codec.encode(new ClampSnapshot(sections), registries, false).getCompound("Level");
+        CompoundTag level = codec.encode(new ClampSnapshot(sections), registries, false, Level.OVERWORLD)
+                .getCompound("Level");
 
         Set<Integer> writtenY = new HashSet<>();
         Set<Integer> withBlockData = new HashSet<>();
@@ -87,11 +86,6 @@ class ChunkSectionClampTest {
         }
 
         @Override
-        public int minSectionY() {
-            return 0;
-        }
-
-        @Override
         public long gameTime() {
             return 0L;
         }
@@ -109,11 +103,6 @@ class ChunkSectionClampTest {
         @Override
         public boolean lightCorrect() {
             return false;
-        }
-
-        @Override
-        public Map<Heightmap.Types, long[]> heightmaps() {
-            return ImmutableMap.of();
         }
 
         @Override

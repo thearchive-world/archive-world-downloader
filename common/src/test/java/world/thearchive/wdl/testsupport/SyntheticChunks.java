@@ -6,9 +6,9 @@ package world.thearchive.wdl.testsupport;
 import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 import world.thearchive.wdl.adapter.ChunkSnapshotSource;
 
@@ -31,24 +30,16 @@ public final class SyntheticChunks {
     public static final int HEIGHT = 256;
     public static final long GAME_TIME = 1234L;
 
-    public static final long WORLD_SURFACE_SENTINEL = 0x0102030405060708L;
-
     /** Uniform per-cell light levels for the lit fixture, distinct so a swapped layer is caught. */
     public static final byte BLOCK_LIGHT_FILL = 7;
     public static final byte SKY_LIGHT_FILL = 15;
 
-    /**
-     * Packed long[] length of a 256-tall world's heightmap.
-     */
-    private static final int HEIGHTMAP_LONGS = 37;
-
     private SyntheticChunks() {}
 
     /**
-     * A FULL chunk at (0,0): a single stone block in the bottom section, the rest air, PLAINS biomes. Its heightmap set
-     * deliberately includes {@code OCEAN_FLOOR} ({@code Usage.LIVE_WORLD}, never sent to a client), so the codec is
-     * proven to drop it. {@code lightCorrect} is caller-controlled so a test can prove {@code isLightOn} tracks the
-     * flag rather than being hardcoded.
+     * A FULL chunk at (0,0): a single stone block in the bottom section, the rest air, PLAINS biomes.
+     * {@code lightCorrect} is caller-controlled so a test can prove {@code isLightOn} tracks the flag rather than being
+     * hardcoded.
      */
     public static ChunkSnapshotSource full(RegistryAccess registries, boolean lightCorrect) {
         return fullWithBlockEntities(registries, lightCorrect, ImmutableList.of());
@@ -84,9 +75,8 @@ public final class SyntheticChunks {
         sections.add(new ChunkSnapshotSource.SectionData(minSectionY + 1, air, null, null));
 
         return new Snapshot(
-                new ChunkPos(0, 0), minSectionY, GAME_TIME, 0L, ChunkStatus.FULL,
-                lightCorrect, standardHeightmaps(), sections, saved(blockEntities, checkShape),
-                plainsBiomes(registries));
+                new ChunkPos(0, 0), GAME_TIME, 0L, ChunkStatus.FULL,
+                lightCorrect, sections, saved(blockEntities, checkShape), plainsBiomes(registries));
     }
 
     /**
@@ -106,15 +96,6 @@ public final class SyntheticChunks {
         return ImmutableList.copyOf(stamped);
     }
 
-    private static Map<Heightmap.Types, long[]> standardHeightmaps() {
-        Map<Heightmap.Types, long[]> heightmaps = new EnumMap<>(Heightmap.Types.class);
-        heightmaps.put(Heightmap.Types.OCEAN_FLOOR, new long[HEIGHTMAP_LONGS]);
-        heightmaps.put(Heightmap.Types.WORLD_SURFACE, filled(WORLD_SURFACE_SENTINEL));
-        heightmaps.put(Heightmap.Types.MOTION_BLOCKING, new long[HEIGHTMAP_LONGS]);
-        heightmaps.put(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new long[HEIGHTMAP_LONGS]);
-        return heightmaps;
-    }
-
     /**
      * A snapshot of {@code worldPos}'s chunk carrying {@code state} at {@code worldPos}.
      */
@@ -124,8 +105,32 @@ public final class SyntheticChunks {
         List<ChunkSnapshotSource.SectionData> sections = ImmutableList
                 .of(new ChunkSnapshotSource.SectionData(worldPos.getY() >> 4, section, null, null));
         return new Snapshot(
-                new ChunkPos(worldPos), MIN_Y, GAME_TIME, 0L, ChunkStatus.FULL,
-                true, new EnumMap<>(Heightmap.Types.class), sections, ImmutableList.of(), plainsBiomes(registries));
+                new ChunkPos(worldPos), GAME_TIME, 0L, ChunkStatus.FULL,
+                true, sections, ImmutableList.of(), plainsBiomes(registries));
+    }
+
+    /**
+     * A FULL chunk at (0,0) carrying {@code blocks} at their absolute positions (all in chunk 0,0), with a block
+     * section for every section from {@code lowestSectionY} up to the highest position's section, the rest air; the
+     * frame a client held is expressed only by which section rows exist.
+     */
+    public static ChunkSnapshotSource withBlocks(RegistryAccess registries, Map<BlockPos, BlockState> blocks,
+            int lowestSectionY) {
+        int highestSectionY = lowestSectionY;
+        for (BlockPos blockPos : blocks.keySet()) {
+            highestSectionY = Math.max(highestSectionY, blockPos.getY() >> 4);
+        }
+        Map<Integer, LevelChunkSection> bySection = new TreeMap<>();
+        for (int sectionY = lowestSectionY; sectionY <= highestSectionY; sectionY++) {
+            bySection.put(sectionY, new LevelChunkSection(sectionY));
+        }
+        blocks.forEach((blockPos, state) -> bySection.get(blockPos.getY() >> 4)
+                .setBlockState(blockPos.getX() & 15, blockPos.getY() & 15, blockPos.getZ() & 15, state));
+        List<ChunkSnapshotSource.SectionData> sections = new ArrayList<>();
+        bySection.forEach((sectionY, section) -> sections
+                .add(new ChunkSnapshotSource.SectionData(sectionY, section, null, null)));
+        return new Snapshot(new ChunkPos(0, 0), GAME_TIME, 0L, ChunkStatus.FULL, true,
+                ImmutableList.copyOf(sections), ImmutableList.of(), plainsBiomes(registries));
     }
 
     /**
@@ -148,9 +153,8 @@ public final class SyntheticChunks {
         List<ChunkSnapshotSource.SectionData> sections = ImmutableList
                 .of(new ChunkSnapshotSource.SectionData(worldPos.getY() >> 4, section, null, null));
         return new Snapshot(
-                new ChunkPos(worldPos), MIN_Y, GAME_TIME, 0L, ChunkStatus.FULL,
-                true, new EnumMap<>(Heightmap.Types.class), sections, saved(ImmutableList.of(blockEntity), checkShape),
-                plainsBiomes(registries));
+                new ChunkPos(worldPos), GAME_TIME, 0L, ChunkStatus.FULL,
+                true, sections, saved(ImmutableList.of(blockEntity), checkShape), plainsBiomes(registries));
     }
 
     /**
@@ -174,21 +178,14 @@ public final class SyntheticChunks {
         sections.add(new ChunkSnapshotSource.SectionData(minSectionY + 1, air, null,
                 new DataLayer(lightFill(SKY_LIGHT_FILL))));
 
-        return new Snapshot(new ChunkPos(0, 0), minSectionY, GAME_TIME, 0L, ChunkStatus.FULL,
-                true, standardHeightmaps(), ImmutableList.copyOf(sections), ImmutableList.of(),
-                plainsBiomes(registries));
+        return new Snapshot(new ChunkPos(0, 0), GAME_TIME, 0L, ChunkStatus.FULL,
+                true, ImmutableList.copyOf(sections), ImmutableList.of(), plainsBiomes(registries));
     }
 
     /** A 2048-byte nibble array with every cell at {@code level} (both nibbles of each byte). */
     public static byte[] lightFill(byte level) {
         byte[] data = new byte[2048];
         Arrays.fill(data, (byte) ((level & 15) | ((level & 15) << 4)));
-        return data;
-    }
-
-    private static long[] filled(long value) {
-        long[] data = new long[HEIGHTMAP_LONGS];
-        Arrays.fill(data, value);
         return data;
     }
 
@@ -202,26 +199,21 @@ public final class SyntheticChunks {
 
     private static final class Snapshot implements ChunkSnapshotSource {
         private final ChunkPos chunkPos;
-        private final int minSectionY;
         private final long gameTime;
         private final long inhabitedTime;
         private final ChunkStatus status;
         private final boolean lightCorrect;
-        private final Map<Heightmap.Types, long[]> heightmaps;
         private final List<ChunkSnapshotSource.SectionData> sections;
         private final List<CompoundTag> blockEntities;
         private final int[] biomes;
 
-        Snapshot(ChunkPos chunkPos, int minSectionY, long gameTime, long inhabitedTime, ChunkStatus status,
-                boolean lightCorrect, Map<Heightmap.Types, long[]> heightmaps,
+        Snapshot(ChunkPos chunkPos, long gameTime, long inhabitedTime, ChunkStatus status, boolean lightCorrect,
                 List<ChunkSnapshotSource.SectionData> sections, List<CompoundTag> blockEntities, int[] biomes) {
             this.chunkPos = chunkPos;
-            this.minSectionY = minSectionY;
             this.gameTime = gameTime;
             this.inhabitedTime = inhabitedTime;
             this.status = status;
             this.lightCorrect = lightCorrect;
-            this.heightmaps = heightmaps;
             this.sections = sections;
             this.blockEntities = blockEntities;
             this.biomes = biomes;
@@ -230,11 +222,6 @@ public final class SyntheticChunks {
         @Override
         public ChunkPos chunkPos() {
             return chunkPos;
-        }
-
-        @Override
-        public int minSectionY() {
-            return minSectionY;
         }
 
         @Override
@@ -255,11 +242,6 @@ public final class SyntheticChunks {
         @Override
         public boolean lightCorrect() {
             return lightCorrect;
-        }
-
-        @Override
-        public Map<Heightmap.Types, long[]> heightmaps() {
-            return heightmaps;
         }
 
         @Override
