@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.TagValueInput;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,8 @@ class LecternRecaptureSynergyTest {
     @Test
     void withoutRecaptureNothingMergesOntoTheMissingLectern() {
         // The chunk was captured before the lectern was placed, so its tag has none.
-        CompoundTag snapshotOnceTag = codec.encode(SyntheticChunks.full(registries, false), registries, false);
+        CompoundTag snapshotOnceTag = codec.encode(SyntheticChunks.full(registries, false), registries, false,
+                Level.OVERWORLD);
 
         Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
         stash.put(new BlockPos(LECTERN_X, LECTERN_Y, LECTERN_Z), stashBook("Placed Late", 0));
@@ -81,7 +83,7 @@ class LecternRecaptureSynergyTest {
     void reCapturingThePlacedLecternLetsTheStashMergeOntoIt() {
         ChunkSnapshotSource snapshot = SyntheticChunks.fullWithBlockEntities(registries, false,
                 List.of(blockEntity("minecraft:lectern", LECTERN_X, LECTERN_Y, LECTERN_Z)));
-        CompoundTag recapturedTag = codec.encode(snapshot, registries, false);
+        CompoundTag recapturedTag = codec.encode(snapshot, registries, false, Level.OVERWORLD);
 
         Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
         stash.put(new BlockPos(LECTERN_X, LECTERN_Y, LECTERN_Z), stashBook("Recaptured", 2));
@@ -99,7 +101,7 @@ class LecternRecaptureSynergyTest {
         for (int reencode = 0; reencode < 3; reencode++) {
             ChunkSnapshotSource snapshot = SyntheticChunks.fullWithBlockEntities(registries, false,
                     List.of(blockEntity("minecraft:lectern", LECTERN_X, LECTERN_Y, LECTERN_Z)));
-            latestRecapture = codec.encode(snapshot, registries, false);
+            latestRecapture = codec.encode(snapshot, registries, false, Level.OVERWORLD);
         }
 
         Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
