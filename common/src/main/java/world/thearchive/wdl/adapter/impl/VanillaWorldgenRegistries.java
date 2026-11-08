@@ -18,6 +18,7 @@ import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.world.level.validation.DirectoryValidator;
 import org.jspecify.annotations.Nullable;
 
 final class VanillaWorldgenRegistries {
@@ -61,7 +62,7 @@ final class VanillaWorldgenRegistries {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
 
-        PackRepository packs = ServerPacksSource.createVanillaTrustedRepository();
+        PackRepository packs = new PackRepository(new ServerPacksSource(new DirectoryValidator(path -> true)));
         packs.reload();
         packs.setSelected(List.of(VANILLA_PACK_ID));
         List<PackResources> openPacks = packs.openAllSelected();
