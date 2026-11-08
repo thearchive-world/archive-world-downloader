@@ -75,7 +75,8 @@ class RegionIntegrationTest {
 
         try (IOWorker out = storage(paths, region)) {
             for (int i = 0; i < positions.size(); i++) {
-                CompoundTag tag = codec.encode(SyntheticChunks.full(registries, true), registries, false);
+                CompoundTag tag = codec.encode(SyntheticChunks.full(registries, true), registries, false,
+                        Level.OVERWORLD);
                 tag.putInt("wdlTestId", i);
                 out.store(positions.get(i), tag).join();
             }
@@ -143,13 +144,13 @@ class RegionIntegrationTest {
 
         try (IOWorker out = storage(paths, region)) {
             RegionChunkWriter.MergeWriteResult first = RegionChunkWriter.writeMerging(out, new ChunkPos(0, 0),
-                    codec.encode(SyntheticChunks.full(registries, true), registries, false), merge);
+                    codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD), merge);
             assertEquals(RegionChunkWriter.MergeOutcome.WRITTEN_NEW, first.outcome());
             assertEquals(0, mergeCalls[0], "no prior, so nothing to merge");
             out.synchronize(true).join();
 
             RegionChunkWriter.MergeWriteResult second = RegionChunkWriter.writeMerging(out, new ChunkPos(0, 0),
-                    codec.encode(SyntheticChunks.full(registries, true), registries, false), merge);
+                    codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD), merge);
             assertEquals(RegionChunkWriter.MergeOutcome.WRITTEN_RECAPTURED, second.outcome());
             assertEquals(1, mergeCalls[0], "the on-disk prior was read and merged");
             assertEquals(3, second.mergeBacks());
@@ -173,12 +174,12 @@ class RegionIntegrationTest {
 
         try (IOWorker out = storage(paths, region)) {
             ChunkSnapshotSource captured = chestSnapshot(registries, chestPos, "minecraft:diamond");
-            RegionChunkWriter.writeMerging(out, pos, codec.encode(captured, registries, false),
+            RegionChunkWriter.writeMerging(out, pos, codec.encode(captured, registries, false, Level.OVERWORLD),
                     ChunkFlushPlan.readMerge(captured, List.of(), LongSet.of()));
             out.synchronize(true).join();
 
             ChunkSnapshotSource reWalked = chestSnapshot(registries, chestPos);
-            RegionChunkWriter.writeMerging(out, pos, codec.encode(reWalked, registries, false),
+            RegionChunkWriter.writeMerging(out, pos, codec.encode(reWalked, registries, false, Level.OVERWORLD),
                     ChunkFlushPlan.readMerge(reWalked, List.of(), LongSet.of()));
             out.synchronize(true).join();
         }
@@ -205,7 +206,7 @@ class RegionIntegrationTest {
 
         try (IOWorker out = storage(paths, region)) {
             ChunkSnapshotSource captured = chestSnapshot(registries, chestPos, "minecraft:diamond");
-            RegionChunkWriter.writeMerging(out, pos, codec.encode(captured, registries, false),
+            RegionChunkWriter.writeMerging(out, pos, codec.encode(captured, registries, false, Level.OVERWORLD),
                     ChunkFlushPlan.readMerge(captured, List.of(), LongSet.of()));
             out.synchronize(true).join();
 
@@ -213,7 +214,7 @@ class RegionIntegrationTest {
             Map<BlockPos, CompoundTag> containers = new LinkedHashMap<>();
             containers.put(chestPos, BlockEntityFixtures.emptyContainerHolder(27, "minecraft:chest"));
             List<BlockPos> landing = ChunkFlushPlan.landingHolderPositions(emptied, containers);
-            CompoundTag fresh = codec.encode(emptied, registries, false);
+            CompoundTag fresh = codec.encode(emptied, registries, false, Level.OVERWORLD);
             MergeTally folded = ChunkFlushPlan.foldChunkStashes(fresh, pos, containerSink, lecternSink, containers,
                     Map.of(), Map.of());
             assertEquals(1, folded.merged(), "the open-time holder landed, so the fresh side is what the open saw");
