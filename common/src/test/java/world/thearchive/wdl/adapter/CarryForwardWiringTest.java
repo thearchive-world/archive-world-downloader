@@ -1007,6 +1007,50 @@ class CarryForwardWiringTest {
         assertEquals(1, containers(session), ONE);
     }
 
+    @Test
+    void aChunkCapturedAfterTheRebindToTheNetherIsWrittenInTheNethersFrame(@TempDir Path temporary) throws Exception {
+        ChunkPos chunkPos = new ChunkPos(chest);
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = paths(temporary.resolve("save"));
+        session.rebindDimension(Level.NETHER, Level.NETHER);
+        captureChunk(session, chunkPos, snapshotWithoutBlockEntities());
+
+        AsyncSaveWriter writer = saveWriter(paths);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the drain hit no hard error");
+
+        CompoundTag onDisk = chunkOnDisk(paths, chunkPos);
+        assertEquals(0, (onDisk.contains("yPos") ? onDisk.getInt("yPos") : Integer.MIN_VALUE),
+                "a chunk captured in the nether is written in the nether's frame");
+    }
+
+    @Test
+    void aChunkSubmittedInTheOverworldKeepsTheOverworldsFrameWhenTheDimensionChangesBeforeItIsEncoded(
+            @TempDir Path saves, @TempDir Path configDirectory) throws Exception {
+        ChunkPos chunkPos = new ChunkPos(chest);
+        LiveCaptureSession session = session(configDirectory);
+        AsyncSaveWriter writer = openNewWorld(session, LevelStorageSource.createDefault(saves));
+        CountDownLatch release = new CountDownLatch(1);
+        writer.submit(() -> {
+            try {
+                assertTrue(release.await(30, TimeUnit.SECONDS), "the test released the writer");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        captureChunk(session, chunkPos, snapshotWithoutBlockEntities());
+        session.rebindDimension(Level.NETHER, Level.NETHER);
+        release.countDown();
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the download drains cleanly");
+
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(saves.resolve("headless"));
+        CompoundTag onDisk = chunkOnDisk(paths, chunkPos);
+        assertEquals(-4, (onDisk.contains("yPos") ? onDisk.getInt("yPos") : Integer.MIN_VALUE),
+                "a chunk submitted in the overworld is encoded in the overworld's frame");
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<BlockPos, StashHolder> stash(LiveCaptureSession session, String stashField) throws Exception {
         return (Map<BlockPos, StashHolder>) state(session, stashField);
