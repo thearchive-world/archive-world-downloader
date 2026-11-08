@@ -2993,6 +2993,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             // The target dimension is read here on main (submit time), not in the thunk, so a rebind cannot misroute.
             boolean synthesizeBlending = VanillaDimensions.shouldSynthesizeBlending(config.worldOutput().worldType(),
                     targetDimension);
+            ResourceKey<Level> writeDimension = targetDimension;
             // Blank any item-borne coordinate riding a block entity's own NBT, the one item-borne surface the item-list
             // scrub above never sees.
             if (!config.saveItemCoordinates()) {
@@ -3010,7 +3011,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             }
             activeWriter.submitChunk(targetDimension, pos,
                     () -> {
-                        CompoundTag tag = codec.encode(snapshot, registries, synthesizeBlending);
+                        CompoundTag tag = codec.encode(snapshot, registries, synthesizeBlending, writeDimension);
                         blockContainersFailed += ChunkFlushPlan.foldChunkStashes(tag, pos, containerSink,
                                 lecternSink, containers, lecterns, holders).failed();
                         return tag;
