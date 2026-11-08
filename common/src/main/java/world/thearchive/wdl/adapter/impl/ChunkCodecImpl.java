@@ -5,10 +5,7 @@ package world.thearchive.wdl.adapter.impl;
 
 import it.unimi.dsi.fastutil.shorts.ShortList;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -25,7 +22,6 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import org.jspecify.annotations.Nullable;
 
@@ -38,10 +34,12 @@ public final class ChunkCodecImpl implements ChunkCodec {
     // A 1.14.4 world is 0..256: block sections 0..15, with a light-only pad one section below and above.
     private static final int MIN_BLOCK_SECTION = 0;
     private static final int MAX_BLOCK_SECTION = 15;
+    private static final int SAVE_MIN_Y = 0;
+    private static final int SAVE_HEIGHT = 256;
 
     /**
-     * Snapshot a live client chunk on the main thread (block-state section copies, per-chunk biomes, cloned
-     * heightmaps), detached so none of them crosses live to the async IO worker.
+     * Snapshot a live client chunk on the main thread (block-state section copies, per-chunk biomes), detached so none
+     * of them crosses live to the async IO worker.
      *
      * <p>A chunk qualifies only when it reports {@code isLightCorrect}; otherwise the snapshot carries no light and
      * reports {@code lightCorrect=false}, and vanilla relights that chunk on load.
@@ -62,7 +60,6 @@ public final class ChunkCodecImpl implements ChunkCodec {
         boolean lightCorrect = chunk.isLightCorrect();
 
         LevelChunkSection[] sections = chunk.getSections();
-        int minSectionY = 0;
         List<ChunkSnapshotSource.SectionData> sectionData = new ArrayList<>(sections.length + 2);
         for (int sectionY = -1; sectionY < 17; sectionY++) {
             int index = sectionY;
@@ -83,11 +80,6 @@ public final class ChunkCodecImpl implements ChunkCodec {
             }
         }
 
-        Map<Heightmap.Types, long[]> heightmaps = new EnumMap<>(Heightmap.Types.class);
-        for (Map.Entry<Heightmap.Types, Heightmap> entry : chunk.getHeightmaps()) {
-            heightmaps.put(entry.getKey(), entry.getValue().getRawData().clone());
-        }
-
         List<CompoundTag> blockEntities = new ArrayList<>();
         for (BlockPos blockEntityPos : chunk.getBlockEntitiesPos()) {
             CompoundTag tag = chunk.getBlockEntityNbtForSaving(blockEntityPos);
@@ -98,9 +90,9 @@ public final class ChunkCodecImpl implements ChunkCodec {
 
         int[] biomes = columnBiomes(chunk);
 
-        return new CapturedChunkSnapshot(pos, minSectionY, level.getGameTime(),
+        return new CapturedChunkSnapshot(pos, level.getGameTime(),
                 chunk.getInhabitedTime(), chunk.getStatus(), lightCorrect,
-                heightmaps, sectionData, blockEntities, biomes);
+                sectionData, blockEntities, biomes);
     }
 
     @Override
@@ -155,7 +147,7 @@ public final class ChunkCodecImpl implements ChunkCodec {
         levelTag.put("PostProcessing", ChunkSerializer.packOffsets(NO_POST_PROCESSING));
 
         CompoundTag heightmapsTag = new CompoundTag();
-        clientHeightmaps(snapshot)
+        ChunkHeightmaps.compute(snapshot.sections(), SAVE_MIN_Y, SAVE_HEIGHT, snapshot.status().heightmapsAfter())
                 .forEach((type, data) -> heightmapsTag.put(type.getSerializationKey(), new LongArrayTag(data)));
         levelTag.put("Heightmaps", heightmapsTag);
 
@@ -188,22 +180,6 @@ public final class ChunkCodecImpl implements ChunkCodec {
         return layer != null && !layer.isEmpty() ? layer.copy() : null;
     }
 
-    /**
-     * For a FULL chunk this drops {@code OCEAN_FLOOR}, which the {@code LevelChunk} ctor pre-creates but the server
-     * never transmits (it filters the chunk packet by {@code sendToClient()}), leaving it present-but-zeroed on the
-     * client. Omitting it makes vanilla {@code read()} re-prime it on load rather than trust bad data.
-     */
-    private static Map<Heightmap.Types, long[]> clientHeightmaps(ChunkSnapshotSource snapshot) {
-        Set<Heightmap.Types> persistable = snapshot.status().heightmapsAfter();
-        Map<Heightmap.Types, long[]> kept = new EnumMap<>(Heightmap.Types.class);
-        snapshot.heightmaps().forEach((type, data) -> {
-            if (type.sendToClient() && persistable.contains(type)) {
-                kept.put(type, data);
-            }
-        });
-        return kept;
-    }
-
     private static CompoundTag emptyStructureData() {
         CompoundTag structures = new CompoundTag();
         structures.put("Starts", new CompoundTag());
@@ -213,26 +189,22 @@ public final class ChunkCodecImpl implements ChunkCodec {
 
     private static final class CapturedChunkSnapshot implements ChunkSnapshotSource {
         private final ChunkPos chunkPos;
-        private final int minSectionY;
         private final long gameTime;
         private final long inhabitedTime;
         private final ChunkStatus status;
         private final boolean lightCorrect;
-        private final Map<Heightmap.Types, long[]> heightmaps;
         private final List<ChunkSnapshotSource.SectionData> sections;
         private final List<CompoundTag> blockEntities;
         private final int[] biomes;
 
-        CapturedChunkSnapshot(ChunkPos chunkPos, int minSectionY, long gameTime, long inhabitedTime,
-                ChunkStatus status, boolean lightCorrect, Map<Heightmap.Types, long[]> heightmaps,
-                List<ChunkSnapshotSource.SectionData> sections, List<CompoundTag> blockEntities, int[] biomes) {
+        CapturedChunkSnapshot(ChunkPos chunkPos, long gameTime, long inhabitedTime, ChunkStatus status,
+                boolean lightCorrect, List<ChunkSnapshotSource.SectionData> sections, List<CompoundTag> blockEntities,
+                int[] biomes) {
             this.chunkPos = chunkPos;
-            this.minSectionY = minSectionY;
             this.gameTime = gameTime;
             this.inhabitedTime = inhabitedTime;
             this.status = status;
             this.lightCorrect = lightCorrect;
-            this.heightmaps = heightmaps;
             this.sections = sections;
             this.blockEntities = blockEntities;
             this.biomes = biomes;
@@ -241,11 +213,6 @@ public final class ChunkCodecImpl implements ChunkCodec {
         @Override
         public ChunkPos chunkPos() {
             return chunkPos;
-        }
-
-        @Override
-        public int minSectionY() {
-            return minSectionY;
         }
 
         @Override
@@ -266,11 +233,6 @@ public final class ChunkCodecImpl implements ChunkCodec {
         @Override
         public boolean lightCorrect() {
             return lightCorrect;
-        }
-
-        @Override
-        public Map<Heightmap.Types, long[]> heightmaps() {
-            return heightmaps;
         }
 
         @Override
