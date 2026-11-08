@@ -6,10 +6,7 @@ package world.thearchive.wdl.adapter.impl;
 import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.shorts.ShortList;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -22,6 +19,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -37,7 +35,7 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.dimension.DimensionDefaults;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import org.jspecify.annotations.Nullable;
 
@@ -47,16 +45,24 @@ import world.thearchive.wdl.adapter.ChunkSnapshotSource;
 public final class ChunkCodecImpl implements ChunkCodec {
     private static final ShortList[] NO_POST_PROCESSING = new ShortList[0];
 
-    /**
-     * Vanilla full-height overworld: min block -64, height 384; the range {@code BlendingDataFix} marks as old
-     * generation.
-     */
-    private static final int OVERWORLD_MIN_Y = -64;
-    private static final int OVERWORLD_HEIGHT = 384;
+    private record Frame(int minY, int height) {}
+
+    private static Frame frame(ResourceKey<Level> targetDimension) {
+        if (Level.OVERWORLD.equals(targetDimension)) {
+            return new Frame(DimensionDefaults.OVERWORLD_MIN_Y, DimensionDefaults.OVERWORLD_LEVEL_HEIGHT);
+        }
+        if (Level.NETHER.equals(targetDimension)) {
+            return new Frame(DimensionDefaults.NETHER_MIN_Y, DimensionDefaults.NETHER_LEVEL_HEIGHT);
+        }
+        if (Level.END.equals(targetDimension)) {
+            return new Frame(DimensionDefaults.END_MIN_Y, DimensionDefaults.END_LEVEL_HEIGHT);
+        }
+        throw new IllegalArgumentException("not a vanilla dimension: " + targetDimension);
+    }
 
     /**
-     * Snapshot a live client chunk on the main thread (block-state/biome section copies, cloned heightmaps), detached
-     * so none of them crosses live to the async IO worker.
+     * Snapshot a live client chunk on the main thread (block-state/biome section copies), detached so none of them
+     * crosses live to the async IO worker.
      *
      * <p>A chunk qualifies only when it reports {@code isLightCorrect}; otherwise the snapshot carries no light and
      * reports {@code lightCorrect=false}, and vanilla relights that chunk on load.
@@ -73,7 +79,6 @@ public final class ChunkCodecImpl implements ChunkCodec {
         boolean lightCorrect = chunk.isLightCorrect();
 
         LevelChunkSection[] sections = chunk.getSections();
-        int minSectionY = chunk.getMinSection();
         List<ChunkSnapshotSource.SectionData> sectionData = new ArrayList<>(sections.length + 2);
         for (int sectionY = lightEngine.getMinLightSection(); sectionY < lightEngine.getMaxLightSection(); sectionY++) {
             int index = chunk.getSectionIndexFromSectionY(sectionY);
@@ -92,11 +97,6 @@ public final class ChunkCodecImpl implements ChunkCodec {
             }
         }
 
-        Map<Heightmap.Types, long[]> heightmaps = new EnumMap<>(Heightmap.Types.class);
-        for (Map.Entry<Heightmap.Types, Heightmap> entry : chunk.getHeightmaps()) {
-            heightmaps.put(entry.getKey(), entry.getValue().getRawData().clone());
-        }
-
         List<CompoundTag> blockEntities = new ArrayList<>();
         for (BlockPos blockEntityPos : chunk.getBlockEntitiesPos()) {
             CompoundTag tag = chunk.getBlockEntityNbtForSaving(blockEntityPos, registries);
@@ -105,14 +105,16 @@ public final class ChunkCodecImpl implements ChunkCodec {
             }
         }
 
-        return new CapturedChunkSnapshot(pos, minSectionY, level.getGameTime(),
+        return new CapturedChunkSnapshot(pos, level.getGameTime(),
                 chunk.getInhabitedTime(), chunk.getStatus(), lightCorrect,
-                heightmaps, sectionData, blockEntities);
+                sectionData, blockEntities);
     }
 
     @Override
-    public CompoundTag encode(ChunkSnapshotSource snapshot, RegistryAccess registries, boolean synthesizeBlending) {
+    public CompoundTag encode(ChunkSnapshotSource snapshot, RegistryAccess registries, boolean synthesizeBlending,
+            ResourceKey<Level> targetDimension) {
         Registry<Biome> biomeRegistry = registries.registryOrThrow(Registries.BIOME);
+        Frame frame = frame(targetDimension);
         Codec<PalettedContainerRO<Holder<Biome>>> biomeCodec = PalettedContainer.codecRO(
                 biomeRegistry.asHolderIdMap(), biomeRegistry.holderByNameCodec(),
                 PalettedContainer.Strategy.SECTION_BIOMES, biomeRegistry.getHolderOrThrow(Biomes.PLAINS));
@@ -125,7 +127,7 @@ public final class ChunkCodecImpl implements ChunkCodec {
         ChunkPos pos = snapshot.chunkPos();
         CompoundTag tag = NbtUtils.addCurrentDataVersion(new CompoundTag());
         tag.putInt("xPos", pos.x);
-        tag.putInt("yPos", snapshot.minSectionY());
+        tag.putInt("yPos", SectionPos.blockToSectionCoord(frame.minY()));
         tag.putInt("zPos", pos.z);
         tag.putLong("LastUpdate", snapshot.gameTime());
         tag.putLong("InhabitedTime", snapshot.inhabitedTime());
@@ -136,8 +138,8 @@ public final class ChunkCodecImpl implements ChunkCodec {
             // chunk as old generation so a freshly generated neighbor blends against it instead of forming a boundary
             // wall.
             CompoundTag blending = new CompoundTag();
-            blending.putInt("min_section", SectionPos.blockToSectionCoord(OVERWORLD_MIN_Y));
-            blending.putInt("max_section", SectionPos.blockToSectionCoord(OVERWORLD_MIN_Y + OVERWORLD_HEIGHT));
+            blending.putInt("min_section", SectionPos.blockToSectionCoord(frame.minY()));
+            blending.putInt("max_section", SectionPos.blockToSectionCoord(frame.minY() + frame.height()));
             tag.put("blending_data", blending);
         }
 
@@ -179,7 +181,7 @@ public final class ChunkCodecImpl implements ChunkCodec {
         tag.put("PostProcessing", ChunkSerializer.packOffsets(NO_POST_PROCESSING));
 
         CompoundTag heightmapsTag = new CompoundTag();
-        clientHeightmaps(snapshot)
+        ChunkHeightmaps.compute(snapshot.sections(), frame.minY(), frame.height(), snapshot.status().heightmapsAfter())
                 .forEach((type, data) -> heightmapsTag.put(type.getSerializationKey(), new LongArrayTag(data)));
         tag.put("Heightmaps", heightmapsTag);
 
@@ -200,22 +202,6 @@ public final class ChunkCodecImpl implements ChunkCodec {
         return layer != null && !layer.isEmpty() ? layer.copy() : null;
     }
 
-    /**
-     * For a FULL chunk this drops {@code OCEAN_FLOOR}, which the {@code LevelChunk} ctor pre-creates but the server
-     * never transmits (it filters the chunk packet by {@code sendToClient()}), leaving it present-but-zeroed on the
-     * client. Omitting it makes vanilla {@code read()} re-prime it on load rather than trust bad data.
-     */
-    private static Map<Heightmap.Types, long[]> clientHeightmaps(ChunkSnapshotSource snapshot) {
-        Set<Heightmap.Types> persistable = snapshot.status().heightmapsAfter();
-        Map<Heightmap.Types, long[]> kept = new EnumMap<>(Heightmap.Types.class);
-        snapshot.heightmaps().forEach((type, data) -> {
-            if (type.sendToClient() && persistable.contains(type)) {
-                kept.put(type, data);
-            }
-        });
-        return kept;
-    }
-
     private static CompoundTag emptyStructureData() {
         CompoundTag structures = new CompoundTag();
         structures.put("starts", new CompoundTag());
@@ -225,12 +211,10 @@ public final class ChunkCodecImpl implements ChunkCodec {
 
     private record CapturedChunkSnapshot(
             ChunkPos chunkPos,
-            int minSectionY,
             long gameTime,
             long inhabitedTime,
             ChunkStatus status,
             boolean lightCorrect,
-            Map<Heightmap.Types, long[]> heightmaps,
             List<ChunkSnapshotSource.SectionData> sections,
             List<CompoundTag> blockEntities) implements ChunkSnapshotSource {}
 }
