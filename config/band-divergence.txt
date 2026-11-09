@@ -360,7 +360,8 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.ja
 # Below 1.21.6 the entity double overrides addAdditionalSaveData and readAdditionalSaveData on CompoundTag rather than
 # the 1.21.6 ValueOutput and ValueInput.
 common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
-# Below 1.21.5 CompoundTag.getString returns the value itself (Optional at 1.21.5, with the getStringOr default).
+# Below 1.21.5 CompoundTag.getString returns the value itself (Optional at 1.21.5, with the getStringOr default), and
+# there is no getIntOr, so a yPos read checks contains before getInt, which reads an absent key back as a real zero.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and getByte and getIntArray return the value itself (Optional at
 # 1.21.5, with the getListOrEmpty and getByteOr defaults). ListTag.compoundStream arrives at 1.21.5.
@@ -376,7 +377,11 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and getInt, getByte, getBoolean, getCompound and getByteArray return
 # the value itself (Optional at 1.21.5, with the getIntOr, getByteOr, getBooleanOr, getCompoundOrEmpty and
 # getListOrEmpty defaults). ListTag.compoundStream arrives at 1.21.5. PalettedContainerFactory arrives at 1.21.9; below
-# it SerializableChunkData.parse takes the RegistryAccess.
+# it SerializableChunkData.parse takes the RegistryAccess. A yPos read checks contains before getInt, which reads an
+# absent key back as a real zero; getLongArray returns the array itself, so a heightmap is checked with a typed contains
+# before it is decoded, and the map keys are listed through getAllKeys (keySet at 1.21.5). 1.21.4's vanilla
+# chunk-storage package is not @NullMarked, so the heightmap test carries two light-only rows that catch a removed
+# empty-section check; 1.21.11 marks the package, and the compiler guards the check there.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 # Below 1.21.5 CompoundTag.getShort and getByte return the value itself (Optional at 1.21.5, with the getShortOr and
 # getByteOr defaults). Below 1.21.5 CompoundTag lists its keys through getAllKeys, renamed keySet at 1.21.5.
