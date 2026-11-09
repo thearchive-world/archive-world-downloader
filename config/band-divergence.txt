@@ -194,3 +194,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlDimensionRebind
 # Below 1.21.11 Fox sits in the flat animal package and Boat in the flat vehicle package (animal.fox and
 # vehicle.boat at 1.21.11).
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+
+# 1.21.10's vanilla chunk-storage package is not @NullMarked, so NullAway does not reject removing ChunkHeightmaps'
+# check for a section with no block copy; the heightmap test carries two light-only rows that catch its removal. 1.21.11
+# marks the package, and the compiler guards the check there.
+common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
