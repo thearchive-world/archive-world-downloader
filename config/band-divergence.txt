@@ -83,7 +83,10 @@ common/src/test/java/world/thearchive/wdl/testsupport/RegistriesSmokeTest.java
 common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 
 # Below 1.21.2 ChunkSerializer.read needs a ServerLevel the headless test lacks, so the round-trip proves
-# self-consistency by decoding each section's block-state and biome container directly.
+# self-consistency by decoding each section's block-state and biome container directly, and the section floor is read
+# through LevelHeightAccessor.getMinSection (renamed getMinSectionY at 1.21.2). ChunkHeightmaps' empty-section check
+# reads the @Nullable chunkSection of the mod's own ChunkSnapshotSource.SectionData, which NullAway guards, so the
+# heightmap test carries none of the light-only rows 1.21.3 adds.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # Below 1.21.2 there is no SerializableChunkData.SectionData, so the snapshot fixture carries
