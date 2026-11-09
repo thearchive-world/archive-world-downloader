@@ -27,7 +27,11 @@ common/src/test/java/world/thearchive/wdl/testsupport/TestRegistries.java
 
 # Below the 1.21.2 chunk-serialization cut vanilla has no SerializableChunkData.SectionData record, so this
 # chunk-snapshot seam defines its own band-stable SectionData carrier for the static-write codec. Below 1.20.5
-# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update.
+# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update. Below 1.18 biomes
+# are stored per chunk (Level.Biomes), so the snapshot carries them through a biomes() accessor. Java 8 form: no
+# records, so SectionData is a nested final class with accessor methods. The 1.13.2 codec copies the client's own
+# heightmaps, which 1.14.4 and later compute from the saved blocks, so the snapshot keeps heightmaps() and the heightmap
+# detach note; it also keeps minSectionY(), which 1.14.4's port drops with them and nothing on 1.13.2 reads.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkSnapshotSource.java
 
 # Reads the captured section through ChunkSnapshotSource.SectionData (no SerializableChunkData.SectionData below
@@ -113,7 +117,9 @@ common/src/main/java/world/thearchive/wdl/platform/WdlMultilineToast.java
 # ChunkStatus.field_18865, LevelChunkSection takes (int, boolean), and the biomes are the pre-1.15 flat 16 by 16 column
 # array. At 1.13.2 Heightmap.Usage has no CLIENT tier and there is no chunk-level isLightOn, so full() names neither an
 # OCEAN_FLOOR drop nor the light flag, and a heightmap packs its 256 nine-bit entries across long boundaries into 36
-# longs.
+# longs. The 1.13.2 codec copies the client's own heightmaps, so the fixtures keep their client maps
+# (standardHeightmaps, HEIGHTMAP_LONGS, the WORLD_SURFACE_SENTINEL) and the snapshot's minSectionY, and have no
+# withBlocks.
 common/src/test/java/world/thearchive/wdl/testsupport/SyntheticChunks.java
 
 # A headless overworld Level for the entity fixtures (the Mob constructor binds a level). At 1.13.2 it goes through
@@ -138,7 +144,8 @@ common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 # trip proves self-consistency by decoding each section's block states directly through 1.13.2's
 # PalettedContainer.method_17103 and pins that light is section-resident: isLightOn is a 1.14 chunk key. Below 1.14
 # Heightmap.Usage has no CLIENT tier, so the codec writes OCEAN_FLOOR and the round trip asserts it written, with no
-# note on omitting it.
+# note on omitting it. The 1.13.2 codec copies the client's own heightmaps, so the test asserts the copied maps are
+# written and carries none of 1.14.4's tests of maps computed from the saved blocks.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # Deleted: the plug's chunk-codec test dev carries exists from 1.18.2 up and is absent at 1.14.4 and 1.13.2 alike.
@@ -981,7 +988,8 @@ forge/src/main/java/world/thearchive/wdl/forge/ForgeOutlineRegistrar.java
 # the block sections inside 0..15 and drops every out-of-range or section-less entry (light is section-resident at
 # 1.13.2, so the 1.14 light-pad entry has no home). The clamp is below-1.18-only. At 1.13.2 the terminal status is the
 # unnamed ChunkStatus.field_18865 (postprocessed), LevelChunkSection takes (int, boolean), and the biomes are the flat
-# 16 by 16 column array.
+# 16 by 16 column array. The test-local snapshot keeps the minSectionY and heightmaps overrides the 1.13.2 snapshot
+# interface declares.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkSectionClampTest.java
 
 # 1.13.2's ListTag.get answers an out-of-range index with a sentinel EndTag rather than throwing, so the
