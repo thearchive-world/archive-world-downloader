@@ -112,10 +112,11 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 common/src/test/java/world/thearchive/wdl/platform/AbstractPlatformBridgeTest.java
 
 # The chunk fixtures build the mod's own ChunkSnapshotSource.SectionData (vanilla has no
-# SerializableChunkData.SectionData below 1.21.2) and read the biome registry via registryOrThrow and the section floor
-# via getMinSection. Below 1.20.5 ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at
-# that update. Below 1.20 the LevelChunkSection constructor takes a leading section y-index, so each synthetic section
-# is built with it. withMalformedBlockEntityAt has no caller here, so it carries no Javadoc.
+# SerializableChunkData.SectionData below 1.21.2) and read the biome registry via registryOrThrow, keyed
+# Registry.BIOME_REGISTRY where 1.19.4 has Registries.BIOME, and the section floor via getMinSection. Below 1.20.5
+# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update. Below 1.20 the
+# LevelChunkSection constructor takes a leading section y-index, so each synthetic section is built with it.
+# withMalformedBlockEntityAt has no caller on 1.18.2, so it carries no Javadoc.
 common/src/test/java/world/thearchive/wdl/testsupport/SyntheticChunks.java
 
 # Below 1.21.2 the Mob constructor reads level.getProfilerSupplier(), so a mob cannot be built against a null level;
@@ -139,7 +140,9 @@ common/src/test/java/world/thearchive/wdl/testsupport/RegistriesSmokeTest.java
 common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 
 # Below 1.21.2 ChunkSerializer.read needs a ServerLevel the headless test lacks, so the round-trip proves
-# self-consistency by decoding each section's block-state and biome container directly.
+# self-consistency by decoding each section's block-state and biome container directly. On 1.18.2 the biome registry
+# key is Registry.BIOME_REGISTRY and both containers decode through the one PalettedContainer.codec, where 1.19.4 has
+# Registries.BIOME and the codecRW and codecRO pair.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # The snapshot fixture carries the mod's own ChunkSnapshotSource.SectionData rather than the vanilla
@@ -324,7 +327,8 @@ common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.jav
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo, so this integration test drives the vanilla
 # IOWorker opened through WorldPaths (store/load/synchronize/close) rather than constructing one directly; load is
-# IOWorker's public synchronous read below 1.19 (loadAsync is its public read at 1.19 and above).
+# IOWorker's public synchronous read below 1.19 (loadAsync is its public read at 1.19 and above). 1.18.2 has no chiseled
+# bookshelf (1.19.4 does), so the bookshelf merge test and its fixture are absent.
 common/src/test/java/world/thearchive/wdl/adapter/RegionIntegrationTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so this drives the vanilla IOWorker directly (a test-local
