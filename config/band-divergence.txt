@@ -62,7 +62,9 @@ fabric/src/gametest/
 
 # Below the 1.21.2 chunk-serialization cut vanilla has no SerializableChunkData.SectionData record, so this
 # chunk-snapshot seam defines its own band-stable SectionData carrier for the static-write codec. Below 1.20.5
-# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update.
+# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update. Below 1.18 biomes
+# are stored per chunk (Level.Biomes), so the snapshot carries them through a biomes() accessor. Java 8 form: no
+# records, so SectionData is a nested final class with accessor methods.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkSnapshotSource.java
 
 # Reads the captured section through ChunkSnapshotSource's own SectionData rather than the vanilla
@@ -210,6 +212,13 @@ common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 
 # Below 1.21.2 ChunkSerializer.read needs a ServerLevel the headless test lacks, so the round-trip proves
 # self-consistency by decoding each section's block-state container and resolving each chunk-level biome id directly.
+# Below 1.18 every dimension saves in 0..255 under Level with no yPos, so the heightmap tests decode Level.Heightmaps
+# through BitStorage (37 longs), use 0..255 heights, assert that no section 16 keeps block states, encode the same
+# layout for the nether and for the end as well, and add a chunk with no block section, which still carries all four
+# maps (dev asserts that in ChunkCodecImplTest, absent below 1.18), each one all zero; the test-local snapshot carries
+# the per-chunk biomes(). Below 1.17 there is no Tag.TAG_COMPOUND or TAG_LONG_ARRAY, so the tests use the raw tag ids 10
+# and 12, and the light test reads the section floor as SyntheticChunks.MIN_Y. Java 8 form: no records, List.of, Set.of,
+# Map.of or List.copyOf, so the test-local snapshot is a final class and the collections are Guava's.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # Deleted: the whole test exercises the codec's synthesized blending_data, the 1.18 world-height blending marker
@@ -436,7 +445,10 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.ja
 # placed shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER. At
 # 1.16.5 there is no chiseled bookshelf item (first in 1.19.4's tree), so the test that places over a shelf places a
 # plain bookshelf. 1.16.5 compiles at Java 8, so the tests build lists and maps with Guava's ImmutableList and
-# ImmutableMap and test types with casts where 1.17.1 uses List.of, Map.of and pattern matching.
+# ImmutableMap and test types with casts where 1.17.1 uses List.of, Map.of and pattern matching. The two frame tests (a
+# chunk captured after the rebind to the nether, and an overworld chunk kept in its frame across a dimension change)
+# are absent: below 1.18 every dimension saves in 0..255 with no yPos, so an overworld and a nether encode are
+# identical and neither test could fail.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla IOWorker through
