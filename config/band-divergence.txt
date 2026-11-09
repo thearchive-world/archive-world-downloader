@@ -169,8 +169,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # CompoundTag has no store with a Codec, so the UUID is encoded through NbtOps directly.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMountReleaseTest.java
 
-# Below 1.21.2 there is no SerializableChunkData, so 1.21.1's copy drops 1.21.3's comment on that constructor's line;
-# the entries are 1.21.3's.
+# Below 1.21.2 there is no SerializableChunkData, so 1.21.1 drops 1.21.3's widening of its constructor; the other
+# entries are 1.21.3's.
 neoforge/src/main/resources/META-INF/accesstransformer.cfg
 
 # Below 1.21.2 the worldgen reconstruction's loader creates any tag it reads on demand, so it needs no tags bound at
