@@ -48,8 +48,8 @@ fabric/src/gametest/
 
 # Below the 1.21.2 chunk-serialization cut vanilla has no SerializableChunkData.SectionData record, so this
 # chunk-snapshot seam defines its own band-stable SectionData carrier for the static-write codec. Below 1.20.5
-# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update. Below 1.18 a chunk
-# has no yPos key, so the lowest-section index is not named after one.
+# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update. Below 1.18 biomes
+# are stored per chunk (Level.Biomes) rather than per section, so the snapshot carries them through a biomes() accessor.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkSnapshotSource.java
 
 # Reads the captured section through ChunkSnapshotSource's own SectionData rather than the vanilla
@@ -108,7 +108,8 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 # the cut) and read the biome registry via registryOrThrow and the section floor via getMinSection. Below 1.20.5
 # ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update. Below 1.20 the
 # LevelChunkSection constructor takes a leading section y-index, so each synthetic section is built with it. Below 1.18
-# the overworld column is 0..256, so the heightmap note names a 256-tall world.
+# the overworld column is 0..256, so the fixtures' height accessor is 256 tall, and biomes are per chunk, so a section
+# takes no biome registry and each fixture carries a plains biome array.
 common/src/test/java/world/thearchive/wdl/testsupport/SyntheticChunks.java
 
 # Below 1.21.2 the Mob constructor reads level.getProfilerSupplier(), so a mob cannot be built against a null level;
@@ -133,6 +134,11 @@ common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 
 # Below 1.21.2 ChunkSerializer.read needs a ServerLevel the headless test lacks, so the round-trip proves
 # self-consistency by decoding each section's block-state container and resolving each chunk-level biome id directly.
+# Below 1.18 every dimension saves in 0..255 under Level with no yPos, so the heightmap tests decode Level.Heightmaps
+# through BitStorage (37 longs), use 0..255 heights, assert that no section 16 keeps block states, encode the same
+# layout for the nether and for the end as well, and add a chunk with no block section, which still carries all four
+# maps (dev asserts that in ChunkCodecImplTest, absent below 1.18), each one all zero; the test-local snapshot carries
+# the per-chunk biomes().
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # Deleted: the whole test exercises the codec's synthesized blending_data, the 1.18 world-height blending marker
@@ -293,7 +299,10 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.ja
 # through WorldPaths rather than constructing one directly. Below 1.20.5 there are no item components either, so the
 # placed shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER. At
 # 1.17.1 there is no chiseled bookshelf item (first in 1.19.4's tree), so the test that places over a shelf places a
-# plain bookshelf.
+# plain bookshelf. The two frame tests (a chunk captured after the rebind to the nether, and an overworld chunk kept in
+# its frame across a dimension change) are absent: below 1.18 every dimension saves in 0..255 with no yPos, so an
+# overworld and a nether encode are identical and neither test could fail. Below 1.18 the test registries are plain
+# RegistryAccess; RegistryAccess.Frozen is a 1.18.2 addition.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla
