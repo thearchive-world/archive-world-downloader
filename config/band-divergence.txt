@@ -71,11 +71,13 @@ fabric/src/gametest/
 
 # Below the 1.21.2 chunk-serialization cut vanilla has no SerializableChunkData.SectionData record, so this
 # chunk-snapshot seam defines its own band-stable SectionData carrier for the static-write codec. Below 1.20.5
-# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update.
+# ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update. Below 1.18 biomes
+# are stored per chunk (Level.Biomes), so the snapshot carries them through a biomes() accessor. Java 8 form: no
+# records, so SectionData is a nested final class with accessor methods.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkSnapshotSource.java
 
 # Below 1.16 there is no RegistryAccess, so the capture and encode steps take no registries argument (1.15.2's chunk
-# biomes come from the static biome registry).
+# biomes come from the static biome registry). There is no ResourceKey either, so encode takes no target dimension.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkCodec.java
 
 # Below 1.16 there is no RegistryAccess, so captureItems takes no registries argument.
@@ -170,17 +172,17 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedPlayer.java
 # yRot/xRot fields, and a local shouldSaveEntity stands in), and MapItemSavedData has no locked() snapshot, so the
 # archived lock is set on the serialized tag. Below 1.17 there is no slf4j, so the logger is log4j2's. Below 1.16
 # there is no ResourceKey or RegistryAccess: the dimension keys and the rebind are DimensionType values named through
-# DimensionType.getName, no registries are held or passed to the codec, the sinks or the captures, and ServerData.motd
-# is a plain String, left null until a ping fills it, read through an inline null guard rather than a sourceMotd
-# helper dereferencing a Component. Below 1.16 there is no LevelStorageSource.LevelStorageAccess or LevelResource:
-# the save opens through LevelStorageSource.selectLevel as a LevelStorage whose getFolder is the save root, and it
-# holds no session lock to hand the writer (DirectoryLock is a 1.16 addition); Entity has no blockPosition (the
-# BlockPos(Entity) constructor stands in), MultiPlayerGameMode has no getPreviousPlayerMode, so a spectator's
-# captured game type falls back to survival, and NbtIo.readCompressed takes only a stream, so the prior level.dat is
-# read through an InputStream. From 1.13.2 through 1.15.2 Forge patches the player write path with a per-dimension
-# spawn map whose null key throws at finish, so a player serialize that throws falls back to a salvaged record
-# started from the inventory alone. Java 8 form: no records, switch expressions, pattern instanceof or
-# List.of/Map.of.
+# DimensionType.getName, no registries are held or passed to the codec, the sinks or the captures, the encode takes no
+# target dimension, and ServerData.motd is a plain String, left null until a ping fills it, read through an inline null
+# guard rather than a sourceMotd helper dereferencing a Component. Below 1.16 there is no
+# LevelStorageSource.LevelStorageAccess or LevelResource: the save opens through LevelStorageSource.selectLevel as a
+# LevelStorage whose getFolder is the save root, and it holds no session lock to hand the writer (DirectoryLock is a
+# 1.16 addition); Entity has no blockPosition (the BlockPos(Entity) constructor stands in), MultiPlayerGameMode has no
+# getPreviousPlayerMode, so a spectator's captured game type falls back to survival, and NbtIo.readCompressed takes only
+# a stream, so the prior level.dat is read through an InputStream. From 1.13.2 through 1.15.2 Forge patches the player
+# write path with a per-dimension spawn map whose null key throws at finish, so a player serialize that throws falls
+# back to a salvaged record started from the inventory alone. Java 8 form: no records, switch expressions, pattern
+# instanceof or List.of/Map.of.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # Deleted: the test pins the session's sourceMotd helper, which dereferences the Component motd ServerData carries
@@ -223,8 +225,7 @@ common/src/test/java/world/thearchive/wdl/platform/AbstractPlatformBridgeTest.ja
 # 1.20 the LevelChunkSection constructor takes a leading int, so each synthetic section is built with it. Below 1.16
 # there is no RegistryAccess, so the fixtures take no registries and read the plains biome id from the static
 # Registry.BIOME after the vanilla bootstrap. Java 8 form: no records, List.of or List.copyOf, so the Snapshot is a
-# final class and the lists are Guava ImmutableList. Below 1.16 a heightmap packs across long boundaries into 36 longs
-# for 256 entries, which HEIGHTMAP_LONGS (37) is not, so it carries no length note.
+# final class and the lists are Guava ImmutableList.
 common/src/test/java/world/thearchive/wdl/testsupport/SyntheticChunks.java
 
 # A headless overworld for the entity fixtures, built through the 1.15.2 Level constructor (a LevelData from
@@ -253,8 +254,13 @@ common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 
 # Below 1.21.2 ChunkSerializer.read needs a ServerLevel the headless test lacks, so the round-trip proves
 # self-consistency by decoding each section's block-state container and resolving each chunk-level biome id directly;
-# below 1.16 there is no RegistryAccess, so the encode takes no registries and the biome registry is the static
-# Registry.BIOME.
+# below 1.16 there is no RegistryAccess or ResourceKey, so the encode takes no registries or target dimension and the
+# biome registry is the static Registry.BIOME. Below 1.18 the save is 0..255 under Level with no yPos, so the heightmap
+# tests decode Level.Heightmaps through the spanning BitStorage (36 longs), use 0..255 heights, assert that no section
+# 16 keeps block states, and add a chunk with no block section, which still carries all four maps (dev asserts that in
+# ChunkCodecImplTest, absent below 1.18), each one all zero; with no dimension there is no nether or end case. Below
+# 1.17 there is no Tag.TAG_COMPOUND or TAG_LONG_ARRAY, so the tests use the raw tag ids 10 and 12. Java 8 form: the
+# test-local snapshot is a final class and the collections are Guava's.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # Deleted: the whole test exercises the codec's synthesized blending_data, the 1.18 world-height blending marker
@@ -290,12 +296,12 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/VanillaWorldgenRegistries
 common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 
 # The headless entity double overrides hurt(DamageSource, float), the pre-1.21.2 damage entry point (the
-# ServerLevel-taking hurtServer is 1.21.2 and above). Below 1.20.5 Entity.defineSynchedData is no-arg, so the
-# double overrides that form too; below 1.20.5 there is no SimpleRegionStorage, so the writer and the
-# read-back open the vanilla IOWorker through WorldPaths; and below 1.20.5 there is no ItemCost, so a merchant
-# offer's buy cost is a plain ItemStack. Below 1.16 the dimension keys are DimensionType values, the sink doubles
-# and the codec take no registries (no RegistryAccess), the entity UUID is the UUIDMost/UUIDLeast pair
-# CompoundTag.putUUID writes (no SerializableUUID), and the writer takes no session-lock argument.
+# ServerLevel-taking hurtServer is 1.21.2 and above). Below 1.20.5 Entity.defineSynchedData is no-arg, so the double
+# overrides that form too; below 1.20.5 there is no SimpleRegionStorage, so the writer and the read-back open the
+# vanilla IOWorker through WorldPaths; and below 1.20.5 there is no ItemCost, so a merchant offer's buy cost is a plain
+# ItemStack. Below 1.16 the dimension keys are DimensionType values, the sink doubles and the codec take no registries
+# (no RegistryAccess), the codec no target dimension, the entity UUID is the UUIDMost/UUIDLeast pair CompoundTag.putUUID
+# writes (no SerializableUUID), and the writer takes no session-lock argument.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
 
 # The headless mob double overrides hurt(DamageSource, float) (hurtServer with a ServerLevel is 1.21.2 and above).
@@ -494,12 +500,12 @@ common/src/test/java/net/minecraft/world/level/chunk/storage/WdlRegionStorage.ja
 # Added with the WdlRegionStorage shim: its package's @NullMarked marker.
 common/src/test/java/net/minecraft/world/level/chunk/storage/package-info.java
 
-# Below 1.20.5 there is no SimpleRegionStorage, so the drain is proven against the vanilla IOWorker, reached
-# through the WdlRegionStorage shim (the constructor is package-private at 1.15.2) rather than constructing one via
-# RegionStorageInfo/DataFixers. Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument. Below 1.16
-# the tasks are keyed by DimensionType, the codec and sinks take no registries, and the writer takes no session-lock
-# argument, so the output-order test asserts the export against the finalizer alone; the entity UUID is
-# read back through EntityMerge.readUuid (the UUIDMost/UUIDLeast pair).
+# Below 1.20.5 there is no SimpleRegionStorage, so the drain is proven against the vanilla IOWorker, reached through the
+# WdlRegionStorage shim (the constructor is package-private at 1.15.2) rather than constructing one via
+# RegionStorageInfo/DataFixers. Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument. Below 1.16 the
+# tasks are keyed by DimensionType, the codec takes no registries or target dimension and the sinks no registries, and
+# the writer takes no session-lock argument, so the output-order test asserts the export against the finalizer alone;
+# the entity UUID is read back through EntityMerge.readUuid (the UUIDMost/UUIDLeast pair).
 common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 
 # Deleted: the whole test exercises chiseled-bookshelf occupancy flush, and ChiseledBookShelfBlock does not exist
@@ -510,9 +516,11 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.ja
 # through WorldPaths rather than constructing one directly. Below 1.20.5 there are no item components either, so the
 # placed shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER. At
 # 1.15.2 there is no chiseled bookshelf item (first in 1.19.4's tree), so the test that places over a shelf places a
-# plain bookshelf. Below 1.16 the dimension key is the DimensionType, the codec and sinks take no registries, the
-# writer takes no session-lock argument, and the level source is built with LevelStorageSource(Path, Path, DataFixer)
-# (no createDefault).
+# plain bookshelf. Below 1.16 the dimension key is the DimensionType, the codec takes no registries or target
+# dimension and the sinks no registries, the writer takes no session-lock argument, and the level source is built
+# with LevelStorageSource(Path, Path, DataFixer) (no createDefault). The two frame tests (a chunk captured after the
+# rebind to the nether, and an overworld chunk kept in its frame across a dimension change) are absent: below 1.18
+# every dimension saves in 0..255 with no yPos, and below 1.16 the encode takes no dimension at all.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla
@@ -558,7 +566,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishLossLi
 # Below 1.20.5 there is no SimpleRegionStorage, so the sweep is proven against the vanilla IOWorker, reached
 # through the WdlRegionStorage shim (the constructor is package-private at 1.15.2). Below 1.20.5
 # ContainerHelper.loadAllItems takes no registries argument. Below 1.16 the dimension key is the DimensionType, the
-# codec and sinks take no registries, and the writer takes no session-lock argument.
+# codec takes no registries or target dimension and the sinks no registries, and the writer takes no session-lock
+# argument.
 common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo, so this integration test drives the
@@ -663,7 +672,7 @@ common/src/main/java/world/thearchive/wdl/adapter/ItemLocationScrub.java
 common/src/test/java/world/thearchive/wdl/adapter/ContainerMergeRoundTripTest.java
 
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument; below 1.16 captureItems and the codec take
-# none either.
+# none either, and the codec takes no target dimension.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerRecaptureSynergyTest.java
 
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument; below 1.16 captureItems takes none either.
@@ -705,7 +714,7 @@ common/src/test/java/world/thearchive/wdl/adapter/ItemTreeWalkTest.java
 
 # Below 1.20.5 there is no WrittenBookContent component; a written book's title/author/generation/resolved and its
 # pages live directly on the item's tag, so the fixture and the read-back build/read that shape; below 1.16
-# captureBook and the codec take no registries.
+# captureBook and the codec take no registries, and the codec no target dimension.
 common/src/test/java/world/thearchive/wdl/adapter/LecternRecaptureSynergyTest.java
 
 # Below 1.20.5 there are no WrittenBookContent/WritableBookContent components; a written book's
@@ -1001,7 +1010,7 @@ common/src/main/java/world/thearchive/wdl/update/ReleaseIndex.java
 common/src/main/java/world/thearchive/wdl/update/HttpTransport.java
 
 # Below 1.16 there is no RegistryAccess (RegistryAccess.Frozen is 1.18.2's), so TestRegistries only runs the bootstrap
-# and the fixtures and the encode take no registries.
+# and the fixtures take no registries and the encode no registries or target dimension.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 
 # Below 1.16 there is no RegistryAccess (RegistryAccess.Frozen is 1.18.2's), so the session is built with DimensionType
@@ -1104,7 +1113,7 @@ forge/src/main/java/world/thearchive/wdl/forge/ForgeOutlineRegistrar.java
 
 # Absent from dev and carried by 1.10.2 through 1.17.1: this test pins that the codec drops block data outside 0..15 so
 # the save loads; the clamp is below-1.18-only. Below 1.17 there is no Tag.TAG_COMPOUND; below 1.16 the encode takes no
-# registries. Java 8 form: no records, List.of, Set.of or Map.of.
+# registries or target dimension. Java 8 form: no records, List.of, Set.of or Map.of.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkSectionClampTest.java
 
 # Below 1.18 a chunk's block entities nest under Level.TileEntities, not the flat root block_entities added at 1.18,
