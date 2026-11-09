@@ -112,11 +112,14 @@ common/src/test/java/world/thearchive/wdl/testsupport/RegistriesSmokeTest.java
 common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 
 # Below 1.21.2 ChunkSerializer.read needs a ServerLevel the headless test lacks, so the round-trip proves
-# self-consistency by decoding each section's block-state and biome container directly.
+# self-consistency by decoding each section's block-state and biome container directly. Below 1.20.5 ChunkStatus is in
+# net.minecraft.world.level.chunk. 1.20.4 builds on Java 17, where the nullness checker does not run, so the heightmap
+# test carries two light-only rows that catch a removed empty-section check; 1.20.6 leaves that check to the compiler.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # The snapshot fixture carries the mod's own ChunkSnapshotSource.SectionData rather than the vanilla
-# SerializableChunkData.SectionData that exists only at 1.21.2 and above.
+# SerializableChunkData.SectionData that exists only at 1.21.2 and above. Below 1.20.5 ChunkStatus is in
+# net.minecraft.world.level.chunk (chunk.status at 1.20.5).
 common/src/test/java/world/thearchive/wdl/adapter/impl/ChunkCodecImplTest.java
 
 # Below 1.21.2 there is no ChunkPos.CODEC (and below 1.21.5 no CompoundTag.read(key, codec)), so the round trip reads
