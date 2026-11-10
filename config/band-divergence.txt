@@ -123,9 +123,9 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkRootVehicleTest
 # level.getProfilerSupplier() and cannot take a null level.
 common/src/test/java/world/thearchive/wdl/adapter/impl/NaturalEquipmentTest.java
 
-# Below 1.21.2 the registry loader adds any tag a context registry reads, so the worldgen load needs no primed item tags
-# and the test carries no note on priming them.
-common/src/test/java/world/thearchive/wdl/adapter/impl/VanillaWorldgenRegistriesTest.java
+# Deleted on 1.21.1: below 1.21.2 the registry loader adds any tag a context registry reads, so the worldgen load
+# cannot fail on a tag the server left out and there is no failure to test.
+common/src/test/java/world/thearchive/wdl/adapter/impl/VanillaWorldgenRegistriesMissingTagTest.java
 
 # Below 1.21.2 ItemEnchantments.LEVEL_CODEC is intRange(0, 255) rather than the intRange(1, 255) that begins at 1.21.2,
 # so a level-0 enchantment round-trips through the disk codec below 1.21.2 and the wire-codec enchantments builder
@@ -172,10 +172,6 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMount
 # Below 1.21.2 there is no SerializableChunkData, so 1.21.1 drops 1.21.3's widening of its constructor; the other
 # entries are 1.21.3's.
 neoforge/src/main/resources/META-INF/accesstransformer.cfg
-
-# Below 1.21.2 the worldgen reconstruction's loader creates any tag it reads on demand, so it needs no tags bound at
-# join, and the class Javadoc drops the auto-download paragraph that 1.21.3 and up carry.
-common/src/main/java/world/thearchive/wdl/WorldgenWarmup.java
 
 # Below 1.21.2 one Boat class serves every wood through EntityType.BOAT, oak by default, with no item-supplier
 # constructor (1.21.2 split it into OAK_BOAT and the other per-wood types); as everywhere below 1.21.5, the test sets
