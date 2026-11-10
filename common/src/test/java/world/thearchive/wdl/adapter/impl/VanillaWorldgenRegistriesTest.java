@@ -23,9 +23,6 @@ class VanillaWorldgenRegistriesTest {
 
     @BeforeAll
     static void reconstructOnce() {
-        // Prime the registries as a connected client has them before the reconstruction: where the version's worldgen
-        // load decodes JSONs that resolve item tags (the data-driven enchantments), a connected client always has those
-        // tags bound and a headless run does not.
         TestRegistries.frozen();
         VanillaWorldgenRegistries.resetForTesting();
         real = VanillaWorldgenRegistries.get();
