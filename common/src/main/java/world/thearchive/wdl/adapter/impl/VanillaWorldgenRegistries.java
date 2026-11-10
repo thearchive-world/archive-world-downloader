@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.LayeredRegistryAccess;
+import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.RegistryDataLoader;
 import net.minecraft.server.Bootstrap;
@@ -18,6 +19,7 @@ import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.world.level.validation.DirectoryValidator;
 import org.jspecify.annotations.Nullable;
 
@@ -69,10 +71,10 @@ final class VanillaWorldgenRegistries {
 
         try (CloseableResourceManager resources = new MultiPackResourceManager(PackType.SERVER_DATA, openPacks)) {
             LayeredRegistryAccess<RegistryLayer> layered = RegistryLayer.createRegistryAccess();
-            // Unlike WorldLoader, this loads no STATIC-layer tags: that layer is the client's own built-in registries,
-            // whose tags are bound by the time a world is joined, and the reconstruction reads them.
-            List<HolderLookup.RegistryLookup<?>> loadingBase = layered.getAccessForLoading(RegistryLayer.WORLDGEN)
-                    .listRegistries().toList();
+            List<Registry.PendingTags<?>> staticTags = TagLoader.loadTagsForExistingRegistries(resources,
+                    layered.getLayer(RegistryLayer.STATIC));
+            List<HolderLookup.RegistryLookup<?>> loadingBase = TagLoader.buildUpdatedLookups(
+                    layered.getAccessForLoading(RegistryLayer.WORLDGEN), staticTags);
             RegistryAccess.Frozen loaded = RegistryDataLoader.load(resources, loadingBase,
                     RegistryDataLoader.WORLDGEN_REGISTRIES, Runnable::run).join();
             return layered.replaceFrom(RegistryLayer.WORLDGEN, loaded).compositeAccess();
