@@ -9,11 +9,6 @@ import java.util.logging.Logger;
 
 import world.thearchive.wdl.core.WorldType;
 
-/**
- * Only the manual (screen-open) path warms. The screen opens while connected, so the reconstruction's transitively-read
- * item tags are bound. The auto-download path cannot be warmed pre-join: the reconstruction needs those tags, which a
- * client connected to a remote server binds only on joining it.
- */
 final class WorldgenWarmup {
     private static final Logger LOGGER = Logger.getLogger(WorldgenWarmup.class.getName());
 
