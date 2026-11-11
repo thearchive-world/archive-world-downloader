@@ -63,6 +63,7 @@ final class ShoulderWatch {
     private final Map<UUID, Bound> pendingFallbacks = new LinkedHashMap<>();
     private final Set<UUID> everBound = new HashSet<>();
     private final Set<Integer> sinceStartEmptied = new HashSet<>();
+    private final Set<Integer> reboundAfterEmpty = new HashSet<>();
 
     ShoulderWatch(int windowTicks) {
         this.windowTicks = windowTicks;
@@ -175,6 +176,9 @@ final class ShoulderWatch {
             bindings.put(uuid, parrot);
             pendingFallbacks.remove(uuid);
             everBound.add(uuid);
+            if (sinceStartEmptied.contains(variant)) {
+                reboundAfterEmpty.add(variant);
+            }
             state.bound = parrot;
             bound.add(uuid);
         } else if (now <= windowTicks) {
@@ -228,6 +232,10 @@ final class ShoulderWatch {
 
     boolean sinceStartEmptied(int variant) {
         return sinceStartEmptied.contains(variant);
+    }
+
+    boolean reboundAfterEmpty(int variant) {
+        return reboundAfterEmpty.contains(variant);
     }
 
     /**
