@@ -34,6 +34,8 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 # animal.equine at 1.21.11), ResourceKey exposes its id as location() (identifier() at 1.21.11) and NbtAccounter has no
 # uncompressedQuota, so the compressed read takes unlimitedHeap.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
+# Below 1.21.11 Parrot sits in the flat animal package; 1.21.11 moved it to animal.parrot.
+common/src/main/java/world/thearchive/wdl/adapter/ShoulderParrots.java
 # Below 1.21.11 ResourceKey exposes its id as location() (identifier() at 1.21.11), and EntityType.CAMEL_HUSK, NAUTILUS
 # and ZOMBIE_NAUTILUS arrive at 1.21.11.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
@@ -118,6 +120,11 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTes
 # 1.21.11 its prose names the player tag and record where 1.21.10 says a prior level.dat and the Player slot; level.dat
 # holds the player through 1.21.11.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
+# Below 1.21.11 Parrot sits in the flat animal package and Boat in the flat vehicle package (animal.parrot and
+# vehicle.boat at 1.21.11), and ResourceKey exposes its id as location() (identifier() at 1.21.11).
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionShoulderTest.java
+# Below 1.21.11 Parrot sits in the flat animal package; 1.21.11 moved it to animal.parrot.
+common/src/test/java/world/thearchive/wdl/adapter/ShoulderParrotsTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier(). And from 1.21.11 its comment
 # names the prior player tag where 1.21.10 says the prior level.dat; level.dat holds the player through 1.21.11.
 common/src/test/java/world/thearchive/wdl/adapter/VanillaDimensionsTest.java
@@ -194,6 +201,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlDimensionRebind
 # Below 1.21.11 Fox sits in the flat animal package and Boat in the flat vehicle package (animal.fox and
 # vehicle.boat at 1.21.11).
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+# Below 1.21.11 Parrot sits in the flat animal package; 1.21.11 moved it to animal.parrot.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkShoulderParrotTest.java
 
 # 1.21.10's vanilla chunk-storage package is not @NullMarked, so NullAway does not reject removing ChunkHeightmaps'
 # check for a section with no block copy; the heightmap test carries two light-only rows that catch its removal. 1.21.11
