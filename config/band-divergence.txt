@@ -85,7 +85,9 @@ common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 common/src/main/java/world/thearchive/wdl/adapter/ItemLocationScrub.java
 # Below 1.21.5: primitive tag reads, Entity.moveTo not yet snapTo, no Level.getEntity(UUID), a separate orb packet.
 # Below 1.21.9: no ChestBlock.getConnectedBlockPos or three-argument startRiding, GameProfile.getName and getId. Below
-# 1.21.11: ResourceKey.location, the flat npc and animal.horse packages, no NbtAccounter.uncompressedQuota.
+# 1.21.11: ResourceKey.location, the flat npc and animal.horse packages, no NbtAccounter.uncompressedQuota. Below 1.21.9
+# the client receives a shoulder parrot's whole tag in the player's synced data, so the session runs no shoulder watch
+# and writes no shoulder entries.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # Below 1.21.9 GameProfile reads as getName and getId (the record accessors name and id from 1.21.9), so the login
@@ -115,9 +117,10 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier(). Below 1.21.5
 # CompoundTag.getString returns the value itself (Optional at 1.21.5, with the getStringOr default). Below 1.21.5
 # CompoundTag has no store and read with a Codec, so codec values go through NbtOps directly. Below 1.21.5 the player
-# save writes no equipment compound, so the strip opt-out carries no note on it, and Entity.load reads Pos and
-# Rotation through the element-typed getList, so the position write keeps its shape note; the mount note names the
-# Player slot where 1.21.11 names the player record.
+# save writes no equipment compound, so the strip opt-out carries no note on it, and Entity.load reads Pos and Rotation
+# through the element-typed getList, so the position write keeps its shape note; the mount note names the Player slot
+# where 1.21.11 names the player record. Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's
+# synced data, so the tag has no shoulderStandIn or setShoulder.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 # Below 1.21.5 CompoundTag.getInt, getString and getByte return the value itself (Optional at 1.21.5, with the getIntOr,
 # getStringOr and getByteOr defaults).
@@ -349,7 +352,9 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # itself (Optional at 1.21.5, with the getCompoundOrEmpty, getListOrEmpty and getStringOr defaults). Below 1.21.5
 # CompoundTag has no store with a Codec, so the UUID is encoded through NbtOps directly. Below 26.1 the band's save
 # writes the player into level.dat's Player compound without reading its UUID, so the prior-player fixture carries no
-# note on the 26.x player file, which the 1.21.11 file keeps for the 26.x versions it is carried to.
+# note on the 26.x player file, which the 1.21.11 file keeps for the 26.x versions it is carried to. Below 1.21.9 the
+# client receives a shoulder parrot's whole tag in the player's synced data, so the stub sink has no
+# encodeShoulderParrot.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMountReleaseTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and getCompound, getInt, getString and ListTag.getCompound return the
 # value itself (Optional at 1.21.5, with the getCompoundOrEmpty, getIntOr, getStringOr and getListOrEmpty defaults).
@@ -401,7 +406,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and returns the list itself (Optional at 1.21.5, with the
 # getListOrEmpty default).
 common/src/test/java/world/thearchive/wdl/adapter/ContainerTypeGateMergeTest.java
-# Below 1.21.5 CompoundTag.getString returns the value itself (Optional at 1.21.5, with the getStringOr default).
+# Below 1.21.5 CompoundTag.getString returns the value itself (Optional at 1.21.5, with the getStringOr default). Below
+# 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the removeEverywhere cases do
+# not exist.
 common/src/test/java/world/thearchive/wdl/adapter/EntityBufferTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and getString and ListTag.getCompound return the value itself
 # (Optional at 1.21.5, with the getListOrEmpty, getStringOr and getCompoundOrEmpty defaults). Below 1.21.6
@@ -470,7 +477,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionDimensionReb
 # the 1.21.6 ValueOutput and ValueInput. Below 1.21.5 CompoundTag has no store and read with a Codec, so codec values go
 # through NbtOps directly. Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 # Below 1.21.5 the reconstruct evaluates level() before it reads the spawn packet, so the null-packet entity throws out
-# of level() like the others and the test carries no note on a second exception type.
+# of level() like the others and the test carries no note on a second exception type. Below 1.21.9 the client receives a
+# shoulder parrot's whole tag in the player's synced data, so its stub sinks have no encodeShoulderParrot.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
 # Below 1.21.5 CompoundTag.getCompound, getInt and getString return the value itself (Optional at 1.21.5, with the
 # getCompoundOrEmpty, getIntOr and getStringOr defaults). The oversized-file test is absent because
@@ -500,7 +508,8 @@ common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.jav
 # and getCompound, getInt, getString and ListTag.getCompound return the value itself (Optional at 1.21.5, with the
 # getListOrEmpty, getCompoundOrEmpty, getIntOr and getStringOr defaults). Below 1.21.6 ContainerHelper.loadAllItems
 # takes the CompoundTag and the registry provider rather than a TagValueInput. Below 1.21.5 CompoundTag has no read with
-# a Codec, so the UUIDs are parsed through NbtOps directly.
+# a Codec, so the UUIDs are parsed through NbtOps directly. Below 1.21.9 the client receives a shoulder parrot's whole
+# tag in the player's synced data, so the shoulder stand-in cases do not exist.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
 # Below 1.21.5 CompoundTag.getString returns the value itself (Optional at 1.21.5, with the getStringOr default). Below
 # 1.21.5 CompoundTag has no store and read with a Codec, so codec values go through NbtOps directly. Below 26.1
