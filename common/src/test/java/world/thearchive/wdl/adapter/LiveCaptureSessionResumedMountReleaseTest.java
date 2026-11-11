@@ -624,5 +624,11 @@ class LiveCaptureSessionResumedMountReleaseTest {
                 RegistryAccess vehicleRegistries, boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
             throw new AssertionError("the release reads the prior tag, it does not capture a live mount");
         }
+
+        @Override
+        public @Nullable CompoundTag encodeShoulderParrot(Entity parrot, RegistryAccess parrotRegistries,
+                @Nullable PlayerIds playerIds) {
+            return null;
+        }
     }
 }

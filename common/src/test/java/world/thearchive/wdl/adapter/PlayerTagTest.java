@@ -3,11 +3,15 @@
 
 package world.thearchive.wdl.adapter;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
@@ -22,6 +26,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -32,6 +39,7 @@ import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.impl.ContainerSinkImpl;
 import world.thearchive.wdl.testsupport.EntityFixtures;
+import world.thearchive.wdl.testsupport.HeadlessLevel;
 import world.thearchive.wdl.testsupport.ItemFixtures;
 import world.thearchive.wdl.testsupport.TestRegistries;
 
@@ -472,5 +480,51 @@ class PlayerTagTest {
         CompoundTag fresh = playerTag();
 
         assertFalse(PlayerTag.carryForwardEnderItems(prior, fresh));
+    }
+
+    private static final UUID SHOULDER_OWNER = UUID.fromString("0f4d2a6b-8c13-4e97-a5b0-3d7e9c1f6a42");
+
+    @Test
+    void aStandInCarriesIdVariantAndOwner() {
+        CompoundTag standIn = PlayerTag.shoulderStandIn("minecraft:parrot", 1, SHOULDER_OWNER);
+
+        assertEquals("minecraft:parrot", standIn.getStringOr("id", ""));
+        assertEquals(Optional.of(1), standIn.getInt("Variant"));
+        assertArrayEquals(UUIDUtil.uuidToIntArray(SHOULDER_OWNER), standIn.getIntArray("Owner").orElseThrow(),
+                "an owner is what makes the loaded parrot tame");
+        assertFalse(standIn.contains("UUID"), "the parrot takes a fresh identity when it hops off");
+        assertFalse(standIn.contains("Pos"), "and vanilla places it beside the player");
+    }
+
+    @Test
+    void setShoulderWritesTheSidesKey() {
+        CompoundTag raw = new CompoundTag();
+        CompoundTag left = PlayerTag.shoulderStandIn("minecraft:parrot", 1, SHOULDER_OWNER);
+        CompoundTag right = PlayerTag.shoulderStandIn("minecraft:parrot", 2, SHOULDER_OWNER);
+
+        PlayerTag.setShoulder(raw, ShoulderWatch.Side.LEFT, left);
+        assertSame(left, raw.get("ShoulderEntityLeft"));
+        assertFalse(raw.contains("ShoulderEntityRight"));
+
+        PlayerTag.setShoulder(raw, ShoulderWatch.Side.RIGHT, right);
+        assertSame(right, raw.get("ShoulderEntityRight"));
+        assertSame(left, raw.get("ShoulderEntityLeft"), "each side has its own key");
+    }
+
+    @Test
+    void aStandInLoadsTameAndOwned() {
+        CompoundTag standIn = PlayerTag.shoulderStandIn(EntityType.getKey(EntityType.PARROT).toString(), 1,
+                SHOULDER_OWNER);
+
+        assertEquals(Optional.of(EntityType.PARROT),
+                EntityType.by(TagValueInput.create(ProblemReporter.DISCARDING, registries, standIn)),
+                "vanilla's shoulder release creates the entity by this id");
+        Parrot parrot = new Parrot(EntityType.PARROT, HeadlessLevel.get());
+        parrot.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, standIn));
+        assertTrue(parrot.isTame(), "so it follows and sits for the player after it hops off");
+        assertEquals(Parrot.Variant.BLUE, parrot.getVariant());
+        EntityReference<?> owner = parrot.getOwnerReference();
+        assertNotNull(owner);
+        assertEquals(SHOULDER_OWNER, owner.getUUID());
     }
 }

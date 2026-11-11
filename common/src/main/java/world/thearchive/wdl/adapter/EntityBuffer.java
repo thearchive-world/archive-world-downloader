@@ -35,6 +35,26 @@ final class EntityBuffer {
         byChunk.computeIfAbsent(pos, chunk -> new LinkedHashMap<>()).put(uuid, tag);
     }
 
+    boolean removeEverywhere(UUID uuid) {
+        boolean removed = false;
+        ChunkPos pos = chunkByUuid.remove(uuid);
+        if (pos != null) {
+            byChunk.computeIfPresent(pos, (chunk, bucket) -> {
+                bucket.remove(uuid);
+                return bucket.isEmpty() ? null : bucket;
+            });
+            removed = true;
+        }
+        for (Map<UUID, CompoundTag> bucket : byChunk.values()) {
+            for (CompoundTag tag : bucket.values()) {
+                if (EntityTreeWalk.removePassenger(tag, uuid)) {
+                    removed = true;
+                }
+            }
+        }
+        return removed;
+    }
+
     @Nullable
     ChunkPos chunkOf(UUID uuid) {
         return chunkByUuid.get(uuid);

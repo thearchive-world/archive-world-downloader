@@ -90,6 +90,22 @@ final class PlayerTag {
         return raw;
     }
 
+    /**
+     * A shoulder entry of the shoulder's variant for a parrot the download never saw climb on. The owner is what makes
+     * it load tame: vanilla's release onto the ground sets the owner but not the tame flag.
+     */
+    static CompoundTag shoulderStandIn(String parrotId, int variant, UUID owner) {
+        CompoundTag parrot = new CompoundTag();
+        parrot.putString("id", parrotId);
+        parrot.putInt("Variant", variant);
+        parrot.store("Owner", UUIDUtil.CODEC, owner);
+        return parrot;
+    }
+
+    static void setShoulder(CompoundTag raw, ShoulderWatch.Side side, CompoundTag entity) {
+        raw.put(side.key(), entity);
+    }
+
     static void setEnderItems(CompoundTag raw, CompoundTag enderHolder) {
         if (enderHolder.get("Items") instanceof ListTag items) {
             raw.put("EnderItems", items);
