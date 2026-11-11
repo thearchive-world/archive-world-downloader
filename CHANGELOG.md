@@ -33,6 +33,7 @@ version's notes here before tagging; a release with no matching section fails ra
 - Minecraft 26.3 and later: a world downloaded from an older server through a version-translating mod no longer records a terrain height as the bottom of the world where a block changed while you were nearby.
 - Minecraft 1.21.3 and later: a download with World Type set to Default or Flat now saves on a server that does not send every tag the game expects, such as an older server joined through a version-translating mod. Before, the save failed with "Registry Loading" and nothing was kept.
 - A download opened in singleplayer on Minecraft 26.3 is now marked "Singleplayer" and blocked from resuming by default, whatever its area holds, on whichever version it is resumed. Before, one opened where no bed, workstation or similar block had been saved was missed, and a resume mixed generated chunks into it. A download opened on Minecraft 26.1 or later before this version now shows the mark too, and can be restored from a zip made before it was opened.
+- Minecraft 1.21.10 and later: a parrot on your shoulder when a download finishes is now saved on your shoulder. Before, it was missing from the save, or left where the download first saw it. A parrot that was already on your shoulder when the download started comes back without its name.
 
 ## 1.3.0
 
