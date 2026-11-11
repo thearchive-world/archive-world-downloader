@@ -175,7 +175,7 @@ public final class SinglePlayerTaint {
     }
 
     public static boolean entryPathIsServerArtifact(String rootRelativePath) {
-        String lower = rootRelativePath.toLowerCase(Locale.ROOT);
+        String lower = asExtracted(rootRelativePath).toLowerCase(Locale.ROOT);
         for (String member : PLAYER_DATA_DIRECTORIES) {
             if (lower.startsWith(member + "/")) {
                 return true;
@@ -193,5 +193,20 @@ public final class SinglePlayerTaint {
         }
         String[] segments = lower.split("/", 5);
         return segments.length >= 5 && segments[0].equals("dimensions") && segments[3].equals("poi");
+    }
+
+    // A backslash counts as a separator because a Windows path splits on it.
+    private static String asExtracted(String entryPath) {
+        String slashed = entryPath.replace('\\', '/');
+        StringBuilder result = new StringBuilder();
+        for (String segment : slashed.split("/")) {
+            if (!segment.isEmpty() && !segment.equals(".")) {
+                result.append(segment).append('/');
+            }
+        }
+        if (result.length() > 0 && !slashed.endsWith("/")) {
+            result.setLength(result.length() - 1);
+        }
+        return result.toString();
     }
 }
