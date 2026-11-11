@@ -22,6 +22,25 @@ final class EntityTreeWalk {
         return nodes;
     }
 
+    /** Removes every node of {@code uuid} below {@code root}, never {@code root} itself. */
+    static boolean removePassenger(CompoundTag root, UUID uuid) {
+        if (!(root.get("Passengers") instanceof ListTag passengers)) {
+            return false;
+        }
+        boolean removed = false;
+        for (int i = passengers.size() - 1; i >= 0; i--) {
+            if (passengers.get(i) instanceof CompoundTag passenger) {
+                if (uuid.equals(EntityMerge.readUuid(passenger))) {
+                    passengers.remove(i);
+                    removed = true;
+                } else if (removePassenger(passenger, uuid)) {
+                    removed = true;
+                }
+            }
+        }
+        return removed;
+    }
+
     private static void index(CompoundTag node, Map<UUID, CompoundTag> nodes) {
         UUID uuid = EntityMerge.readUuid(node);
         if (uuid != null) {

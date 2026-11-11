@@ -38,9 +38,9 @@ import org.slf4j.Logger;
  *
  * <p>Threading: the inbound tee writes (every mutator) and resolves relative moves ({@link #positionOf}) on the single
  * Netty event-loop thread, while the client main thread reads and drains
- * ({@link #chunks}/{@link #dropChunk}/{@link #heldDimensions}, plus the finish tallies {@link #spawnCount} and
- * {@link #droppedAtCapacity}). The map is concurrent, the mutable per-entity fields are volatile for cross-thread
- * visibility, and the per-entity writes for one id are all on that one Netty thread.
+ * ({@link #chunks}/{@link #dropChunk}/{@link #dropUuid}/{@link #holdsUuid}/{@link #heldDimensions}, plus the finish
+ * tallies {@link #spawnCount} and {@link #droppedAtCapacity}). The map is concurrent, the mutable per-entity fields are
+ * volatile for cross-thread visibility, and the per-entity writes for one id are all on that one Netty thread.
  */
 class EntityPacketAccumulator<P, V, E> {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -185,6 +185,19 @@ class EntityPacketAccumulator<P, V, E> {
 
     public List<PacketEntity<P, V, E>> dropChunk(String dimension, long chunkPos) {
         return drain(held -> held.chunkPos == chunkPos && dimension.equals(held.dimension));
+    }
+
+    public int dropUuid(UUID uuid) {
+        return drain(held -> held.uuid.equals(uuid)).size();
+    }
+
+    public boolean holdsUuid(UUID uuid) {
+        for (Held<P, V, E> held : byId.values()) {
+            if (held.uuid.equals(uuid)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public Set<String> heldDimensions() {

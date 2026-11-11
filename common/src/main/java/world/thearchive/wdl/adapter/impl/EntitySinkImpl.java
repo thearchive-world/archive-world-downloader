@@ -13,6 +13,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
@@ -66,6 +67,22 @@ public final class EntitySinkImpl implements EntitySink {
             PlayerIdRewrite.apply(tag, playerIds);
         }
         applyMobPersistence(tag, vehicle, forceMobPersistence);
+        return tag;
+    }
+
+    @Override
+    public @Nullable CompoundTag encodeShoulderParrot(Entity parrot, RegistryAccess registries,
+            @Nullable PlayerIds playerIds) {
+        if (!parrot.getType().canSerialize()) {
+            return null;
+        }
+        TagValueOutput out = DiscardingTagOutput.create(registries);
+        parrot.saveWithoutId(out);
+        out.putString("id", EntityType.getKey(parrot.getType()).toString());
+        CompoundTag tag = out.buildResult();
+        if (playerIds != null) {
+            PlayerIdRewrite.apply(tag, playerIds);
+        }
         return tag;
     }
 
