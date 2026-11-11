@@ -217,4 +217,37 @@ class EntityBufferTest {
 
         assertEquals(List.of("b"), markersOf(drained));
     }
+
+    @Test
+    void removeEverywhereDropsTopLevelTag() {
+        EntityBuffer buffer = new EntityBuffer();
+        buffer.accumulate(UUID_A, new ChunkPos(0, 0), EntityFixtures.entity("minecraft:parrot", UUID_A));
+        buffer.accumulate(UUID_B, new ChunkPos(0, 0), EntityFixtures.entity("minecraft:pig", UUID_B));
+
+        assertTrue(buffer.removeEverywhere(UUID_A));
+
+        assertNull(buffer.chunkOf(UUID_A), "the parrot is in no bucket, so no flush writes it");
+        List<CompoundTag> drained = buffer.drainChunk(new ChunkPos(0, 0));
+        assertEquals(1, drained.size(), "its neighbor stays buffered");
+        assertEquals(UUID_B, EntityMerge.readUuid(drained.get(0)));
+        assertFalse(buffer.removeEverywhere(UUID_C), "a UUID nothing buffers removes nothing");
+    }
+
+    @Test
+    void removeEverywhereDropsPassengerTwoLevelsDown() {
+        EntityBuffer buffer = new EntityBuffer();
+        CompoundTag rider = EntityFixtures.entityCarrying(EntityFixtures.entity("minecraft:pig", UUID_B),
+                EntityFixtures.entity("minecraft:parrot", UUID_C));
+        buffer.accumulate(UUID_A, new ChunkPos(1, 0),
+                EntityFixtures.entityCarrying(EntityFixtures.entity("minecraft:boat", UUID_A), rider));
+        buffer.accumulate(UUID_D, new ChunkPos(2, 0), EntityFixtures.entity("minecraft:cow", UUID_D));
+
+        assertTrue(buffer.removeEverywhere(UUID_C));
+
+        List<CompoundTag> drained = buffer.drainChunk(new ChunkPos(1, 0));
+        assertEquals(1, drained.size(), "the vehicle stays");
+        assertEquals(Set.of(UUID_A, UUID_B), EntityTreeWalk.byUuid(drained.get(0)).keySet(),
+                "without the parrot that rode inside its tree");
+        assertEquals(new ChunkPos(2, 0), buffer.chunkOf(UUID_D), "another chunk's entity is untouched");
+    }
 }

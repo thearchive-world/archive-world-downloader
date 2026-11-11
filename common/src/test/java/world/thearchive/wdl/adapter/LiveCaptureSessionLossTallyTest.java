@@ -269,6 +269,12 @@ class LiveCaptureSessionLossTallyTest {
                     boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 throw new AssertionError("a headless drain has no ridden vehicle to serialize");
             }
+
+            @Override
+            public @Nullable CompoundTag encodeShoulderParrot(Entity parrot, RegistryAccess parrotRegistries,
+                    @Nullable PlayerIds playerIds) {
+                return null;
+            }
         };
 
         @Override
@@ -295,6 +301,12 @@ class LiveCaptureSessionLossTallyTest {
                     boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 throw new AssertionError("this fixture drives no ridden vehicle");
             }
+
+            @Override
+            public @Nullable CompoundTag encodeShoulderParrot(Entity parrot, RegistryAccess parrotRegistries,
+                    @Nullable PlayerIds playerIds) {
+                return null;
+            }
         };
 
         @Override
@@ -320,6 +332,12 @@ class LiveCaptureSessionLossTallyTest {
             public @Nullable CompoundTag captureRootVehicle(Entity vehicle, RegistryAccess vehicleRegistries,
                     boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
                 throw new AssertionError("this fixture drives no ridden vehicle");
+            }
+
+            @Override
+            public @Nullable CompoundTag encodeShoulderParrot(Entity parrot, RegistryAccess parrotRegistries,
+                    @Nullable PlayerIds playerIds) {
+                return null;
             }
         };
 

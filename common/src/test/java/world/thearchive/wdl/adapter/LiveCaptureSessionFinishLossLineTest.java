@@ -32,7 +32,7 @@ class LiveCaptureSessionFinishLossLineTest {
     private static final String SESSION_LOGGER = LiveCaptureSession.class.getName();
 
     /**
-     * One distinct value per counter, so any two of the fourteen exchanged renders a line that differs from this one;
+     * One distinct value per counter, so any two of the fifteen exchanged renders a line that differs from this one;
      * equal values would let the swap they are meant to catch pass.
      */
     private static final int CHUNKS = 1;
@@ -49,6 +49,7 @@ class LiveCaptureSessionFinishLossLineTest {
     private static final int FINISH_STEPS = 12;
     private static final int VILLAGER_TRADES = 13;
     private static final int PLAYER_RECORDS = 14;
+    private static final int SHOULDER_PARROTS = 15;
 
     @BeforeAll
     static void bootstrapVanilla() {
@@ -113,7 +114,7 @@ class LiveCaptureSessionFinishLossLineTest {
             assertEquals("counted capture losses for headless: 1 chunk captures, 2 maps, 3 map remaps, 4 idcounts, "
                     + "5 map manifest, 6 block containers, 7 entity containers, 8 container vehicles, "
                     + "13 villager trades, 9 predicted interactions, 10 structural entities, 11 resumed mounts, "
-                    + "14 player records, 12 finish steps",
+                    + "15 shoulder parrots, 14 player records, 12 finish steps",
                     captured.rendered(1),
                     "each count reads against the axis it was counted on, so a reader sent to this line by a "
                             + "partial finish looks for the right thing");
@@ -135,6 +136,7 @@ class LiveCaptureSessionFinishLossLineTest {
         setCount(session, "interactionCapturesLost", INTERACTION_CAPTURES);
         setCount(session, "structuralEntitiesLost", STRUCTURAL_ENTITIES);
         setCount(session, "resumedMountsLost", RESUMED_MOUNTS);
+        setCount(session, "shoulderParrotsLost", SHOULDER_PARROTS);
         setCount(session, "playerRecordsLost", PLAYER_RECORDS);
         setCount(session, "finishStepsFailed", FINISH_STEPS);
     }
