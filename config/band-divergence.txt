@@ -70,6 +70,16 @@ common/src/test/java/world/thearchive/wdl/adapter/ItemLocationScrubTest.java
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
+# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionShoulderTest.java
+# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
+# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+common/src/test/java/world/thearchive/wdl/adapter/ShoulderParrotsTest.java
+# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkShoulderParrotTest.java
 # 26.1.2 keeps the entity type constants on EntityType and its Entity draws its id from a static counter, so the
 # entity double takes a null level; 26.2 moved the constants to EntityTypes and the id onto Level.getNextEntityId,
 # so the double takes HeadlessLevel.
