@@ -98,6 +98,44 @@ class ShoulderWatchTest {
     }
 
     @Test
+    void aBindAfterTheSinceTheStartShoulderEmptiedCountsAsRebound() {
+        ShoulderWatch watch = watch();
+        step(watch, BLUE);
+        step(watch, null);
+        assertTrue(watch.sinceStartEmptied(BLUE), "precondition: the blue parrot set since the start hopped off");
+        assertFalse(watch.reboundAfterEmpty(BLUE), "nothing has climbed back on yet");
+
+        assertEquals(List.of(KIWI), step(watch, BLUE, vanish(KIWI, BLUE)));
+
+        assertTrue(watch.reboundAfterEmpty(BLUE));
+        assertFalse(watch.reboundAfterEmpty(GREEN));
+    }
+
+    @Test
+    void aBindBeforeTheEmptyIsNoRebound() {
+        ShoulderWatch watch = watch();
+        watch.tick(PLAYER_A, LEVEL_A, BLUE, null, List.of(), NOTHING_IN_LEVEL);
+        assertEquals(List.of(KIWI),
+                watch.tick(PLAYER_A, LEVEL_A, BLUE, BLUE, List.of(vanish(KIWI, BLUE)), NOTHING_IN_LEVEL));
+        watch.tick(PLAYER_A, LEVEL_A, null, BLUE, List.of(), NOTHING_IN_LEVEL);
+        assertTrue(watch.sinceStartEmptied(BLUE), "precondition: the left parrot set since the start hopped off");
+
+        assertFalse(watch.reboundAfterEmpty(BLUE), "Kiwi climbed on before that parrot left, so Kiwi is not it");
+    }
+
+    @Test
+    void aBindOfAnotherColorAfterTheEmptyIsNoRebound() {
+        ShoulderWatch watch = watch();
+        step(watch, BLUE);
+        step(watch, null);
+
+        assertEquals(List.of(KIWI), step(watch, GREEN, vanish(KIWI, GREEN)));
+
+        assertFalse(watch.reboundAfterEmpty(BLUE), "a green parrot is not the blue one that left");
+        assertFalse(watch.reboundAfterEmpty(GREEN), "and no green shoulder set since the start ever emptied");
+    }
+
+    @Test
     void aFillInTheSameTickBinds() {
         ShoulderWatch watch = started();
         Sighting kiwi = vanish(KIWI, GREEN);
