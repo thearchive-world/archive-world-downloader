@@ -134,6 +134,14 @@ class RestoreSourceTest {
     }
 
     @Test
+    void aZipMadeAfterAnOpenIsExcluded() throws IOException {
+        cleanZip("World.zip", "World", "2026-03-01T10:00:00Z");
+        zip("World-pre-resume.zip", "World/level.dat", LEVEL, "World/data/minecraft/random_sequences.dat", LEVEL,
+                "World/wdl/download.jsonl", record("2026-04-01T10:00:00Z"));
+        assertEquals("World.zip", RestoreSource.find(saves, "World").get().zip().getFileName().toString());
+    }
+
+    @Test
     void downloadsNamedLikeArtifactsStayClean() throws IOException {
         cleanZip("players.zip", "players", "2026-03-01T10:00:00Z");
         zip("players.zip", "players/level.dat", LEVEL, "players/data/map_0.dat", LEVEL,
