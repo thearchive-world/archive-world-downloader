@@ -15,23 +15,28 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A present member that cannot be listed is {@link TaintState#UNKNOWN} rather than clean, and {@link #decide} maps that
- * to {@link Decision#CONFIRM}: the clobber-safety gate fails safe on a folder it cannot verify, never silently allows
- * the resume.
+ * A member whose presence cannot be determined is {@link TaintState#UNKNOWN} rather than clean, and {@link #decide}
+ * maps that to {@link Decision#CONFIRM}: the clobber-safety gate fails safe on a folder it cannot verify, never
+ * silently allows the resume.
  */
 public final class SinglePlayerTaint {
     /**
-     * Neither member is redundant, since point-of-interest does not exist on the oldest versions and player data is
-     * unusable on the newest, so dropping either blinds a band.
+     * Each member marks a singleplayer open the others can miss, on the versions whose game writes it there: player
+     * data from the game's first save, the point-of-interest folders from the chunk load or save that creates them, and
+     * the random-sequences file from the end of the world load. The mod writes none of them.
      */
     private static final List<String> PLAYER_DATA_DIRECTORIES = Collections
             .unmodifiableList(Arrays.asList("playerdata"));
 
     private static final List<String> FIXED_POI_DIRECTORIES = Collections
             .unmodifiableList(Arrays.asList("poi", "DIM-1/poi", "DIM1/poi"));
+
+    private static final List<String> SERVER_STATE_FILES = Collections
+            .unmodifiableList(Arrays.asList("data/minecraft/random_sequences.dat"));
 
     public enum Decision {
         ALLOW,
@@ -49,6 +54,10 @@ public final class SinglePlayerTaint {
         Presence presence(Path directory);
     }
 
+    interface FileProbe {
+        Presence presence(Path file);
+    }
+
     enum Presence {
         HAS_ENTRY,
         NO_ENTRY,
@@ -64,14 +73,19 @@ public final class SinglePlayerTaint {
     }
 
     /**
-     * Classify {@code saveFolder}: {@code TAINTED} on any non-empty server-only-artifact member, {@code UNKNOWN} when a
-     * present member could not be listed, else {@code CLEAN}.
+     * Classify {@code saveFolder}: {@code TAINTED} when any server-only-artifact member is present, a directory member
+     * only when it holds an entry, {@code UNKNOWN} when none is but the presence of one could not be determined, else
+     * {@code CLEAN}.
      */
     public static TaintState classify(Path saveFolder) {
         return classify(saveFolder, filesystemProbe);
     }
 
-    static TaintState classify(Path saveFolder, DirectoryProbe probe) {
+    static TaintState classify(Path saveFolder, DirectoryProbe directories) {
+        return classify(saveFolder, directories, SinglePlayerTaint::probeFile);
+    }
+
+    static TaintState classify(Path saveFolder, DirectoryProbe directories, FileProbe files) {
         boolean unreadable = false;
         List<String> candidates = new ArrayList<String>(PLAYER_DATA_DIRECTORIES);
         candidates.addAll(FIXED_POI_DIRECTORIES);
@@ -82,7 +96,16 @@ public final class SinglePlayerTaint {
             candidates.addAll(datapackPoi);
         }
         for (String relative : candidates) {
-            Presence presence = probe.presence(saveFolder.resolve(relative));
+            Presence presence = directories.presence(saveFolder.resolve(relative));
+            if (presence == Presence.HAS_ENTRY) {
+                return TaintState.TAINTED;
+            }
+            if (presence == Presence.UNREADABLE) {
+                unreadable = true;
+            }
+        }
+        for (String relative : SERVER_STATE_FILES) {
+            Presence presence = files.presence(saveFolder.resolve(relative));
             if (presence == Presence.HAS_ENTRY) {
                 return TaintState.TAINTED;
             }
@@ -138,6 +161,19 @@ public final class SinglePlayerTaint {
         }
     }
 
+    private static Presence probeFile(Path file) {
+        // Not a stat: on Linux before Java 25 a stat under a parent that is a regular file reads as unreadable.
+        Path directory = Objects.requireNonNull(file.getParent(), "a file member sits inside the save folder");
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory,
+                entry -> entry.equals(file) && Files.isRegularFile(entry))) {
+            return entries.iterator().hasNext() ? Presence.HAS_ENTRY : Presence.NO_ENTRY;
+        } catch (NoSuchFileException | NotDirectoryException e) {
+            return Presence.NO_ENTRY;
+        } catch (IOException | DirectoryIteratorException e) {
+            return Presence.UNREADABLE;
+        }
+    }
+
     public static boolean entryPathIsServerArtifact(String rootRelativePath) {
         String lower = rootRelativePath.toLowerCase(Locale.ROOT);
         for (String member : PLAYER_DATA_DIRECTORIES) {
@@ -147,6 +183,11 @@ public final class SinglePlayerTaint {
         }
         for (String member : FIXED_POI_DIRECTORIES) {
             if (lower.startsWith(member.toLowerCase(Locale.ROOT) + "/")) {
+                return true;
+            }
+        }
+        for (String member : SERVER_STATE_FILES) {
+            if (lower.equals(member.toLowerCase(Locale.ROOT))) {
                 return true;
             }
         }
