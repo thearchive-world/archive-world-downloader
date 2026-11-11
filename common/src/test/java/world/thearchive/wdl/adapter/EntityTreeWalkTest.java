@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
@@ -43,5 +44,34 @@ class EntityTreeWalkTest {
         assertEquals(1, nodes.size(), "a tag whose UUID does not decode is not one we wrote, so it keys nothing");
         assertFalse(nodes.containsValue(tree), "the unreadable root is absent");
         assertTrue(nodes.containsKey(MOUNT), "and the walk still descends past it to the node that does decode");
+    }
+
+    private static final UUID RIDER = UUID.fromString("3c5e8a14-27b9-4f60-9d13-a8e4f2b07c51");
+
+    private static CompoundTag carrierWithMountAndRider() {
+        CompoundTag mount = EntityFixtures.entityCarrying(EntityFixtures.entity("minecraft:mule", MOUNT),
+                EntityFixtures.entity("minecraft:parrot", RIDER));
+        return EntityFixtures.entityCarrying(EntityFixtures.entity("minecraft:minecart", CARRIER), mount);
+    }
+
+    @Test
+    void removePassengerReturnsTrueOnHit() {
+        CompoundTag tree = carrierWithMountAndRider();
+
+        assertTrue(EntityTreeWalk.removePassenger(tree, RIDER), "a passenger two levels down");
+        assertEquals(Set.of(CARRIER, MOUNT), EntityTreeWalk.byUuid(tree).keySet());
+
+        assertTrue(EntityTreeWalk.removePassenger(tree, MOUNT), "and one directly under the root");
+        assertEquals(Set.of(CARRIER), EntityTreeWalk.byUuid(tree).keySet());
+    }
+
+    @Test
+    void removePassengerLeavesTreeUnchangedOnMiss() {
+        CompoundTag tree = carrierWithMountAndRider();
+        CompoundTag before = tree.copy();
+
+        assertFalse(EntityTreeWalk.removePassenger(tree, UUID.fromString("91d0b6f2-4a3e-4c78-b5e9-0f62c1d7a384")));
+        assertFalse(EntityTreeWalk.removePassenger(tree, CARRIER), "the root is no passenger of itself");
+        assertEquals(before, tree);
     }
 }

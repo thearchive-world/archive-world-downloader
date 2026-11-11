@@ -97,6 +97,8 @@ pitest {
         "world.thearchive.wdl.adapter.PlayerTag",
         "world.thearchive.wdl.adapter.RecoveredEntityContent",
         "world.thearchive.wdl.adapter.RecoveredScan",
+        "world.thearchive.wdl.adapter.ShoulderParrots",
+        "world.thearchive.wdl.adapter.ShoulderWatch",
         "world.thearchive.wdl.adapter.SingleplayerId",
         "world.thearchive.wdl.adapter.VanillaDimensions",
         "world.thearchive.wdl.adapter.impl.NaturalEquipment",

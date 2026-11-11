@@ -43,4 +43,13 @@ public interface EntitySink {
     @Nullable
     CompoundTag captureRootVehicle(Entity vehicle, RegistryAccess registries, boolean forceMobPersistence,
             @Nullable PlayerIds playerIds);
+
+    /**
+     * Serialize {@code parrot} as vanilla builds a shoulder entry when a parrot climbs on, {@code saveWithoutId} plus
+     * its {@code "id"}, which encodes a parrot the client has already removed where {@code Entity.save} refuses it. A
+     * non-null {@code playerIds} rewrites the saved tag as the chunk encode does. Returns null for a type that does not
+     * serialize.
+     */
+    @Nullable
+    CompoundTag encodeShoulderParrot(Entity parrot, RegistryAccess registries, @Nullable PlayerIds playerIds);
 }

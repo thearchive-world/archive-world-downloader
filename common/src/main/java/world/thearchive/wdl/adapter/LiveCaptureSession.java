@@ -37,6 +37,7 @@ import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.client.Minecraft;
@@ -49,6 +50,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -67,9 +69,11 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.equine.AbstractChestedHorse;
+import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -100,6 +104,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -360,6 +365,20 @@ public final class LiveCaptureSession implements CaptureController.Session {
      */
     private final Set<UUID> excludedRootVehicleUuids = new HashSet<>();
 
+    private final ShoulderWatch shoulderWatch = new ShoulderWatch(ShoulderWatch.WINDOW_TICKS);
+
+    private final String shoulderParrotId = EntityType.getKey(EntityTypes.PARROT).toString();
+
+    private List<Parrot> shoulderCandidates = List.of();
+    private @Nullable LocalPlayer shoulderPlayer;
+    private @Nullable ClientLevel shoulderLevel;
+
+    /**
+     * Null until a whole player record has been built, so a finish whose record build threw, or that wrote none, writes
+     * every bound tag into the world.
+     */
+    private @Nullable ShoulderOutcome recordShoulders;
+
     /**
      * A vehicle's items reach the client only through its open menu, so every serialize after that first fold is empty;
      * keeping the holder lets a later flush of the same vehicle, in another entity-chunk or another dimension, be
@@ -486,6 +505,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private int structuralEntitiesLost;
 
     private int resumedMountsLost;
+
+    private int shoulderParrotsLost;
 
     private int playerRecordsLost;
 
@@ -791,6 +812,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
                     }
                 }
             }
+            // A parrot on the shoulder is player state, so this is not gated on captureEntities.
+            tickShoulderWatch(player);
             long budgetNanos = config.encodeBudgetMillis() * 1_000_000L;
             long tickStartNanos = System.nanoTime();
             if (config.captureEntities()) {
@@ -1046,11 +1069,45 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void recordSaved(UUID uuid, Entity entity) {
+    void recordSaved(UUID uuid, Entity entity) {
         savedEntities.add(uuid);
+        shoulderWatch.noteBuffered(uuid);
         for (Entity passenger : entity.getIndirectPassengers()) {
             savedEntities.add(passenger.getUUID());
+            shoulderWatch.noteBuffered(passenger.getUUID());
         }
+    }
+
+    /**
+     * A parrot the client removes this tick is read from the object kept last tick, since the level no longer holds it.
+     */
+    private void tickShoulderWatch(LocalPlayer player) {
+        ClientLevel current = level();
+        List<ShoulderWatch.Sighting> vanished = new ArrayList<>();
+        AABB watchBox = ShoulderParrots.watchBox(player.getBoundingBox());
+        if (player == shoulderPlayer && current == shoulderLevel) {
+            for (Parrot kept : shoulderCandidates) {
+                if (kept.isRemoved()) {
+                    vanished.add(
+                            ShoulderParrots.sightingOf(kept, watchBox, targetDimension, this::encodeShoulderParrot));
+                }
+            }
+        }
+        shoulderPlayer = player;
+        shoulderLevel = current;
+        UUID owner = player.getUUID();
+        shoulderCandidates = current.getEntities(EntityTypeTest.forClass(Parrot.class), watchBox,
+                parrot -> ShoulderParrots.ownedBy(parrot, owner));
+        applyShoulderTick(player, current, shoulderVariant(player.getShoulderParrotLeft()),
+                shoulderVariant(player.getShoulderParrotRight()), vanished, uuid -> current.getEntity(uuid) != null);
+    }
+
+    private @Nullable CompoundTag encodeShoulderParrot(Parrot parrot) {
+        return adapter.entitySink().encodeShoulderParrot(parrot, registries, playerIds);
+    }
+
+    private static @Nullable Integer shoulderVariant(Optional<Parrot.Variant> variant) {
+        return variant.map(Parrot.Variant::getId).orElse(null);
     }
 
     /**
@@ -1918,6 +1975,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         countOrphanedMerchantTrades();
         long drainDoneNanos = System.nanoTime();
         releaseResumedDismountedMount(activeWriter);
+        writeShoulderFallbacks(activeWriter);
         prepareReportCompletion();
         // After every remap site above, so the batch is complete and queues behind the last chunk and entity write.
         activeWriter.submitMapBatch(mapWrites);
@@ -2103,7 +2161,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private int abandonedCount(List<? extends PacketEntity<?, ?, ?>> drained) {
         int abandoned = 0;
         for (PacketEntity<?, ?, ?> frame : drained) {
-            if (!excludedRootVehicleUuids.contains(frame.uuid())) {
+            if (!heldOutOfWorld(frame.uuid())) {
                 abandoned++;
             }
         }
@@ -2277,6 +2335,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (rootVehicleTag != null && rootVehicleAttach != null) {
             PlayerTag.setRootVehicle(raw, rootVehicleAttach, rootVehicleTag);
         }
+        ShoulderOutcome shoulders = putShoulderEntries(raw, shoulderVariant(player.getShoulderParrotLeft()),
+                shoulderVariant(player.getShoulderParrotRight()));
         if (target.mode() == DownloadMode.RESUME) {
             restoreSeatedMountContents(raw);
         }
@@ -2297,8 +2357,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
             }
         }
         Difficulty difficulty = level().getLevelData().getDifficulty();
-        return new CapturedPlayer(raw, anchor.blockPosition(), anchor.getYRot(), anchor.getXRot(),
+        CapturedPlayer captured = new CapturedPlayer(raw, anchor.blockPosition(), anchor.getYRot(), anchor.getXRot(),
                 targetDimension, gameType, difficulty);
+        commitRecordShoulders(shoulders);
+        return captured;
     }
 
     private CapturedPlayer assembleSalvageMountPlayer(LocalPlayer player, Minecraft minecraft, UUID attach,
@@ -2458,6 +2520,90 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
+    ShoulderWatch shoulderWatch() {
+        return shoulderWatch;
+    }
+
+    void applyShoulderTick(Object player, Object level, @Nullable Integer left, @Nullable Integer right,
+            List<ShoulderWatch.Sighting> vanished, Predicate<UUID> inLevel) {
+        for (UUID bound : shoulderWatch.tick(player, level, left, right, vanished, inLevel)) {
+            dropWorldCopies(bound);
+        }
+    }
+
+    void dropWorldCopies(UUID uuid) {
+        entityBuffer.removeEverywhere(uuid);
+        bufferedEntitySources.remove(uuid);
+        EntityPacketCapture capture = this.packetCapture;
+        if (capture != null) {
+            capture.dropUuid(uuid);
+        }
+    }
+
+    private boolean heldOutOfWorld(UUID uuid) {
+        return excludedRootVehicleUuids.contains(uuid) || shoulderWatch.holds(uuid);
+    }
+
+    record ShoulderOutcome(Set<UUID> boundWritten, Set<ShoulderWatch.Side> priorSidesCarried) {}
+
+    /** Writes the entries into {@code raw} and returns what they hold without recording it. */
+    ShoulderOutcome putShoulderEntries(CompoundTag raw, @Nullable Integer left, @Nullable Integer right) {
+        Set<UUID> boundWritten = new HashSet<>();
+        putShoulderEntry(raw, ShoulderWatch.Side.LEFT, left, boundWritten);
+        putShoulderEntry(raw, ShoulderWatch.Side.RIGHT, right, boundWritten);
+        return new ShoulderOutcome(boundWritten, Set.of());
+    }
+
+    private void putShoulderEntry(CompoundTag raw, ShoulderWatch.Side side, @Nullable Integer variant,
+            Set<UUID> boundWritten) {
+        if (variant == null) {
+            return;
+        }
+        ShoulderWatch.Bound bound = shoulderWatch.bound(side);
+        if (bound != null && bound.variant() == variant) {
+            PlayerTag.setShoulder(raw, side, bound.tag().copy());
+            boundWritten.add(bound.uuid());
+            return;
+        }
+        if (shoulderWatch.setSinceStart(side) && variant.equals(shoulderWatch.lastSeen(side))) {
+            UUID owner = playerIds != null ? playerIds.singleplayerId() : raw.read("UUID", UUIDUtil.CODEC).orElse(null);
+            if (owner != null) {
+                PlayerTag.setShoulder(raw, side, PlayerTag.shoulderStandIn(shoulderParrotId, variant, owner));
+            }
+        }
+    }
+
+    void commitRecordShoulders(ShoulderOutcome outcome) {
+        this.recordShoulders = outcome;
+    }
+
+    void writeShoulderFallbacks(AsyncSaveWriter activeWriter) {
+        ShoulderOutcome written = recordShoulders;
+        for (ShoulderWatch.Bound parrot : shoulderWatch.unwrittenFallbacks()) {
+            if ((written != null && written.boundWritten().contains(parrot.uuid()))
+                    || (capturedPlayer != null && excludedRootVehicleUuids.contains(parrot.uuid()))) {
+                continue;
+            }
+            try {
+                String failure = writeStandaloneEntity(activeWriter, parrot.dimension(), parrot.tag().copy(),
+                        "its tag carries no readable position");
+                if (failure != null) {
+                    recordShoulderParrotLoss(parrot.uuid(), failure);
+                }
+            } catch (RuntimeException e) {
+                shoulderParrotsLost++;
+                LOGGER.warn("could not write shoulder parrot {} into the world; it is absent from the save",
+                        parrot.uuid(), e);
+            }
+        }
+    }
+
+    private void recordShoulderParrotLoss(UUID parrot, String reason) {
+        shoulderParrotsLost++;
+        LOGGER.warn("could not write shoulder parrot {} into the world: {}; it is absent from the save", parrot,
+                reason);
+    }
+
     /**
      * The root is not the mount: a mount can be ridden while itself riding another vehicle, and then the
      * {@code RootVehicle} record holds the outer vehicle with the mount nested under it. Matching the root alone would
@@ -2493,18 +2639,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 recordResumedMountLoss("its prior player tag names no dimension this download writes");
                 return;
             }
-            ChunkPos pos = mountEntityChunk(priorEntity);
-            if (pos == null) {
-                recordResumedMountLoss("its prior tag carries no readable position");
-                return;
+            String failure = writeStandaloneEntity(activeWriter, priorDimension, priorEntity.copy(),
+                    "its prior tag carries no readable position");
+            if (failure != null) {
+                recordResumedMountLoss(failure);
             }
-            CompoundTag envelope = adapter.entitySink().encodeChunk(List.of(priorEntity.copy()), pos);
-            if (envelope == null) {
-                recordResumedMountLoss("the entity sink refused its tag");
-                return;
-            }
-            inventedMerchantOffersDropped += MerchantOfferScrub.stripInventedOffers(envelope);
-            activeWriter.submitEntity(priorDimension, pos, envelope);
         } catch (RuntimeException e) {
             resumedMountsLost++;
             LOGGER.warn("could not release the resumed dismounted mount to a standalone entity; it and the "
@@ -2518,7 +2657,23 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 + "contents the previous download archived in it are absent from the save", reason);
     }
 
-    private @Nullable ChunkPos mountEntityChunk(CompoundTag entity) {
+    /** Returns why {@code entity} was not submitted, or null once it is. */
+    private @Nullable String writeStandaloneEntity(AsyncSaveWriter activeWriter, ResourceKey<Level> dimension,
+            CompoundTag entity, String noPositionReason) {
+        ChunkPos pos = standaloneEntityChunk(entity);
+        if (pos == null) {
+            return noPositionReason;
+        }
+        CompoundTag envelope = adapter.entitySink().encodeChunk(List.of(entity), pos);
+        if (envelope == null) {
+            return "the entity sink refused its tag";
+        }
+        inventedMerchantOffersDropped += MerchantOfferScrub.stripInventedOffers(envelope);
+        activeWriter.submitEntity(dimension, pos, envelope);
+        return null;
+    }
+
+    private @Nullable ChunkPos standaloneEntityChunk(CompoundTag entity) {
         ListTag pos = entity.getList("Pos").orElse(null);
         if (pos == null) {
             return null;
@@ -3230,12 +3385,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private void dropExcludedRootVehicles(List<CompoundTag> tags) {
-        if (excludedRootVehicleUuids.isEmpty()) {
+        if (excludedRootVehicleUuids.isEmpty() && !shoulderWatch.holdsAny()) {
             return;
         }
         tags.removeIf(tag -> {
             UUID uuid = EntityMerge.readUuid(tag);
-            if (uuid == null || !excludedRootVehicleUuids.contains(uuid)) {
+            if (uuid == null || !heldOutOfWorld(uuid)) {
                 return false;
             }
             bufferedEntitySources.remove(uuid);
@@ -3389,7 +3544,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         List<Promoted> built = new ArrayList<>();
         Map<Integer, Entity> byId = new HashMap<>();
         for (PacketEntity<ClientboundAddEntityPacket, SynchedEntityData.DataValue<?>, EquipmentEntry> frame : held) {
-            if (excludedRootVehicleUuids.contains(frame.uuid())) {
+            if (heldOutOfWorld(frame.uuid())) {
                 continue;
             }
             Entity entity;
@@ -3570,11 +3725,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
         LOGGER.info("counted capture losses for {}: {} chunk captures, {} maps, {} map remaps, {} idcounts, "
                 + "{} map manifest, {} block containers, {} entity containers, {} container vehicles, "
                 + "{} villager trades, {} predicted interactions, {} structural entities, {} resumed mounts, "
-                + "{} player records, {} finish steps",
+                + "{} shoulder parrots, {} player records, {} finish steps",
                 saveName, chunksCaptureFailed, mapsFailed.get(), mapsRemapFailed, idCountsFailed,
                 mapManifestLosses(), blockContainersFailed, entityContainersFailed, containerVehiclesLost,
                 villagerTradesLost, interactionCapturesLost, structuralEntitiesLost, resumedMountsLost,
-                playerRecordsLost, finishStepsFailed);
+                shoulderParrotsLost, playerRecordsLost, finishStepsFailed);
         String zipFileName = result.zipFileName();
         ToastCopy toast;
         if (partial && zipFileName != null) {
@@ -3783,6 +3938,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         putLoss(losses, "predicted_interactions", interactionCapturesLost);
         putLoss(losses, "structural_entities", structuralEntitiesLost);
         putLoss(losses, "resumed_mounts", resumedMountsLost);
+        putLoss(losses, "shoulder_parrots", shoulderParrotsLost);
         putLoss(losses, "player_records", playerRecordsLost);
         putLoss(losses, "finish_steps", finishStepsFailed);
         return losses;
