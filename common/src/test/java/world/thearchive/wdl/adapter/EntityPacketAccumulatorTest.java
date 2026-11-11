@@ -389,4 +389,29 @@ class EntityPacketAccumulatorTest {
                 "and the walk stopped at it rather than reaching through it");
         assertEquals(1, accumulator.dropChunk(OVERWORLD, CHUNK).size(), "so the vehicle drains alone");
     }
+
+    @Test
+    void dropUuidDropsEveryFrameOfThatUuidUnderEveryId() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        accumulator.spawn(7, UUID_A, CHUNK, new EntityPos(0, 0, 0, 0f, 0f), "older-id");
+        accumulator.spawn(8, UUID_B, CHUNK, new EntityPos(0, 0, 0, 0f, 0f), "neighbor");
+        accumulator.enterDimension(NETHER);
+        accumulator.spawn(9, UUID_A, FAR, new EntityPos(0, 0, 0, 0f, 0f), "newer-id");
+
+        assertEquals(2, accumulator.dropUuid(UUID_A), "a parrot that hopped off and on has a frame per id");
+
+        assertFalse(accumulator.tracks(7));
+        assertFalse(accumulator.tracks(9), "in every dimension");
+        assertTrue(accumulator.tracks(8), "and nothing else is dropped");
+        assertEquals(0, accumulator.dropUuid(UUID_A));
+    }
+
+    @Test
+    void holdsUuidSeesHeldFrame() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        accumulator.spawn(7, UUID_A, CHUNK, new EntityPos(0, 0, 0, 0f, 0f), "spawn-packet");
+
+        assertTrue(accumulator.holdsUuid(UUID_A));
+        assertFalse(accumulator.holdsUuid(UUID_B));
+    }
 }
