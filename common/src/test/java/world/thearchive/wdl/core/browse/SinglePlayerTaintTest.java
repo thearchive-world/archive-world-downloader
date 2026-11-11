@@ -157,6 +157,19 @@ class SinglePlayerTaintTest {
     }
 
     @Test
+    void entryMatcherReadsThePathTheExtractWrites() {
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("data//minecraft/random_sequences.dat"));
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("data/./minecraft/random_sequences.dat"));
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("data\\minecraft\\random_sequences.dat"));
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("./playerdata/uuid.dat"));
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("playerdata//uuid.dat"));
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("playerdata/"));
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("dimensions//ns/id/poi/r.0.0.mca"));
+        assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("./poi"));
+        assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("a\\b.txt"));
+    }
+
+    @Test
     void theGameWrittenFileIsTainted() throws IOException {
         assertEquals(SinglePlayerTaint.TaintState.TAINTED,
                 SinglePlayerTaint.classify(folderWith("data/minecraft/random_sequences.dat")));
