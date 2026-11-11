@@ -51,6 +51,10 @@ class FolderUnzipperTest {
                         "World/playerdata/u.dat"),
                 "World", out));
         assertThrows(IOException.class, () -> FolderUnzipper.extract(
+                craft(work, "i.zip", "World/level.dat", "World/wdl/download.jsonl",
+                        "World/data/minecraft/random_sequences.dat"),
+                "World", out));
+        assertThrows(IOException.class, () -> FolderUnzipper.extract(
                 craft(work, "d.zip", "World/level.dat", "World/wdl/download.jsonl",
                         "World/Thing", "World/thing"),
                 "World", out));
