@@ -20,6 +20,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -370,13 +371,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private final String shoulderParrotId = EntityType.getKey(EntityTypes.PARROT).toString();
 
     private List<Parrot> shoulderCandidates = List.of();
+    private final Set<UUID> listedParrots = new HashSet<>();
     private @Nullable LocalPlayer shoulderPlayer;
     private @Nullable ClientLevel shoulderLevel;
 
-    /**
-     * Null until a whole player record has been built, so a finish whose record build threw, or that wrote none, writes
-     * every bound tag into the world.
-     */
+    /** Null until a whole player record has been built. */
     private @Nullable ShoulderOutcome recordShoulders;
 
     /**
@@ -1098,6 +1097,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
         UUID owner = player.getUUID();
         shoulderCandidates = current.getEntities(EntityTypeTest.forClass(Parrot.class), watchBox,
                 parrot -> ShoulderParrots.ownedBy(parrot, owner));
+        for (Parrot listed : shoulderCandidates) {
+            listedParrots.add(listed.getUUID());
+        }
         applyShoulderTick(player, current, shoulderVariant(player.getShoulderParrotLeft()),
                 shoulderVariant(player.getShoulderParrotRight()), vanished, uuid -> current.getEntity(uuid) != null);
     }
@@ -1977,6 +1979,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         long drainDoneNanos = System.nanoTime();
         releaseResumedDismountedMount(activeWriter);
         writeShoulderFallbacks(activeWriter);
+        releaseResumedShoulderEntries(activeWriter);
         prepareReportCompletion();
         // After every remap site above, so the batch is complete and queues behind the last chunk and entity write.
         activeWriter.submitMapBatch(mapWrites);
@@ -2549,14 +2552,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     /** Writes the entries into {@code raw} and returns what they hold without recording it. */
     ShoulderOutcome putShoulderEntries(CompoundTag raw, @Nullable Integer left, @Nullable Integer right) {
+        CompoundTag prior = target.mode() == DownloadMode.RESUME ? readPriorPlayerTag() : null;
         Set<UUID> boundWritten = new HashSet<>();
-        putShoulderEntry(raw, ShoulderWatch.Side.LEFT, left, boundWritten);
-        putShoulderEntry(raw, ShoulderWatch.Side.RIGHT, right, boundWritten);
-        return new ShoulderOutcome(boundWritten, Set.of());
+        Set<ShoulderWatch.Side> priorSidesCarried = EnumSet.noneOf(ShoulderWatch.Side.class);
+        putShoulderEntry(raw, ShoulderWatch.Side.LEFT, left, prior, boundWritten, priorSidesCarried);
+        putShoulderEntry(raw, ShoulderWatch.Side.RIGHT, right, prior, boundWritten, priorSidesCarried);
+        return new ShoulderOutcome(boundWritten, priorSidesCarried);
     }
 
     private void putShoulderEntry(CompoundTag raw, ShoulderWatch.Side side, @Nullable Integer variant,
-            Set<UUID> boundWritten) {
+            @Nullable CompoundTag prior, Set<UUID> boundWritten, Set<ShoulderWatch.Side> priorSidesCarried) {
         if (variant == null) {
             return;
         }
@@ -2566,12 +2571,49 @@ public final class LiveCaptureSession implements CaptureController.Session {
             boundWritten.add(bound.uuid());
             return;
         }
-        if (shoulderWatch.setSinceStart(side) && variant.equals(shoulderWatch.lastSeen(side))) {
-            UUID owner = playerIds != null ? playerIds.singleplayerId() : raw.read("UUID", UUIDUtil.CODEC).orElse(null);
-            if (owner != null) {
-                PlayerTag.setShoulder(raw, side, PlayerTag.shoulderStandIn(shoulderParrotId, variant, owner));
-            }
+        if (!shoulderWatch.setSinceStart(side) || !variant.equals(shoulderWatch.lastSeen(side))) {
+            return;
         }
+        CompoundTag carried = prior != null ? takePriorShoulder(prior, side, variant, priorSidesCarried) : null;
+        if (carried != null) {
+            PlayerTag.setShoulder(raw, side, carried);
+            return;
+        }
+        UUID owner = playerIds != null ? playerIds.singleplayerId() : raw.read("UUID", UUIDUtil.CODEC).orElse(null);
+        if (owner != null) {
+            PlayerTag.setShoulder(raw, side, PlayerTag.shoulderStandIn(shoulderParrotId, variant, owner));
+        }
+    }
+
+    /**
+     * Either side counts, since two parrots can change shoulders between downloads, but the filled side's own entry
+     * goes first, since one parrot can leave a shoulder while the other stays.
+     */
+    private @Nullable CompoundTag takePriorShoulder(CompoundTag prior, ShoulderWatch.Side filled, int variant,
+            Set<ShoulderWatch.Side> priorSidesCarried) {
+        ShoulderWatch.Side other = filled == ShoulderWatch.Side.LEFT ? ShoulderWatch.Side.RIGHT
+                : ShoulderWatch.Side.LEFT;
+        for (ShoulderWatch.Side side : List.of(filled, other)) {
+            if (priorSidesCarried.contains(side) || !(prior.get(side.key()) instanceof CompoundTag entry)
+                    || entry.getInt("Variant").filter(id -> id == variant).isEmpty()) {
+                continue;
+            }
+            UUID uuid = EntityMerge.readUuid(entry);
+            if (uuid != null && seenAsMob(uuid)) {
+                continue;
+            }
+            priorSidesCarried.add(side);
+            return entry.copy();
+        }
+        return null;
+    }
+
+    /** The saved set alone misses a parrot whose held frame or refused prime is not written yet. */
+    private boolean seenAsMob(UUID uuid) {
+        EntityPacketCapture capture = this.packetCapture;
+        return savedEntities.contains(uuid) || primeRefusedEntities.contains(uuid)
+                || (capture != null && capture.holdsUuid(uuid)) || shoulderWatch.everBound(uuid)
+                || listedParrots.contains(uuid);
     }
 
     void commitRecordShoulders(ShoulderOutcome outcome) {
@@ -2580,9 +2622,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     void writeShoulderFallbacks(AsyncSaveWriter activeWriter) {
         ShoulderOutcome written = recordShoulders;
+        Set<UUID> keptByPriorRecord = written == null ? priorShoulderUuids() : Set.of();
         for (ShoulderWatch.Bound parrot : shoulderWatch.unwrittenFallbacks()) {
             if ((written != null && written.boundWritten().contains(parrot.uuid()))
-                    || (capturedPlayer != null && excludedRootVehicleUuids.contains(parrot.uuid()))) {
+                    || (capturedPlayer != null && excludedRootVehicleUuids.contains(parrot.uuid()))
+                    || keptByPriorRecord.contains(parrot.uuid())) {
                 continue;
             }
             try {
@@ -2603,6 +2647,84 @@ public final class LiveCaptureSession implements CaptureController.Session {
         shoulderParrotsLost++;
         LOGGER.warn("could not write shoulder parrot {} into the world: {}; it is absent from the save", parrot,
                 reason);
+    }
+
+    private Set<UUID> priorShoulderUuids() {
+        CompoundTag prior = target.mode() == DownloadMode.RESUME ? readPriorPlayerTag() : null;
+        if (prior == null) {
+            return Set.of();
+        }
+        Set<UUID> uuids = new HashSet<>();
+        for (ShoulderWatch.Side side : ShoulderWatch.Side.values()) {
+            if (prior.get(side.key()) instanceof CompoundTag entry) {
+                UUID uuid = EntityMerge.readUuid(entry);
+                if (uuid != null) {
+                    uuids.add(uuid);
+                }
+            }
+        }
+        return uuids;
+    }
+
+    /**
+     * The earlier record was the only copy of a parrot on its shoulder, since its ground copies were dropped at the
+     * bind, so an entry this finish neither carries nor saved goes into the world where that record left the player.
+     */
+    void releaseResumedShoulderEntries(AsyncSaveWriter activeWriter) {
+        ShoulderOutcome written = recordShoulders;
+        if (target.mode() != DownloadMode.RESUME || written == null) {
+            return;
+        }
+        CompoundTag prior = readPriorPlayerTag();
+        if (prior == null) {
+            return;
+        }
+        for (ShoulderWatch.Side side : ShoulderWatch.Side.values()) {
+            if (written.priorSidesCarried().contains(side) || !(prior.get(side.key()) instanceof CompoundTag entry)) {
+                continue;
+            }
+            try {
+                releasePriorShoulder(activeWriter, prior, side, entry);
+            } catch (RuntimeException e) {
+                shoulderParrotsLost++;
+                LOGGER.warn("could not release the earlier download's {} shoulder parrot into the world; it is absent "
+                        + "from the save", side.key(), e);
+            }
+        }
+    }
+
+    private void releasePriorShoulder(AsyncSaveWriter activeWriter, CompoundTag prior, ShoulderWatch.Side side,
+            CompoundTag entry) {
+        UUID uuid = EntityMerge.readUuid(entry);
+        boolean savedHere = uuid != null
+                ? savedEntities.contains(uuid) || shoulderWatch.everBound(uuid)
+                        || excludedRootVehicleUuids.contains(uuid)
+                : entry.getInt("Variant")
+                        .map(variant -> config.captureEntities()
+                                ? shoulderWatch.sinceStartEmptied(variant)
+                                : shoulderWatch.reboundAfterEmpty(variant))
+                        .orElse(false);
+        if (savedHere) {
+            return;
+        }
+        ResourceKey<Level> dimension = PlayerTag.dimensionOf(prior);
+        if (dimension == null) {
+            recordShoulderReleaseLoss(side, "the earlier player record names no dimension this download writes");
+            return;
+        }
+        CompoundTag released = entry.copy();
+        released.put("Pos", prior.getListOrEmpty("Pos").copy());
+        String failure = writeStandaloneEntity(activeWriter, dimension, released,
+                "the earlier player record carries no readable position");
+        if (failure != null) {
+            recordShoulderReleaseLoss(side, failure);
+        }
+    }
+
+    private void recordShoulderReleaseLoss(ShoulderWatch.Side side, String reason) {
+        shoulderParrotsLost++;
+        LOGGER.warn("could not release the earlier download's {} shoulder parrot into the world: {}; it is absent from "
+                + "the save", side.key(), reason);
     }
 
     /**
