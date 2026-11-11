@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
 import org.junit.jupiter.api.Assumptions;
@@ -146,6 +147,61 @@ class SinglePlayerTaintTest {
         assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("dimensions/ns/id/deeper/poi/x"));
         assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("poi")); // a file named poi is not a directory member
         assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("myplayers/database/x"));
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("data/minecraft/random_sequences.dat"));
+        assertTrue(SinglePlayerTaint.entryPathIsServerArtifact("Data/Minecraft/Random_Sequences.dat"));
+        assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("data/minecraft/random_sequences.dat_old"));
+        assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("data/minecraft/random_sequences.dat/x"));
+        assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("backup/data/minecraft/random_sequences.dat"));
+        assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("data/random_sequences.dat"));
+        assertFalse(SinglePlayerTaint.entryPathIsServerArtifact("data/minecraft/world_clocks.dat"));
+    }
+
+    @Test
+    void theGameWrittenFileIsTainted() throws IOException {
+        assertEquals(SinglePlayerTaint.TaintState.TAINTED,
+                SinglePlayerTaint.classify(folderWith("data/minecraft/random_sequences.dat")));
+    }
+
+    @Test
+    void theModsOwnDataFilesStayClean(@TempDir Path folder) throws IOException {
+        for (String relative : Arrays.asList("data/minecraft/world_gen_settings.dat", "data/minecraft/game_rules.dat",
+                "data/minecraft/world_clocks.dat", "data/minecraft/maps/1.dat")) {
+            Path file = folder.resolve(relative);
+            Files.createDirectories(file.getParent());
+            Files.write(file, new byte[] { 1 });
+        }
+        assertEquals(SinglePlayerTaint.TaintState.CLEAN, SinglePlayerTaint.classify(folder));
+    }
+
+    @Test
+    void aDirectoryAtTheFilePathIsNotTheFile(@TempDir Path folder) throws IOException {
+        Path directory = Files.createDirectories(folder.resolve("data/minecraft/random_sequences.dat"));
+        Files.write(directory.resolve("inner.dat"), new byte[] { 1 });
+        assertEquals(SinglePlayerTaint.TaintState.CLEAN, SinglePlayerTaint.classify(folder));
+    }
+
+    @Test
+    void regularFileWhereTheDataFoldersBelongStaysClean(@TempDir Path folder) throws IOException {
+        Files.write(folder.resolve("data"), new byte[] { 1 });
+        assertEquals(SinglePlayerTaint.TaintState.CLEAN, SinglePlayerTaint.classify(folder));
+        Files.delete(folder.resolve("data"));
+        Files.createDirectory(folder.resolve("data"));
+        Files.write(folder.resolve("data/minecraft"), new byte[] { 1 });
+        assertEquals(SinglePlayerTaint.TaintState.CLEAN, SinglePlayerTaint.classify(folder));
+    }
+
+    @Test
+    void anUndeterminableFileConfirmsRatherThanAllowing(@TempDir Path folder) {
+        assertEquals(SinglePlayerTaint.TaintState.UNKNOWN, SinglePlayerTaint.classify(folder,
+                directory -> SinglePlayerTaint.Presence.NO_ENTRY, file -> SinglePlayerTaint.Presence.UNREADABLE));
+    }
+
+    @Test
+    void aDefiniteEntryOutweighsAnUnreadableSiblingAcrossKinds(@TempDir Path folder) {
+        assertEquals(SinglePlayerTaint.TaintState.TAINTED, SinglePlayerTaint.classify(folder,
+                directory -> SinglePlayerTaint.Presence.UNREADABLE, file -> SinglePlayerTaint.Presence.HAS_ENTRY));
+        assertEquals(SinglePlayerTaint.TaintState.TAINTED, SinglePlayerTaint.classify(folder,
+                directory -> SinglePlayerTaint.Presence.HAS_ENTRY, file -> SinglePlayerTaint.Presence.UNREADABLE));
     }
 
     private Path folderWith(String relativeFile) throws IOException {
