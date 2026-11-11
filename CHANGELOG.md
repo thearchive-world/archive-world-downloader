@@ -31,6 +31,7 @@ version's notes here before tagging; a release with no matching section fails ra
 - Minecraft 1.17.1 and later: a world downloaded from a server with a different world height, such as a pre-1.18 server joined through a version-translating mod, no longer records its terrain heights offset by the height difference (64 blocks for such a server).
 - Minecraft 1.21.5 and later: a world downloaded from a server older than 1.21.5 through a version-translating mod no longer records one of its terrain heights as the bottom of the world.
 - Minecraft 26.3 and later: a world downloaded from an older server through a version-translating mod no longer records a terrain height as the bottom of the world where a block changed while you were nearby.
+- Minecraft 1.21.3 and later: a download with World Type set to Default or Flat now saves on a server that does not send every tag the game expects, such as an older server joined through a version-translating mod. Before, the save failed with "Registry Loading" and nothing was kept.
 
 ## 1.3.0
 
