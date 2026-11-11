@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.lang.reflect.Field;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -39,13 +40,17 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
+import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import world.thearchive.wdl.adapter.impl.EntitySinkImpl;
+import world.thearchive.wdl.adapter.impl.LevelDataWriterImpl;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CoveredChunkIndex;
@@ -56,6 +61,7 @@ import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.core.WdlConfig;
+import world.thearchive.wdl.core.WorldOutputConfig;
 import world.thearchive.wdl.testsupport.EntityFixtures;
 import world.thearchive.wdl.testsupport.HeadlessLevel;
 import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
@@ -111,24 +117,43 @@ class LiveCaptureSessionShoulderTest {
 
     /**
      * Entity and container capture are off so the constructor publishes no process-wide capture into the static
-     * activation slots; a test that needs the packet capture installs one by hand.
+     * activation slots.
      */
     private static LiveCaptureSession session(VersionAdapter adapter, Path configDirectory,
-            @Nullable PlayerIds playerIds) {
+            @Nullable PlayerIds playerIds, DownloadMode mode) {
+        return session(adapter, configDirectory, playerIds, mode, false);
+    }
+
+    /** A session built with entity capture on publishes its packet capture, which the test must deactivate. */
+    private static LiveCaptureSession session(VersionAdapter adapter, Path configDirectory,
+            @Nullable PlayerIds playerIds, DownloadMode mode, boolean captureEntities) {
         Properties properties = new Properties();
-        properties.setProperty("captureEntities", "false");
+        properties.setProperty("captureEntities", Boolean.toString(captureEntities));
         properties.setProperty("captureContainers", "false");
         WdlConfig config = WdlConfig.parse(properties);
-        assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
+        assertEquals(captureEntities, config.captureEntities());
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(adapter, new HeadlessPlatformBridge(configDirectory), config, null,
-                Level.OVERWORLD, Level.OVERWORLD, registries, new DownloadTarget("headless", null, DownloadMode.NEW),
+                Level.OVERWORLD, Level.OVERWORLD, registries, new DownloadTarget("headless", null, mode),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
                 BobbyChunkFilter.INACTIVE, () -> {}, playerIds);
     }
 
+    private static LiveCaptureSession session(VersionAdapter adapter, Path configDirectory,
+            @Nullable PlayerIds playerIds) {
+        return session(adapter, configDirectory, playerIds, DownloadMode.NEW);
+    }
+
     private static LiveCaptureSession session(Path configDirectory) {
         return session(new VersionAdapterImpl(), configDirectory, null);
+    }
+
+    private static LiveCaptureSession resumingSession(VersionAdapter adapter, Path configDirectory) {
+        return session(adapter, configDirectory, null, DownloadMode.RESUME);
+    }
+
+    private static LiveCaptureSession resumingSession(Path configDirectory) {
+        return resumingSession(new VersionAdapterImpl(), configDirectory);
     }
 
     /** Past the start's window, so an unmatched fill is not taken for one set since before the download began. */
@@ -442,12 +467,535 @@ class LiveCaptureSessionShoulderTest {
                 "and Polly's write behind it still runs");
     }
 
+    @Test
+    void aSinceTheStartShoulderCarriesTheEarlierEntryOfItsColor(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag polly = parrot(POLLY, POLLY_X, BLUE);
+        CompoundTag kiwi = parrot(KIWI, KIWI_X, GREEN);
+        writePriorPlayerTag(session, temporary.resolve("save"), priorRecord(Level.OVERWORLD, polly, kiwi));
+        markSinceTheStart(session, GREEN, null);
+        CompoundTag raw = playerRecord();
+
+        LiveCaptureSession.ShoulderOutcome outcome = session.putShoulderEntries(raw, GREEN, null);
+
+        assertEquals(kiwi, raw.get("ShoulderEntityLeft"),
+                "the green parrot the earlier download saved whole, not a nameless stand-in or the blue one");
+        assertEquals(Set.of(ShoulderWatch.Side.RIGHT), outcome.priorSidesCarried());
+    }
+
+    @Test
+    void twoParrotsThatChangedSidesAreBothCarried(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag kiwi = parrot(KIWI, KIWI_X, GREEN);
+        CompoundTag blue = PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, SERVER);
+        writePriorPlayerTag(session, temporary.resolve("save"), priorRecord(Level.OVERWORLD, kiwi, blue));
+        markSinceTheStart(session, BLUE, GREEN);
+        CompoundTag raw = playerRecord();
+
+        LiveCaptureSession.ShoulderOutcome outcome = session.putShoulderEntries(raw, BLUE, GREEN);
+
+        assertEquals(blue, raw.get("ShoulderEntityLeft"), "the earlier blue entry, its own owner and all");
+        assertEquals(kiwi, raw.get("ShoulderEntityRight"), "and Kiwi, now on the other shoulder");
+        assertEquals(Set.of(ShoulderWatch.Side.LEFT, ShoulderWatch.Side.RIGHT), outcome.priorSidesCarried());
+    }
+
+    @Test
+    void oneEarlierEntryIsCarriedOnce(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag polly = parrot(POLLY, POLLY_X, BLUE);
+        writePriorPlayerTag(session, temporary.resolve("save"), priorRecord(Level.OVERWORLD, polly, null));
+        markSinceTheStart(session, BLUE, BLUE);
+        CompoundTag raw = playerRecord();
+
+        LiveCaptureSession.ShoulderOutcome outcome = session.putShoulderEntries(raw, BLUE, BLUE);
+
+        assertEquals(polly, raw.get("ShoulderEntityLeft"));
+        assertEquals(PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, PLAYER_UUID), raw.get("ShoulderEntityRight"),
+                "Polly is one parrot, so the second blue shoulder gets a stand-in");
+        assertEquals(Set.of(ShoulderWatch.Side.LEFT), outcome.priorSidesCarried());
+    }
+
+    @ParameterizedTest
+    @EnumSource(SeenAs.class)
+    void anEarlierEntrySeenAsMobIsNotCarried(SeenAs term, @TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, BLUE), null));
+        markSinceTheStart(session, BLUE, null);
+        see(session, term);
+        CompoundTag raw = playerRecord();
+
+        LiveCaptureSession.ShoulderOutcome outcome = session.putShoulderEntries(raw, BLUE, null);
+
+        assertEquals(PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, PLAYER_UUID), raw.get("ShoulderEntityLeft"),
+                "Kiwi was a mob this session, so the blue shoulder is some other parrot");
+        assertEquals(Set.of(), outcome.priorSidesCarried());
+    }
+
+    @Test
+    void aSeenEntryIsPassedOverForTheOtherOfItsColor(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag polly = parrot(POLLY, POLLY_X, BLUE);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, BLUE), polly));
+        markSinceTheStart(session, BLUE, null);
+        see(session, SeenAs.SAVED);
+        CompoundTag raw = playerRecord();
+
+        LiveCaptureSession.ShoulderOutcome outcome = session.putShoulderEntries(raw, BLUE, null);
+
+        assertEquals(polly, raw.get("ShoulderEntityLeft"), "Kiwi was a mob this session, so the blue one is Polly");
+        assertEquals(Set.of(ShoulderWatch.Side.RIGHT), outcome.priorSidesCarried());
+    }
+
+    @Test
+    void aTwinStandInNotCarriedIsReleased(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag twin = PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, SERVER);
+        writePriorPlayerTag(session, temporary.resolve("save"), priorRecord(Level.OVERWORLD, twin, twin.copy()));
+        markSinceTheStart(session, BLUE, null);
+        CompoundTag raw = playerRecord();
+        LiveCaptureSession.ShoulderOutcome outcome = session.putShoulderEntries(raw, BLUE, null);
+        session.commitRecordShoulders(outcome);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(twin, raw.get("ShoulderEntityLeft"));
+        assertEquals(Set.of(ShoulderWatch.Side.LEFT), outcome.priorSidesCarried());
+        assertEquals(List.of(atRecordPosition(twin)), entitiesIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                "the twin left on the other shoulder is a second parrot, equal tags or not");
+    }
+
+    @Test
+    void anUncarriedEntrySavedAsMobIsDropped(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), parrot(POLLY, POLLY_X, BLUE)));
+        see(session, SeenAs.SAVED);
+        commitFreshRecord(session);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(Set.of(POLLY), uuidsIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                "this download saved Kiwi as a mob, so only Polly is released");
+    }
+
+    @Test
+    void anUncarriedEntryBoundThisSessionIsDropped(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), null));
+        bindKiwi(session, Level.OVERWORLD);
+        Set<UUID> saved = state(session, "savedEntities");
+        assertEquals(Set.of(), saved, "precondition: Kiwi was never saved as a mob");
+        session.commitRecordShoulders(session.putShoulderEntries(playerRecord(), GREEN, null));
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertNull(entityChunk(paths, Level.OVERWORLD, recordChunk()), "the bound tag on the record is Kiwi's copy");
+        assertNull(entityChunk(paths, Level.OVERWORLD, kiwiChunk()));
+    }
+
+    @Test
+    void anUncarriedEntryUnseenIsReleasedAtTheRecordPosition(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.NETHER, parrot(KIWI, KIWI_X, GREEN), null));
+        commitFreshRecord(session);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        List<CompoundTag> released = entitiesIn(entityChunk(paths, Level.NETHER, recordChunk()));
+        assertEquals(1, released.size(), "Kiwi hopped off before the resume and was not seen again");
+        assertEquals(KIWI, EntityMerge.readUuid(released.get(0)));
+        assertEquals(recordPosition(), released.get(0).get("Pos"), "where the earlier record left the player");
+        assertNull(entityChunk(paths, Level.NETHER, kiwiChunk()), "not at the position its own tag carries");
+        assertNull(entityChunk(paths, Level.OVERWORLD, recordChunk()), "and not where this download finished");
+        assertNull(entityChunk(paths, Level.OVERWORLD, kiwiChunk()));
+        assertFalse(session.isPartialSave(0, 0));
+    }
+
+    @Test
+    void anUncarriedStandInIsReleasedWithPosition(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag standIn = PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, SERVER);
+        writePriorPlayerTag(session, temporary.resolve("save"), priorRecord(Level.OVERWORLD, null, standIn));
+        commitFreshRecord(session);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(List.of(atRecordPosition(standIn)),
+                entitiesIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                "a stand-in has no position of its own, so it takes the earlier record's");
+        assertFalse(session.isPartialSave(0, 0));
+    }
+
+    @Test
+    void aStandInWhoseShoulderWasSeenToEmptyIsDropped(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(new VersionAdapterImpl(), temporary, null, DownloadMode.RESUME, true);
+        EntityPacketCapture capture = state(session, "packetCapture");
+        try {
+            CompoundTag green = PlayerTag.shoulderStandIn("minecraft:parrot", GREEN, SERVER);
+            writePriorPlayerTag(session, temporary.resolve("save"),
+                    priorRecord(Level.OVERWORLD, PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, SERVER), green));
+            blueHopsOffSinceTheStart(session);
+            commitFreshRecord(session);
+
+            WorldPaths paths = releaseInto(session, temporary);
+
+            assertEquals(List.of(atRecordPosition(green)),
+                    entitiesIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                    "the blue parrot became a mob in view and is captured as one, so only the green one is released");
+        } finally {
+            EntityPacketCapture.deactivate(capture);
+        }
+    }
+
+    @Test
+    void aStandInWhoseShoulderWasSeenToEmptyIsReleasedWithEntityCaptureOff(@TempDir Path temporary)
+            throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag blue = PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, SERVER);
+        CompoundTag green = PlayerTag.shoulderStandIn("minecraft:parrot", GREEN, SERVER);
+        writePriorPlayerTag(session, temporary.resolve("save"), priorRecord(Level.OVERWORLD, blue, green));
+        blueHopsOffSinceTheStart(session);
+        commitFreshRecord(session);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        List<CompoundTag> released = entitiesIn(entityChunk(paths, Level.OVERWORLD, recordChunk()));
+        assertEquals(2, released.size(),
+                "nothing captures the blue parrot that hopped off, so its stand-in is its copy");
+        assertTrue(released.containsAll(List.of(atRecordPosition(blue), atRecordPosition(green))));
+    }
+
+    @Test
+    void eachShoulderTriesItsOwnEarlierEntryFirst(@TempDir Path temporary) throws Exception {
+        CompoundTag standIn = PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, SERVER);
+        CompoundTag polly = parrot(POLLY, POLLY_X, BLUE);
+
+        LiveCaptureSession right = resumingSession(temporary);
+        writePriorPlayerTag(right, temporary.resolve("right"), priorRecord(Level.OVERWORLD, standIn, polly));
+        markSinceTheStart(right, null, BLUE);
+        CompoundTag rightRaw = playerRecord();
+        LiveCaptureSession.ShoulderOutcome rightOutcome = right.putShoulderEntries(rightRaw, null, BLUE);
+        assertEquals(polly, rightRaw.get("ShoulderEntityRight"),
+                "the parrot that stayed on the right shoulder is Polly, so the left stand-in is not taken for her");
+        assertEquals(Set.of(ShoulderWatch.Side.RIGHT), rightOutcome.priorSidesCarried());
+
+        LiveCaptureSession left = resumingSession(temporary);
+        writePriorPlayerTag(left, temporary.resolve("left"), priorRecord(Level.OVERWORLD, polly, standIn));
+        markSinceTheStart(left, BLUE, null);
+        CompoundTag leftRaw = playerRecord();
+        LiveCaptureSession.ShoulderOutcome leftOutcome = left.putShoulderEntries(leftRaw, BLUE, null);
+        assertEquals(polly, leftRaw.get("ShoulderEntityLeft"), "and the same holds on the left");
+        assertEquals(Set.of(ShoulderWatch.Side.LEFT), leftOutcome.priorSidesCarried());
+    }
+
+    @Test
+    void aReleaseToAnUnroutableDimensionCountsAsLost(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag prior = priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), null);
+        prior.putString("Dimension", "examplepack:skylands");
+        writePriorPlayerTag(session, temporary.resolve("save"), prior);
+        commitFreshRecord(session);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(1, losses(session, "shoulderParrotsLost"), "Kiwi has nowhere to go and is gone");
+        assertTrue(session.isPartialSave(0, 0), "so the finish verdict reads partial");
+        assertNull(entityChunk(paths, Level.OVERWORLD, recordChunk()),
+                "and nothing is written into the dimension this download happened to end in");
+        assertNull(entityChunk(paths, Level.OVERWORLD, kiwiChunk()));
+    }
+
+    @Test
+    void aReleaseWithNoReadablePositionCountsAsLost(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag prior = priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), null);
+        prior.remove("Pos");
+        writePriorPlayerTag(session, temporary.resolve("save"), prior);
+        commitFreshRecord(session);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(1, losses(session, "shoulderParrotsLost"), "Kiwi has no place to go and is gone");
+        assertTrue(session.isPartialSave(0, 0), "so the finish verdict reads partial");
+        assertNull(entityChunk(paths, Level.OVERWORLD, kiwiChunk()), "its own position is not the earlier record's");
+        assertNull(entityChunk(paths, Level.OVERWORLD, recordChunk()));
+    }
+
+    @Test
+    void aStandInWhoseParrotClimbedBackOnWithEntityCaptureOffIsDropped(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag green = PlayerTag.shoulderStandIn("minecraft:parrot", GREEN, SERVER);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, SERVER), green));
+        blueHopsOffSinceTheStart(session);
+        session.applyShoulderTick(PLAYER, LEVEL, BLUE, null, List.of(vanished(kiwiTag(), BLUE, Level.OVERWORLD)),
+                NOTHING_IN_LEVEL);
+        CompoundTag raw = playerRecord();
+        session.commitRecordShoulders(session.putShoulderEntries(raw, BLUE, null));
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(kiwiTag(), raw.get("ShoulderEntityLeft"), "the parrot climbed back on and is saved bound");
+        assertEquals(List.of(atRecordPosition(green)), entitiesIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                "so its stand-in would be a second blue parrot, and only the green one is released");
+    }
+
+    @Test
+    void aStandInWhoseShoulderTookAnotherColorWithEntityCaptureOffIsReleased(@TempDir Path temporary)
+            throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag blue = PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, SERVER);
+        writePriorPlayerTag(session, temporary.resolve("save"), priorRecord(Level.OVERWORLD, blue, null));
+        blueHopsOffSinceTheStart(session);
+        session.applyShoulderTick(PLAYER, LEVEL, GREEN, null, List.of(vanished(kiwiTag(), GREEN, Level.OVERWORLD)),
+                NOTHING_IN_LEVEL);
+        assertTrue(session.shoulderWatch().everBound(KIWI), "precondition: a green parrot climbed on");
+        session.commitRecordShoulders(session.putShoulderEntries(playerRecord(), GREEN, null));
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(List.of(atRecordPosition(blue)), entitiesIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                "the green parrot is not the blue one that hopped off, which nothing saved");
+    }
+
+    @Test
+    void anUncarriedEntryRidingWithThePlayerIsNotReleased(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), parrot(POLLY, POLLY_X, BLUE)));
+        Set<UUID> excluded = state(session, "excludedRootVehicleUuids");
+        excluded.addAll(List.of(VEHICLE, KIWI));
+        CompoundTag raw = playerRecord();
+        session.commitRecordShoulders(session.putShoulderEntries(raw, null, null));
+        set(session, "capturedPlayer", new CapturedPlayer(raw, BlockPos.ZERO, 0.0F, 0.0F, Level.OVERWORLD,
+                GameType.SURVIVAL, Difficulty.NORMAL));
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(Set.of(POLLY), uuidsIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                "the record's RootVehicle carries Kiwi in the player's boat, so only Polly is released");
+    }
+
+    @Test
+    void noFreshRecordReleasesNothing(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), null));
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertNull(entityChunk(paths, Level.OVERWORLD, recordChunk()),
+                "the earlier player file stays the save's player, so its shoulder keeps Kiwi");
+    }
+
+    @Test
+    void aSalvagedRecordReleasesNothing(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        CompoundTag prior = priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), null);
+        writePriorPlayerTag(session, temporary.resolve("save"), prior);
+        set(session, "capturedPlayer", new CapturedPlayer(prior.copy(), BlockPos.ZERO, 0.0F, 0.0F, Level.OVERWORLD,
+                GameType.SURVIVAL, Difficulty.NORMAL));
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertNull(entityChunk(paths, Level.OVERWORLD, recordChunk()),
+                "the salvaged record starts from a copy of the earlier one, so its shoulder keeps Kiwi");
+    }
+
+    @Test
+    void aBoundTagTheEarlierRecordHoldsIsNotAlsoWrittenWithoutRecord(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), null));
+        startWatching(session);
+        session.applyShoulderTick(PLAYER, LEVEL, GREEN, BLUE,
+                List.of(vanished(kiwiTag(), GREEN, Level.OVERWORLD), vanished(pollyTag(), BLUE, Level.OVERWORLD)),
+                NOTHING_IN_LEVEL);
+
+        WorldPaths paths = writeFallbacks(session, temporary);
+
+        assertNull(entityChunk(paths, Level.OVERWORLD, kiwiChunk()),
+                "the earlier player file stays the save's player and still holds Kiwi on its shoulder");
+        assertEquals(Set.of(POLLY), uuidsIn(entityChunk(paths, Level.OVERWORLD, pollyChunk())),
+                "while Polly, whom it does not hold, has no other copy");
+    }
+
+    @Test
+    void aFreshDownloadTakesNothingFromTheRecordItReplaces(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), parrot(POLLY, POLLY_X, BLUE)));
+        markSinceTheStart(session, null, BLUE);
+        session.applyShoulderTick(PLAYER, LEVEL, GREEN, BLUE, List.of(vanished(kiwiTag(), GREEN, Level.OVERWORLD)),
+                NOTHING_IN_LEVEL);
+
+        WorldPaths fallbacks = writeFallbacks(session, temporary);
+        assertEquals(Set.of(KIWI), uuidsIn(entityChunk(fallbacks, Level.OVERWORLD, kiwiChunk())),
+                "the folder's old player file is not this download's, so it does not stand in for Kiwi");
+
+        CompoundTag raw = playerRecord();
+        session.commitRecordShoulders(session.putShoulderEntries(raw, GREEN, BLUE));
+        assertEquals(PlayerTag.shoulderStandIn("minecraft:parrot", BLUE, PLAYER_UUID), raw.get("ShoulderEntityRight"),
+                "nor is its blue parrot carried");
+        WorldPaths paths = releaseInto(session, temporary);
+        assertNull(entityChunk(paths, Level.OVERWORLD, recordChunk()), "nor released");
+    }
+
+    @Test
+    void aReleaseTheSinkRefusesCountsAsLost(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(new RefusingEntitySinkAdapter(), temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), null));
+        commitFreshRecord(session);
+        assertFalse(session.isPartialSave(0, 0), "precondition: nothing is lost yet");
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(1, losses(session, "shoulderParrotsLost"), "Kiwi is in neither place");
+        assertTrue(session.isPartialSave(0, 0), "so the finish verdict reads partial");
+        assertNull(entityChunk(paths, Level.OVERWORLD, recordChunk()));
+    }
+
+    @Test
+    void aReleaseTheSinkThrowsOnCountsAsLostAndGoesOn(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(new ThrowingOnceEntitySinkAdapter(), temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), parrot(POLLY, POLLY_X, BLUE)));
+        commitFreshRecord(session);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(1, losses(session, "shoulderParrotsLost"), "the throw on the left shoulder loses Kiwi");
+        assertTrue(session.isPartialSave(0, 0), "so the finish verdict reads partial");
+        assertEquals(Set.of(POLLY), uuidsIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                "and the right shoulder's release behind it still runs");
+    }
+
     private static WorldPaths writeFallbacks(LiveCaptureSession session, Path temporary) throws Exception {
         WorldPaths paths = paths(temporary.resolve("save"));
         AsyncSaveWriter writer = saveWriter(paths);
         session.writeShoulderFallbacks(writer);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the fallback must not fail the save");
         return paths;
+    }
+
+    private static WorldPaths releaseInto(LiveCaptureSession session, Path temporary) throws Exception {
+        WorldPaths paths = paths(temporary.resolve("save"));
+        AsyncSaveWriter writer = saveWriter(paths);
+        session.releaseResumedShoulderEntries(writer);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the release must not fail the save");
+        return paths;
+    }
+
+    /** The first tick of the watch, so each shoulder set on it was set before the download began. */
+    private static void markSinceTheStart(LiveCaptureSession session, @Nullable Integer left,
+            @Nullable Integer right) {
+        session.applyShoulderTick(PLAYER, LEVEL, left, right, List.of(), NOTHING_IN_LEVEL);
+    }
+
+    private static void blueHopsOffSinceTheStart(LiveCaptureSession session) {
+        markSinceTheStart(session, BLUE, null);
+        session.applyShoulderTick(PLAYER, LEVEL, null, null, List.of(), NOTHING_IN_LEVEL);
+        assertTrue(session.shoulderWatch().sinceStartEmptied(BLUE), "precondition: the blue parrot hopped off");
+    }
+
+    private static void commitFreshRecord(LiveCaptureSession session) {
+        session.commitRecordShoulders(session.putShoulderEntries(playerRecord(), null, null));
+    }
+
+    private enum SeenAs {
+        SAVED,
+        PRIME_REFUSED,
+        HELD_FRAME,
+        BOUND,
+        LISTED
+    }
+
+    private static void see(LiveCaptureSession session, SeenAs term) throws Exception {
+        switch (term) {
+            case SAVED -> uuids(session, "savedEntities").add(KIWI);
+            case PRIME_REFUSED -> uuids(session, "primeRefusedEntities").add(KIWI);
+            case HELD_FRAME -> spawn(installPacketCapture(session), 1, KIWI, kiwiChunk());
+            case BOUND -> {
+                session.applyShoulderTick(PLAYER, LEVEL, BLUE, BLUE,
+                        List.of(vanished(kiwiTag(), BLUE, Level.OVERWORLD)), NOTHING_IN_LEVEL);
+                assertTrue(session.shoulderWatch().everBound(KIWI), "precondition: Kiwi climbed on this session");
+            }
+            case LISTED -> uuids(session, "listedParrots").add(KIWI);
+        }
+    }
+
+    private static Set<UUID> uuids(LiveCaptureSession session, String name) throws Exception {
+        return state(session, name);
+    }
+
+    private static CompoundTag parrot(UUID uuid, double x, int variant) {
+        CompoundTag tag = EntityFixtures.entityAt("minecraft:parrot", uuid, x, PARROT_Y, PARROT_Z);
+        tag.putInt("Variant", variant);
+        return tag;
+    }
+
+    /** The earlier record stands in chunk (-3, 6), away from both parrots' own positions. */
+    private static BlockPos recordBlock() {
+        return new BlockPos(-40, 70, 100);
+    }
+
+    private static ChunkPos recordChunk() {
+        return new ChunkPos(-3, 6);
+    }
+
+    private static ListTag recordPosition() {
+        CompoundTag scratch = new CompoundTag();
+        PlayerTag.setPosition(scratch, recordBlock(), 0.0F, 0.0F);
+        return scratch.getListOrEmpty("Pos");
+    }
+
+    private static CompoundTag atRecordPosition(CompoundTag entry) {
+        CompoundTag released = entry.copy();
+        released.put("Pos", recordPosition());
+        return released;
+    }
+
+    private static CompoundTag priorRecord(ResourceKey<Level> dimension, @Nullable CompoundTag left,
+            @Nullable CompoundTag right) {
+        CompoundTag player = playerRecord();
+        PlayerTag.setDimension(player, dimension);
+        PlayerTag.setPosition(player, recordBlock(), 0.0F, 0.0F);
+        if (left != null) {
+            PlayerTag.setShoulder(player, ShoulderWatch.Side.LEFT, left);
+        }
+        if (right != null) {
+            PlayerTag.setShoulder(player, ShoulderWatch.Side.RIGHT, right);
+        }
+        return player;
+    }
+
+    /** Hand-writing the level.dat here would encode one band's layout and diverge from the read under test. */
+    private static void writePriorPlayerTag(LiveCaptureSession session, Path save, CompoundTag player)
+            throws Exception {
+        LevelDataWriter writer = new LevelDataWriterImpl();
+        LevelDataWriter.LevelData built = writer.buildLevelData(registries, WorldOutputConfig.DEFAULTS, null);
+        CapturedPlayer captured = new CapturedPlayer(player, BlockPos.ZERO, 0.0F, 0.0F, Level.OVERWORLD,
+                GameType.SURVIVAL, Difficulty.NORMAL);
+        LevelStorageSource source = LevelStorageSource.createDefault(save.getParent());
+        try (LevelStorageSource.LevelStorageAccess access = source.createAccess(save.getFileName().toString())) {
+            writer.save(access, built, captured);
+        }
+        set(session, "levelDatFile", save.resolve("level.dat"));
+    }
+
+    private static List<CompoundTag> entitiesIn(@Nullable CompoundTag entityChunk) {
+        assertNotNull(entityChunk, "the chunk reached disk");
+        List<CompoundTag> entities = new ArrayList<>();
+        ListTag list = entityChunk.getListOrEmpty("Entities");
+        for (int i = 0; i < list.size(); i++) {
+            entities.add(list.getCompoundOrEmpty(i));
+        }
+        return entities;
     }
 
     private static Set<UUID> uuidsIn(@Nullable CompoundTag entityChunk) {
