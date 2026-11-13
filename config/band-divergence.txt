@@ -322,7 +322,9 @@ common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelity.java
 # occupants key CapturedBlockField carries is Bees, and since 1.12.2 has no beehive the Bees fixture rides an
 # ender-chest tag through the unchecked malformedChunkTagWith rather than the fidelity-checked chunkTagWith. Below 1.18
 # the merge reads the chunk block entities under Level.TileEntities, and Minecraft 1.12.2 bundles fastutil 7.1.0, which
-# has no LongSet.of, so the empty set is LongSets.EMPTY_SET.
+# has no LongSet.of, so the empty set is LongSets.EMPTY_SET. Below 1.13 the trapped chest saves under the chest's own
+# id, so the seen-empty reader test runs over CHEST_ID alone and the seen-empty chest is replaced by a furnace as the
+# block entity of another kind.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkMergeTest.java
 
 # Below the 1.21 update a captured jukebox is marked playing via IsPlaying rather than the ticks_since_song_started
@@ -402,7 +404,7 @@ common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.jav
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo and below 1.15 no IOWorker, so the integration test
 # drives the mod's own WdlRegionStorage opened through WorldPaths; the dimension is the classic DimensionType.OVERWORLD
-# and the tags are NBTTagCompound and NBTTagList.
+# and the tags are NBTTagCompound.
 common/src/test/java/world/thearchive/wdl/adapter/RegionIntegrationTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so this opens the mod's own WdlRegionStorage
@@ -534,7 +536,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerMergeRoundTripTest.ja
 common/src/test/java/world/thearchive/wdl/adapter/ContainerRecaptureSynergyTest.java
 
 # At 1.12.2 the item lists are read back with ItemStackHelper.loadAllItems (no registries argument below 1.20.5) and the
-# tags are classic MCP NBTTagCompound and NBTTagList.
+# tags are classic MCP NBTTagCompound and NBTTagList. Below 1.13 the trapped chest saves under the chest's own id, so
+# the empty-capture test runs over CHEST_ID alone.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
 
 # At 1.12.2 the item lists are read back with ItemStackHelper.loadAllItems (no registries argument below 1.20.5) and the
@@ -611,7 +614,8 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantStashMergeTest.java
 # RecordStartTick and TickCount beside a present RecordItem (keys a 1.12.2 TileEntityJukebox never writes, the jukebox
 # saving RecordItem alone), so the scan fixtures carry those too; 1.12.2 has no beehive, so the Bees fixture rides an
 # ender-chest tag through the unchecked malformedChunkTagWith rather than the fidelity-checked chunkTagWith. The disc id
-# is minecraft:record_cat and the tags are classic MCP.
+# is minecraft:record_cat and the tags are classic MCP. collectsTheChestSavedWithoutItsItemList names the furnace as the
+# other type, the barrel arriving at 1.14.
 common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 
 # Below 1.20.5 a renamed block entity's name is the raw CustomName key rather than a custom_name component (at 1.12.2 a
@@ -912,7 +916,8 @@ common/src/test/java/world/thearchive/wdl/WorldgenWarmupTest.java
 # Below 1.18 a chunk's block entities are nested under Level.TileEntities rather than the root block_entities, so the
 # carry-forward read navigates the Level compound first. 1.12.2's NBT is classic MCP (NBTTagCompound, NBTTagList,
 # NBTBase, NBTTagInt, NBTTagString, getTag rather than get), a BlockPos packs through toLong rather than asLong, and the
-# tag-list walks iterate the list, 1.12.2's NBTTagList.get answering an out-of-range index with NBTTagEnd.
+# tag-list walks iterate the list, 1.12.2's NBTTagList.get answering an out-of-range index with NBTTagEnd. Below 1.13
+# the trapped chest saves under the chest's own id, so the chest types are CHEST_ID alone.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 
 # Below 1.18 the recovered-container scan reads block entities from Level.TileEntities rather than the root
