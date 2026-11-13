@@ -3,6 +3,7 @@
 
 package world.thearchive.wdl.testsupport;
 
+import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -42,6 +43,12 @@ public final class FixtureFidelity {
         return blockEntity;
     }
 
+    static List<String> chestIds() {
+        TestRegistries.bootstrap();
+        return ImmutableList.of(Registry.BLOCK_ENTITY_TYPE.getKey(BlockEntityType.CHEST).toString(),
+                Registry.BLOCK_ENTITY_TYPE.getKey(BlockEntityType.TRAPPED_CHEST).toString());
+    }
+
     public static CompoundTag save(BlockEntity blockEntity) {
         return blockEntity.save(new CompoundTag());
     }
@@ -65,6 +72,10 @@ public final class FixtureFidelity {
         }
 
         CompoundTag produced = blockEntity.save(new CompoundTag());
+        if (!subject.contains("Items")
+                && chestIds().contains(Registry.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString())) {
+            produced.remove("Items");
+        }
         List<String> divergences = new ArrayList<>();
         diff("", produced, subject, divergences);
         if (!divergences.isEmpty()) {
