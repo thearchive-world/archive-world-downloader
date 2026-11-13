@@ -88,6 +88,37 @@ class ContainerStashMergeTest {
     }
 
     @Test
+    void anEmptyCaptureLeavesTheChestWithoutItsItemList() {
+        BlockPos chestPos = new BlockPos(10, 70, 20);
+        String id = ChunkMerge.CHEST_ID;
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity(id, 10, 70, 20));
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
+        stash.put(chestPos, BlockEntityFixtures.emptyContainerHolder(27, id));
+
+        assertEquals(1, ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(chestPos), stash)
+                .merged(), "guard: the empty capture of the " + id + " landed");
+        assertEquals(BlockEntityFixtures.savedBlockEntity(BlockEntityFixtures.seenEmptyChest(id, 10, 70, 20)),
+                findByPos(chunkTag, 10, 70, 20), "the " + id + " is saved without its item list, every other key "
+                        + "as it was");
+    }
+
+    @Test
+    void anEmptyCaptureLeavesAnotherContainerItsEmptyItemList() {
+        BlockPos furnacePos = new BlockPos(10, 70, 20);
+        NBTTagCompound furnace = blockEntity("Furnace", 10, 70, 20);
+        assertEquals(new NBTTagList(), furnace.getTag("Items"),
+                "guard: vanilla saves an empty furnace with its item list");
+        NBTTagCompound chunkTag = chunkTagWith(furnace);
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
+        stash.put(furnacePos, BlockEntityFixtures.emptyContainerHolder(3, "Furnace"));
+
+        assertEquals(1, ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(furnacePos), stash)
+                .merged(), "guard: the empty capture of the furnace landed");
+        assertEquals(new NBTTagList(), findByPos(chunkTag, 10, 70, 20).getTag("Items"),
+                "a container that is not a chest keeps its empty item list");
+    }
+
+    @Test
     void mergeChunkStashDrainsButDoesNotMergeWhenNoBlockEntityAtThePos() {
         BlockPos pos = new BlockPos(1, 64, 1);
         NBTTagCompound chunkTag = chunkTagWith(blockEntity("Chest", 2, 64, 1));

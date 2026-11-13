@@ -30,7 +30,11 @@ final class ChunkMerge {
      */
     static final String CHISELED_BOOKSHELF_ID = "minecraft:chiseled_bookshelf";
 
+    static final String CHEST_ID = "Chest";
+
     private static final NBTBase CHISELED_BOOKSHELF_ID_TAG = new NBTTagString(CHISELED_BOOKSHELF_ID);
+
+    private static final NBTBase CHEST_ID_TAG = new NBTTagString(CHEST_ID);
 
     private static final int ALL_SLOTS = -1;
 
@@ -99,6 +103,19 @@ final class ChunkMerge {
         return false;
     }
 
+    // This mod saves a chest whose open-time capture was empty without its item list, while the client serializes a
+    // chest it never opened with an empty item list, or with no list beside a loot table. Vanilla reads a missing list
+    // as an empty chest, and writing the empty list back would make every such chest read as never opened.
+    static boolean isSeenEmptyChest(NBTTagCompound blockEntity) {
+        return isChest(blockEntity) && !blockEntity.hasKey("Items") && !blockEntity.hasKey("LootTable");
+    }
+
+    static void markSeenEmpty(NBTTagCompound blockEntity) {
+        if (isChest(blockEntity) && !NbtMerge.isNonEmptyList(blockEntity, "Items")) {
+            blockEntity.removeTag("Items");
+        }
+    }
+
     private static boolean carryForward(NBTTagCompound disk, NBTTagCompound fresh, long freshPos,
             Long2IntMap occupancyByPos, LongSet openTimeCaptured, LongSet replaced) {
         if (replaced.contains(freshPos)) {
@@ -115,6 +132,9 @@ final class ChunkMerge {
                 continue;
             }
             carried |= field.carry(disk, fresh, itemsBySlot, occupiedSlots);
+        }
+        if (!freshlyOpened && isSeenEmptyChest(disk)) {
+            markSeenEmpty(fresh);
         }
         return carried;
     }
@@ -143,6 +163,10 @@ final class ChunkMerge {
      */
     private static boolean capturesPerSlot(NBTTagCompound blockEntity) {
         return CHISELED_BOOKSHELF_ID_TAG.equals(blockEntity.getTag("id"));
+    }
+
+    private static boolean isChest(NBTTagCompound blockEntity) {
+        return CHEST_ID_TAG.equals(blockEntity.getTag("id"));
     }
 
     /**

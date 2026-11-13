@@ -57,6 +57,59 @@ class RecoveredScanTest {
     }
 
     @Test
+    void collectsTheChestSavedWithoutItsItemList() {
+        RecoveredScan scan = new RecoveredScan();
+        scan.record(DimensionType.OVERWORLD,
+                chunkWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20)));
+        long[] cells = { new BlockPos(10, 70, 20).toLong() };
+        RecoveredCoverage coverage = scan.coverage(DimensionType.OVERWORLD);
+
+        assertTrue(coverage.contains(cells[0]), "a chest an earlier download saw empty is coverage");
+        assertEquals(OutlineClass.RECOVERED, OutlineClassifier.classify(cells, ChunkMerge.CHEST_ID, null, false,
+                CapturedContainers.EMPTY, coverage), "it reads recovered as the chest it was saved as");
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(cells, "Furnace", null, false,
+                CapturedContainers.EMPTY, coverage), "and unsaved as another type, so its type was recorded");
+    }
+
+    @Test
+    void excludesAnotherBlockEntityWithNoItemList() {
+        NBTTagCompound enderChest = blockEntity("EnderChest", 10, 70, 20);
+        assertFalse(enderChest.hasKey("Items"), "guard: vanilla saves an ender chest without an item list");
+        RecoveredScan scan = new RecoveredScan();
+        scan.record(DimensionType.OVERWORLD, chunkWith(enderChest));
+
+        assertFalse(scan.coverage(DimensionType.OVERWORLD).contains(new BlockPos(10, 70, 20).toLong()),
+                "a block entity of another kind with no item list is not coverage");
+    }
+
+    @Test
+    void excludesTheLootChestWithNoItemList() {
+        NBTTagCompound lootChest = BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20);
+        lootChest.setString("LootTable", "minecraft:chests/simple_dungeon");
+        RecoveredScan scan = new RecoveredScan();
+        scan.record(DimensionType.OVERWORLD, chunkWith(lootChest));
+
+        assertFalse(scan.coverage(DimensionType.OVERWORLD).contains(new BlockPos(10, 70, 20).toLong()),
+                "a chest whose loot table has not been rolled is not coverage");
+    }
+
+    @Test
+    void aPairAcrossTwoChunksIsRecoveredOnlyOnceBothAreScanned() {
+        RecoveredScan scan = new RecoveredScan();
+        long[] cells = { new BlockPos(15, 70, 20).toLong(), new BlockPos(16, 70, 20).toLong() };
+
+        scan.record(DimensionType.OVERWORLD, chunkWith(filledChest(15, 70, 20)));
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(cells, ChunkMerge.CHEST_ID, null, false,
+                CapturedContainers.EMPTY, scan.coverage(DimensionType.OVERWORLD)),
+                "with only the half holding the diamond scanned, the pair reads unsaved");
+        scan.record(DimensionType.OVERWORLD,
+                chunkWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 16, 70, 20)));
+        assertEquals(OutlineClass.RECOVERED, OutlineClassifier.classify(cells, ChunkMerge.CHEST_ID, null, false,
+                CapturedContainers.EMPTY, scan.coverage(DimensionType.OVERWORLD)),
+                "and recovered once the chunk holding the half seen empty is scanned too");
+    }
+
+    @Test
     void collectsPriorCapturedJukeboxAndBeehivePositions() {
         RecoveredScan scan = new RecoveredScan();
         scan.record(DimensionType.OVERWORLD, BlockEntityFixtures.malformedChunkTagWith(
