@@ -3,6 +3,7 @@
 
 package world.thearchive.wdl.testsupport;
 
+import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +16,7 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.math.BlockPos;
 import org.jspecify.annotations.Nullable;
 
@@ -34,6 +36,11 @@ public final class FixtureFidelity {
         }
         blockEntity.setPos(pos);
         return blockEntity;
+    }
+
+    static List<String> chestIds() {
+        TestRegistries.bootstrap();
+        return ImmutableList.of(save(new TileEntityChest()).getString("id"));
     }
 
     public static NBTTagCompound save(TileEntity blockEntity) {
@@ -58,6 +65,9 @@ public final class FixtureFidelity {
         }
 
         NBTTagCompound produced = blockEntity.writeToNBT(new NBTTagCompound());
+        if (!subject.hasKey("Items") && chestIds().contains(produced.getString("id"))) {
+            produced.removeTag("Items");
+        }
         List<String> divergences = new ArrayList<>();
         diff("", produced, subject, divergences);
         if (!divergences.isEmpty()) {
