@@ -13,6 +13,7 @@
       "world.thearchive.wdl.fabric.gametest.WdlContainerCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlDerivedMobPersistenceTest",
       "world.thearchive.wdl.fabric.gametest.WdlDoubleChestCaptureTest",
+      "world.thearchive.wdl.fabric.gametest.WdlHalfEmptyDoubleChestResumeTest",
       "world.thearchive.wdl.fabric.gametest.WdlEnderChestCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlEntityCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlEntityContainerCaptureTest",
