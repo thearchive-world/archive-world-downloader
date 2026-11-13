@@ -30,7 +30,15 @@ final class ChunkMerge {
      */
     static final String CHISELED_BOOKSHELF_ID = "minecraft:chiseled_bookshelf";
 
+    static final String CHEST_ID = "minecraft:chest";
+
+    static final String TRAPPED_CHEST_ID = "minecraft:trapped_chest";
+
     private static final Tag CHISELED_BOOKSHELF_ID_TAG = StringTag.valueOf(CHISELED_BOOKSHELF_ID);
+
+    private static final Tag CHEST_ID_TAG = StringTag.valueOf(CHEST_ID);
+
+    private static final Tag TRAPPED_CHEST_ID_TAG = StringTag.valueOf(TRAPPED_CHEST_ID);
 
     private static final int ALL_SLOTS = -1;
 
@@ -99,6 +107,19 @@ final class ChunkMerge {
         return false;
     }
 
+    // This mod saves a chest whose open-time capture was empty without its item list, while the client serializes a
+    // chest it never opened with an empty item list, or with no list beside a loot table. Vanilla reads a missing list
+    // as an empty chest, and writing the empty list back would make every such chest read as never opened.
+    static boolean isSeenEmptyChest(CompoundTag blockEntity) {
+        return isChest(blockEntity) && !blockEntity.contains("Items") && !blockEntity.contains("LootTable");
+    }
+
+    static void markSeenEmpty(CompoundTag blockEntity) {
+        if (isChest(blockEntity) && !NbtMerge.isNonEmptyList(blockEntity, "Items")) {
+            blockEntity.remove("Items");
+        }
+    }
+
     private static boolean carryForward(CompoundTag disk, CompoundTag fresh, long freshPos,
             Long2IntMap occupancyByPos, LongSet openTimeCaptured, LongSet replaced) {
         if (replaced.contains(freshPos)) {
@@ -115,6 +136,9 @@ final class ChunkMerge {
                 continue;
             }
             carried |= field.carry(disk, fresh, itemsBySlot, occupiedSlots);
+        }
+        if (!freshlyOpened && isSeenEmptyChest(disk)) {
+            markSeenEmpty(fresh);
         }
         return carried;
     }
@@ -143,6 +167,11 @@ final class ChunkMerge {
      */
     private static boolean capturesPerSlot(CompoundTag blockEntity) {
         return CHISELED_BOOKSHELF_ID_TAG.equals(blockEntity.get("id"));
+    }
+
+    private static boolean isChest(CompoundTag blockEntity) {
+        Tag id = blockEntity.get("id");
+        return CHEST_ID_TAG.equals(id) || TRAPPED_CHEST_ID_TAG.equals(id);
     }
 
     /**

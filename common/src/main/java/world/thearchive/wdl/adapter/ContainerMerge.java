@@ -22,9 +22,11 @@ final class ContainerMerge {
 
     static MergeTally mergeChunkStash(ContainerSink sink, CompoundTag chunkTag, ChunkPos pos,
             Map<BlockPos, CompoundTag> stash) {
-        return mergeStashWith(
-                (blockEntityTag, holder) -> mergeStateKeys(sink.merge(blockEntityTag, holder), holder),
-                chunkTag, pos, stash);
+        return mergeStashWith((blockEntityTag, holder) -> {
+            CompoundTag merged = mergeStateKeys(sink.merge(blockEntityTag, holder), holder);
+            ChunkMerge.markSeenEmpty(merged);
+            return merged;
+        }, chunkTag, pos, stash);
     }
 
     /**
