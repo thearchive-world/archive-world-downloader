@@ -127,7 +127,16 @@ final class CaptureDriver {
 
     @Nullable
     MarkerHue blockRimHue(BlockPos cell) {
-        AABB cellBox = new AABB(cell);
+        return blockRimHue(new AABB(cell));
+    }
+
+    @Nullable
+    MarkerHue pairRimHue(BlockPos firstHalf, BlockPos secondHalf) {
+        return blockRimHue(new AABB(firstHalf).minmax(new AABB(secondHalf)));
+    }
+
+    @Nullable
+    private MarkerHue blockRimHue(AABB cellBox) {
         return context.computeOnClient(client -> {
             for (List<OutlineRim> sectionRims : tickedDrawSet(client).sections().values()) {
                 for (OutlineRim rim : sectionRims) {
