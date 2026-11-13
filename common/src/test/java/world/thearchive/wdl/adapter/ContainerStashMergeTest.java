@@ -12,6 +12,7 @@ import static world.thearchive.wdl.testsupport.BlockEntityFixtures.chunkTagWith;
 import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPos;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
@@ -88,6 +89,37 @@ class ContainerStashMergeTest {
         assertEquals(7, back.get(2).getCount());
         assertTrue(findByPos(blockEntities, 11, 70, 20).getList("Items", Tag.TAG_COMPOUND).isEmpty(),
                 "the neighbor block entity is untouched");
+    }
+
+    @Test
+    void anEmptyCaptureLeavesTheChestWithoutItsItemList() {
+        BlockPos chestPos = new BlockPos(10, 70, 20);
+        for (String id : List.of(ChunkMerge.CHEST_ID, ChunkMerge.TRAPPED_CHEST_ID)) {
+            CompoundTag chunkTag = chunkTagWith(blockEntity(id, 10, 70, 20));
+            Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+            stash.put(chestPos, BlockEntityFixtures.emptyContainerHolder(27, id));
+
+            assertEquals(1, ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(chestPos), stash)
+                    .merged(), "guard: the empty capture of the " + id + " landed");
+            assertEquals(BlockEntityFixtures.savedBlockEntity(BlockEntityFixtures.seenEmptyChest(id, 10, 70, 20)),
+                    findByPos(chunkTag, 10, 70, 20), "the " + id + " is saved without its item list, every other key "
+                            + "as it was");
+        }
+    }
+
+    @Test
+    void anEmptyCaptureLeavesAnotherContainerItsEmptyItemList() {
+        BlockPos furnacePos = new BlockPos(10, 70, 20);
+        CompoundTag furnace = blockEntity("minecraft:furnace", 10, 70, 20);
+        assertEquals(new ListTag(), furnace.get("Items"), "guard: vanilla saves an empty furnace with its item list");
+        CompoundTag chunkTag = chunkTagWith(furnace);
+        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        stash.put(furnacePos, BlockEntityFixtures.emptyContainerHolder(3, "minecraft:furnace"));
+
+        assertEquals(1, ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(furnacePos), stash)
+                .merged(), "guard: the empty capture of the furnace landed");
+        assertEquals(new ListTag(), findByPos(chunkTag, 10, 70, 20).get("Items"),
+                "a container that is not a chest keeps its empty item list");
     }
 
     @Test
