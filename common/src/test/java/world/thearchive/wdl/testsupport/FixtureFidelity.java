@@ -41,6 +41,12 @@ public final class FixtureFidelity {
         return blockEntity;
     }
 
+    static List<String> chestIds() {
+        TestRegistries.frozen();
+        return List.of(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(BlockEntityType.CHEST).toString(),
+                BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(BlockEntityType.TRAPPED_CHEST).toString());
+    }
+
     public static CompoundTag save(BlockEntity blockEntity) {
         return blockEntity.saveWithFullMetadata();
     }
@@ -64,6 +70,10 @@ public final class FixtureFidelity {
         }
 
         CompoundTag produced = blockEntity.saveWithFullMetadata();
+        if (!subject.contains("Items")
+                && chestIds().contains(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString())) {
+            produced.remove("Items");
+        }
         List<String> divergences = new ArrayList<>();
         diff("", produced, subject, divergences);
         if (!divergences.isEmpty()) {

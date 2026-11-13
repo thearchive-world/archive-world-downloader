@@ -5,6 +5,7 @@ package world.thearchive.wdl.testsupport;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,12 +13,15 @@ import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 class FixtureFidelityTest {
     private static final UUID VEHICLE = new UUID(0x1111_1111_1111_1111L, 0x2222_2222_2222_2222L);
+    private static final String OMITTED_ITEMS = "Items: the producer writes";
 
     @BeforeAll
     static void bootstrapVanilla() {
@@ -91,14 +95,31 @@ class FixtureFidelityTest {
     @Test
     void aBlockEntityTagCarryingOnlyItsMetadataIsRejected() {
         CompoundTag handBuilt = new CompoundTag();
-        handBuilt.putString("id", "minecraft:chest");
+        handBuilt.putString("id", "minecraft:furnace");
         handBuilt.putInt("x", 10);
         handBuilt.putInt("y", 70);
         handBuilt.putInt("z", 20);
 
         String message = reject(() -> FixtureFidelity.assertBlockEntityShape(handBuilt));
-        assertTrue(message.contains("Items"),
-                "an absent Items is the carry-forward defect's own shape and must be named: " + message);
+        assertTrue(message.contains(OMITTED_ITEMS),
+                "an absent Items on a container that is not a chest must be named as a divergence: " + message);
+    }
+
+    @Test
+    void aChestSavedWithoutItsItemListIsAccepted() {
+        for (String chestId : FixtureFidelity.chestIds()) {
+            assertDoesNotThrow(() -> FixtureFidelity
+                    .assertBlockEntityShape(BlockEntityFixtures.seenEmptyChest(chestId, 10, 70, 20)), chestId);
+        }
+    }
+
+    @Test
+    void anotherContainerWithoutItsItemListIsStillRejected() {
+        CompoundTag furnace = BlockEntityFixtures.blockEntity("minecraft:furnace", 10, 70, 20);
+        furnace.remove("Items");
+
+        String message = reject(() -> FixtureFidelity.assertBlockEntityShape(furnace));
+        assertTrue(message.contains(OMITTED_ITEMS), "the divergence must name the omitted key: " + message);
     }
 
     @Test
@@ -128,9 +149,36 @@ class FixtureFidelityTest {
     }
 
     @Test
+    void aChestWithoutItsItemListLoadsInVanillaAsAnEmptyChest() {
+        try (LogCapture loaderLog = LogCapture.attach(BlockEntity.class.getName())) {
+            for (String chestId : FixtureFidelity.chestIds()) {
+                BlockEntity fresh = FixtureFidelity.newBlockEntity(chestId, 10, 70, 20);
+                BlockEntity loaded = BlockEntity.loadStatic(fresh.getBlockPos(), fresh.getBlockState(),
+                        BlockEntityFixtures.seenEmptyChest(chestId, 10, 70, 20));
+
+                ChestBlockEntity chest = assertInstanceOf(ChestBlockEntity.class, loaded,
+                        "vanilla must load a " + chestId + " saved without its Items as a chest");
+                assertEquals(fresh.getType(), chest.getType(), "the load must keep the chest's own type");
+                for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+                    assertTrue(chest.getItem(slot).isEmpty(), chestId + " slot " + slot + " must load empty");
+                }
+                assertEquals(0, loaderLog.count(), () -> "vanilla's loader logged while loading the " + chestId
+                        + " saved without its Items: " + loaderLog.rendered(0));
+            }
+
+            String hostId = FixtureFidelity.chestIds().get(0);
+            BlockEntity host = FixtureFidelity.newBlockEntity(hostId, 10, 70, 20);
+            CompoundTag unregistered = BlockEntityFixtures.seenEmptyChest(hostId, 10, 70, 20);
+            unregistered.putString("id", "wdl_test:unregistered");
+            BlockEntity.loadStatic(host.getBlockPos(), host.getBlockState(), unregistered);
+            assertTrue(loaderLog.count() > 0, "the capture must see the loader's log for an unregistered type");
+        }
+    }
+
+    @Test
     void theChunkChokePointRejectsHandBuiltBlockEntities() {
         CompoundTag handBuilt = new CompoundTag();
-        handBuilt.putString("id", "minecraft:chest");
+        handBuilt.putString("id", "minecraft:furnace");
         handBuilt.putInt("x", 1);
         handBuilt.putInt("y", 64);
         handBuilt.putInt("z", 1);
