@@ -315,7 +315,8 @@ common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelity.java
 # ender-chest tag through the unchecked malformedChunkTagWith rather than the fidelity-checked chunkTagWith. Below 1.18
 # the merge reads the chunk block entities under Level.TileEntities, an empty NBTTagList is hasNoTags (the 32-1.11 name
 # of 1.12.2's isEmpty), and Minecraft 1.11.2 bundles fastutil 7.0.12, which has no LongSet.of, so the empty set is
-# LongSets.EMPTY_SET.
+# LongSets.EMPTY_SET. Below 1.13 the trapped chest saves under the chest's own id, so the seen-empty reader test runs
+# over CHEST_ID alone and the seen-empty chest is replaced by a furnace as the block entity of another kind.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkMergeTest.java
 
 # Below the 1.21 update a captured jukebox is marked playing via IsPlaying rather than the ticks_since_song_started
@@ -363,12 +364,14 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.ja
 # is no chiseled bookshelf item (first in 1.19.4's tree), so the test that places over a shelf places a plain bookshelf.
 # The placed chest, shulker box and bookshelf items are Blocks.CHEST, the per-color Blocks.PURPLE_SHULKER_BOX and
 # Blocks.BOOKSHELF, 1.11.2's Items having no constants for those blocks. No lectern exists below 1.14, so the lectern
-# test carries no note on a lectern inheriting the book of the one it replaced. Below 1.16 the dimension key is the
+# test carries no note on a lectern inheriting the book of the one it replaced, and the tests that open a lectern over
+# its snapshot or its written record are absent. No barrel exists below 1.14, so the container of another kind placed
+# over the opened chest is a furnace, by 1.11.2's block-entity id minecraft:furnace. Below 1.16 the dimension key is the
 # DimensionType, the codec and sinks take no registries and the writer takes no session-lock argument. The save source
 # is 1.11.2's AnvilSaveConverter(File, DataFixer) as the ISaveFormat, with a null fixer as in the sibling tests, and the
 # writer is opened with the saves directory passed in (1.11.2's ISaveFormat has no getBaseDir). The dimension is the
-# classic DimensionType.OVERWORLD, the block state comes from getDefaultState, and the tags are NBTTagCompound and
-# NBTTagList.
+# classic DimensionType.OVERWORLD, the block state is an IBlockState from getDefaultState, and the tags are
+# NBTTagCompound and NBTTagList.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the writer and the entity read-back open
@@ -391,7 +394,7 @@ common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.jav
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo and below 1.15 no IOWorker, so the integration test
 # drives the mod's own WdlRegionStorage opened through WorldPaths; the dimension is the classic DimensionType.OVERWORLD
-# and the tags are NBTTagCompound and NBTTagList, an empty list tested by hasNoTags (isEmpty at 1.12.2).
+# and the tags are NBTTagCompound.
 common/src/test/java/world/thearchive/wdl/adapter/RegionIntegrationTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so this opens the mod's own WdlRegionStorage
@@ -528,7 +531,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerMergeRoundTripTest.ja
 common/src/test/java/world/thearchive/wdl/adapter/ContainerRecaptureSynergyTest.java
 
 # At 1.11.2 the item lists are read back with ItemStackHelper.loadAllItems (no registries argument below 1.20.5) and the
-# tags are classic MCP NBTTagCompound and NBTTagList, an empty list tested by hasNoTags (isEmpty at 1.12.2).
+# tags are classic MCP NBTTagCompound and NBTTagList, an empty list tested by hasNoTags (isEmpty at 1.12.2). Below 1.13
+# the trapped chest saves under the chest's own id, so the empty-capture test runs over CHEST_ID alone.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
 
 # At 1.11.2 the item lists are read back with ItemStackHelper.loadAllItems (no registries argument below 1.20.5) and the
@@ -607,7 +611,8 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantStashMergeTest.java
 # RecordStartTick and TickCount beside a present RecordItem (keys a 1.11.2 jukebox never writes, its block entity
 # saving RecordItem alone), so the scan fixtures carry those too; 1.11.2 has no beehive, so the Bees fixture rides an
 # ender-chest tag through the unchecked malformedChunkTagWith rather than the fidelity-checked chunkTagWith. The disc id
-# is minecraft:record_cat and the tags are classic MCP.
+# is minecraft:record_cat and the tags are classic MCP. collectsTheChestSavedWithoutItsItemList names the furnace as the
+# other type, the barrel arriving at 1.14.
 common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 
 # Below 1.20.5 a renamed block entity's name is the raw CustomName key rather than a custom_name component (at 1.11.2 a
@@ -906,7 +911,8 @@ common/src/test/java/world/thearchive/wdl/WorldgenWarmupTest.java
 # Below 1.18 a chunk's block entities are nested under Level.TileEntities rather than the root block_entities, so the
 # carry-forward read navigates the Level compound first. 1.11.2's NBT is classic MCP (NBTTagCompound, NBTTagList,
 # NBTBase, NBTTagInt, NBTTagString, getTag rather than get), a BlockPos packs through toLong rather than asLong, and the
-# tag-list walks iterate the list, 1.11.2's NBTTagList.get answering an out-of-range index with NBTTagEnd.
+# tag-list walks iterate the list, 1.11.2's NBTTagList.get answering an out-of-range index with NBTTagEnd. Below 1.13
+# the trapped chest saves under the chest's own id, so the chest types are CHEST_ID alone.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 
 # Below 1.18 the recovered-container scan reads block entities from Level.TileEntities rather than the root
