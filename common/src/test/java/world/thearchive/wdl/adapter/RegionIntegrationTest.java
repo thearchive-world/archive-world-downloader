@@ -4,6 +4,7 @@
 package world.thearchive.wdl.adapter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static world.thearchive.wdl.testsupport.BlockEntityFixtures.blockEntity;
@@ -21,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.dimension.DimensionType;
 import org.junit.jupiter.api.Test;
@@ -154,8 +154,8 @@ class RegionIntegrationTest {
     }
 
     /**
-     * Both fresh sides carry the same present-but-empty {@code "Items"}, and only the open-time positions the flush
-     * derives separate a container this write looked inside from one it merely re-captured.
+     * Only the open-time positions the flush derives keep the merge from carrying the earlier items back into a chest
+     * this write looked inside and found empty.
      */
     @Test
     void aChestOpenedAndFoundEmptyIsWrittenEmptyIntoTheRegionFile(@TempDir Path save) throws IOException {
@@ -190,9 +190,9 @@ class RegionIntegrationTest {
             CompoundTag back = Optional.ofNullable(in.read(pos))
                     .orElseThrow(() -> new AssertionError("chunk not on disk"));
             CompoundTag chest = findByPos(back, 4, 64, 9);
-            assertTrue(chest.get("Items") instanceof ListTag && ((ListTag) chest.get("Items")).isEmpty(),
-                    "the chest is left with the present-but-empty list a vanilla chest writes, not with the items "
-                            + "the player watched leave");
+            assertFalse(chest.contains("Items"),
+                    "the chest is saved without its item list, holding no item, not with the items the player "
+                            + "watched leave");
         }
     }
 

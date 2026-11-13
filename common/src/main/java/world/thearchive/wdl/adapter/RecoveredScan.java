@@ -71,7 +71,7 @@ final class RecoveredScan {
                 if (mask != 0 && bookshelves.put(pos, mask) != mask) {
                     grew = true;
                 }
-            } else if (ChunkMerge.hasCapturedContent(blockEntity)) {
+            } else if (ChunkMerge.hasCapturedContent(blockEntity) || ChunkMerge.isSeenEmptyChest(blockEntity)) {
                 grew |= !id.equals(recovered.put(pos, id));
             }
         }
