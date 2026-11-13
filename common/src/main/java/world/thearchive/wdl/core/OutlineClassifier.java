@@ -20,23 +20,18 @@ public final class OutlineClassifier {
             return OutlineClass.CAPTURED;
         }
         for (long blockKey : blockKeys) {
-            if (captured.containsPlacedBlock(blockKey)
-                    && !(captured.containsBlock(blockKey) && capturedTypeMatches(captured, blockKey, liveTypeId))) {
+            if (captured.containsPlacedBlock(blockKey) && !capturedAsLiveType(captured, blockKey, liveTypeId)) {
                 return OutlineClass.UNSAVED;
             }
         }
-        for (long blockKey : blockKeys) {
-            if (captured.containsBlock(blockKey) && capturedTypeMatches(captured, blockKey, liveTypeId)) {
-                return OutlineClass.CAPTURED;
-            }
+        if (everyCellCaptured(blockKeys, liveTypeId, captured)) {
+            return OutlineClass.CAPTURED;
         }
         if (entityId != null && recovered.containsEntity(entityId)) {
             return OutlineClass.RECOVERED;
         }
-        for (long blockKey : blockKeys) {
-            if (recovered.contains(blockKey) && savedTypeMatches(recovered, blockKey, liveTypeId)) {
-                return OutlineClass.RECOVERED;
-            }
+        if (everyCellSaved(blockKeys, liveTypeId, captured, recovered)) {
+            return OutlineClass.RECOVERED;
         }
         return OutlineClass.UNSAVED;
     }
@@ -64,6 +59,38 @@ public final class OutlineClassifier {
     /** The rim hue for a classification: the recovered hue for {@link OutlineClass#RECOVERED}, else the unsaved hue. */
     public static MarkerHue hueFor(OutlineClass classification, OutlineConfig config) {
         return classification == OutlineClass.RECOVERED ? config.recoveredColor() : config.unscannedColor();
+    }
+
+    private static boolean everyCellCaptured(long[] blockKeys, @Nullable String liveTypeId,
+            CapturedContainers captured) {
+        if (blockKeys.length == 0) {
+            return false;
+        }
+        for (long blockKey : blockKeys) {
+            if (!capturedAsLiveType(captured, blockKey, liveTypeId)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean everyCellSaved(long[] blockKeys, @Nullable String liveTypeId, CapturedContainers captured,
+            RecoveredCoverage recovered) {
+        if (blockKeys.length == 0) {
+            return false;
+        }
+        for (long blockKey : blockKeys) {
+            if (!capturedAsLiveType(captured, blockKey, liveTypeId)
+                    && !(recovered.contains(blockKey) && savedTypeMatches(recovered, blockKey, liveTypeId))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean capturedAsLiveType(CapturedContainers captured, long blockKey,
+            @Nullable String liveTypeId) {
+        return captured.containsBlock(blockKey) && capturedTypeMatches(captured, blockKey, liveTypeId);
     }
 
     /**
