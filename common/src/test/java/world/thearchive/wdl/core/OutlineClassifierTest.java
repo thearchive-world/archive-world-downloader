@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.Set;
 import java.util.UUID;
@@ -39,6 +40,18 @@ class OutlineClassifierTest {
         Long2ObjectMap<String> types = new Long2ObjectOpenHashMap<>();
         types.put(posKey, typeId);
         return new RecoveredCoverage(LongSet.of(posKey), new Long2IntOpenHashMap(), Set.of(), false, types);
+    }
+
+    private static RecoveredCoverage savedAs(Long2ObjectMap<String> types) {
+        return new RecoveredCoverage(new LongOpenHashSet(types.keySet()), new Long2IntOpenHashMap(), Set.of(), false,
+                types);
+    }
+
+    private static Long2ObjectMap<String> types(long firstKey, String firstType, long secondKey, String secondType) {
+        Long2ObjectMap<String> types = new Long2ObjectOpenHashMap<>();
+        types.put(firstKey, firstType);
+        types.put(secondKey, secondType);
+        return types;
     }
 
     private static RecoveredCoverage shelfSavedAs(long posKey, int savedMask) {
@@ -132,17 +145,52 @@ class OutlineClassifierTest {
     }
 
     @Test
-    void doubleChestCapturedWhenEitherHalfIsCaptured() {
+    void aDoubleChestWithOneHalfCapturedIsUnsaved() {
         CapturedContainers captured = new CapturedContainers(LongSet.of(11L), Set.of(), false);
-        assertEquals(OutlineClass.CAPTURED, OutlineClassifier.classify(new long[] { 11L, 12L }, null, null, false,
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(new long[] { 11L, 12L }, null, null, false,
                 captured, RecoveredCoverage.EMPTY));
     }
 
     @Test
-    void doubleChestRecoveredWhenEitherHalfIsRecovered() {
+    void aDoubleChestWithOneHalfSavedIsUnsaved() {
         RecoveredCoverage recovered = new RecoveredCoverage(LongSet.of(12L));
-        assertEquals(OutlineClass.RECOVERED, OutlineClassifier.classify(new long[] { 11L, 12L }, null, null, false,
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(new long[] { 11L, 12L }, null, null, false,
                 CapturedContainers.EMPTY, recovered));
+    }
+
+    @Test
+    void aDoubleChestWithBothHalvesCapturedIsCaptured() {
+        CapturedContainers captured = capturedAndPlaced("minecraft:chest", new long[] { 11L, 12L });
+        assertEquals(OutlineClass.CAPTURED, OutlineClassifier.classify(new long[] { 11L, 12L }, "minecraft:chest",
+                null, false, captured, RecoveredCoverage.EMPTY));
+    }
+
+    @Test
+    void aDoubleChestWithBothHalvesSavedIsRecovered() {
+        RecoveredCoverage recovered = savedAs(types(11L, "minecraft:chest", 12L, "minecraft:chest"));
+        assertEquals(OutlineClass.RECOVERED, OutlineClassifier.classify(new long[] { 11L, 12L }, "minecraft:chest",
+                null, false, CapturedContainers.EMPTY, recovered));
+    }
+
+    @Test
+    void aDoubleChestWithOneHalfCapturedAndTheOtherSavedIsRecovered() {
+        assertEquals(OutlineClass.RECOVERED, OutlineClassifier.classify(new long[] { 11L, 12L }, "minecraft:chest",
+                null, false, capturedType(11L, "minecraft:chest"), savedAs(12L, "minecraft:chest")));
+    }
+
+    @Test
+    void aDoubleChestWithOneHalfSavedAsAnotherTypeIsUnsaved() {
+        RecoveredCoverage recovered = savedAs(types(11L, "minecraft:chest", 12L, "minecraft:barrel"));
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(new long[] { 11L, 12L }, "minecraft:chest",
+                null, false, CapturedContainers.EMPTY, recovered));
+    }
+
+    @Test
+    void aDoubleChestWithOneHalfCapturedAsAnotherTypeIsUnsaved() {
+        CapturedContainers captured = new CapturedContainers(LongSet.of(11L, 12L), Set.of(), false,
+                new Long2IntOpenHashMap(), types(11L, "minecraft:chest", 12L, "minecraft:barrel"), LongSet.of());
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(new long[] { 11L, 12L }, "minecraft:chest",
+                null, false, captured, RecoveredCoverage.EMPTY));
     }
 
     @Test
@@ -194,6 +242,20 @@ class OutlineClassifierTest {
         CapturedContainers captured = capturedAndPlaced("minecraft:chest", new long[] { 11L }, 12L);
         assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(new long[] { 11L, 12L }, "minecraft:chest",
                 null, false, captured, RecoveredCoverage.EMPTY));
+    }
+
+    @Test
+    void aPlacedHalfOpenedBesideTheUnopenedHalfIsUnsaved() {
+        CapturedContainers captured = capturedAndPlaced("minecraft:chest", new long[] { 12L }, 12L);
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(new long[] { 11L, 12L }, "minecraft:chest",
+                null, false, captured, savedAs(12L, "minecraft:chest")));
+    }
+
+    @Test
+    void aDoubleChestWithItsPlacedHalfOverTheSavedHalfIsUnsaved() {
+        RecoveredCoverage recovered = savedAs(types(11L, "minecraft:chest", 12L, "minecraft:chest"));
+        assertEquals(OutlineClass.UNSAVED, OutlineClassifier.classify(new long[] { 11L, 12L }, "minecraft:chest",
+                null, false, placed(12L), recovered));
     }
 
     @Test
