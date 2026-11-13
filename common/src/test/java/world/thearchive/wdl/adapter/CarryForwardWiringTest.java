@@ -133,10 +133,9 @@ class CarryForwardWiringTest {
     }
 
     /**
-     * The merge cannot tell this case from an ordinary revisit, because both fresh sides carry the same empty
-     * {@code "Items"}; only the positions the flush derives from its own drained holders separate them, so a flush that
-     * stopped deriving them, or handed over an empty list, would restore items the player watched leave and no other
-     * case here would move.
+     * The merge cannot tell this case from an ordinary revisit by the fresh side, which holds no item in either; only
+     * the positions the flush derives from its own drained holders separate them, so a flush that stopped deriving
+     * them, or handed over an empty list, would restore items the player watched leave.
      */
     @Test
     void aContainerThisFlushCapturedEmptyIsLeftEmptyOnDisk(@TempDir Path temporary) throws Exception {
@@ -810,6 +809,210 @@ class CarryForwardWiringTest {
     }
 
     @Test
+    void aChestAnotherPlayerJoinedToTheSavedOneReadsUnsavedOnEveryResume(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LevelStorageSource source = LevelStorageSource.createDefault(saves);
+        ChunkPos pos = new ChunkPos(chest);
+        WorldPaths paths = seedEarlierDownload(source, saves, configDirectory, pos);
+
+        LiveCaptureSession first = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter firstWriter = openResume(first, source);
+        captureChunk(first, pos, snapshotWith(emptyChestAt(chest), emptyChestAt(beside)));
+        queueResumeScan(first, firstWriter, pos);
+        assertEquals(OutlineClass.UNSAVED, pairOutline(first), "the half nobody opened keeps the pair unsaved");
+        first.flushBuffer(firstWriter, true, 0, 0, 0);
+        drain(firstWriter);
+        assertFalse(firstWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the first resume drains cleanly");
+        assertEquals(List.of("minecraft:diamond"), itemsOnDisk(paths, pos), "guard: the diamond is carried forward");
+        assertTrue(savedWithEmptyItemList(paths, beside), "guard: the joined half is written as the client saw it");
+
+        LiveCaptureSession second = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter secondWriter = openResume(second, source);
+        captureChunk(second, pos, snapshotWith(emptyChestAt(chest), emptyChestAt(beside)));
+        queueResumeScan(second, secondWriter, pos);
+        assertEquals(OutlineClass.UNSAVED, pairOutline(second),
+                "the joined half the first resume wrote is on disk but was never opened");
+        assertFalse(secondWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the second resume drains cleanly");
+    }
+
+    @Test
+    void aDoubleChestOpenedWithOneHalfEmptyReadsRecoveredOnEveryResume(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LevelStorageSource source = LevelStorageSource.createDefault(saves);
+        ChunkPos pos = new ChunkPos(chest);
+        String pairKey = "d:" + beside.asLong();
+        WorldPaths paths = earlierDownload(source, saves, configDirectory,
+                snapshotWith(emptyChestAt(chest), emptyChestAt(beside)), opened -> {
+                    openBlock(opened, "containerStash", chest, "minecraft:chest", pairKey, "minecraft:diamond");
+                    openBlock(opened, "containerStash", beside, "minecraft:chest", pairKey);
+                });
+        assertTrue(savedWithoutItemList(paths, beside), "guard: the empty half is saved without its item list");
+
+        LiveCaptureSession first = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter firstWriter = openResume(first, source);
+        captureChunk(first, pos,
+                snapshotWith(emptyChestAt(chest), emptyChestAt(beside), blockEntityAt(apart, "minecraft:furnace")));
+        queueResumeScan(first, firstWriter, pos);
+        assertEquals(OutlineClass.RECOVERED, pairOutline(first), "the pair was opened by the earlier download");
+        first.flushBuffer(firstWriter, true, 0, 0, 0);
+        drain(firstWriter);
+        assertFalse(firstWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the first resume drains cleanly");
+        assertNotNull(findByPosOrNull(chunkOnDisk(paths, pos), apart.getX(), apart.getY(), apart.getZ()),
+                "guard: the first resume wrote the chunk again");
+        assertTrue(savedWithoutItemList(paths, beside), "the empty half stays saved without its item list");
+
+        LiveCaptureSession second = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter secondWriter = openResume(second, source);
+        captureChunk(second, pos, snapshotWith(emptyChestAt(chest), emptyChestAt(beside)));
+        queueResumeScan(second, secondWriter, pos);
+        assertEquals(OutlineClass.RECOVERED, pairOutline(second), "the pair still reads saved on the second resume");
+        assertFalse(secondWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the second resume drains cleanly");
+    }
+
+    @Test
+    void aChestOpenedAndFoundEmptyReadsRecoveredOnTheResume(@TempDir Path saves, @TempDir Path configDirectory)
+            throws Exception {
+        LevelStorageSource source = LevelStorageSource.createDefault(saves);
+        ChunkPos pos = new ChunkPos(chest);
+        earlierDownload(source, saves, configDirectory, snapshotWith(emptyChestAt(chest), emptyChestAt(apart)),
+                opened -> openCell(opened, chest));
+
+        LiveCaptureSession resumed = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter writer = openResume(resumed, source);
+        captureChunk(resumed, pos, snapshotWith(emptyChestAt(chest), emptyChestAt(apart)));
+        queueResumeScan(resumed, writer, pos);
+
+        assertEquals(OutlineClass.RECOVERED, chestOutline(resumed), "the chest opened and found empty reads saved");
+        assertEquals(OutlineClass.UNSAVED, outlineOf(resumed, "minecraft:chest", apart),
+                "control: the chest the earlier download never opened reads unsaved");
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the resume drains cleanly");
+    }
+
+    @Test
+    void aChestPlacedBesideTheSavedOneAndNeverOpenedReadsUnsavedOnTheNextResume(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LevelStorageSource source = LevelStorageSource.createDefault(saves);
+        ChunkPos pos = new ChunkPos(chest);
+        WorldPaths paths = seedEarlierDownload(source, saves, configDirectory, pos);
+
+        LiveCaptureSession first = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter firstWriter = openResume(first, source);
+        captureChunk(first, pos, snapshotWith(emptyChestAt(chest), emptyChestAt(beside)));
+        placeBlockAt(first, beside);
+        first.flushBuffer(firstWriter, true, 0, 0, 0);
+        drain(firstWriter);
+        assertFalse(firstWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the first resume drains cleanly");
+        assertTrue(savedWithEmptyItemList(paths, beside), "guard: the placed half is written as the client saw it");
+
+        LiveCaptureSession second = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter secondWriter = openResume(second, source);
+        captureChunk(second, pos, snapshotWith(emptyChestAt(chest), emptyChestAt(beside)));
+        queueResumeScan(second, secondWriter, pos);
+        assertEquals(OutlineClass.UNSAVED, pairOutline(second), "the placed half was never opened");
+        assertFalse(secondWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the second resume drains cleanly");
+    }
+
+    @Test
+    void anEmptyOpenInTheWrittenChunkLeavesTheChestOnDiskSeenEmpty(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        WorldPaths paths = paths(saves.resolve("save"));
+        AsyncSaveWriter writer = saveWriter(paths);
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithEmptyChest());
+
+        openCell(session, chest);
+        session.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the final flush landed");
+
+        assertTrue(savedWithoutItemList(paths, chest), "the chest opened empty is saved without its item list");
+    }
+
+    @Test
+    void aHalfEmptyPairFromAnEarlierVersionReadsUnsavedUntilOpenedOnce(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LevelStorageSource source = LevelStorageSource.createDefault(saves);
+        ChunkPos pos = new ChunkPos(chest);
+        WorldPaths paths = finishFirstDownload(source, saves, configDirectory);
+        // An earlier version saved the empty half it opened with an empty item list.
+        writeRegionChunk(paths, pos, BlockEntityFixtures.chunkTagWith(chestHolding("minecraft:diamond"),
+                emptyChestAt(beside)));
+
+        LiveCaptureSession first = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter firstWriter = openResume(first, source);
+        captureChunk(first, pos, snapshotWith(emptyChestAt(chest), emptyChestAt(beside)));
+        queueResumeScan(first, firstWriter, pos);
+        assertEquals(OutlineClass.UNSAVED, pairOutline(first), "nothing says who wrote the empty half's list");
+        String pairKey = "d:" + beside.asLong();
+        openBlock(first, "containerStash", chest, "minecraft:chest", pairKey, "minecraft:diamond");
+        openBlock(first, "containerStash", beside, "minecraft:chest", pairKey);
+        first.flushBuffer(firstWriter, true, 0, 0, 0);
+        assertFalse(firstWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the first resume drains cleanly");
+
+        LiveCaptureSession second = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter secondWriter = openResume(second, source);
+        captureChunk(second, pos, snapshotWith(emptyChestAt(chest), emptyChestAt(beside)));
+        queueResumeScan(second, secondWriter, pos);
+        assertEquals(OutlineClass.RECOVERED, pairOutline(second), "one open of the pair settles it for good");
+        assertFalse(secondWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the second resume drains cleanly");
+    }
+
+    @Test
+    void aSeenEmptyChestOpenedAgainWithItemsIsSavedWithThem(@TempDir Path saves, @TempDir Path configDirectory)
+            throws Exception {
+        LevelStorageSource source = LevelStorageSource.createDefault(saves);
+        ChunkPos pos = new ChunkPos(chest);
+        WorldPaths paths = earlierDownload(source, saves, configDirectory, snapshotWithEmptyChest(),
+                opened -> openCell(opened, chest));
+        assertTrue(savedWithoutItemList(paths, chest), "guard: the chest is saved without its item list");
+
+        LiveCaptureSession resumed = session(configDirectory, DownloadMode.RESUME, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter writer = openResume(resumed, source);
+        captureChunk(resumed, pos, snapshotWithEmptyChest());
+        openCell(resumed, chest, "minecraft:emerald");
+        resumed.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the resume drains cleanly");
+
+        assertEquals(List.of("minecraft:emerald"), itemsOnDisk(paths, pos),
+                "the chest another player filled since is saved with what the open saw");
+    }
+
+    @Test
+    void aSeenEmptyChestSurvivesTheResumeWithContainerCaptureOff(@TempDir Path saves, @TempDir Path configDirectory)
+            throws Exception {
+        LevelStorageSource source = LevelStorageSource.createDefault(saves);
+        ChunkPos pos = new ChunkPos(chest);
+        WorldPaths paths = earlierDownload(source, saves, configDirectory, snapshotWithEmptyChest(),
+                opened -> openCell(opened, chest));
+
+        LiveCaptureSession resumed = session(DownloadMode.RESUME, RecaptureMode.EVERYWHERE,
+                new HeadlessPlatformBridge(configDirectory), "captureContainers=false");
+        AsyncSaveWriter writer = openResume(resumed, source);
+        captureChunk(resumed, pos, snapshotWith(emptyChestAt(chest), blockEntityAt(apart, "minecraft:furnace")));
+        resumed.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the resume drains cleanly");
+
+        assertNotNull(findByPosOrNull(chunkOnDisk(paths, pos), apart.getX(), apart.getY(), apart.getZ()),
+                "guard: the resume wrote the chunk again");
+        assertTrue(savedWithoutItemList(paths, chest), "the chest stays saved without its item list");
+    }
+
+    @Test
+    void aPairWithOneHalfTheOpenCannotSaveKeepsItsRimAfterTheOpen(@TempDir Path saves,
+            @TempDir Path configDirectory) throws Exception {
+        LiveCaptureSession session = session(configDirectory, DownloadMode.NEW, RecaptureMode.NEARBY);
+        AsyncSaveWriter writer = saveWriter(paths(saves.resolve("save")));
+        writeChunk(session, writer, new ChunkPos(chest), snapshotWithEmptyChest());
+        String pairKey = "d:" + beside.asLong();
+
+        openBlock(session, "containerStash", chest, "minecraft:chest", pairKey, "minecraft:emerald");
+        openBlock(session, "containerStash", beside, "minecraft:chest", pairKey, "minecraft:diamond");
+
+        assertEquals(OutlineClass.UNSAVED, pairOutline(session), "the half the save cannot hold keeps the pair's rim");
+        assertEquals(OutlineClass.CAPTURED, chestOutline(session), "the half the written chunk holds is saved");
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the download drains cleanly");
+    }
+
+    @Test
     void aLecternGivenItsBookInTheBufferedChunkWithRecaptureOffKeepsItsRimAndItsBookIsWritten(@TempDir Path saves,
             @TempDir Path configDirectory) throws Exception {
         ChunkPos pos = new ChunkPos(chest);
@@ -1168,6 +1371,25 @@ class CarryForwardWiringTest {
                 session.recoveredCoverage());
     }
 
+    private OutlineClass pairOutline(LiveCaptureSession session) {
+        return outlineOf(session, "minecraft:chest", chest, beside);
+    }
+
+    private static WorldPaths earlierDownload(LevelStorageSource source, Path saves, Path configDirectory,
+            ChunkSnapshotSource snapshot, Opens opens) throws Exception {
+        LiveCaptureSession earlier = session(configDirectory, DownloadMode.NEW, RecaptureMode.EVERYWHERE);
+        AsyncSaveWriter writer = openNewWorld(earlier, source);
+        captureChunk(earlier, snapshot.chunkPos(), snapshot);
+        opens.in(earlier);
+        earlier.flushBuffer(writer, true, 0, 0, 0);
+        assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the earlier download drains cleanly");
+        return new VersionAdapterImpl().worldPaths(saves.resolve("headless"));
+    }
+
+    private interface Opens {
+        void in(LiveCaptureSession session) throws Exception;
+    }
+
     private WorldPaths seedEarlierDownload(LevelStorageSource source, Path saves, Path configDirectory, ChunkPos pos)
             throws Exception {
         return seedEarlierDownload(source, saves, configDirectory, pos, chestHolding("minecraft:diamond"));
@@ -1253,6 +1475,18 @@ class CarryForwardWiringTest {
         return snapshotWithBlockEntity(chest, Blocks.CHEST.defaultBlockState(), blockEntityAtChest("minecraft:chest"));
     }
 
+    private static ChunkSnapshotSource snapshotWith(CompoundTag... blockEntities) {
+        return SyntheticChunks.fullWithBlockEntities(registries, true, List.of(blockEntities));
+    }
+
+    private static CompoundTag emptyChestAt(BlockPos cell) {
+        return blockEntityAt(cell, "minecraft:chest");
+    }
+
+    private static CompoundTag blockEntityAt(BlockPos cell, String blockEntityId) {
+        return blockEntity(blockEntityId, cell.getX(), cell.getY(), cell.getZ());
+    }
+
     private static ChunkSnapshotSource snapshotWithoutBlockEntities() {
         return SyntheticChunks.full(registries, true);
     }
@@ -1304,6 +1538,18 @@ class CarryForwardWiringTest {
 
     private CompoundTag blockEntityOnDisk(WorldPaths paths, ChunkPos pos) throws Exception {
         return findByPos(chunkOnDisk(paths, pos), chest.getX(), chest.getY(), chest.getZ());
+    }
+
+    private static boolean savedWithoutItemList(WorldPaths paths, BlockPos cell) throws Exception {
+        return !onDiskAt(paths, cell).contains("Items");
+    }
+
+    private static boolean savedWithEmptyItemList(WorldPaths paths, BlockPos cell) throws Exception {
+        return new ListTag().equals(onDiskAt(paths, cell).get("Items"));
+    }
+
+    private static CompoundTag onDiskAt(WorldPaths paths, BlockPos cell) throws Exception {
+        return findByPos(chunkOnDisk(paths, new ChunkPos(cell)), cell.getX(), cell.getY(), cell.getZ());
     }
 
     private static CompoundTag chunkOnDisk(WorldPaths paths, ChunkPos pos) throws Exception {
