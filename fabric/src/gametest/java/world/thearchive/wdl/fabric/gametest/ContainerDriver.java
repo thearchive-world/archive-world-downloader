@@ -110,10 +110,17 @@ final class ContainerDriver {
     }
 
     static List<String> capturedChestItems(Path saveRoot, BlockPos pos) {
+        return CaptureReadback.itemIds(capturedChest(saveRoot, pos));
+    }
+
+    static boolean capturedChestHasItemList(Path saveRoot, BlockPos pos) {
+        return capturedChest(saveRoot, pos).contains("Items");
+    }
+
+    private static CompoundTag capturedChest(Path saveRoot, BlockPos pos) {
         CompoundTag chunk = CaptureReadback.readChunk(saveRoot, new ChunkPos(pos))
                 .orElseThrow(() -> new AssertionError("captured chunk for chest " + pos + " is missing from the save"));
         return CaptureReadback.blockEntityAt(chunk, pos)
-                .map(CaptureReadback::itemIds)
                 .orElseThrow(() -> new AssertionError("no chest block entity at " + pos + " in the captured chunk"));
     }
 
