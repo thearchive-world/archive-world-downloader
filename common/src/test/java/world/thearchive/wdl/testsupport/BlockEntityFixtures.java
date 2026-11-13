@@ -35,6 +35,16 @@ public final class BlockEntityFixtures {
     }
 
     /**
+     * As {@link #blockEntity} for the chest type {@code id}, without its {@code Items}, which vanilla loads as an empty
+     * chest.
+     */
+    public static CompoundTag seenEmptyChest(String id, int x, int y, int z) {
+        CompoundTag tag = blockEntity(id, x, y, z);
+        tag.remove("Items");
+        return tag;
+    }
+
+    /**
      * As {@link #blockEntity}, carrying a custom name.
      */
     public static CompoundTag namedBlockEntity(String id, int x, int y, int z, String customName) {
@@ -95,7 +105,8 @@ public final class BlockEntityFixtures {
      * carrying the {@code keepPacked} the chunk layer writes around a live block entity.
      *
      * <p>Every tag is checked against its producer's shape first, so an omitted key fails the build at the test that
-     * would otherwise have passed over it.
+     * would otherwise have passed over it. The one omission accepted is a chest's {@code Items}, which vanilla loads as
+     * an empty chest.
      */
     public static CompoundTag chunkTagWith(CompoundTag... blockEntities) {
         CompoundTag chunkTag = new CompoundTag();
