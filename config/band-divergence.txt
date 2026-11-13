@@ -470,7 +470,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerMergeRoundTripTest.ja
 common/src/test/java/world/thearchive/wdl/adapter/ContainerRecaptureSynergyTest.java
 
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument. Below 1.14 there is no lectern and below 1.15
-# no beehive, so the assertion messages name the Book and bees keys.
+# no beehive, so the assertion messages name the Book and bees keys. Java 8 form: the chest types are looped over a
+# Guava ImmutableList rather than List.of.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
 
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
@@ -553,8 +554,8 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantStashMergeTest.java
 # (1.13.2's JukeboxBlockEntity writes none of the three), so the beehive fixture goes through the unchecked
 # malformedChunkTagWith instead of the fidelity-checked chunkTagWith. The overworld
 # DimensionType is the unnamed field_18954, and a block key is packed through the BlockPos instance, 1.13.2 having no
-# static BlockPos.asLong(int, int, int). The type-swap case puts a hopper where the chest was, the barrel arriving at
-# 1.14.
+# static BlockPos.asLong(int, int, int). The type-swap case puts a hopper where the chest was and
+# collectsTheChestSavedWithoutItsItemList names the furnace as the other type, the barrel arriving at 1.14.
 common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 
 # Below 1.20.5 a block entity's custom name is written as the raw CustomName JSON key rather than the
