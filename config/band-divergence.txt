@@ -647,6 +647,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHalfFailedCaptu
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlIncapableEntityClickCascadeTest.java
 # LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPlacedContainerOutlineTest.java
+# LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHalfEmptyDoubleChestResumeTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and getCompound and getString return the value itself (Optional at
 # 1.21.5, with the getListOrEmpty default). ListTag.compoundStream arrives at 1.21.5.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlLecternCaptureTest.java
