@@ -5,18 +5,22 @@ package world.thearchive.wdl.testsupport;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 class FixtureFidelityTest {
     private static final UUID VEHICLE = new UUID(0x1111_1111_1111_1111L, 0x2222_2222_2222_2222L);
+    private static final String OMITTED_ITEMS = "Items: the producer writes";
 
     @BeforeAll
     static void bootstrapVanilla() {
@@ -90,14 +94,31 @@ class FixtureFidelityTest {
     @Test
     void aBlockEntityTagCarryingOnlyItsMetadataIsRejected() {
         NBTTagCompound handBuilt = new NBTTagCompound();
-        handBuilt.setString("id", "minecraft:chest");
+        handBuilt.setString("id", "minecraft:furnace");
         handBuilt.setInteger("x", 10);
         handBuilt.setInteger("y", 70);
         handBuilt.setInteger("z", 20);
 
         String message = reject(() -> FixtureFidelity.assertBlockEntityShape(handBuilt));
-        assertTrue(message.contains("Items"),
-                "an absent Items is the carry-forward defect's own shape and must be named: " + message);
+        assertTrue(message.contains(OMITTED_ITEMS),
+                "an absent Items on a container that is not a chest must be named as a divergence: " + message);
+    }
+
+    @Test
+    void aChestSavedWithoutItsItemListIsAccepted() {
+        for (String chestId : FixtureFidelity.chestIds()) {
+            assertDoesNotThrow(() -> FixtureFidelity
+                    .assertBlockEntityShape(BlockEntityFixtures.seenEmptyChest(chestId, 10, 70, 20)), chestId);
+        }
+    }
+
+    @Test
+    void anotherContainerWithoutItsItemListIsStillRejected() {
+        NBTTagCompound furnace = BlockEntityFixtures.blockEntity("minecraft:furnace", 10, 70, 20);
+        furnace.removeTag("Items");
+
+        String message = reject(() -> FixtureFidelity.assertBlockEntityShape(furnace));
+        assertTrue(message.contains(OMITTED_ITEMS), "the divergence must name the omitted key: " + message);
     }
 
     @Test
@@ -127,9 +148,34 @@ class FixtureFidelityTest {
     }
 
     @Test
+    void aChestWithoutItsItemListLoadsInVanillaAsAnEmptyChest() {
+        try (LogCapture loaderLog = LogCapture.attach(TileEntity.class.getName())) {
+            for (String chestId : FixtureFidelity.chestIds()) {
+                TileEntity fresh = FixtureFidelity.newBlockEntity(chestId, 10, 70, 20);
+                TileEntity loaded = TileEntity.create(null, BlockEntityFixtures.seenEmptyChest(chestId, 10, 70, 20));
+
+                TileEntityChest chest = assertInstanceOf(TileEntityChest.class, loaded,
+                        "vanilla must load a " + chestId + " saved without its Items as a chest");
+                assertEquals(fresh.getClass(), chest.getClass(), "the load must keep the chest's own type");
+                for (int slot = 0; slot < chest.getSizeInventory(); slot++) {
+                    assertTrue(chest.getStackInSlot(slot).isEmpty(), chestId + " slot " + slot + " must load empty");
+                }
+                assertEquals(0, loaderLog.count(), () -> "vanilla's loader logged while loading the " + chestId
+                        + " saved without its Items: " + loaderLog.rendered(0));
+            }
+
+            String hostId = FixtureFidelity.chestIds().get(0);
+            NBTTagCompound unregistered = BlockEntityFixtures.seenEmptyChest(hostId, 10, 70, 20);
+            unregistered.setString("id", "wdl_test:unregistered");
+            TileEntity.create(null, unregistered);
+            assertTrue(loaderLog.count() > 0, "the capture must see the loader's log for an unregistered type");
+        }
+    }
+
+    @Test
     void theChunkChokePointRejectsHandBuiltBlockEntities() {
         NBTTagCompound handBuilt = new NBTTagCompound();
-        handBuilt.setString("id", "minecraft:chest");
+        handBuilt.setString("id", "minecraft:furnace");
         handBuilt.setInteger("x", 1);
         handBuilt.setInteger("y", 64);
         handBuilt.setInteger("z", 1);

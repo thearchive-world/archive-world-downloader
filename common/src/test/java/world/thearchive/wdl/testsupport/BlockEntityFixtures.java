@@ -25,6 +25,16 @@ public final class BlockEntityFixtures {
     }
 
     /**
+     * As {@link #blockEntity} for the chest type {@code id}, without its {@code Items}, which vanilla loads as an empty
+     * chest.
+     */
+    public static NBTTagCompound seenEmptyChest(String id, int x, int y, int z) {
+        NBTTagCompound tag = blockEntity(id, x, y, z);
+        tag.removeTag("Items");
+        return tag;
+    }
+
+    /**
      * As {@link #blockEntity}, carrying a custom name.
      */
     public static NBTTagCompound namedBlockEntity(String id, int x, int y, int z, String customName) {
@@ -99,7 +109,8 @@ public final class BlockEntityFixtures {
      * A chunk tag whose {@code Level.TileEntities} list holds {@code blockEntities}.
      *
      * <p>Every tag is checked against its producer's shape first, so an omitted key fails the build at the test that
-     * would otherwise have passed over it.
+     * would otherwise have passed over it. The one omission accepted is a chest's {@code Items}, which vanilla loads as
+     * an empty chest.
      */
     public static NBTTagCompound chunkTagWith(NBTTagCompound... blockEntities) {
         NBTTagCompound chunkTag = new NBTTagCompound();
