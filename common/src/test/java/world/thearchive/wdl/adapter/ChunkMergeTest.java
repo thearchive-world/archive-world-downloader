@@ -485,18 +485,100 @@ class ChunkMergeTest {
 
     @Test
     void aChestOpenedThisWriteAndFoundEmptyIsWrittenEmpty() {
-        // The whole difficulty is that both fresh sides are an empty "Items": an opened chest and a re-walked one
-        // serialize identically, and only the position set says the emptiness was seen rather than never captured.
         CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+        CompoundTag fresh = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
         LongSet opened = ChunkMerge.capturedPositions(List.of(new BlockPos(10, 70, 20)));
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), opened, LongSet.of()),
                 "an opened menu is ground truth for every slot, so nothing carries back over it");
         CompoundTag merged = findByPos(fresh, 10, 70, 20);
-        assertTrue(merged.get("Items") instanceof ListTag items && items.isEmpty(),
-                "the chest is written with the present-but-empty list vanilla's own chest writer emits, so the "
-                        + "items the player watched leave stay gone");
+        assertFalse(merged.contains("Items"), "the chest stays saved without its item list");
+        assertEquals(0, itemCount(merged), "so the items the player watched leave stay gone");
+    }
+
+    @Test
+    void aChestSavedWithoutItsItemListIsSeenEmpty() {
+        for (String id : List.of(ChunkMerge.CHEST_ID, ChunkMerge.TRAPPED_CHEST_ID)) {
+            assertTrue(ChunkMerge.isSeenEmptyChest(BlockEntityFixtures.seenEmptyChest(id, 0, 0, 0)),
+                    id + " saved without its item list is seen empty");
+            assertFalse(ChunkMerge.isSeenEmptyChest(blockEntity(id, 0, 0, 0)),
+                    id + " as the client saves one it never opened, with an empty item list, is not");
+            assertFalse(ChunkMerge.isSeenEmptyChest(container(id, 0, 0, 0, "minecraft:diamond")),
+                    id + " holding a diamond is not");
+            CompoundTag lootChest = BlockEntityFixtures.seenEmptyChest(id, 0, 0, 0);
+            lootChest.putString("LootTable", "minecraft:chests/simple_dungeon");
+            assertFalse(ChunkMerge.isSeenEmptyChest(lootChest), id + " carrying a loot table is not");
+        }
+        CompoundTag shulkerBox = blockEntity("minecraft:shulker_box", 0, 0, 0);
+        assertFalse(shulkerBox.contains("Items"), "guard: vanilla saves an empty shulker box without its item list");
+        assertFalse(ChunkMerge.isSeenEmptyChest(shulkerBox), "a block entity of another kind is not");
+    }
+
+    @Test
+    void aSeenEmptyChestStaysSeenEmptyWhenWrittenAgainUnopened() {
+        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+
+        assertEquals(0, ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSet.of(), LongSet.of()),
+                "keeping the shape carries no contents, so the merge counts nothing");
+        assertFalse(findByPos(fresh, 10, 70, 20).contains("Items"),
+                "the chest an earlier write saw empty is written seen empty again");
+    }
+
+    @Test
+    void aNeverOpenedChestKeepsItsEmptyItemList() {
+        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20));
+        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+
+        ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSet.of(), LongSet.of());
+
+        assertEquals(new ListTag(), findByPos(fresh, 10, 70, 20).get("Items"),
+                "a chest no write opened keeps the empty list the client saved it with");
+    }
+
+    @Test
+    void aSeenEmptyChestThePlayerPlacedOverIsWrittenNeverOpened() {
+        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+        LongSet replaced = ChunkMerge.capturedPositions(List.of(new BlockPos(10, 70, 20)));
+
+        ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSet.of(), replaced);
+
+        assertEquals(new ListTag(), findByPos(fresh, 10, 70, 20).get("Items"),
+                "the chest placed over the seen-empty one was never opened");
+    }
+
+    @Test
+    void aSeenEmptyChestReplacedByAnotherKindIsWrittenNeverOpened() {
+        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        CompoundTag fresh = chunkTagWith(container(ChunkMerge.TRAPPED_CHEST_ID, 10, 70, 20));
+
+        ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSet.of(), LongSet.of());
+
+        assertEquals(new ListTag(), findByPos(fresh, 10, 70, 20).get("Items"),
+                "a trapped chest now standing where the chest was seen empty was never opened");
+    }
+
+    @Test
+    void aSeenEmptyChestOpenedThisWriteWithNothingLandedIsWrittenNeverOpened() {
+        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+        LongSet opened = ChunkMerge.capturedPositions(List.of(new BlockPos(10, 70, 20)));
+
+        ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), opened, LongSet.of());
+
+        assertEquals(new ListTag(), findByPos(fresh, 10, 70, 20).get("Items"),
+                "an open whose fold failed decides the chest, not the disk");
+    }
+
+    @Test
+    void aSeenEmptyChestWrittenAgainWithItemsKeepsThem() {
+        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        CompoundTag fresh = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
+
+        ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSet.of(), LongSet.of());
+
+        assertEquals(1, itemCount(findByPos(fresh, 10, 70, 20)), "the diamond the chest now holds stays");
     }
 
     @Test
