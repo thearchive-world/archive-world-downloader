@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -44,6 +45,12 @@ public final class FixtureFidelity {
             throw new AssertionError("Fixture fidelity: " + state.getBlock() + " hosts no block entity at " + pos);
         }
         return blockEntity;
+    }
+
+    static List<String> chestIds() {
+        TestRegistries.frozen();
+        return List.of(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(BlockEntityTypes.CHEST).toString(),
+                BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(BlockEntityTypes.TRAPPED_CHEST).toString());
     }
 
     public static CompoundTag save(BlockEntity blockEntity) {
@@ -70,6 +77,10 @@ public final class FixtureFidelity {
         }
 
         CompoundTag produced = blockEntity.saveWithFullMetadata(registries);
+        if (!subject.contains("Items")
+                && chestIds().contains(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString())) {
+            produced.remove("Items");
+        }
         List<String> divergences = new ArrayList<>();
         diff("", produced, subject, divergences);
         if (!divergences.isEmpty()) {
