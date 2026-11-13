@@ -676,6 +676,7 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerMergeRoundTripTest.ja
 common/src/test/java/world/thearchive/wdl/adapter/ContainerRecaptureSynergyTest.java
 
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument; below 1.16 captureItems takes none either.
+# Java 8 form: the chest types are looped over a Guava ImmutableList rather than List.of.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
 
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument; below 1.16 captureItems takes none either.
