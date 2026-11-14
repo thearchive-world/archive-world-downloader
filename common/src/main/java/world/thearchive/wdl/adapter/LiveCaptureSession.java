@@ -125,6 +125,7 @@ import world.thearchive.wdl.core.RecaptureMode;
 import world.thearchive.wdl.core.RecapturePolicy;
 import world.thearchive.wdl.core.RecoveredCoverage;
 import world.thearchive.wdl.core.RegionChunkScan;
+import world.thearchive.wdl.core.RemovalPoll;
 import world.thearchive.wdl.core.SaveFailureComposer;
 import world.thearchive.wdl.core.SaveFailureReason;
 import world.thearchive.wdl.core.SaveProgress;
@@ -548,9 +549,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this.packetCapture = config.captureEntities()
                 ? new EntityPacketCapture(config.dumpReceivedFrames(), sendRange, sampler, liveDimensionId)
                 : null;
-        if (this.packetCapture != null) {
-            EntityPacketCapture.activate(this.packetCapture);
-        }
         this.interactionCapture = config.captureContainers()
                 ? new InteractionCapture(adapter.containerSink(), registries, this::isInteractionChunkCapturable,
                         this::onBookshelfSlotCaptured, this::onPlacedContainerCaptured, this::onBlockPlacedAt,
@@ -564,6 +562,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
             OpenClickTracker.activate(this.openClickTracker);
         }
         this.containerCapture = new ContainerCapture(adapter, bridge, registries, openClickTracker);
+        if (this.packetCapture != null) {
+            EntityPacketCapture.activate(this.packetCapture);
+        }
     }
 
     private ClientLevel level() {
@@ -726,6 +727,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     @Override
     public void captureTick() {
+        pollRemovals();
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         ClientLevel current = minecraft.level;
@@ -1020,7 +1022,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 pos.getMaxBlockX() + 1, DimensionType.WAY_ABOVE_MAX_Y, pos.getMaxBlockZ() + 1);
         for (Entity entity : level().getEntitiesOfClass(Entity.class, bounds)) {
             capture.primeSeed(entity, player.getX(), player.getZ(), plausibleMaxBlocks, overlayDimensionId);
-            if (entity instanceof Player || capture.tracks(entity.getId()) || !entity.chunkPosition().equals(pos)) {
+            if (entity instanceof Player || capture.tracks(entity.getId()) || !entity.chunkPosition().equals(pos)
+                    || isDropped(entity.getUUID())) {
                 continue;
             }
             UUID uuid = entity.getUUID();
@@ -1066,6 +1069,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
             // Per entity: a modded entity's save check can throw, and one that does must not cost every refusal behind
             // it in the iteration.
             try {
+                if (isDropped(uuid)) {
+                    continue;
+                }
                 Entity entity = entityByUuid(uuid);
                 if (entity == null || !entity.shouldBeSaved() || capture.tracks(entity.getId())
                         || savedEntities.contains(uuid)) {
@@ -1837,6 +1843,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     void countOrphanedContainerVehicles() {
+        discardDroppedStashEntries(entityContainerStash, foldedContainerVehicles, "v:", "a:");
         if (entityContainerStash.isEmpty()) {
             return;
         }
@@ -1852,6 +1859,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     void countOrphanedMerchantTrades() {
+        discardDroppedStashEntries(merchantStash, foldedMerchants, "m:");
         if (merchantStash.isEmpty()) {
             return;
         }
@@ -1863,6 +1871,22 @@ public final class LiveCaptureSession implements CaptureController.Session {
         for (UUID villager : merchantStash.keySet()) {
             LOGGER.info("villager {} saved without the trades the player opened; they are missing from the save",
                     villager);
+        }
+    }
+
+    private void discardDroppedStashEntries(Map<UUID, CompoundTag> stash, Map<UUID, CompoundTag> folded,
+            String... containerPrefixes) {
+        Iterator<UUID> uuids = stash.keySet().iterator();
+        while (uuids.hasNext()) {
+            UUID uuid = uuids.next();
+            if (isDropped(uuid)) {
+                uuids.remove();
+                if (!folded.containsKey(uuid)) {
+                    for (String prefix : containerPrefixes) {
+                        reportCounts.removeContainer(prefix + uuid);
+                    }
+                }
+            }
         }
     }
 
@@ -1891,7 +1915,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this.finishMapWrites = mapWrites;
         // Stop the inbound tee before the finish drain so no spawn arrives mid-drain to be left unwritten and
         // uncounted; the drain and the reconciliation then see a settled accumulator.
-        deactivatePacketCapture();
+        settleEndedEntities();
         captureLiveClientState(minecraft, player);
         long liveStateNanos = System.nanoTime();
         retryRefusedPrimes();
@@ -1995,6 +2019,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             LOGGER.error("the finish threw before it could tell the writer to finalize; the save is finalized "
                     + "with whatever already reached the writer and reports partial", e);
         } finally {
+            deactivatePacketCapture();
             AsyncSaveWriter activeWriter = writer;
             if (activeWriter != null) {
                 CompletionMarshal.scheduleCompletionPoke(activeWriter.finish(), mainThread, saveCompletePoke);
@@ -2015,6 +2040,23 @@ public final class LiveCaptureSession implements CaptureController.Session {
         reported = true;
         deactivatePacketCapture();
         saveCompletePoke.run();
+    }
+
+    void settleEndedEntities() {
+        deactivatePacketCapture();
+        pollRemovals();
+    }
+
+    void pollRemovals() {
+        EntityPacketCapture capture = this.packetCapture;
+        if (capture != null) {
+            capture.removalPoll().run();
+        }
+    }
+
+    boolean isDropped(UUID uuid) {
+        EntityPacketCapture capture = this.packetCapture;
+        return capture != null && capture.dropped().contains(uuid);
     }
 
     private void deactivatePacketCapture() {
@@ -2119,20 +2161,25 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (capture == null) {
             return;
         }
+        RemovalPoll removals = capture.removalPoll();
         EntityReconciliation reconciliation = new EntityReconciliation(capture.spawnCount(), packetEntitiesWritten,
                 nestedPassengers, droppedUncaptured, reconstructSinkSkips, createDrops, reconstructEncodeFailures,
                 reconstructFlushDrops, drainAbortDrops, unboundDimensionDrops, primeEncodeFailures,
-                primeFlushDrops);
+                primeFlushDrops, (int) (removals.deathDrops() + removals.projectileDrops()));
         LOGGER.info("entity capture: received {} spawn packets; wrote {} reconstructed roots (+{} nested "
                 + "passengers); dropped {} uncaptured + {} sink-refused + {} create-fail + {} encode-fail + {} "
                 + "flush-loss + {} abandoned by a failed drain + {} held for another dimension; primed {} "
-                + "written ({} sink-refused, {} encode-fail, {} flush-loss); {} not written as a root "
-                + "(reload/id-reuse churn, not loss); {} spawns skipped at the tracking ceiling",
+                + "written ({} sink-refused, {} encode-fail, {} flush-loss); left out {} killed + {} ended "
+                + "projectiles; {} not written as a root (reload/id-reuse churn, not loss); {} spawns skipped at "
+                + "the tracking ceiling",
                 reconciliation.received(), reconciliation.reconstructedWritten(), reconciliation.nestedPassengers(),
                 reconciliation.droppedUncaptured(), reconciliation.sinkSkips(), reconciliation.createDrops(),
                 reconciliation.encodeFailures(), reconciliation.flushDrops(), reconciliation.abortDrops(),
                 reconciliation.unboundDimensionDrops(), primedEntitiesWritten, primeSinkSkips, primeEncodeFailures,
-                primeFlushDrops, reconciliation.unaccounted(), capture.droppedAtCapacity());
+                primeFlushDrops, removals.deathDrops(), removals.projectileDrops(), reconciliation.unaccounted(),
+                capture.droppedAtCapacity());
+        LOGGER.info("entity removal rules: polled {} stream events, {} failed, in {} ms", removals.polled(),
+                removals.failed(), removals.nanos() / 1_000_000L);
         if (reconciliation.hasStructuralLoss()) {
             structuralEntitiesLost = reconciliation.structuralLossCount();
             LOGGER.warn("entity capture: structural loss this download, {} entities in flush-failed chunks + {} "
@@ -2175,6 +2222,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
             Entity direct = player.getVehicle();
             if (direct == null || root == player || !root.hasExactlyOnePlayerPassenger()) {
                 return; // vanilla's player save uses the same condition
+            }
+            if (isDropped(root.getUUID())) {
+                return;
             }
             Set<UUID> excluded = new HashSet<>();
             root.getSelfAndPassengers().forEach(entity -> {
@@ -2487,7 +2537,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         // A null capturedPlayer (the disconnect flush and the failed assembly) skips the exclusion check and falls
         // through to the release, since this finish writes no player record of its own.
         UUID priorMountUuid = EntityMerge.readUuid(priorEntity);
-        if (priorMountUuid != null && (savedEntities.contains(priorMountUuid)
+        if (priorMountUuid != null && (savedEntities.contains(priorMountUuid) || isDropped(priorMountUuid)
                 || (capturedPlayer != null && excludedRootVehicleUuids.contains(priorMountUuid)))) {
             return;
         }
