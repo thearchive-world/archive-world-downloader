@@ -938,9 +938,8 @@ class LiveCaptureSessionLossTallyTest {
     }
 
     /**
-     * This band's spawn packet is built from the spawned entity and an object-type id, not from an EntityType. The
-     * accumulator stores the packet without decoding it, so a bare positioned entity spawned as a minecart object
-     * stands in.
+     * This band's spawn packet is built from the spawned entity and an object-type id, not from an EntityType, so a
+     * bare positioned entity stands in for the minecart object the id names.
      */
     private static SPacketSpawnObject spawnPacket(int id, UUID uuid, double x, double y, double z) {
         Entity source = new BareEntity();

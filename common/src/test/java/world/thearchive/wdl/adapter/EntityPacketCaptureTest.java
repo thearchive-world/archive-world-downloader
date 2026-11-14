@@ -4,13 +4,33 @@
 package world.thearchive.wdl.adapter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
+import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.ints.IntSets;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.item.EntityItemFrame;
+import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.Packet;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializer;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.play.server.SPacketDestroyEntities;
 import net.minecraft.network.play.server.SPacketEntity;
+import net.minecraft.network.play.server.SPacketEntityMetadata;
+import net.minecraft.network.play.server.SPacketSpawnMob;
 import net.minecraft.network.play.server.SPacketSpawnObject;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
@@ -27,6 +47,9 @@ class EntityPacketCaptureTest {
     private static final UUID VEHICLE_UUID = new UUID(0, 1);
     private static final UUID RIDER_UUID = new UUID(0, 2);
     private static final String OVERWORLD = "minecraft:overworld";
+
+    // Not the game's own health data id, so production code that hard-coded that id would find no health here.
+    private static final int HEALTH = 40;
 
     @BeforeAll
     static void bootstrapVanillaStatics() {
@@ -70,6 +93,238 @@ class EntityPacketCaptureTest {
                 "a move that carries a position re-homes the entity to the chunk it ends in");
     }
 
+    @Test
+    void aKilledMobIsDroppedOnThePoll() {
+        EntityPacketCapture capture = capture();
+        spawnZombie(capture, 1);
+        syncValue(capture, 1, DataSerializers.FLOAT, 0.0f);
+        capture.onEntityEvent(1, (byte) 3);
+        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(1), "a mob announced dead with no health left leaves the download");
+        assertEquals(1, capture.removalPoll().deathDrops(), "the drop is counted as a death");
+    }
+
+    @Test
+    void aMobKilledWithItsHealthFromTheSpawnIsDropped() {
+        EntityPacketCapture capture = capture();
+        capture.accept(zombieSpawn(1, new UUID(1, 1), ImmutableList.of(new EntityDataManager.DataEntry<>(
+                new DataParameter<>(HEALTH, DataSerializers.FLOAT), 0.0f))), IntSets.EMPTY_SET);
+        capture.onEntityEvent(1, (byte) 3);
+        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(1), "the health the spawn packet carried is the held record's health");
+        assertEquals(1, capture.removalPoll().deathDrops(), "the drop is counted as a death");
+    }
+
+    @Test
+    void aMobWithHealthLeftIsKept() {
+        EntityPacketCapture capture = capture();
+        spawnZombie(capture, 1);
+        syncValue(capture, 1, DataSerializers.FLOAT, 4.0f);
+        capture.onEntityEvent(1, (byte) 3);
+        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+
+        assertKeptOnThePoll(capture, 1, "a mob with health left did not die, whatever event came with it");
+    }
+
+    @Test
+    void aMobWhoseHealthNeverCameIsKept() {
+        EntityPacketCapture capture = capture();
+        spawnZombie(capture, 1);
+        capture.onEntityEvent(1, (byte) 3);
+        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+
+        assertKeptOnThePoll(capture, 1, "a health value never synced counts as alive");
+    }
+
+    @Test
+    void aValueOfAnotherTypeUnderTheHealthIdIsNotHealth() {
+        EntityPacketCapture capture = capture();
+        spawnZombie(capture, 1);
+        syncValue(capture, 1, DataSerializers.VARINT, 0);
+        capture.onEntityEvent(1, (byte) 3);
+        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+
+        assertKeptOnThePoll(capture, 1, "only a float under the health id is read as health");
+    }
+
+    @Test
+    void aMobThatOnlyLeftViewIsKept() {
+        EntityPacketCapture capture = capture();
+        spawnZombie(capture, 1);
+        syncValue(capture, 1, DataSerializers.FLOAT, 0.0f);
+        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+
+        assertKeptOnThePoll(capture, 1, "a removal with no end event is a mob leaving view, not a death");
+    }
+
+    @Test
+    void aSnowballAndAnEggEndWithTheEndEvent() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 2, 61);
+        spawn(capture, 3, 62);
+        capture.onEntityEvent(2, (byte) 3);
+        capture.onEntityEvent(3, (byte) 3);
+        capture.onRemoval(new SPacketDestroyEntities(2), HEALTH);
+        capture.onRemoval(new SPacketDestroyEntities(3), HEALTH);
+
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(2), "a snowball that broke leaves the download");
+        assertFalse(capture.tracks(3), "an egg that broke leaves the download");
+        assertEquals(2, capture.removalPoll().projectileDrops(), "both drops are counted as ended projectiles");
+    }
+
+    @Test
+    void aFireworkEndsWithItsBurst() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 4, 76);
+        spawn(capture, 5, 76);
+        capture.onEntityEvent(4, (byte) 17);
+        capture.onEntityEvent(5, (byte) 3);
+        capture.onRemoval(new SPacketDestroyEntities(4), HEALTH);
+        capture.onRemoval(new SPacketDestroyEntities(5), HEALTH);
+
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(4), "a rocket that burst leaves the download");
+        assertTrue(capture.tracks(5), "a rocket ends by its burst, not by the end event");
+        assertEquals(1, capture.removalPoll().projectileDrops(), "only the burst rocket is counted");
+    }
+
+    @Test
+    void anotherKindIsKeptEvenWithTheEndEventAndZeroFloat() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 6, 60);
+        syncValue(capture, 6, DataSerializers.FLOAT, 0.0f);
+        capture.onEntityEvent(6, (byte) 3);
+        capture.onRemoval(new SPacketDestroyEntities(6), HEALTH);
+
+        assertKeptOnThePoll(capture, 6, "an entity neither living nor thrown is never dropped by these rules");
+    }
+
+    @Test
+    void otherEventNumbersMarkNothing() {
+        EntityPacketCapture capture = capture();
+        spawnZombie(capture, 1);
+        syncValue(capture, 1, DataSerializers.FLOAT, 0.0f);
+        capture.onEntityEvent(1, (byte) 2);
+        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+
+        assertKeptOnThePoll(capture, 1, "an event number other than the end is no announcement of death");
+
+        EntityPacketCapture rocketCapture = capture();
+        spawn(rocketCapture, 4, 76);
+        rocketCapture.onEntityEvent(4, (byte) 2);
+        rocketCapture.onRemoval(new SPacketDestroyEntities(4), HEALTH);
+
+        assertKeptOnThePoll(rocketCapture, 4,
+                "an event number other than the burst is no announcement that a rocket ended");
+    }
+
+    @Test
+    void aRemovalNamingSeveralIdsJudgesEachOnItsOwn() {
+        assertOnlyTheKilledMobIsDropped(1, 7, 8, new SPacketDestroyEntities(7, 1, 8));
+        assertOnlyTheKilledMobIsDropped(11, 17, 18, new SPacketDestroyEntities(11, 18, 17));
+    }
+
+    private static void assertOnlyTheKilledMobIsDropped(int killed, int leftView, int hurt,
+            SPacketDestroyEntities removal) {
+        EntityPacketCapture capture = capture();
+        spawnZombie(capture, killed);
+        syncValue(capture, killed, DataSerializers.FLOAT, 0.0f);
+        capture.onEntityEvent(killed, (byte) 3);
+        spawnZombie(capture, leftView);
+        syncValue(capture, leftView, DataSerializers.FLOAT, 0.0f);
+        spawnZombie(capture, hurt);
+        syncValue(capture, hurt, DataSerializers.FLOAT, 4.0f);
+        capture.onEntityEvent(hurt, (byte) 3);
+        capture.onRemoval(removal, HEALTH);
+
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(killed), "the killed mob leaves the download");
+        assertTrue(capture.tracks(leftView), "a mob with no end event in the same packet stays");
+        assertTrue(capture.tracks(hurt), "a mob with health left in the same packet stays");
+        assertEquals(1, capture.removalPoll().deathDrops(), "one removal packet drops only the one dead mob");
+    }
+
+    private static void assertKeptOnThePoll(EntityPacketCapture capture, int id, String why) {
+        capture.removalPoll().run();
+
+        assertTrue(capture.tracks(id), why);
+        assertEquals(2, capture.removalPoll().polled(), "the spawn and the removal were both queued and judged");
+    }
+
+    private static void spawn(EntityPacketCapture capture, int id, int objectType) {
+        UUID uuid = new UUID(1, id);
+        capture.spawn(id, uuid, ChunkPos.asLong(0, 0), entityPos(0.0, 64.0, 0.0), addEntity(id, uuid, objectType));
+    }
+
+    private static void spawnZombie(EntityPacketCapture capture, int id) {
+        UUID uuid = new UUID(1, id);
+        capture.spawn(id, uuid, ChunkPos.asLong(0, 0), entityPos(0.0, 64.0, 0.0),
+                zombieSpawn(id, uuid, ImmutableList.of()));
+    }
+
+    private static SPacketSpawnMob zombieSpawn(int id, UUID uuid,
+            List<EntityDataManager.DataEntry<?>> spawnData) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
+        buffer.writeVarInt(id);
+        buffer.writeUniqueId(uuid);
+        buffer.writeByte(mobType(EntityZombie.class));
+        buffer.writeDouble(0.0);
+        buffer.writeDouble(64.0);
+        buffer.writeDouble(0.0);
+        buffer.writeByte(0);
+        buffer.writeByte(0);
+        buffer.writeByte(0);
+        buffer.writeShort(0);
+        buffer.writeShort(0);
+        buffer.writeShort(0);
+        try {
+            EntityDataManager.writeEntries(spawnData, buffer);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return decoded(new SPacketSpawnMob(), buffer);
+    }
+
+    private static <T> void syncValue(EntityPacketCapture capture, int id, DataSerializer<T> serializer, T value) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
+        buffer.writeVarInt(id);
+        try {
+            EntityDataManager.writeEntries(ImmutableList.of(
+                    new EntityDataManager.DataEntry<>(new DataParameter<>(HEALTH, serializer), value)), buffer);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        capture.accept(decoded(new SPacketEntityMetadata(), buffer), IntSets.EMPTY_SET);
+    }
+
+    private static int mobType(Class<? extends Entity> type) {
+        for (Map.Entry<Integer, Class<? extends Entity>> entry : EntityList.ID_TO_CLASS.entrySet()) {
+            if (entry.getValue() == type) {
+                return entry.getKey();
+            }
+        }
+        throw new AssertionError(type + " has no entity id");
+    }
+
+    private static <T extends Packet<?>> T decoded(T packet, PacketBuffer buffer) {
+        try {
+            packet.readPacketData(buffer);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return packet;
+    }
+
     private static EntityPacketCapture capture() {
         return new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), OVERWORLD);
@@ -88,13 +343,16 @@ class EntityPacketCaptureTest {
     }
 
     private static SPacketSpawnObject addEntity(int id, UUID uuid) {
-        // This band's spawn packet is built from the spawned entity and an object-type id, not from an EntityType. The
-        // capture stores it as an opaque spawn payload without decoding it, so a bare entity spawned as a minecart
-        // object stands in.
+        return addEntity(id, uuid, 10);
+    }
+
+    private static SPacketSpawnObject addEntity(int id, UUID uuid, int objectType) {
+        // This band's spawn packet is built from the spawned entity and an object-type id, not from an EntityType, so a
+        // bare entity stands in for the object the id names.
         Entity source = new PlaceholderEntity();
         source.setEntityId(id);
         source.setUniqueId(uuid);
-        return new SPacketSpawnObject(source, 10);
+        return new SPacketSpawnObject(source, objectType);
     }
 
     private static final class PlaceholderEntity extends Entity {

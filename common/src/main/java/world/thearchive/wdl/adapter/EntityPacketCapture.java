@@ -46,6 +46,8 @@ import net.minecraft.world.DimensionType;
 import net.minecraft.world.World;
 import org.jspecify.annotations.Nullable;
 
+import world.thearchive.wdl.adapter.impl.EntityKinds;
+import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 
@@ -66,6 +68,10 @@ final class EntityPacketCapture
     private static final int SPAWN_OBJECT_LEASH_KNOT = 77;
     private static final int SPAWN_OBJECT_ARMOR_STAND = 78;
 
+    private static final byte DEATH_EVENT = 3;
+
+    private static final byte FIREWORKS_EXPLODE_EVENT = 17;
+
     private final Set<String> receivedFrames = ConcurrentHashMap.newKeySet();
 
     private final boolean dumpReceivedFrames;
@@ -76,7 +82,7 @@ final class EntityPacketCapture
 
     EntityPacketCapture(boolean dumpReceivedFrames, SendRangeEstimator sendRange, SendRangeSampler sampler,
             String dimensionId) {
-        super(dimensionId);
+        super(dimensionId, EntityKinds::of);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
@@ -241,6 +247,23 @@ final class EntityPacketCapture
         int distanceBlocks = sampler.seedSample(id, playerX, playerZ);
         if (distanceBlocks != SendRangeSampler.NO_SAMPLE && distanceBlocks <= plausibleMaxBlocks) {
             sendRange.observe(dimensionId, distanceBlocks);
+        }
+    }
+
+    public void onEntityEvent(int id, byte eventId) {
+        if (eventId == DEATH_EVENT) {
+            recordEndSignal(id);
+        } else if (eventId == FIREWORKS_EXPLODE_EVENT) {
+            recordBurstSignal(id);
+        }
+    }
+
+    public void onRemoval(SPacketDestroyEntities packet, int healthDataId) {
+        int[] ids = packet.getEntityIDs();
+        for (int i = 0; i < ids.length; i++) {
+            EntityDataManager.DataEntry<?> synced = syncedValue(ids[i], healthDataId);
+            Object value = synced == null ? null : synced.getValue();
+            noteRemoved(ids[i], value instanceof Float ? (Float) value : EntityStreamEvent.HEALTH_UNKNOWN);
         }
     }
 
