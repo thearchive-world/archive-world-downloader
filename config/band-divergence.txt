@@ -456,7 +456,7 @@ common/build.gradle.kts
 # shoulder watch and the buffer has no removeEverywhere.
 common/src/main/java/world/thearchive/wdl/adapter/EntityBuffer.java
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
-# shoulder watch and the accumulator has no dropUuid or holdsUuid.
+# shoulder watch and the accumulator has no dropUuid.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
 # shoulder watch and the sink has no encodeShoulderParrot.
@@ -474,7 +474,7 @@ common/src/main/java/world/thearchive/wdl/adapter/ShoulderWatch.java
 # shoulder watch and the removeEverywhere cases do not exist.
 common/src/test/java/world/thearchive/wdl/adapter/EntityBufferTest.java
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
-# shoulder watch and the dropUuid and holdsUuid cases do not exist.
+# shoulder watch and the dropUuid case does not exist.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketAccumulatorTest.java
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
 # shoulder watch and the removePassenger cases do not exist.
