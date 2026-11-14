@@ -90,6 +90,11 @@ pitest {
         "world.thearchive.wdl.core.SpectatorCrosshairFallback",
         "world.thearchive.wdl.core.VoidChunkPolicy",
         "world.thearchive.wdl.core.WorldOutputConfig",
+        "world.thearchive.wdl.core.EntityStreamEvent",
+        "world.thearchive.wdl.core.EntityStreamQueue",
+        "world.thearchive.wdl.core.RemovalRules",
+        "world.thearchive.wdl.core.DroppedEntities",
+        "world.thearchive.wdl.core.RemovalPoll",
         // Subpackage enrollments (core.report, adapter.impl): the PitestAllowlistEnrollmentTest registry
         // guard reaches only top-level core/ and adapter/ classes, so these are enrolled by hand; its
         // source-file check still fails the build if an entry here stops resolving to a production class.
