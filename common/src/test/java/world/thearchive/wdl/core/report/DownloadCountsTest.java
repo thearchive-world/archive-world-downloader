@@ -47,6 +47,17 @@ class DownloadCountsTest {
     }
 
     @Test
+    void aRemovedContainerLeavesTheCount() {
+        DownloadCountsBuilder builder = new DownloadCountsBuilder();
+        builder.addContainer("a:one");
+        builder.addContainer("m:two");
+        builder.removeContainer("a:one");
+        builder.removeContainer("a:never-added");
+
+        assertEquals(1, builder.containerCount());
+    }
+
+    @Test
     void emptyBuilderReadsZero() {
         DownloadCountsBuilder builder = new DownloadCountsBuilder();
 
