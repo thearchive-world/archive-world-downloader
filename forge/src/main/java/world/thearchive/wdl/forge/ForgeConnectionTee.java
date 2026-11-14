@@ -5,7 +5,9 @@ package world.thearchive.wdl.forge;
 
 import io.netty.channel.Channel;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.world.entity.LivingEntity;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
 
@@ -41,5 +43,15 @@ final class ForgeConnectionTee extends ConnectionTee {
     @Override
     protected short moveDeltaZ(ClientboundMoveEntityPacket move) {
         return (short) move.getZa();
+    }
+
+    @Override
+    protected int entityId(ClientboundEntityEventPacket event) {
+        return event.entityId;
+    }
+
+    @Override
+    protected int healthDataId() {
+        return LivingEntity.DATA_HEALTH_ID.getId();
     }
 }
