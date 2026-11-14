@@ -5,7 +5,9 @@ package world.thearchive.wdl.neoforge;
 
 import io.netty.channel.Channel;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.world.entity.LivingEntity;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
 
@@ -24,5 +26,15 @@ final class NeoForgeConnectionTee extends ConnectionTee {
     @Override
     protected int entityId(ClientboundMoveEntityPacket move) {
         return move.entityId;
+    }
+
+    @Override
+    protected int entityId(ClientboundEntityEventPacket event) {
+        return event.entityId;
+    }
+
+    @Override
+    protected int healthDataId() {
+        return LivingEntity.DATA_HEALTH_ID.getId();
     }
 }
