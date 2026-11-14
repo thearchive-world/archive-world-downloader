@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.DynamicOps;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +18,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -43,6 +46,8 @@ import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
 import net.minecraft.world.level.gamerules.GameRules;
 
 final class CaptureReadback {
+    private static final Pattern REGION_FILE = Pattern.compile("r\\.(-?\\d+)\\.(-?\\d+)\\.mca");
+
     private CaptureReadback() {}
 
     static SimpleRegionStorage regionStorage(Path regionDirectory, DataFixTypes type) {
@@ -62,9 +67,70 @@ final class CaptureReadback {
         return readTag(overworldRegionDir(saveRoot), pos, DataFixTypes.CHUNK);
     }
 
+    static Path overworldEntitiesDirectory(Path saveRoot) {
+        return dimensionDir(saveRoot, "minecraft", "overworld").resolve("entities");
+    }
+
     static Optional<CompoundTag> readEntityChunk(Path saveRoot, ChunkPos pos) {
-        return readTag(dimensionDir(saveRoot, "minecraft", "overworld").resolve("entities"), pos,
-                DataFixTypes.ENTITY_CHUNK);
+        return readTag(overworldEntitiesDirectory(saveRoot), pos, DataFixTypes.ENTITY_CHUNK);
+    }
+
+    /**
+     * Reads a copy of the region file, never the file itself: the download's writer holds that file open, and a region
+     * file writes a padding byte into itself when it closes. A copy taken while the writer writes can be torn, so a
+     * caller that polls this has a read failure to retry as well as an empty result.
+     */
+    static Optional<CompoundTag> readEntityChunkWhileRecording(Path saveRoot, ChunkPos pos) {
+        Path regionFile = overworldEntitiesDirectory(saveRoot)
+                .resolve("r." + pos.getRegionX() + "." + pos.getRegionZ() + ".mca");
+        if (!Files.isRegularFile(regionFile)) {
+            return Optional.empty();
+        }
+        try {
+            Path copyDirectory = Files.createTempDirectory("wdl-entities");
+            Path copy = copyDirectory.resolve(regionFile.getFileName());
+            try {
+                Files.copy(regionFile, copy);
+                return readTag(copyDirectory, pos, DataFixTypes.ENTITY_CHUNK);
+            } finally {
+                Files.deleteIfExists(copy);
+                Files.delete(copyDirectory);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("failed copying " + regionFile, e);
+        }
+    }
+
+    static List<CompoundTag> overworldEntityChunks(Path saveRoot) {
+        Path directory = overworldEntitiesDirectory(saveRoot);
+        if (!Files.isDirectory(directory)) {
+            return List.of();
+        }
+        List<Path> regionFiles;
+        try (Stream<Path> files = Files.list(directory)) {
+            regionFiles = files.filter(file -> REGION_FILE.matcher(file.getFileName().toString()).matches())
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("failed listing " + directory, e);
+        }
+        List<CompoundTag> chunks = new ArrayList<>();
+        try (SimpleRegionStorage storage = regionStorage(directory, DataFixTypes.ENTITY_CHUNK)) {
+            for (Path regionFile : regionFiles) {
+                Matcher name = REGION_FILE.matcher(regionFile.getFileName().toString());
+                Check.that(name.matches(), "not a region file name: " + regionFile);
+                ChunkPos first = ChunkPos.minFromRegion(Integer.parseInt(name.group(1)),
+                        Integer.parseInt(name.group(2)));
+                for (int x = 0; x < ChunkPos.REGION_SIZE; x++) {
+                    for (int z = 0; z < ChunkPos.REGION_SIZE; z++) {
+                        storage.read(new ChunkPos(first.x() + x, first.z() + z)).join().ifPresent(chunks::add);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("failed reading " + directory, e);
+        }
+        return chunks;
     }
 
     static Optional<CompoundTag> readEntityChunkIn(Path saveRoot, String namespace, String path, ChunkPos pos) {
