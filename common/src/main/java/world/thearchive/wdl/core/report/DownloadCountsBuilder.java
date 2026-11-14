@@ -21,6 +21,10 @@ public final class DownloadCountsBuilder {
         containers.add(containerId);
     }
 
+    public void removeContainer(String containerId) {
+        containers.remove(containerId);
+    }
+
     public int containerCount() {
         return containers.size();
     }
