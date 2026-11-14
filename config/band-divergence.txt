@@ -395,3 +395,8 @@ common/src/test/java/world/thearchive/wdl/adapter/OldDownloadUpgradeTest.java
 
 # Deleted through 1.21.11: these old-format player records serve only the test of the file fixes that arrive at 26.1.
 common/src/test/java/world/thearchive/wdl/testsupport/OldPlayerRecords.java
+
+# 1.21.11's ChunkPos is a class, so a chunk key is ChunkPos.asLong(x, z); 26.1 made it a record keyed with pack().
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+# 1.21.11's ChunkPos is a class, so a chunk key is ChunkPos.asLong(x, z); 26.1 made it a record keyed with pack().
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
