@@ -34,6 +34,7 @@ import world.thearchive.wdl.core.MapManifest;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
+import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.core.ToastCopy;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
@@ -215,6 +216,29 @@ class LiveCaptureSessionFailSoftTest {
     }
 
     @Test
+    void aFinishThatThrowsStillSwitchesTheHandlerOff(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        AsyncSaveWriter writer = bindWriter(session, temporary, (chunksFailed, entityChunksFailed) -> {});
+        EntityPacketCapture capture = installPacketCapture(session);
+        try {
+            EntityPacketCapture.activate(capture);
+
+            session.completeThroughWriter(Runnable::run, () -> {
+                throw new IllegalStateException("the finish blew up before it reached the drain");
+            });
+
+            assertNull(EntityPacketCapture.active(),
+                    "a finish that threw must not leave the handler filling a queue nothing polls again");
+            assertNotNull(writer.result().get(30, TimeUnit.SECONDS), "and the writer still reaches its terminal state");
+        } finally {
+            EntityPacketCapture leaked = EntityPacketCapture.active();
+            if (leaked != null) {
+                EntityPacketCapture.deactivate(leaked);
+            }
+        }
+    }
+
+    @Test
     void holdAndReleaseReachTheWriterTheSessionOwns(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         AsyncSaveWriter writer = bindWriter(session, temporary, (chunksFailed, entityChunksFailed) -> {});
@@ -257,6 +281,15 @@ class LiveCaptureSessionFailSoftTest {
         assertTrue(session.isPartialSave(0, 0), "and the verdict is partial");
         assertTrue(bridge.surfaced, "the player is told the download failed rather than left watching it save");
         assertTrue(session.isSaveComplete(), "and the controller can leave the saving state");
+    }
+
+    private static EntityPacketCapture installPacketCapture(LiveCaptureSession session) throws Exception {
+        Field field = LiveCaptureSession.class.getDeclaredField("packetCapture");
+        field.setAccessible(true);
+        EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
+                new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.location().toString());
+        field.set(session, capture);
+        return capture;
     }
 
     private static int losses(LiveCaptureSession session) throws Exception {
