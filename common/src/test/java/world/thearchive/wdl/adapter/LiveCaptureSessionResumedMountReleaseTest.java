@@ -44,6 +44,7 @@ import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
+import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.core.WorldOutputConfig;
 import world.thearchive.wdl.testsupport.EntityFixtures;
@@ -281,6 +282,27 @@ class LiveCaptureSessionResumedMountReleaseTest {
         assertNotNull(released, "a void-world level.dat leaves the release as the mount's only rescue");
         assertEquals(MOUNT.toString(), soleEntityUuid(released), "and it is the prior mount");
         assertFalse(session.isPartialSave(0, 0), "a released mount is not a loss");
+    }
+
+    @Test
+    void aMountDroppedInThisDownloadIsNotReleasedFromTheEarlierRecord(@TempDir Path temporary) throws Exception {
+        Path save = temporary.resolve("save");
+        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.NETHER);
+        writePriorLevelDat(session, save, DimensionType.NETHER, mount());
+        installPacketCapture(session).dropped().add(MOUNT);
+        WorldPaths paths = paths(save);
+        AsyncSaveWriter writer = saveWriter(paths);
+
+        session.releaseResumedDismountedMount(writer);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+        assertFalse(result.failed(), "the release must not fail the save");
+        assertEquals(0, result.entityChunksWritten() + result.entityChunksFailed(),
+                "the release submitted no mount to the writer, so a wrong submit cannot hide behind a missing host");
+
+        assertNull(entityChunk(paths, DimensionType.NETHER, mountChunk()),
+                "the mount died in view this download, so the earlier record's copy must not bring it back");
+        assertEquals(0, losses(session), "and a mount that died is not one the download lost");
+        assertFalse(session.isPartialSave(0, 0), "so the finish verdict stays clean");
     }
 
     @Test
@@ -524,6 +546,16 @@ class LiveCaptureSessionResumedMountReleaseTest {
         ListTag items = entity.getList("Items", 10);
         assertEquals(1, items.size(), "the fixture archives exactly one stack");
         return items.getCompound(0).getString("id");
+    }
+
+    private static EntityPacketCapture installPacketCapture(LiveCaptureSession session) throws Exception {
+        Field field = LiveCaptureSession.class.getDeclaredField("packetCapture");
+        field.setAccessible(true);
+        EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
+                new SendRangeSampler(System::nanoTime, false),
+                DimensionType.getName(DimensionType.OVERWORLD).toString());
+        field.set(session, capture);
+        return capture;
     }
 
     private static int losses(LiveCaptureSession session) throws Exception {
