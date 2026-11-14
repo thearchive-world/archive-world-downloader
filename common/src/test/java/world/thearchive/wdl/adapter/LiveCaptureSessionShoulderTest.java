@@ -356,6 +356,33 @@ class LiveCaptureSessionShoulderTest {
     }
 
     @Test
+    void aDroppedParrotThatHoppedOffIsNotWrittenFromItsFallback(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        bindKiwi(session, Level.OVERWORLD);
+        kiwiHopsOff(session);
+        installPacketCapture(session).dropped().add(KIWI);
+        session.commitRecordShoulders(session.putShoulderEntries(playerRecord(), null, null));
+
+        WorldPaths paths = writeFallbacks(session, temporary);
+
+        assertNull(entityChunk(paths, Level.OVERWORLD, kiwiChunk()),
+                "Kiwi died after the hop, so its old shoulder tag is no copy to save");
+    }
+
+    @Test
+    void aDroppedParrotStillBoundIsNotWrittenFromItsFallback(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        bindKiwi(session, Level.OVERWORLD);
+        installPacketCapture(session).dropped().add(KIWI);
+        session.commitRecordShoulders(session.putShoulderEntries(playerRecord(), null, null));
+
+        WorldPaths paths = writeFallbacks(session, temporary);
+
+        assertNull(entityChunk(paths, Level.OVERWORLD, kiwiChunk()),
+                "Kiwi hopped off and died between two ticks, so the tag still bound is no copy to save");
+    }
+
+    @Test
     void aBoundParrotThatHoppedOffAndWasBufferedIsNotAlsoWritten(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         bindKiwi(session, Level.OVERWORLD);
@@ -578,6 +605,20 @@ class LiveCaptureSessionShoulderTest {
 
         assertEquals(Set.of(POLLY), uuidsIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
                 "this download saved Kiwi as a mob, so only Polly is released");
+    }
+
+    @Test
+    void anUncarriedEntryDroppedAsMobIsDropped(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = resumingSession(temporary);
+        writePriorPlayerTag(session, temporary.resolve("save"),
+                priorRecord(Level.OVERWORLD, parrot(KIWI, KIWI_X, GREEN), parrot(POLLY, POLLY_X, BLUE)));
+        see(session, SeenAs.DROPPED);
+        commitFreshRecord(session);
+
+        WorldPaths paths = releaseInto(session, temporary);
+
+        assertEquals(Set.of(POLLY), uuidsIn(entityChunk(paths, Level.OVERWORLD, recordChunk())),
+                "Kiwi died as a mob in this download, so only Polly is released");
     }
 
     @Test
@@ -912,7 +953,8 @@ class LiveCaptureSessionShoulderTest {
         PRIME_REFUSED,
         HELD_FRAME,
         BOUND,
-        LISTED
+        LISTED,
+        DROPPED
     }
 
     private static void see(LiveCaptureSession session, SeenAs term) throws Exception {
@@ -926,6 +968,7 @@ class LiveCaptureSessionShoulderTest {
                 assertTrue(session.shoulderWatch().everBound(KIWI), "precondition: Kiwi climbed on this session");
             }
             case LISTED -> uuids(session, "listedParrots").add(KIWI);
+            case DROPPED -> installPacketCapture(session).dropped().add(KIWI);
         }
     }
 
