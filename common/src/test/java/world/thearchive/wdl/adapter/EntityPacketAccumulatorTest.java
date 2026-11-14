@@ -14,6 +14,9 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.RemovalRules;
+
 class EntityPacketAccumulatorTest {
     private static final UUID UUID_A = new UUID(0, 1);
     private static final UUID UUID_B = new UUID(0, 2);
@@ -24,7 +27,25 @@ class EntityPacketAccumulatorTest {
     private static final String NETHER = "the_nether";
 
     private static EntityPacketAccumulator<String, String, String> accumulator() {
-        return new EntityPacketAccumulator<>(OVERWORLD);
+        return new EntityPacketAccumulator<>(OVERWORLD, EntityPacketAccumulatorTest::kindOf);
+    }
+
+    private static RemovalRules.Kind kindOf(String spawn) {
+        if (spawn.startsWith("living")) {
+            return RemovalRules.Kind.LIVING;
+        }
+        if (spawn.startsWith("thrown")) {
+            return RemovalRules.Kind.THROWN;
+        }
+        if (spawn.startsWith("firework")) {
+            return RemovalRules.Kind.FIREWORK;
+        }
+        return RemovalRules.Kind.OTHER;
+    }
+
+    private static void spawnAt(EntityPacketAccumulator<String, String, String> accumulator, int id, UUID uuid,
+            String spawn) {
+        accumulator.spawn(id, uuid, CHUNK, new EntityPos(0, 0, 0, 0f, 0f), spawn);
     }
 
     @Test
@@ -298,6 +319,7 @@ class EntityPacketAccumulatorTest {
         }
         assertEquals(0, accumulator.droppedAtCapacity(), "filling to the ceiling drops nothing");
 
+        accumulator.dropped().add(UUID_A);
         accumulator.spawn(EntityPacketAccumulator.MAX_TRACKED_ENTITIES, UUID_A, FAR,
                 new EntityPos(0, 0, 0, 0f, 0f), "one-over");
 
@@ -305,6 +327,8 @@ class EntityPacketAccumulatorTest {
         assertEquals(EntityPacketAccumulator.MAX_TRACKED_ENTITIES + 1L, accumulator.spawnCount(),
                 "the fed-spawn tally counts the skipped spawn as received");
         assertEquals(0, accumulator.dropChunk(OVERWORLD, FAR).size(), "the skipped entity is never drained");
+        accumulator.removalPoll().run();
+        assertFalse(accumulator.dropped().contains(UUID_A), "a skipped spawn still appends its event");
     }
 
     @Test
@@ -413,5 +437,170 @@ class EntityPacketAccumulatorTest {
 
         assertTrue(accumulator.holdsUuid(UUID_A));
         assertFalse(accumulator.holdsUuid(UUID_B));
+    }
+
+    @Test
+    void aKilledEntityLeavesOnThePoll() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.recordEndSignal(7);
+        accumulator.noteRemoved(7, 0.0f);
+
+        accumulator.removalPoll().run();
+
+        assertFalse(accumulator.tracks(7));
+        assertEquals(1, accumulator.removalPoll().deathDrops());
+        assertTrue(accumulator.dropped().contains(UUID_A), "the dropped entity is remembered");
+        assertTrue(accumulator.dropChunk(OVERWORLD, CHUNK).isEmpty(), "so it is never written");
+    }
+
+    @Test
+    void anEntityThatOnlyLeftViewStaysHeld() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.noteRemoved(7, 0.0f);
+
+        accumulator.removalPoll().run();
+
+        assertTrue(accumulator.tracks(7), "a removal with no end signal is not a death");
+        assertEquals(0, accumulator.removalPoll().deathDrops());
+        assertEquals(0, accumulator.removalPoll().projectileDrops());
+        assertEquals(1, accumulator.dropChunk(OVERWORLD, CHUNK).size(), "and the entity is still written");
+    }
+
+    @Test
+    void nothingLeavesBeforeThePoll() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.recordEndSignal(7);
+
+        accumulator.noteRemoved(7, 0.0f);
+
+        assertTrue(accumulator.tracks(7), "only the poll removes a record");
+    }
+
+    @Test
+    void anEndSignalEndsThrownEntitiesAndBurstEndsFireworks() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "thrown");
+        spawnAt(accumulator, 8, UUID_B, "firework");
+        accumulator.recordEndSignal(7);
+        accumulator.recordBurstSignal(8);
+        accumulator.noteRemoved(7, EntityStreamEvent.HEALTH_UNKNOWN);
+        accumulator.noteRemoved(8, EntityStreamEvent.HEALTH_UNKNOWN);
+
+        accumulator.removalPoll().run();
+
+        assertFalse(accumulator.tracks(7));
+        assertFalse(accumulator.tracks(8));
+        assertEquals(2, accumulator.removalPoll().projectileDrops());
+    }
+
+    @Test
+    void theMarksDieWithTheRecordTheNextSpawnReplaces() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.recordEndSignal(7);
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.noteRemoved(7, 0.0f);
+        spawnAt(accumulator, 8, UUID_B, "firework");
+        accumulator.recordBurstSignal(8);
+        spawnAt(accumulator, 8, UUID_B, "firework");
+        accumulator.noteRemoved(8, EntityStreamEvent.HEALTH_UNKNOWN);
+
+        accumulator.removalPoll().run();
+
+        assertTrue(accumulator.tracks(7), "the new record carries no end signal");
+        assertEquals(0, accumulator.removalPoll().deathDrops());
+        assertTrue(accumulator.tracks(8), "the new record carries no burst signal");
+        assertEquals(0, accumulator.removalPoll().projectileDrops());
+    }
+
+    @Test
+    void aRemovalQueuedBeforeTheRespawnDoesNotDropTheNewRecord() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.recordEndSignal(7);
+        accumulator.noteRemoved(7, 0.0f);
+        spawnAt(accumulator, 7, UUID_A, "living");
+
+        accumulator.removalPoll().run();
+
+        assertTrue(accumulator.tracks(7), "the removal named the record the respawn replaced");
+        assertEquals(0, accumulator.removalPoll().deathDrops());
+        assertFalse(accumulator.dropped().contains(UUID_A));
+    }
+
+    @Test
+    void aUuidStillHeldUnderAnotherIdIsNotRememberedAsDropped() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        spawnAt(accumulator, 9, UUID_A, "living");
+        accumulator.recordEndSignal(7);
+        accumulator.noteRemoved(7, 0.0f);
+
+        accumulator.removalPoll().run();
+
+        assertFalse(accumulator.tracks(7));
+        assertTrue(accumulator.tracks(9));
+        assertFalse(accumulator.dropped().contains(UUID_A), "a record still holds that UUID");
+    }
+
+    @Test
+    void aRemovalOfAnIdNotHeldAppendsNothing() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        accumulator.noteRemoved(99, 0.0f);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(0, accumulator.removalPoll().polled());
+    }
+
+    @Test
+    void aSpawnTakesItsUuidOutOfTheRememberedDrops() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        accumulator.dropped().add(UUID_A);
+        spawnAt(accumulator, 7, UUID_A, "living");
+
+        accumulator.removalPoll().run();
+
+        assertFalse(accumulator.dropped().contains(UUID_A));
+        assertEquals(1, accumulator.removalPoll().polled());
+    }
+
+    @Test
+    void theRecordIsRemovedOnlyUnderItsOwnSpawnNumber() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        long spawnNumber = accumulator.spawnCount();
+
+        assertFalse(accumulator.remove(7, spawnNumber + 1), "another spawn number names another record");
+        assertTrue(accumulator.tracks(7));
+        assertTrue(accumulator.remove(7, spawnNumber));
+        assertFalse(accumulator.tracks(7));
+        assertFalse(accumulator.remove(7, spawnNumber), "a record is removed once");
+    }
+
+    @Test
+    void theKindComesFromTheHeldSpawn() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "thrown");
+        long spawnNumber = accumulator.spawnCount();
+
+        assertEquals(RemovalRules.Kind.THROWN, accumulator.kindOf(7, spawnNumber));
+        assertEquals(RemovalRules.Kind.OTHER, accumulator.kindOf(7, spawnNumber + 1), "not the record of that number");
+        assertEquals(RemovalRules.Kind.OTHER, accumulator.kindOf(8, spawnNumber), "no record under that id");
+    }
+
+    @Test
+    void theLatestSyncedValueIsReadBack() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.recordData(7, 3, "a");
+        accumulator.recordData(7, 3, "b");
+
+        assertEquals("b", accumulator.syncedValue(7, 3));
+        assertNull(accumulator.syncedValue(7, 4), "no value for that key");
+        assertNull(accumulator.syncedValue(8, 3), "no record under that id");
     }
 }
