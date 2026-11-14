@@ -210,3 +210,10 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkShoulderParrotT
 # check for a section with no block copy; the heightmap test carries two light-only rows that catch its removal. 1.21.11
 # marks the package, and the compiler guards the check there.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
+
+# Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
+# Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMountReleaseTest.java
