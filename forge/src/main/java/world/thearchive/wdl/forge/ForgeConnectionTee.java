@@ -5,18 +5,28 @@ package world.thearchive.wdl.forge;
 
 import io.netty.channel.Channel;
 import java.lang.reflect.Field;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.network.NetworkManager;
+import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.play.server.SPacketEntity;
+import net.minecraft.network.play.server.SPacketEntityStatus;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
 
 /**
- * The entity id field is read reflectively, resolving once by its dev (MCP) name with its production (searge) name.
+ * The two packets' entity id fields and the living entity's health data id are read reflectively, each resolving once
+ * by its dev (MCP) name with its production (searge) name.
  */
 final class ForgeConnectionTee extends ConnectionTee {
     private static final Field ENTITY_ID_FIELD =
             ReflectionHelper.findField(SPacketEntity.class, "entityId", "field_149074_a");
+
+    private static final Field EVENT_ENTITY_ID_FIELD =
+            ReflectionHelper.findField(SPacketEntityStatus.class, "entityId", "field_149164_a");
+
+    private static final Field HEALTH_FIELD =
+            ReflectionHelper.findField(EntityLivingBase.class, "HEALTH", "field_184632_c");
 
     private ForgeConnectionTee() {}
 
@@ -53,5 +63,23 @@ final class ForgeConnectionTee extends ConnectionTee {
     @Override
     protected short moveDeltaZ(SPacketEntity move) {
         return (short) move.getZ();
+    }
+
+    @Override
+    protected int entityId(SPacketEntityStatus event) {
+        try {
+            return (Integer) EVENT_ENTITY_ID_FIELD.get(event);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("could not read the entity-event entity id", e);
+        }
+    }
+
+    @Override
+    protected int healthDataId() {
+        try {
+            return ((DataParameter<?>) HEALTH_FIELD.get(null)).getId();
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("could not read the health data id", e);
+        }
     }
 }
