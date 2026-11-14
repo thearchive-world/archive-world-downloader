@@ -263,7 +263,7 @@ final class CaptureDriver {
             throw new AssertionError("capture '" + target.folderName() + "' did not finish saving after the "
                     + "disconnect within " + SAVE_TIMEOUT_TICKS + " ticks");
         }
-        return context.computeOnClient(client -> client.getLevelSource().getBaseDir().resolve(target.folderName()));
+        return saveRoot();
     }
 
     Path stopAndAwaitSave() {
@@ -292,6 +292,10 @@ final class CaptureDriver {
             throw new AssertionError("capture '" + target.folderName() + "' " + timeoutReason + " within "
                     + SAVE_TIMEOUT_TICKS + " ticks");
         }
+        return saveRoot();
+    }
+
+    Path saveRoot() {
         return context.computeOnClient(client -> client.getLevelSource().getBaseDir().resolve(target.folderName()));
     }
 
