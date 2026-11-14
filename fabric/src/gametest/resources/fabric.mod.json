@@ -16,6 +16,7 @@
       "world.thearchive.wdl.fabric.gametest.WdlHalfEmptyDoubleChestResumeTest",
       "world.thearchive.wdl.fabric.gametest.WdlEnderChestCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlEntityCaptureTest",
+      "world.thearchive.wdl.fabric.gametest.WdlEndedEntityRemovalTest",
       "world.thearchive.wdl.fabric.gametest.WdlEntityContainerCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlIncapableEntityClickCascadeTest",
       "world.thearchive.wdl.fabric.gametest.WdlSneakPlaceClickCascadeTest",
