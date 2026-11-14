@@ -11,10 +11,10 @@ package world.thearchive.wdl.adapter;
  */
 record EntityReconciliation(long received, int reconstructedWritten, int nestedPassengers,
         int droppedUncaptured, int sinkSkips, int createDrops, int encodeFailures, int flushDrops,
-        int abortDrops, int unboundDimensionDrops, int primedEncodeFailures, int primedFlushDrops) {
+        int abortDrops, int unboundDimensionDrops, int primedEncodeFailures, int primedFlushDrops, int endedDrops) {
     public long accounted() {
         return (long) reconstructedWritten + nestedPassengers + droppedUncaptured + sinkSkips + createDrops
-                + encodeFailures + flushDrops + abortDrops + unboundDimensionDrops;
+                + encodeFailures + flushDrops + abortDrops + unboundDimensionDrops + endedDrops;
     }
 
     public long unaccounted() {
