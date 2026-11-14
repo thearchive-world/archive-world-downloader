@@ -4,4 +4,8 @@ accessible	field	net/minecraft/network/Connection	channel	Lio/netty/channel/Chan
 
 accessible	field	net/minecraft/network/protocol/game/ClientboundMoveEntityPacket	entityId	I
 
+accessible	field	net/minecraft/network/protocol/game/ClientboundEntityEventPacket	entityId	I
+
+accessible	field	net/minecraft/world/entity/LivingEntity	DATA_HEALTH_ID	Lnet/minecraft/network/syncher/EntityDataAccessor;
+
 accessible	field	net/minecraft/world/inventory/HorseInventoryMenu	horse	Lnet/minecraft/world/entity/animal/horse/AbstractHorse;

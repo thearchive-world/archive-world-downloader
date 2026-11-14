@@ -33,6 +33,7 @@ import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -43,6 +44,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import world.thearchive.wdl.adapter.impl.EntityKinds;
+import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 
@@ -82,7 +85,7 @@ final class EntityPacketCapture
 
     EntityPacketCapture(boolean dumpReceivedFrames, SendRangeEstimator sendRange, SendRangeSampler sampler,
             String dimensionId) {
-        super(dimensionId);
+        super(dimensionId, EntityKinds::of);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
@@ -251,6 +254,25 @@ final class EntityPacketCapture
             return new ExperienceOrb(level, orb.getX(), orb.getY(), orb.getZ(), orb.getValue());
         }
         return null;
+    }
+
+    public void onEntityEvent(int id, byte eventId) {
+        if (eventId == EntityEvent.DEATH) {
+            recordEndSignal(id);
+        } else if (eventId == EntityEvent.FIREWORKS_EXPLODE) {
+            recordBurstSignal(id);
+        }
+    }
+
+    public void onRemoval(ClientboundRemoveEntitiesPacket packet, int healthDataId) {
+        IntList ids = packet.getEntityIds();
+        for (int i = 0; i < ids.size(); i++) {
+            int id = ids.getInt(i);
+            SynchedEntityData.DataItem<?> synced = syncedValue(id, healthDataId);
+            noteRemoved(id, synced != null && synced.getValue() instanceof Float health
+                    ? health
+                    : EntityStreamEvent.HEALTH_UNKNOWN);
+        }
     }
 
     private void onRemove(ClientboundRemoveEntitiesPacket packet) {

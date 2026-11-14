@@ -1,0 +1,102 @@
+// Copyright (C) Archive World Downloader contributors
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+package world.thearchive.wdl.adapter.impl;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import io.netty.buffer.Unpooled;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
+import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
+import net.minecraft.network.protocol.game.ClientboundAddPaintingPacket;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import world.thearchive.wdl.core.RemovalRules;
+import world.thearchive.wdl.testsupport.TestRegistries;
+
+class EntityKindsTest {
+    @BeforeAll
+    static void bootstrapVanillaStatics() {
+        TestRegistries.frozen();
+    }
+
+    @Test
+    void zombiesVillagersAndArmorStandsAreLiving() {
+        assertEquals(RemovalRules.Kind.LIVING, EntityKinds.of(mob(EntityType.ZOMBIE)));
+        assertEquals(RemovalRules.Kind.LIVING, EntityKinds.of(mob(EntityType.VILLAGER)));
+        assertEquals(RemovalRules.Kind.LIVING, EntityKinds.of(mob(EntityType.ARMOR_STAND)),
+                "an armor stand has health and arrives in the mob packet, so it is living though it is no mob");
+    }
+
+    @Test
+    void snowballsAndEggsAreThrown() {
+        assertEquals(RemovalRules.Kind.THROWN, kindOf(EntityType.SNOWBALL));
+        assertEquals(RemovalRules.Kind.THROWN, kindOf(EntityType.EGG));
+    }
+
+    @Test
+    void fireworkRocketsAreFireworks() {
+        assertEquals(RemovalRules.Kind.FIREWORK, kindOf(EntityType.FIREWORK_ROCKET));
+    }
+
+    @Test
+    void arrowsItemsOrbsBoatsAndPaintingsAreOther() {
+        assertEquals(RemovalRules.Kind.OTHER, kindOf(EntityType.ARROW));
+        assertEquals(RemovalRules.Kind.OTHER, kindOf(EntityType.ITEM));
+        assertEquals(RemovalRules.Kind.OTHER, EntityKinds.of(experienceOrb()),
+                "an experience orb arrives in a spawn packet of its own");
+        assertEquals(RemovalRules.Kind.OTHER, kindOf(EntityType.BOAT));
+        assertEquals(RemovalRules.Kind.OTHER, EntityKinds.of(painting()),
+                "a painting arrives in a spawn packet of its own");
+    }
+
+    private static RemovalRules.Kind kindOf(EntityType<?> type) {
+        return EntityKinds.of(
+                new ClientboundAddEntityPacket(1, new UUID(0, 1), 0.0, 64.0, 0.0, 0f, 0f, type, 0, Vec3.ZERO));
+    }
+
+    private static ClientboundAddMobPacket mob(EntityType<?> type) {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        buffer.writeVarInt(1);
+        buffer.writeUUID(new UUID(0, 1));
+        buffer.writeVarInt(Registry.ENTITY_TYPE.getId(type));
+        buffer.writeDouble(0.0);
+        buffer.writeDouble(64.0);
+        buffer.writeDouble(0.0);
+        buffer.writeByte(0);
+        buffer.writeByte(0);
+        buffer.writeByte(0);
+        buffer.writeShort(0);
+        buffer.writeShort(0);
+        buffer.writeShort(0);
+        return new ClientboundAddMobPacket(buffer);
+    }
+
+    private static ClientboundAddPaintingPacket painting() {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        buffer.writeVarInt(1);
+        buffer.writeUUID(new UUID(0, 1));
+        buffer.writeVarInt(0);
+        buffer.writeBlockPos(new BlockPos(0, 64, 0));
+        buffer.writeByte(2);
+        return new ClientboundAddPaintingPacket(buffer);
+    }
+
+    private static ClientboundAddExperienceOrbPacket experienceOrb() {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        buffer.writeVarInt(1);
+        buffer.writeDouble(0.0);
+        buffer.writeDouble(64.0);
+        buffer.writeDouble(0.0);
+        buffer.writeShort(7);
+        return new ClientboundAddExperienceOrbPacket(buffer);
+    }
+}

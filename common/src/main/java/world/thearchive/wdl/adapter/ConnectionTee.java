@@ -12,15 +12,18 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.ints.IntSets;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Runs on the Netty event-loop thread (the world state is applied later, on the main thread), so it treats each packet
- * as the source of truth at tee time and reads only the immutable, fully-materialized packet value objects. It
- * therefore publishes to the main thread rather than calling into capture state directly.
+ * as the source of truth at tee time and reads only the immutable, fully-materialized packet value objects and the
+ * game's constant health data id. It feeds what it reads to the active capture on this same thread, and the capture
+ * keeps its own state for the main thread to read.
  */
 public abstract class ConnectionTee extends ChannelDuplexHandler {
     private static final Logger LOGGER = LoggerFactory.getLogger(ConnectionTee.class);
@@ -53,6 +56,10 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
 
     protected abstract int entityId(ClientboundMoveEntityPacket move);
 
+    protected abstract int entityId(ClientboundEntityEventPacket event);
+
+    protected abstract int healthDataId();
+
     /**
      * Insert this tee into {@code connection}'s pipeline before {@code "packet_handler"}, once.
      */
@@ -75,7 +82,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         if (capture != null && message instanceof Packet<?> packet) {
             try {
                 route(packet, capture);
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 LOGGER.warn("connection tee inspection failed (the packet is still delivered)", e);
             }
         }
@@ -104,6 +111,16 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         if (packet instanceof ClientboundMoveEntityPacket move) {
             // A relative move's entity id has no public getter, so the capture cannot read it.
             capture.onMove(entityId(move), move);
+        } else if (packet instanceof ClientboundEntityEventPacket event) {
+            capture.onEntityEvent(entityId(event), event.getEventId());
+        } else if (packet instanceof ClientboundRemoveEntitiesPacket remove) {
+            try {
+                capture.onRemoval(remove, healthDataId());
+            } catch (Throwable e) {
+                LOGGER.warn("connection tee: noting a removal for the removal rules failed "
+                        + "(the range sampler still gets it)", e);
+            }
+            capture.accept(remove, bundleNamedIds);
         } else {
             capture.accept(packet, bundleNamedIds);
         }
