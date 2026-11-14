@@ -357,7 +357,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPlacedContainer
 
 # 1.21.11 keeps the overworld at the save root and the nether under DIM-1, maps at data/map_<id>.dat with the index at
 # data/idcounts.dat, the player and world metadata in level.dat, and advancements/ and stats/ at the root; 26.1 moved
-# dimensions under dimensions/, SavedData under data/minecraft/, the player and progress files under players/.
+# dimensions under dimensions/, SavedData under data/minecraft/, the player and progress files under players/. And
+# 1.21.11's ChunkPos is a class read through the x and z fields; 26.1 made it a record read through x() and z().
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/CaptureReadback.java
 # 1.21.11 stores the overworld region at the save root's region/ and reads the current screen from Minecraft.screen;
 # 26.1 moved the region under dimensions/minecraft/overworld, and 26.2 moved the screen into Minecraft.gui.
