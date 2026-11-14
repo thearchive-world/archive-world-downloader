@@ -22,10 +22,11 @@ final class EntityReconciliation {
     private final int unboundDimensionDrops;
     private final int primedEncodeFailures;
     private final int primedFlushDrops;
+    private final int endedDrops;
 
     EntityReconciliation(long received, int reconstructedWritten, int nestedPassengers, int droppedUncaptured,
             int sinkSkips, int createDrops, int encodeFailures, int flushDrops, int abortDrops,
-            int unboundDimensionDrops, int primedEncodeFailures, int primedFlushDrops) {
+            int unboundDimensionDrops, int primedEncodeFailures, int primedFlushDrops, int endedDrops) {
         this.received = received;
         this.reconstructedWritten = reconstructedWritten;
         this.nestedPassengers = nestedPassengers;
@@ -38,6 +39,7 @@ final class EntityReconciliation {
         this.unboundDimensionDrops = unboundDimensionDrops;
         this.primedEncodeFailures = primedEncodeFailures;
         this.primedFlushDrops = primedFlushDrops;
+        this.endedDrops = endedDrops;
     }
 
     long received() {
@@ -90,7 +92,7 @@ final class EntityReconciliation {
 
     public long accounted() {
         return (long) reconstructedWritten + nestedPassengers + droppedUncaptured + sinkSkips + createDrops
-                + encodeFailures + flushDrops + abortDrops + unboundDimensionDrops;
+                + encodeFailures + flushDrops + abortDrops + unboundDimensionDrops + endedDrops;
     }
 
     public long unaccounted() {
