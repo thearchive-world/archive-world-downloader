@@ -63,8 +63,9 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # through EntityMinecart.create, the item frame, painting and leash knot through their positioned constructors, the
 # item frame's facing decoded with EnumFacing.getHorizontal, the 32-1.11 name of 1.12.2's byHorizontalIndex), a mob's
 # synched data arrives inline via SPacketSpawnMob.getDataManagerEntries, the entered dimension is DimensionType.getById
-# on the SPacketRespawn and SPacketJoinGame ids, the lightning SPacketSpawnGlobalEntity is left unread, and the data and
-# math types are EntityDataManager.DataEntry, MathHelper and Vec3d.
+# on the SPacketRespawn and SPacketJoinGame ids, the lightning SPacketSpawnGlobalEntity is left unread, the removal is
+# SPacketDestroyEntities with its ids read through getEntityIDs, and the data and math types are
+# EntityDataManager.DataEntry, MathHelper and Vec3d.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # The Java 8 floor has no records, so this MC-free packet-position carrier, a record from 1.17.1 up, is a final class
@@ -711,7 +712,9 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # Below 1.20.2 there is no configuration phase, so the tee never observes a start-configuration packet and the
 # backend-transfer signal (signalTransfer, consumeTransferSignal) stays wired but is never raised. At 1.11.2 the packet
 # types are classic MCP: the connection is NetworkManager, the relative-move packet is SPacketEntity, whose int deltas
-# the loader tee narrows to the contract's short, and the ridden-vehicle open request is CPacketEntityAction.
+# the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the
+# entity-event packet is SPacketEntityStatus with its event number read through getOpCode, and the removal packet is
+# SPacketDestroyEntities.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # At 1.11.2 the shared mount-menu read names the classic net.minecraft.entity.Entity and
@@ -732,7 +735,8 @@ forge/src/main/resources/mcmod.info
 
 # Absent from dev: the island's access transformer in the classic SRG field_NNNNN_ scheme (TSRGv2 f_NNNNN_ from 1.17
 # up), widening the SPacketEntity entity id and the ContainerHorseInventory horse alone. Against 1.13.2's it drops the
-# NetworkManager channel widening, 1.11.2's NetworkManager exposing a public channel() getter, and legacy FML does not
+# NetworkManager channel widening, 1.11.2's NetworkManager exposing a public channel() getter, and the entity-event
+# packet's entity id and EntityLivingBase.HEALTH widenings, which the Forge tee reads by reflection; legacy FML does not
 # discover the file by its META-INF path, so the shipped jar's manifest names it in an FMLAT attribute.
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
@@ -740,7 +744,9 @@ forge/src/main/resources/META-INF/accesstransformer.cfg
 # (1.13.2's tee reads the widened channel field), reads the SPacketEntity entity id reflectively by its MCP name with
 # the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no compile-time
 # widening), and narrows the packet's int move deltas (public getX, getY and getZ) to the shared ConnectionTee
-# contract's short, exact since the deltas are read as a sign-extended short off the wire.
+# contract's short, exact since the deltas are read as a sign-extended short off the wire. It reads
+# SPacketEntityStatus's entity id and EntityLivingBase.HEALTH the same way, with the searge field_149164_a and
+# field_184632_c, where 1.13.2's tee reads both as widened fields.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
 # Absent from dev: the Forge mount-menu read names the non-public ContainerHorseInventory.horse the access transformer
@@ -865,7 +871,8 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # object type id, the move packets are the SPacketEntity.S16PacketEntityLook and S17PacketEntityLookMove forms, the
 # headless doubles override the abstract entityInit, and a case dev lacks pins that a reconstructed EntityItemFrame
 # keeps the facing the packet's data carries (EnumFacing.getHorizontalIndex), built against the HeadlessLevel; the tags
-# are classic MCP NBTTagCompound.
+# are classic MCP NBTTagCompound. The removal tests spawn the projectiles that way with the object numbers 61
+# (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow), and read the zombie's SPacketSpawnMob from a buffer.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.11.2 (doVinesSpread, doWardenSpawning,
