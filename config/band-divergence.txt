@@ -1116,3 +1116,12 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 # 1.13.2's Wolf constructor takes only the level (the EntityType argument arrives at 1.14.4), and the overworld
 # DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture names it by that field.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
+
+# Below 1.14 a general spawn packet names its entity by object number, so the test builds the firework rocket's spawn
+# from a buffer with object 76; and the overworld DimensionType is unnamed in the bridge mapping at 1.13.2
+# (field_18954), so the session fixture names that constant.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.14 a general spawn packet names its entity by object number, so the test reads each kind from a buffer with
+# the object numbers 61 (snowball), 62 (egg), 76 (firework rocket), 60, 2 and 1 (arrow, item, boat), and the armor
+# stand arrives as object 78 rather than in the mob packet.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
