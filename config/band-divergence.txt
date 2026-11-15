@@ -60,8 +60,9 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # and EntityList, reconstruction goes through EntityList.createEntityByID and createEntityByIDFromName (the minecart
 # through EntityMinecart.create, the item frame, painting and leash knot through their positioned constructors), a mob's
 # synched data arrives inline via SPacketSpawnMob.getDataManagerEntries, the entered dimension is DimensionType.getById
-# on the SPacketRespawn and SPacketJoinGame ids, the lightning SPacketSpawnGlobalEntity is left unread, and the data and
-# math types are EntityDataManager.DataEntry, MathHelper and Vec3d.
+# on the SPacketRespawn and SPacketJoinGame ids, the lightning SPacketSpawnGlobalEntity is left unread, the removal is
+# SPacketDestroyEntities with its ids read through getEntityIDs, and the data and math types are
+# EntityDataManager.DataEntry, MathHelper and Vec3d.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # The Java 8 floor has no records, so this MC-free packet-position carrier, a record from 1.17.1 up, is a final class
@@ -394,7 +395,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityVehicleRelocationTest.ja
 # the mod's own WdlRegionStorage through WorldPaths, and the prior player tag is written through the ISaveHandler that
 # 1.12.2's AnvilSaveConverter(File, DataFixer).getSaveLoader returns, with the difficulty as EnumDifficulty. The scan
 # hands the bank a region chunk whose entities sit under Level.Entities below 1.17, so the fixture standing in for a
-# prior download's record builds that shape.
+# prior download's record builds that shape. At 1.12.2 the packet capture the dropped-mount test installs takes the
+# dimension as DimensionType.OVERWORLD.getName().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMountReleaseTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the sweep is proven against the mod's own
@@ -720,7 +722,9 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # Below 1.20.2 there is no configuration phase, so the tee never observes a start-configuration packet and the
 # backend-transfer signal (signalTransfer, consumeTransferSignal) stays wired but is never raised. At 1.12.2 the packet
 # types are classic MCP: the connection is NetworkManager, the relative-move packet is SPacketEntity, whose int deltas
-# the loader tee narrows to the contract's short, and the ridden-vehicle open request is CPacketEntityAction.
+# the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the
+# entity-event packet is SPacketEntityStatus with its event number read through getOpCode, and the removal packet is
+# SPacketDestroyEntities.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # At 1.12.2 the shared mount-menu read names the classic net.minecraft.entity.Entity and
@@ -741,13 +745,18 @@ forge/src/main/resources/mcmod.info
 
 # Absent from dev: the island's access transformer in the classic SRG field_NNNNN_ scheme (TSRGv2 f_NNNNN_ from 1.17
 # up), widening the SPacketEntity entity id and the ContainerHorseInventory horse alone. Against 1.13.2's it drops the
-# NetworkManager channel widening, 1.12.2's NetworkManager exposing a public channel() getter, and legacy FML does not
+# NetworkManager channel widening, 1.12.2's NetworkManager exposing a public channel() getter, and the entity-event
+# packet's entity id and EntityLivingBase.HEALTH widenings, which the Forge tee reads by reflection; legacy FML does not
 # discover the file by its META-INF path, so the shipped jar's manifest names it in an FMLAT attribute.
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
 # Absent from dev: the Forge tee reads the connection's pipeline through 1.12.2's public NetworkManager.channel()
-# (1.13.2's tee reads the widened channel field) and narrows the packet's int move deltas (public getX, getY and getZ)
-# to the shared ConnectionTee contract's short, exact since the deltas are read as a sign-extended short off the wire.
+# (1.13.2's tee reads the widened channel field), reads the SPacketEntity entity id reflectively by its MCP name with
+# the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no compile-time
+# widening), and narrows the packet's int move deltas (public getX, getY and getZ) to the shared ConnectionTee
+# contract's short, exact since the deltas are read as a sign-extended short off the wire. It reads
+# SPacketEntityStatus's entity id and EntityLivingBase.HEALTH the same way, with the searge field_149164_a and
+# field_184632_c, where 1.13.2's tee reads both as widened fields.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
 # Absent from dev: the Forge mount-menu read names the non-public ContainerHorseInventory.horse the access transformer
@@ -870,7 +879,11 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # the move packets are the SPacketEntity.S16PacketEntityLook and S17PacketEntityLookMove forms, the headless double
 # overrides the abstract entityInit, and a case dev lacks pins that a reconstructed EntityItemFrame keeps the facing the
 # packet's data carries (EnumFacing.getHorizontalIndex), built against the HeadlessLevel; the tags are classic MCP
-# NBTTagCompound.
+# NBTTagCompound. The removal tests spawn the projectiles that way with the object numbers 61 (snowball), 62 (egg), 76
+# (firework rocket) and 60 (arrow), read the zombie's SPacketSpawnMob from a buffer through readPacketData with its
+# EntityList id, send its health as an EntityDataManager.DataEntry under a DataParameter in an SPacketEntityMetadata
+# written by EntityDataManager.writeEntries (the non-float case under DataSerializers.VARINT), and remove it through
+# SPacketDestroyEntities.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # 1.12.2 is classic MCP, so the tee test reads the entity-event packet as SPacketEntityStatus, the removal as
@@ -943,8 +956,7 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging) and slf4j a 1.17
-# addition, so at 1.12.2 the per-class logger is acquired through log4j2's LogManager directly. Classic-band comments
-# use 1.12.2's MCP names.
+# addition, so at 1.12.2 the per-class logger is acquired through log4j2's LogManager directly.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j a 1.17 one, so at 1.12.2 the per-class logger is acquired
@@ -1215,7 +1227,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityTreeWalkTest.java
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionCompletionRecordTest.java
 
 # At 1.12.2 the captured player's field types are the classic DimensionType.OVERWORLD, GameType, EnumDifficulty,
-# NBTTagCompound and BlockPos.ORIGIN, so the fail-soft test builds its captured player from those.
+# NBTTagCompound and BlockPos.ORIGIN, so the fail-soft test builds its captured player from those. The packet capture
+# the finish test installs takes the dimension as DimensionType.OVERWORLD.getName().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
 
 # At 1.12.2 DimensionType is the classic three-constant net.minecraft.world enum, so the finish-loss-line test feeds
