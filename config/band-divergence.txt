@@ -534,14 +534,16 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityVehicleRelocationTest.ja
 # IOWorker through WorldPaths. The scan hands the bank a region chunk, whose entities sit under Level.Entities below
 # 1.17, so the fixture that stands in for a prior download's record builds that shape, and the writer takes the
 # region opener alone, so each test seeds the host chunk the mount folds into. Below 1.16 the dimension keys are
-# DimensionType values, the prior level.dat is written through the LevelStorage that LevelStorageSource(Path, Path,
-# DataFixer).selectLevel returns (no LevelStorageAccess or createDefault), the player UUID is the UUIDMost/UUIDLeast
-# pair CompoundTag.putUUID writes, and the sink doubles and the writer take no registries or session lock.
+# DimensionType values, the packet capture names its dimension through DimensionType.getName, the prior level.dat is
+# written through the LevelStorage that LevelStorageSource(Path, Path, DataFixer).selectLevel returns (no
+# LevelStorageAccess or createDefault), the player UUID is the UUIDMost/UUIDLeast pair CompoundTag.putUUID writes, and
+# the sink doubles and the writer take no registries or session lock.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMountReleaseTest.java
 
 # Below 1.17 (era E3) entities live inside the region/ chunk, so the writer is built with the region opener alone: the
-# entities-opener argument that must not open is dropped. Below 1.16 the session is built with DimensionType keys and
-# no registries, the captured player carries a DimensionType, and the writer takes no session-lock argument.
+# entities-opener argument that must not open is dropped. Below 1.16 the session is built with DimensionType keys and no
+# registries, the captured player carries a DimensionType, the packet capture names its dimension through
+# DimensionType.getName, and the writer takes no session-lock argument.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
 
 # Below 1.17 (era E3) the writer takes the region opener alone, so the entities-opener argument is dropped. Below 1.16
@@ -1238,3 +1240,12 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 # Below 1.16.5 the owner reads back as the OwnerUUID string, the test registries are bootstrapped rather than frozen and
 # the session takes DimensionType.OVERWORLD keys, as the other session tests on this band do.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
+
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap().
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), the
+# session is built with DimensionType keys and no registries, and the packet capture names its dimension through
+# DimensionType.getName.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap().
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
