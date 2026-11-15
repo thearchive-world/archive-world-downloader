@@ -762,3 +762,6 @@ gradle/libs.versions.toml
 
 # Below 1.18 the test registries are plain RegistryAccess (RegistryAccess.Frozen is a 1.18.2 addition).
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+
+# Below 1.18 RegistryAccess has no Frozen nested type, so the registries variable is plain RegistryAccess.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
