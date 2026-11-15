@@ -1086,3 +1086,16 @@ build.gradle.kts
 # moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool-library entries match dev's, and asm,
 # which dev lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11.
 gradle/libs.versions.toml
+
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), and
+# below 1.15 ClientboundAddMobPacket carries the synched data inline, so a hand-written mob spawn buffer ends with an
+# empty synched-value list.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap() and
+# builds the session with DimensionType keys and no registries, and below 1.15 ClientboundAddMobPacket carries the
+# synched data inline, so a hand-written mob spawn buffer ends with an empty synched-value list.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), and
+# below 1.15 ClientboundAddMobPacket carries the synched data inline, so a hand-written mob spawn buffer ends with an
+# empty synched-value list.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
