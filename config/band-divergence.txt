@@ -41,8 +41,8 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricClient.java
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 
 # 1.18.2's pause-menu anchor is geometry-only (AbstractPlatformBridge.lowestColumnButton), so this widener carries
-# only the connection, entity-id and mount field widenings, not the PauseScreen.disconnectButton entry 1.19.4 and
-# dev both widen.
+# only the field widenings (the connection, the move and entity-event packets' entity ids, the health data id and the
+# mount), not the PauseScreen.disconnectButton entry 1.19.4 and dev both widen.
 fabric/src/main/resources/wdl.accesswidener
 
 # Deleted: the client game tests dev carries under fabric/src/gametest/. fabric-client-gametest-api-v1 first shipped
@@ -71,7 +71,10 @@ common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # decoded here, and the single BOAT type replaces the per-wood split. Below 1.19 there is no VecDeltaCodec, so the
 # packet-visible base position is Entity.getPacketCoordinates(). Below 1.20.2 the respawn and login packets carry no
 # CommonPlayerSpawnInfo, so the entered dimension is read directly through ClientboundRespawnPacket.getDimension and the
-# ClientboundLoginPacket dimension record accessor.
+# ClientboundLoginPacket dimension record accessor. Below 1.19.3 a synced value is a SynchedEntityData.DataItem, read
+# through getValue(). Below 1.19 a mob and a painting arrive in ClientboundAddMobPacket and
+# ClientboundAddPaintingPacket, so the capture spawns from each and builds their entities from those packets, and 1.18.2
+# has no CHEST_BOAT, CAMEL, Display or INTERACTION type, so RANGE_SAMPLING_EXCLUSIONS names none of them.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Below 1.21.2 there is no chunk unsaved-listener, so re-capture polls isUnsaved over the keep-hot buffer here; it also
@@ -529,7 +532,8 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 
 # Below 1.20.2 there is no configuration phase, so the connection tee does not observe
 # ClientboundStartConfigurationPacket; the backend-transfer stop machinery (signalTransfer / consumeTransferSignal)
-# stays for the controller wiring but is never raised below 1.20.2.
+# stays for the controller wiring but is never raised below 1.20.2. Below 1.19.4 there are no bundle packets, so the
+# tee unwraps none and has one routing catch.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # Below 1.20.2 there is no AdvancementRequirements, so the fixture drives the two-argument
@@ -542,7 +546,7 @@ common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.j
 forge/src/main/resources/META-INF/mods.toml
 
 # 1.18.2's pause-menu anchor is geometry-only (AbstractPlatformBridge.lowestColumnButton), so this file carries
-# the same three field widenings as the Fabric accesswidener, not the PauseScreen.disconnectButton entry 1.19.4
+# the same five field widenings as the Fabric accesswidener, not the PauseScreen.disconnectButton entry 1.19.4
 # and dev both widen.
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
@@ -601,7 +605,9 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 
 # Below 1.19 the ClientboundAddEntityPacket constructor takes ten arguments ending at the packet-visible Vec3 velocity,
 # without the trailing double the 1.19 constructor added, so the synthetic add-entity packets are built with the
-# ten-argument form.
+# ten-argument form. Below 1.19 a mob arrives in ClientboundAddMobPacket, built here from a FriendlyByteBuf; below
+# 1.19.3 a synced value is a SynchedEntityData.DataItem and ClientboundSetEntityDataPacket takes no id and value list,
+# so the test builds the data packet from a FriendlyByteBuf that SynchedEntityData.pack fills.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Two of the ten band-neutral curated game-rule specs have no rule at 1.18.2 (doWardenSpawning arrived at 1.19 and
