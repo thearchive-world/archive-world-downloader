@@ -873,6 +873,21 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # NBTTagCompound.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
+# 1.12.2 is classic MCP, so the tee test reads the entity-event packet as SPacketEntityStatus, the removal as
+# SPacketDestroyEntities, the zombie's spawn as an SPacketSpawnMob filled through readPacketData from a PacketBuffer
+# with its EntityList id, and its health as an EntityDataManager.DataEntry under a DataParameter.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+
+# 1.12.2 is classic MCP, so the session test spawns through SPacketSpawnMob and SPacketSpawnObject buffers filled with
+# readPacketData, removes through SPacketDestroyEntities, stashes NBTTagCompound tags, and builds its session with
+# DimensionType.OVERWORLD and its packet capture with the dimension as DimensionType.OVERWORLD.getName().
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+
+# 1.12.2 is classic MCP, so the kinds test builds SPacketSpawnMob, SPacketSpawnObject, SPacketSpawnPainting and
+# SPacketSpawnExperienceOrb from PacketBuffer buffers, names its mobs by class through EntityList, and writes the
+# painting's art as its title string.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.12.2 (doVinesSpread, doWardenSpawning,
 # doTraderSpawning and doPatrolSpawning are later additions), so the runtime filter surfaces six and the layout skips
 # their order slots. Below 1.21.11 the fire-spread row binds the boolean doFireTick rather than the integer
