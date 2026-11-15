@@ -661,14 +661,16 @@ forge/gradle.properties
 forge/gradle/gradle-daemon-jvm.properties
 
 # Absent from dev: the island's access transformer in the classic SRG member scheme with 1.13.2's SRG class names
-# (SPacketEntity, ContainerHorseInventory), widening the Connection channel, the move packet's entity id and
+# (NetworkManager, SPacketEntity, SPacketEntityStatus, EntityLivingBase, ContainerHorseInventory), widening the
+# Connection channel, the move and entity-event packets' entity ids, the living entity's health data id and
 # HorseInventoryMenu.horse; the move deltas are int fields with public getXa/getYa/getZa (1.14.4 widens its shorts).
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
-# The Forge connection tee names two members the Forge access transformer widens (net.minecraft.network.Connection
-# channel and the ClientboundMoveEntityPacket entity id, both non-public at 1.13.2) and narrows the packet's int
-# move-deltas to the shared ConnectionTee contract's short: at 1.13.2 the deltas are int with public getters and are
-# read as a sign-extended short off the wire, so the narrowing is exact. Absent from dev.
+# The Forge connection tee names four members the Forge access transformer widens (net.minecraft.network.Connection
+# channel, the ClientboundMoveEntityPacket and ClientboundEntityEventPacket entity ids and LivingEntity.DATA_HEALTH_ID,
+# all non-public at 1.13.2) and narrows the packet's int move-deltas to the shared ConnectionTee contract's short: at
+# 1.13.2 the deltas are int with public getters and are read as a sign-extended short off the wire, so the narrowing
+# is exact. Absent from dev.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
 # The Forge mount-menu read names the non-public HorseInventoryMenu.horse the Forge access transformer widens, the one
@@ -768,7 +770,8 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 
 # Below 1.19 the spawn is split by packet, so the synthetic add-entity packets are 1.13.2's: ClientboundAddEntityPacket
 # is built from a placeholder Entity and the object-type id (10, a minecart), and the Rot and PosRot move packets are
-# the unnamed class_2030 and class_2029 with long deltas.
+# the unnamed class_2030 and class_2029 with long deltas. The projectile spawns are built the same way from a
+# placeholder Entity with the object numbers 61 (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow).
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.13.2 (doTraderSpawning and doPatrolSpawning
