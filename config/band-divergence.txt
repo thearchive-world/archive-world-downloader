@@ -177,3 +177,6 @@ neoforge/src/main/resources/META-INF/accesstransformer.cfg
 # constructor (1.21.2 split it into OAK_BOAT and the other per-wood types); as everywhere below 1.21.5, the test sets
 # the owner through setOwnerUUID and reads UUIDs through getUUID and NbtUtils.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+
+# 1.21.1 has one BOAT type; 1.21.2 split it into OAK_BOAT and the other per-wood types.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
