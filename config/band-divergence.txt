@@ -724,3 +724,19 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 # 1.18.2 and below have no UUIDUtil (1.19.4 has it), so the test turns the server id into its int-array form with
 # SerializableUUID.uuidToIntArray.
 common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
+
+# Below 1.19.4 there are no bundle packets, so the bundle routing test does not exist; below 1.19 a mob arrives in
+# ClientboundAddMobPacket, built here from a FriendlyByteBuf; below 1.19.3 a synced value is a
+# SynchedEntityData.DataItem and ClientboundSetEntityDataPacket takes no id and value list, so the test builds the data
+# packet from a FriendlyByteBuf that SynchedEntityData.pack fills.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+# Below 1.19 a mob arrives in ClientboundAddMobPacket, built here from a FriendlyByteBuf, and the
+# ClientboundAddEntityPacket constructor takes ten arguments, without the trailing double the 1.19 constructor added;
+# below 1.19.3 a synced value is a SynchedEntityData.DataItem and ClientboundSetEntityDataPacket takes no id and value
+# list, so the test builds the data packet from a FriendlyByteBuf that SynchedEntityData.pack fills.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.19 mobs and paintings have their own spawn packets, so the test reads a mob's kind from
+# ClientboundAddMobPacket, a painting's from ClientboundAddPaintingPacket, and a projectile's from the general packet by
+# type, built with the ten-argument constructor that lacks the trailing double 1.19 added; from 1.19 every one of them
+# arrives in the general packet.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
