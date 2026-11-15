@@ -1190,3 +1190,14 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
 # Java 8 form (java_version 8): no List.of or Stream.toList, so the lists are ImmutableList.of and Collectors.toList;
 # and 1.16.5's Tag has no TAG_* type constants, so list reads pass the type ids 10 and 11.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
+
+# Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds each spawn, data and entity-event packet
+# empty and fills it through read, and SynchedEntityData.pack throws IOException; the tee declares moveDeltaX/Y/Z, so
+# the test tee implements them. Java 8 form: no List.of.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+# Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob and data packets empty and fills
+# them through read, and SynchedEntityData.pack throws IOException. Java 8 form: no List.of or Set.of.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob, painting and orb spawn packets
+# empty and fills them through read.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
