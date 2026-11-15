@@ -797,7 +797,9 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # Below 1.19 the ClientboundAddEntityPacket constructor takes ten arguments ending at the packet-visible Vec3 velocity,
 # without the trailing double the 1.19 constructor added, so the synthetic add-entity packets are built with the
 # ten-argument form. The relative move hands the capture its three short deltas alongside the packet, the seam the
-# loader tees feed below 1.17; below 1.16 TestRegistries only runs the bootstrap. Java 8 form: no Set.of.
+# loader tees feed below 1.17; below 1.16 TestRegistries only runs the bootstrap. Below 1.15 ClientboundAddMobPacket
+# carries the synched data inline, so a zombie's spawn packet ends with its synched values, and one test drops a mob
+# whose zero health only its spawn packet carried. Java 8 form: no Set.of.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.14.4 (doTraderSpawning and doPatrolSpawning
