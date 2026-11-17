@@ -34,6 +34,7 @@ import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.testsupport.TestRegistries;
@@ -314,7 +315,8 @@ class EntityPacketCaptureTest {
 
     private static EntityPacketCapture capture() {
         return new EntityPacketCapture(false, new SendRangeEstimator(),
-                new SendRangeSampler(System::nanoTime, false), OVERWORLD);
+                new SendRangeSampler(System::nanoTime, false), OVERWORLD,
+                EntityBudget.ofBytes(Long.MAX_VALUE));
     }
 
     private static EntityPos position(EntityPacketCapture capture, int id) {
