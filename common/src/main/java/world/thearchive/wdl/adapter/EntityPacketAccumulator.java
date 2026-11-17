@@ -7,9 +7,11 @@ import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import world.thearchive.wdl.core.DroppedEntities;
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.EntityStreamQueue;
 import world.thearchive.wdl.core.RemovalPoll;
@@ -37,34 +40,59 @@ import world.thearchive.wdl.core.RemovalRules;
  * also carries the dimension it was announced in. A key held for the world the player left must not match a captured
  * position in the world they entered.
  *
- * <p>State is taken one chunk at a time by {@link #dropChunk}: the main thread drains a chunk's entities and removes
- * them from here as that chunk leaves the keep-hot window, so this stays bounded as the player roams and a drained
- * entity is never re-promoted (the no-double-write property). A rider is positioned client-side at its vehicle, so the
- * server need not move it; {@link #recordPassengers} and {@link #reposition} re-home each rider to its vehicle's chunk
- * so vehicle and riders drain in one batch and the reconstruct can nest them.
+ * <p>A record whose removal {@link #removalPoll} judged a keep is finished: the server no longer shows the entity to
+ * this client, and {@link #kept} moves a snapshot of it out of the records in view into a store, where it is still
+ * held. A vehicle with riders, or a record ever re-homed as a rider, stays among the records in view, so it still moves
+ * and drains with its stack. A newer record wins over a stored copy of its id: a drop or drain of a record of that id,
+ * a later keep of it, or a drain of the copy's chunk while a record of that id is in view discards the copy.
  *
- * <p>Threading: the inbound tee writes (every mutator) and resolves relative moves ({@link #positionOf}) on the single
- * Netty event-loop thread, while the client main thread reads and drains
- * ({@link #chunks}/{@link #dropChunk}/{@link #dropUuid}/{@link #holdsUuid}/{@link #heldDimensions}, plus the finish
- * tallies {@link #spawnCount} and {@link #droppedAtCapacity}), runs {@link #removalPoll} and reads {@link #dropped}.
- * The map is concurrent, the mutable per-entity fields are volatile for cross-thread visibility except the end and
- * burst marks, which only the Netty thread reads and writes, and the per-entity writes for one id are all on that one
- * Netty thread. The main thread removes a record only if the map still holds that same record, so one the Netty thread
- * replaced in between is neither written from its old state nor deleted.
+ * <p>State is taken one chunk at a time by {@link #dropChunk}: the main thread drains a chunk's entities and store
+ * copies and removes them from here as that chunk leaves the keep-hot window, so this stays bounded as the player roams
+ * and a drained entity is never re-promoted (the no-double-write property). A rider is positioned client-side at its
+ * vehicle, so the server need not move it; {@link #recordPassengers} and {@link #reposition} re-home each rider to its
+ * vehicle's chunk so vehicle and riders drain in one batch and the reconstruct can nest them.
+ *
+ * <p>Threading: the inbound tee writes (every mutator but {@link #remove} and {@link #kept}) and resolves relative
+ * moves ({@link #positionOf}) on the single Netty event-loop thread, while the client main thread reads and drains
+ * ({@link #chunks}/{@link #dropChunk}/{@link #dropUuid}/{@link #holdsUuid}/{@link #heldDimensions} and the counters),
+ * runs {@link #removalPoll}, which calls {@link #remove} and {@link #kept}, and reads {@link #dropped}. The map of
+ * records in view is concurrent, the mutable per-entity fields are volatile for cross-thread visibility except the end
+ * and burst marks, which only the Netty thread reads and writes, and the per-entity writes for one id are all on that
+ * one Netty thread. The main thread removes a record only if the map still holds that same record, so one the Netty
+ * thread replaced in between is neither written from its old state nor deleted.
+ *
+ * <p>The count of held records per UUID is changed by both threads, each change on the thread that made the change to
+ * the map it pairs with and only when that change happened: {@link #spawn} counts the new record up before it puts it,
+ * so a drain that takes it at once finds its count already up, and then counts down the record its put replaced; the
+ * main thread counts down a record only when its conditional remove took it. A record moved into the store is not
+ * counted down, and a copy is counted down when it leaves the store. Only the main thread writes the store; the Netty
+ * thread reads its by-id map, in the budget test of {@link #spawn} and in {@link #tracks}, and its size, which the main
+ * thread publishes at every change.
  */
 class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /**
-     * A removal evicts a record only when the rules judge it a drop (a removal alone does not tell death from unload),
-     * and a stationary player drains no hot chunks, so a server minting fresh ids forever (a spawn flood, or hours of
-     * farm churn) would otherwise grow the map without bound.
-     */
-    static final int MAX_TRACKED_ENTITIES = 100_000;
+    private static final long BYTES_PER_MEGABYTE = 1_024L * 1_024L;
 
     private static final int[] NO_PASSENGERS = new int[0];
 
     private final Map<Integer, Held<P, V, E>> byId = new ConcurrentHashMap<>();
+
+    private final Map<UUID, Integer> heldPerUuid = new ConcurrentHashMap<>();
+
+    private final Map<Integer, Stored<P, V, E>> storedById = new ConcurrentHashMap<>();
+
+    private final Map<String, Long2ObjectOpenHashMap<IntSet>> storedByChunk = new HashMap<>();
+
+    private final Map<UUID, IntSet> storedByUuid = new HashMap<>();
+
+    private volatile int storedCount;
+
+    private int storedPeak;
+
+    private long replacedCopies;
+
+    private volatile EntityBudget budget;
 
     private final Function<P, RemovalRules.Kind> kinds;
 
@@ -78,7 +106,7 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     private volatile long spawnCount;
 
-    private volatile long droppedAtCapacity;
+    private volatile long entitiesSkipped;
 
     private static final class Held<P, V, E> {
         private final UUID uuid;
@@ -91,6 +119,7 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         private volatile EntityPos pos;
         private volatile int[] passengers = NO_PASSENGERS;
         private volatile int leashHolderId;
+        private volatile boolean rider;
         private boolean endSignal;
         private boolean burstSignal;
 
@@ -104,9 +133,12 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         }
     }
 
-    EntityPacketAccumulator(String dimension, Function<P, RemovalRules.Kind> kinds) {
+    private record Stored<P, V, E>(String dimension, PacketEntity<P, V, E> entity) {}
+
+    EntityPacketAccumulator(String dimension, Function<P, RemovalRules.Kind> kinds, EntityBudget budget) {
         this.streamDimension = dimension;
         this.kinds = kinds;
+        this.budget = budget;
         this.removalPoll = new RemovalPoll(events, this, dropped, System::nanoTime);
     }
 
@@ -119,19 +151,25 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     /**
-     * A new id past {@link #MAX_TRACKED_ENTITIES} is skipped and counted; the fed-spawn tally still ticks so the finish
-     * reconciliation stays honest about what arrived.
+     * Once the budget is reached, a new id is skipped and counted, while an id already held or stored is not; the
+     * fed-spawn tally still ticks so the finish reconciliation stays honest about what arrived.
      */
     public void spawn(int id, UUID uuid, long chunkPos, EntityPos pos, P spawn) {
         long spawnNumber = ++spawnCount;
-        if (byId.size() >= MAX_TRACKED_ENTITIES && !byId.containsKey(id)) {
-            if (droppedAtCapacity == 0) {
-                LOGGER.info("entity tracking ceiling reached: {} entities already held, skipping new ids until "
-                        + "chunks drain; a legitimate capture never reaches this", MAX_TRACKED_ENTITIES);
+        if (!byId.containsKey(id) && !storedById.containsKey(id) && budget.reached(byId.size(), storedCount)) {
+            if (entitiesSkipped == 0) {
+                LOGGER.info("entity memory budget reached ({} MB estimated of {} MB); new entities are skipped and "
+                        + "counted as lost until the download stops",
+                        budget.estimateBytes(byId.size(), storedCount) / BYTES_PER_MEGABYTE,
+                        budget.budgetBytes() / BYTES_PER_MEGABYTE);
             }
-            droppedAtCapacity++;
+            entitiesSkipped++;
         } else {
-            byId.put(id, new Held<>(uuid, streamDimension, chunkPos, pos, spawn, spawnNumber));
+            countUp(uuid);
+            Held<P, V, E> previous = byId.put(id, new Held<>(uuid, streamDimension, chunkPos, pos, spawn, spawnNumber));
+            if (previous != null) {
+                countDown(previous.uuid);
+            }
         }
         events.append(EntityStreamEvent.spawned(id, spawnNumber, uuid));
     }
@@ -180,11 +218,35 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     @Override
     public boolean remove(int id, long spawnNumber) {
         Held<P, V, E> held = byId.get(id);
-        return held != null && held.spawnNumber == spawnNumber && byId.remove(id, held);
+        if (held == null || held.spawnNumber != spawnNumber || !takeHeld(id, held)) {
+            return false;
+        }
+        discardStored(id);
+        return true;
     }
 
-    public long droppedAtCapacity() {
-        return droppedAtCapacity;
+    long entitiesSkipped() {
+        return entitiesSkipped;
+    }
+
+    int heldCount() {
+        return byId.size();
+    }
+
+    int storedCount() {
+        return storedCount;
+    }
+
+    int storedPeak() {
+        return storedPeak;
+    }
+
+    long replacedCopies() {
+        return replacedCopies;
+    }
+
+    EntityBudget budget() {
+        return budget;
     }
 
     public long spawnCount() {
@@ -242,7 +304,7 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     public boolean tracks(int id) {
-        return byId.containsKey(id);
+        return byId.containsKey(id) || storedById.containsKey(id);
     }
 
     public LongSet chunks(String dimension) {
@@ -252,25 +314,74 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
                 result.add(held.chunkPos);
             }
         }
+        Long2ObjectOpenHashMap<IntSet> storedChunks = storedByChunk.get(dimension);
+        if (storedChunks != null) {
+            result.addAll(storedChunks.keySet());
+        }
         return result;
     }
 
     public List<PacketEntity<P, V, E>> dropChunk(String dimension, long chunkPos) {
-        return drain(held -> held.chunkPos == chunkPos && dimension.equals(held.dimension));
+        List<PacketEntity<P, V, E>> drained = drain(
+                held -> held.chunkPos == chunkPos && dimension.equals(held.dimension));
+        Long2ObjectOpenHashMap<IntSet> storedChunks = storedByChunk.get(dimension);
+        IntSet storedIds = storedChunks != null ? storedChunks.get(chunkPos) : null;
+        if (storedIds != null) {
+            for (int id : storedIds.toIntArray()) {
+                if (byId.containsKey(id)) {
+                    discardStored(id);
+                } else {
+                    Stored<P, V, E> stored = takeStored(id);
+                    if (stored != null) {
+                        drained.add(stored.entity());
+                    }
+                }
+            }
+        }
+        return drained;
     }
 
     public int dropUuid(UUID uuid) {
-        return drain(held -> held.uuid.equals(uuid)).size();
+        int taken = drain(held -> held.uuid.equals(uuid)).size();
+        IntSet storedIds = storedByUuid.get(uuid);
+        if (storedIds != null) {
+            for (int id : storedIds.toIntArray()) {
+                if (takeStored(id) != null) {
+                    taken++;
+                }
+            }
+        }
+        return taken;
     }
 
     @Override
     public boolean holdsUuid(UUID uuid) {
-        for (Held<P, V, E> held : byId.values()) {
-            if (held.uuid.equals(uuid)) {
-                return true;
-            }
+        return heldPerUuid.containsKey(uuid);
+    }
+
+    @Override
+    public void kept(int id, long spawnNumber) {
+        Held<P, V, E> held = byId.get(id);
+        if (held == null || held.spawnNumber != spawnNumber || held.passengers.length > 0 || held.rider) {
+            return;
         }
-        return false;
+        PacketEntity<P, V, E> copy = snapshot(id, held);
+        if (!byId.remove(id, held)) {
+            return;
+        }
+        discardStored(id);
+        storedById.put(id, new Stored<>(held.dimension, copy));
+        Long2ObjectOpenHashMap<IntSet> storedChunks = storedByChunk.computeIfAbsent(held.dimension,
+                dimension -> new Long2ObjectOpenHashMap<>());
+        IntSet chunkIds = storedChunks.get(copy.chunkPos());
+        if (chunkIds == null) {
+            chunkIds = new IntOpenHashSet();
+            storedChunks.put(copy.chunkPos(), chunkIds);
+        }
+        chunkIds.add(id);
+        storedByUuid.computeIfAbsent(copy.uuid(), uuid -> new IntOpenHashSet(1)).add(id);
+        storedCount = storedById.size();
+        storedPeak = Math.max(storedPeak, storedCount);
     }
 
     public Set<String> heldDimensions() {
@@ -278,18 +389,66 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         for (Held<P, V, E> held : byId.values()) {
             result.add(held.dimension);
         }
+        result.addAll(storedByChunk.keySet());
         return result;
     }
 
     private List<PacketEntity<P, V, E>> drain(Predicate<Held<P, V, E>> take) {
         List<PacketEntity<P, V, E>> drained = new ArrayList<>();
         for (Map.Entry<Integer, Held<P, V, E>> entry : byId.entrySet()) {
+            int id = entry.getKey();
             Held<P, V, E> held = entry.getValue();
-            if (take.test(held) && byId.remove(entry.getKey(), held)) {
-                drained.add(snapshot(entry.getKey(), held));
+            if (take.test(held) && takeHeld(id, held)) {
+                drained.add(snapshot(id, held));
+                discardStored(id);
             }
         }
         return drained;
+    }
+
+    private void countUp(UUID uuid) {
+        heldPerUuid.merge(uuid, 1, Integer::sum);
+    }
+
+    private void countDown(UUID uuid) {
+        heldPerUuid.computeIfPresent(uuid, (key, count) -> count == 1 ? null : count - 1);
+    }
+
+    private boolean takeHeld(int id, Held<P, V, E> held) {
+        if (!byId.remove(id, held)) {
+            return false;
+        }
+        countDown(held.uuid);
+        return true;
+    }
+
+    private @Nullable Stored<P, V, E> takeStored(int id) {
+        Stored<P, V, E> stored = storedById.remove(id);
+        if (stored == null) {
+            return null;
+        }
+        PacketEntity<P, V, E> entity = stored.entity();
+        storedByChunk.computeIfPresent(stored.dimension(), (dimension, storedChunks) -> {
+            IntSet chunkIds = storedChunks.get(entity.chunkPos());
+            chunkIds.remove(id);
+            if (chunkIds.isEmpty()) {
+                storedChunks.remove(entity.chunkPos());
+            }
+            return storedChunks.isEmpty() ? null : storedChunks;
+        });
+        storedByUuid.computeIfPresent(entity.uuid(), (uuid, uuidIds) -> {
+            uuidIds.remove(id);
+            return uuidIds.isEmpty() ? null : uuidIds;
+        });
+        countDown(entity.uuid());
+        storedCount = storedById.size();
+        return stored;
+    }
+
+    private void discardStored(int id) {
+        if (takeStored(id) != null) {
+            replacedCopies++;
+        }
     }
 
     private static <P, V, E> PacketEntity<P, V, E> snapshot(int id, Held<P, V, E> held) {
@@ -317,6 +476,7 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
             // held for the other dimension.
             if (rider != null && vehicle.dimension.equals(rider.dimension)) {
                 rider.chunkPos = vehicle.chunkPos;
+                rider.rider = true;
                 pending.addElements(pending.size(), rider.passengers);
             }
         }
