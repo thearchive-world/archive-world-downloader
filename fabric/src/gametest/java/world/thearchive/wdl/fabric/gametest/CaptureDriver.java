@@ -3,13 +3,17 @@
 
 package world.thearchive.wdl.fabric.gametest;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -27,6 +31,7 @@ import world.thearchive.wdl.core.CaptureController;
 import world.thearchive.wdl.core.CaptureState;
 import world.thearchive.wdl.core.CapturedContainers;
 import world.thearchive.wdl.core.DownloadTarget;
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.MarkerHue;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.core.WdlConfig;
@@ -43,6 +48,8 @@ import world.thearchive.wdl.platform.PlatformBridge;
 @SuppressWarnings("UnstableApiUsage")
 final class CaptureDriver {
     private static final int SAVE_TIMEOUT_TICKS = 200;
+    private static final int WAIT_TICKS = 200;
+    private static final String ENTITY_ACCUMULATOR = "world.thearchive.wdl.adapter.EntityPacketAccumulator";
 
     private final ClientGameTestContext context;
     private final CaptureController controller;
@@ -196,12 +203,64 @@ final class CaptureDriver {
         return controller.sendRange().isCalibrated(dimensionId);
     }
 
+    int storedEntityCount() {
+        return context.computeOnClient(client -> {
+            try {
+                Method storedCount = Class.forName(ENTITY_ACCUMULATOR).getDeclaredMethod("storedCount");
+                storedCount.setAccessible(true);
+                return (Integer) storedCount.invoke(entityCapture());
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not read the entity capture's stored count", e);
+            }
+        });
+    }
+
+    void replaceEntityBudget(EntityBudget budget) {
+        context.runOnClient(client -> {
+            try {
+                Field field = Class.forName(ENTITY_ACCUMULATOR).getDeclaredField("budget");
+                field.setAccessible(true);
+                field.set(entityCapture(), budget);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not replace the entity capture's budget", e);
+            }
+        });
+    }
+
+    private Object entityCapture() throws ReflectiveOperationException {
+        Field sessionField = CaptureController.class.getDeclaredField("session");
+        sessionField.setAccessible(true);
+        Object session = sessionField.get(controller);
+        Check.that(session instanceof LiveCaptureSession, "no live capture session is recording");
+        Field captureField = LiveCaptureSession.class.getDeclaredField("packetCapture");
+        captureField.setAccessible(true);
+        Object capture = captureField.get(session);
+        Check.that(capture != null, "the recording session captures no entities");
+        return capture;
+    }
+
     CaptureDriver tick(int ticks) {
         for (int tick = 0; tick < ticks; tick++) {
             context.runOnClient(client -> controller.tick());
             context.waitTick();
         }
         return this;
+    }
+
+    void tickUntil(BooleanSupplier condition, String failure) {
+        tickUntil(condition, () -> failure);
+    }
+
+    void tickUntil(BooleanSupplier condition, Supplier<String> failure) {
+        for (int tick = 0; tick < WAIT_TICKS; tick++) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            tick(1);
+        }
+        if (!condition.getAsBoolean()) {
+            throw new AssertionError(failure.get() + " within " + WAIT_TICKS + " ticks");
+        }
     }
 
     void tickUntilWindowExpired() {
