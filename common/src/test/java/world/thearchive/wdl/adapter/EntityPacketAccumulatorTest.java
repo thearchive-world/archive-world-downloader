@@ -9,17 +9,27 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.RemovalRules;
 
 class EntityPacketAccumulatorTest {
     private static final UUID UUID_A = new UUID(0, 1);
     private static final UUID UUID_B = new UUID(0, 2);
+    private static final UUID UUID_C = new UUID(0, 3);
     private static final long CHUNK = 100L;
     private static final long FAR = 200L;
     private static final long ELSEWHERE = 300L;
@@ -27,7 +37,11 @@ class EntityPacketAccumulatorTest {
     private static final String NETHER = "the_nether";
 
     private static EntityPacketAccumulator<String, String, String> accumulator() {
-        return new EntityPacketAccumulator<>(OVERWORLD, EntityPacketAccumulatorTest::kindOf);
+        return accumulator(EntityBudget.ofBytes(Long.MAX_VALUE));
+    }
+
+    private static EntityPacketAccumulator<String, String, String> accumulator(EntityBudget budget) {
+        return new EntityPacketAccumulator<>(OVERWORLD, EntityPacketAccumulatorTest::kindOf, budget);
     }
 
     private static RemovalRules.Kind kindOf(String spawn) {
@@ -46,6 +60,17 @@ class EntityPacketAccumulatorTest {
     private static void spawnAt(EntityPacketAccumulator<String, String, String> accumulator, int id, UUID uuid,
             String spawn) {
         accumulator.spawn(id, uuid, CHUNK, new EntityPos(0, 0, 0, 0f, 0f), spawn);
+    }
+
+    private static void keep(EntityPacketAccumulator<String, String, String> accumulator, int id) {
+        accumulator.noteRemoved(id, 5.0f);
+        accumulator.removalPoll().run();
+    }
+
+    private static void kill(EntityPacketAccumulator<String, String, String> accumulator, int id) {
+        accumulator.recordEndSignal(id);
+        accumulator.noteRemoved(id, 0.0f);
+        accumulator.removalPoll().run();
     }
 
     @Test
@@ -312,38 +337,66 @@ class EntityPacketAccumulatorTest {
     }
 
     @Test
-    void aSpawnBeyondTheTrackingCeilingIsSkippedAndCounted() {
-        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
-        for (int id = 0; id < EntityPacketAccumulator.MAX_TRACKED_ENTITIES; id++) {
-            accumulator.spawn(id, new UUID(1, id), CHUNK, new EntityPos(0, 0, 0, 0f, 0f), "spawn");
-        }
-        assertEquals(0, accumulator.droppedAtCapacity(), "filling to the ceiling drops nothing");
+    void aSpawnPastTheBudgetIsSkippedAndAddsNoCount() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator(EntityBudget.ofBytes(2 * 1_024L));
+        spawnAt(accumulator, 1, UUID_A, "living");
+        spawnAt(accumulator, 2, UUID_B, "living");
+        assertEquals(0, accumulator.entitiesSkipped(), "two records reach the budget without passing it");
 
-        accumulator.dropped().add(UUID_A);
-        accumulator.spawn(EntityPacketAccumulator.MAX_TRACKED_ENTITIES, UUID_A, FAR,
-                new EntityPos(0, 0, 0, 0f, 0f), "one-over");
+        accumulator.dropped().add(UUID_C);
+        spawnAt(accumulator, 3, UUID_C, "living");
 
-        assertEquals(1, accumulator.droppedAtCapacity());
-        assertEquals(EntityPacketAccumulator.MAX_TRACKED_ENTITIES + 1L, accumulator.spawnCount(),
-                "the fed-spawn tally counts the skipped spawn as received");
-        assertEquals(0, accumulator.dropChunk(OVERWORLD, FAR).size(), "the skipped entity is never drained");
+        assertFalse(accumulator.tracks(3), "the spawn at the budget is skipped");
+        assertEquals(1, accumulator.entitiesSkipped());
+        assertFalse(accumulator.holdsUuid(UUID_C), "a skipped spawn adds no count");
+        assertEquals(3, accumulator.spawnCount(), "the fed-spawn tally counts the skipped spawn as received");
         accumulator.removalPoll().run();
-        assertFalse(accumulator.dropped().contains(UUID_A), "a skipped spawn still appends its event");
+        assertFalse(accumulator.dropped().contains(UUID_C), "a skipped spawn still appends its event");
     }
 
     @Test
-    void aReusedIdStillReplacesAtTheTrackingCeiling() {
-        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
-        for (int id = 0; id < EntityPacketAccumulator.MAX_TRACKED_ENTITIES; id++) {
-            accumulator.spawn(id, new UUID(1, id), CHUNK, new EntityPos(0, 0, 0, 0f, 0f), "spawn");
-        }
+    void anIdAlreadyHeldIsNotSkippedAtTheBudget() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator(EntityBudget.ofBytes(2 * 1_024L));
+        spawnAt(accumulator, 1, UUID_A, "living");
+        spawnAt(accumulator, 2, UUID_C, "living");
 
-        accumulator.spawn(7, UUID_B, FAR, new EntityPos(2, 2, 2, 0f, 0f), "replacement");
+        accumulator.spawn(2, UUID_B, FAR, new EntityPos(2, 2, 2, 0f, 0f), "replacement");
 
-        assertEquals(0, accumulator.droppedAtCapacity(), "a reused id is a replacement, not growth");
+        assertEquals(0, accumulator.entitiesSkipped(), "a reused id is a replacement, not growth");
+        assertTrue(accumulator.tracks(2));
         List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, FAR);
         assertEquals(1, drained.size(), "the replacement re-homed to its new chunk");
+        assertEquals(2, drained.get(0).id());
         assertEquals(UUID_B, drained.get(0).uuid());
+    }
+
+    @Test
+    void anIdInTheStoreIsNotSkippedAtTheBudget() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator(EntityBudget.ofBytes(1_024L + 640L));
+        spawnAt(accumulator, 1, UUID_A, "living");
+        keep(accumulator, 1);
+        spawnAt(accumulator, 2, UUID_B, "living");
+
+        spawnAt(accumulator, 1, UUID_A, "living");
+
+        assertEquals(0, accumulator.entitiesSkipped(), "the entity came back, so its id is not a new one");
+        kill(accumulator, 1);
+        assertFalse(accumulator.tracks(1), "and its kill is seen");
+    }
+
+    @Test
+    void storeCopiesWeighLessThanHeldRecordsAtTheBudget() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator(EntityBudget.ofBytes(2 * 1_024L));
+        spawnAt(accumulator, 1, UUID_A, "living");
+        spawnAt(accumulator, 2, UUID_B, "living");
+        keep(accumulator, 1);
+        keep(accumulator, 2);
+
+        spawnAt(accumulator, 3, UUID_C, "living");
+        assertEquals(0, accumulator.entitiesSkipped(), "two copies weigh 1,280 bytes, where two records weigh 2,048");
+
+        spawnAt(accumulator, 4, new UUID(0, 4), "living");
+        assertEquals(1, accumulator.entitiesSkipped(), "two copies and a record weigh 2,304 bytes");
     }
 
     @Test
@@ -586,5 +639,414 @@ class EntityPacketAccumulatorTest {
         assertEquals("b", accumulator.syncedValue(7, 3));
         assertNull(accumulator.syncedValue(7, 4), "no value for that key");
         assertNull(accumulator.syncedValue(8, 3), "no record under that id");
+    }
+
+    @Test
+    void theCountFollowsEachPutReplaceAndRemove() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        assertTrue(accumulator.holdsUuid(UUID_A));
+
+        spawnAt(accumulator, 7, UUID_B, "living");
+        assertFalse(accumulator.holdsUuid(UUID_A), "the replaced record's UUID is counted down");
+        assertTrue(accumulator.holdsUuid(UUID_B));
+
+        assertTrue(accumulator.remove(7, accumulator.spawnCount()));
+        assertFalse(accumulator.holdsUuid(UUID_A));
+        assertFalse(accumulator.holdsUuid(UUID_B), "the removed record's UUID is counted down");
+    }
+
+    @Test
+    void aUuidHeldUnderTwoIdsIsCountedTwice() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        long firstSpawnNumber = accumulator.spawnCount();
+        spawnAt(accumulator, 9, UUID_A, "living");
+
+        accumulator.remove(7, firstSpawnNumber);
+        assertTrue(accumulator.holdsUuid(UUID_A), "the record under the other id still carries it");
+
+        accumulator.remove(9, accumulator.spawnCount());
+        assertFalse(accumulator.holdsUuid(UUID_A));
+    }
+
+    @Test
+    void theCountFollowsEveryDrain() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.dropChunk(OVERWORLD, CHUNK);
+        assertFalse(accumulator.holdsUuid(UUID_A), "a chunk drain counts down");
+    }
+
+    @Test
+    void aKeptRecordMovesToTheStoreAndStaysHeld() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+
+        keep(accumulator, 7);
+
+        assertTrue(accumulator.tracks(7));
+        assertTrue(accumulator.holdsUuid(UUID_A), "a stored copy is still held");
+        assertEquals(1, accumulator.storedCount());
+        assertEquals(0, accumulator.heldCount(), "it left the records in view");
+        assertNull(accumulator.positionOf(7), "a stored entity gets no moves");
+        assertTrue(accumulator.chunks(OVERWORLD).contains(CHUNK), "its chunk is still named");
+    }
+
+    @Test
+    void aKeepOfTheReplacedRecordDoesNothing() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+
+        accumulator.kept(7, accumulator.spawnCount() + 1);
+
+        assertEquals(0, accumulator.storedCount());
+        assertEquals(1, accumulator.heldCount());
+    }
+
+    @Test
+    void aDrainReturnsTheChunksStoreCopiesWithItsHeldRecords() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        spawnAt(accumulator, 8, UUID_B, "living");
+        keep(accumulator, 7);
+
+        List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+
+        assertEquals(Set.of(7, 8), idsOf(drained), "the store copy drains with the record in view");
+        assertEquals(2, drained.size());
+        assertFalse(accumulator.tracks(7));
+        assertFalse(accumulator.tracks(8));
+        assertEquals(0, accumulator.storedCount());
+        assertFalse(accumulator.holdsUuid(UUID_A), "a written copy is counted down");
+        assertFalse(accumulator.holdsUuid(UUID_B));
+    }
+
+    @Test
+    void aStoreCopyIsDiscardedWhenTheRecordOfItsIdIsDropped() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        keep(accumulator, 7);
+        spawnAt(accumulator, 7, UUID_A, "living");
+
+        kill(accumulator, 7);
+
+        assertFalse(accumulator.tracks(7), "the kill takes the older copy with the record");
+        assertEquals(0, accumulator.storedCount());
+        assertEquals(1, accumulator.replacedCopies());
+        assertFalse(accumulator.holdsUuid(UUID_A));
+        assertTrue(accumulator.dropped().contains(UUID_A), "so the poll sees no copy left and remembers the drop");
+    }
+
+    @Test
+    void aStoreCopyIsDiscardedWhenTheRecordOfItsIdIsDrained() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        keep(accumulator, 7);
+        accumulator.spawn(7, UUID_A, FAR, new EntityPos(0, 0, 0, 0f, 0f), "living");
+
+        List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, FAR);
+
+        assertEquals(1, drained.size());
+        assertEquals(7, drained.get(0).id());
+        assertFalse(accumulator.chunks(OVERWORLD).contains(CHUNK), "the older copy left its own chunk with it");
+        assertEquals(1, accumulator.replacedCopies());
+    }
+
+    @Test
+    void aStoreCopyIsDiscardedWhenItsIdIsHeldElsewhereAtTheDrain() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "older");
+        keep(accumulator, 7);
+        accumulator.spawn(7, UUID_A, FAR, new EntityPos(0, 0, 0, 0f, 0f), "newer");
+
+        assertTrue(accumulator.dropChunk(OVERWORLD, CHUNK).isEmpty(), "the record in view is the newer state");
+        assertEquals(1, accumulator.replacedCopies());
+        assertTrue(accumulator.tracks(7));
+        assertFalse(accumulator.chunks(OVERWORLD).contains(CHUNK));
+
+        List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, FAR);
+        assertEquals(1, drained.size());
+        assertEquals("newer", drained.get(0).spawn());
+    }
+
+    @Test
+    void aSecondKeepReplacesTheFirstCopyOfItsId() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "older");
+        keep(accumulator, 7);
+        spawnAt(accumulator, 7, UUID_A, "newer");
+        keep(accumulator, 7);
+
+        assertEquals(1, accumulator.storedCount());
+        assertEquals(1, accumulator.replacedCopies());
+        assertTrue(accumulator.holdsUuid(UUID_A));
+        List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+        assertEquals(1, drained.size());
+        assertEquals("newer", drained.get(0).spawn());
+        assertFalse(accumulator.holdsUuid(UUID_A));
+    }
+
+    @Test
+    void chunksAndHeldDimensionsIncludeTheStore() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.enterDimension(NETHER);
+        accumulator.spawn(8, UUID_B, FAR, new EntityPos(0, 0, 0, 0f, 0f), "living");
+        keep(accumulator, 7);
+        keep(accumulator, 8);
+
+        assertEquals(Set.of(CHUNK), accumulator.chunks(OVERWORLD));
+        assertEquals(Set.of(FAR), accumulator.chunks(NETHER));
+        assertEquals(Set.of(OVERWORLD, NETHER), accumulator.heldDimensions());
+
+        assertEquals(1, accumulator.dropChunk(OVERWORLD, CHUNK).size());
+        assertEquals(1, accumulator.dropChunk(NETHER, FAR).size());
+        assertEquals(Set.of(), accumulator.chunks(OVERWORLD));
+        assertEquals(Set.of(), accumulator.chunks(NETHER));
+        assertEquals(Set.of(), accumulator.heldDimensions(), "an emptied store names no dimension");
+    }
+
+    @Test
+    void aKeptVehicleWithRidersStaysHeld() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 1, UUID_A, "vehicle");
+        spawnAt(accumulator, 2, UUID_B, "rider");
+        accumulator.recordPassengers(1, new int[] { 2 });
+
+        keep(accumulator, 1);
+
+        assertEquals(2, accumulator.heldCount());
+        assertEquals(0, accumulator.storedCount());
+    }
+
+    @Test
+    void aKeptRiderStaysHeld() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 1, UUID_A, "vehicle");
+        spawnAt(accumulator, 2, UUID_B, "rider");
+        accumulator.recordPassengers(1, new int[] { 2 });
+
+        keep(accumulator, 2);
+
+        assertEquals(2, accumulator.heldCount());
+        assertEquals(0, accumulator.storedCount());
+        List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+        assertEquals(Set.of(1, 2), idsOf(drained));
+        assertArrayEquals(new int[] { 2 }, passengersOf(drained, 1), "the vehicle still names its rider");
+    }
+
+    @Test
+    void theStoredPeakStaysAfterTheStoreShrinks() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+        accumulator.spawn(8, UUID_B, FAR, new EntityPos(0, 0, 0, 0f, 0f), "living");
+        keep(accumulator, 7);
+        keep(accumulator, 8);
+
+        accumulator.dropChunk(OVERWORLD, FAR);
+
+        assertEquals(1, accumulator.storedCount());
+        assertEquals(2, accumulator.storedPeak(), "the peak is the most copies stored at once, not the current size");
+    }
+
+    @Test
+    void tracksAnswersForTheStoreCopy() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "living");
+
+        keep(accumulator, 7);
+
+        assertTrue(accumulator.tracks(7));
+        assertNull(accumulator.positionOf(7));
+    }
+
+    @Test
+    void holdsUuidAgreesWithTheWalkAcrossRandomOperations() {
+        long seed = 20_261_116L;
+        Random random = new Random(seed);
+        long[] chunks = { CHUNK, FAR, ELSEWHERE, 400L };
+        UUID[] uuids = new UUID[16];
+        for (int index = 0; index < uuids.length; index++) {
+            uuids[index] = new UUID(2, index);
+        }
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        Map<Integer, ModelRecord> held = new HashMap<>();
+        Map<Integer, ModelRecord> stored = new HashMap<>();
+        for (int step = 0; step < 100_000; step++) {
+            int id = random.nextInt(64);
+            int operation = random.nextInt(9);
+            if (operation < 4) {
+                ModelRecord record = new ModelRecord(uuids[random.nextInt(uuids.length)],
+                        chunks[random.nextInt(chunks.length)]);
+                accumulator.spawn(id, record.uuid, record.chunk, new EntityPos(0, 0, 0, 0f, 0f), "living");
+                held.put(id, record);
+            } else if (operation == 4) {
+                kill(accumulator, id);
+                if (held.remove(id) != null) {
+                    stored.remove(id);
+                }
+            } else if (operation < 7) {
+                keep(accumulator, id);
+                ModelRecord record = held.get(id);
+                if (record != null && record.passengers.length == 0 && !record.rider) {
+                    held.remove(id);
+                    stored.put(id, record);
+                }
+            } else if (operation == 7) {
+                int[] riders = new int[random.nextInt(3)];
+                for (int index = 0; index < riders.length; index++) {
+                    riders[index] = random.nextInt(64);
+                }
+                accumulator.recordPassengers(id, riders);
+                ModelRecord vehicle = held.get(id);
+                if (vehicle != null) {
+                    vehicle.passengers = riders.clone();
+                    reHomeInModel(held, vehicle);
+                }
+            } else {
+                long chunk = chunks[random.nextInt(chunks.length)];
+                accumulator.dropChunk(OVERWORLD, chunk);
+                held.entrySet().removeIf(entry -> {
+                    boolean taken = entry.getValue().chunk == chunk;
+                    if (taken) {
+                        stored.remove(entry.getKey());
+                    }
+                    return taken;
+                });
+                stored.values().removeIf(record -> record.chunk == chunk);
+            }
+            Set<UUID> modelUuids = new HashSet<>();
+            held.values().forEach(record -> modelUuids.add(record.uuid));
+            stored.values().forEach(record -> modelUuids.add(record.uuid));
+            int finalStep = step;
+            for (UUID uuid : uuids) {
+                assertEquals(modelUuids.contains(uuid), accumulator.holdsUuid(uuid),
+                        () -> "seed " + seed + ", step " + finalStep + ", UUID " + uuid);
+            }
+            for (int heldId = 0; heldId < 64; heldId++) {
+                int finalId = heldId;
+                assertEquals(held.containsKey(heldId) || stored.containsKey(heldId), accumulator.tracks(heldId),
+                        () -> "seed " + seed + ", step " + finalStep + ", id " + finalId);
+            }
+            assertEquals(stored.size(), accumulator.storedCount(), () -> "seed " + seed + ", step " + finalStep);
+            Set<Long> modelChunks = new HashSet<>();
+            held.values().forEach(record -> modelChunks.add(record.chunk));
+            stored.values().forEach(record -> modelChunks.add(record.chunk));
+            assertEquals(modelChunks, accumulator.chunks(OVERWORLD), () -> "seed " + seed + ", step " + finalStep);
+        }
+    }
+
+    @Test
+    void twoThreadsLeaveTheCountEqualToTheRecount() throws Exception {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        long[] chunks = new long[8];
+        for (int index = 0; index < chunks.length; index++) {
+            chunks[index] = 100L + index;
+        }
+        UUID[] uuids = new UUID[1_000];
+        for (int id = 0; id < uuids.length; id++) {
+            uuids[id] = new UUID(3, id);
+        }
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        AtomicInteger operations = new AtomicInteger();
+        Thread network = new Thread(() -> {
+            try {
+                start.await();
+                Random networkRandom = new Random(1L);
+                for (int step = 0; step < 200_000; step++) {
+                    int id = networkRandom.nextInt(uuids.length);
+                    int operation = networkRandom.nextInt(3);
+                    if (operation == 0) {
+                        accumulator.spawn(id, uuids[id], chunks[networkRandom.nextInt(chunks.length)],
+                                new EntityPos(0, 0, 0, 0f, 0f), "living");
+                    } else if (operation == 1) {
+                        accumulator.recordEndSignal(id);
+                        accumulator.noteRemoved(id, 0.0f);
+                    } else {
+                        accumulator.noteRemoved(id, 5.0f);
+                    }
+                    operations.incrementAndGet();
+                }
+            } catch (Throwable e) {
+                failure.set(e);
+            }
+        });
+        network.setDaemon(true);
+        network.start();
+        Random mainRandom = new Random(2L);
+        long deadline = System.nanoTime() + 30_000_000_000L;
+        start.countDown();
+        while (network.isAlive() && System.nanoTime() - deadline < 0) {
+            accumulator.removalPoll().run();
+            accumulator.dropChunk(OVERWORLD, chunks[mainRandom.nextInt(chunks.length)]);
+        }
+        network.join(10_000);
+        assertFalse(network.isAlive(), "the network thread's operations end");
+        accumulator.removalPoll().run();
+
+        assertNull(failure.get(), () -> "the network thread threw " + failure.get());
+        assertEquals(200_000, operations.get());
+        Set<UUID> heldUuids = new HashSet<>();
+        for (UUID uuid : uuids) {
+            if (accumulator.holdsUuid(uuid)) {
+                heldUuids.add(uuid);
+            }
+        }
+        Set<UUID> drainedUuids = new HashSet<>();
+        for (String dimension : List.copyOf(accumulator.heldDimensions())) {
+            for (long chunk : accumulator.chunks(dimension).toLongArray()) {
+                for (PacketEntity<String, String, String> frame : accumulator.dropChunk(dimension, chunk)) {
+                    assertTrue(drainedUuids.add(frame.uuid()), "no UUID is written twice: " + frame.uuid());
+                }
+            }
+        }
+        assertEquals(heldUuids, drainedUuids, "the count names exactly the UUIDs the drain writes");
+        for (UUID uuid : uuids) {
+            assertFalse(accumulator.holdsUuid(uuid));
+        }
+        assertEquals(0, accumulator.heldCount());
+        assertEquals(0, accumulator.storedCount());
+    }
+
+    private static Set<Integer> idsOf(List<PacketEntity<String, String, String>> drained) {
+        Set<Integer> ids = new HashSet<>();
+        drained.forEach(entity -> ids.add(entity.id()));
+        return ids;
+    }
+
+    private static void reHomeInModel(Map<Integer, ModelRecord> held, ModelRecord vehicle) {
+        Set<Integer> visited = new HashSet<>();
+        List<Integer> pending = new ArrayList<>();
+        for (int riderId : vehicle.passengers) {
+            pending.add(riderId);
+        }
+        while (!pending.isEmpty()) {
+            int riderId = pending.remove(pending.size() - 1);
+            if (!visited.add(riderId)) {
+                continue;
+            }
+            ModelRecord rider = held.get(riderId);
+            if (rider != null) {
+                rider.chunk = vehicle.chunk;
+                rider.rider = true;
+                for (int next : rider.passengers) {
+                    pending.add(next);
+                }
+            }
+        }
+    }
+
+    private static final class ModelRecord {
+        private final UUID uuid;
+        private long chunk;
+        private int[] passengers = new int[0];
+        private boolean rider;
+
+        private ModelRecord(UUID uuid, long chunk) {
+            this.uuid = uuid;
+            this.chunk = chunk;
+        }
     }
 }
