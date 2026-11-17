@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Obs: nokre innhaldsval er slegne av, so denne nedlastinga vil mangla det innhaldet.",
   "wdl.chat.container_not_saved": "Obs: denne behaldaren vert ikkje lagra slik han er no, fordi dette området held på si fyrste nedlasting under Hald verdsbitar oppdaterte. Tak opp att denne nedlastinga seinare og opna behaldaren att for å lagra han.",
   "wdl.chat.download_incomplete": "Obs: denne nedlastinga er uheilsleg. Lagring av %s mislukkast; sjå loggen.",
+  "wdl.chat.entities_skipped": "Obs: minnet til einingar i denne nedlastinga er fullt, so nye einingar som kjem til syne, vert ikkje lagra (hoppa over: %s). Når nedlastinga vert stansa, vert det ho held, lagra; når ho so vert teken opp att, vert nye einingar lagra att.",
   "wdl.chat.world_name_fallback": "Kunne ikkje lesa det eksisterande verdsnamnet, so det førevalde namnet vert brukt.",
   "wdl.chat.gamerule_overrides_skipped": "Nokre speleregel-overstyringar gjeld ikkje for denne Minecraft-utgåva og vart hoppa over: %s",
   "wdl.chat.save_failed": "Lagring mislukkast: %s",
