@@ -738,10 +738,17 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkShoulderParrotT
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.21.5 the experience orb has its own ClientboundAddExperienceOrbPacket, so the test reads an orb's kind from
 # that packet; from 1.21.5 the orb arrives in the general spawn packet.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
-# Below 1.21.5 Entity writes CustomName as a JSON string rather than through the component codec, so a summon names a
-# mob with a JSON string inside the tag string, and CompoundTag.getString returns the value itself, made Optional at
-# 1.21.5.
+# Below 1.21.5 CompoundTag.getString returns the value itself; 1.21.5 made it Optional.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlEndedEntityRemovalTest.java
+# Below 1.21.5 Entity writes CustomName as a JSON string rather than through the component codec, so a summon names a
+# mob with a JSON string inside the tag string, and the saved name is read back by parsing CompoundTag.getString's
+# value, which 1.21.5 made Optional.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/EntityFixture.java
+# 1.21.4's ServerLevel has no areEntitiesActuallyLoadedAndTicking, so the test waits until the far chunk's entities are
+# loaded and its position is entity-ticking.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHeldEntityStoreTest.java
