@@ -47,7 +47,6 @@ import org.junit.jupiter.api.io.TempDir;
 import world.thearchive.wdl.adapter.impl.LecternSinkImpl;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
-import world.thearchive.wdl.core.ChatCopy;
 import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
@@ -57,11 +56,11 @@ import world.thearchive.wdl.core.RecaptureMode;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
-import world.thearchive.wdl.core.ToastCopy;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.testsupport.BlockEntityFixtures;
 import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
 import world.thearchive.wdl.testsupport.ItemFixtures;
+import world.thearchive.wdl.testsupport.RecordingPlatformBridge;
 import world.thearchive.wdl.testsupport.SyntheticChunks;
 import world.thearchive.wdl.testsupport.TestRegistries;
 
@@ -1079,7 +1078,7 @@ class CarryForwardWiringTest {
     @Test
     void aNonLandingOpenSendsTheNoteOnceWhenTheScreenCloses(@TempDir Path saves, @TempDir Path configDirectory)
             throws Exception {
-        RecordingBridge bridge = new RecordingBridge(configDirectory);
+        RecordingPlatformBridge bridge = new RecordingPlatformBridge(configDirectory);
         LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF, bridge);
         bufferChunk(session, new ChunkPos(chest), snapshotWithoutBlockEntities());
         placeBlockAt(session, chest);
@@ -1091,12 +1090,12 @@ class CarryForwardWiringTest {
         assertEquals(List.of(NOTE_KEY), bridge.sentKeys(), "the close sends the note");
         openCell(session, chest, "minecraft:diamond");
         session.onContainerScreenClosed();
-        assertEquals(1, bridge.sent.size(), "the note is shown once per download");
+        assertEquals(1, bridge.sent().size(), "the note is shown once per download");
     }
 
     @Test
     void aLandingOpenSendsNoNote(@TempDir Path saves, @TempDir Path configDirectory) throws Exception {
-        RecordingBridge bridge = new RecordingBridge(configDirectory);
+        RecordingPlatformBridge bridge = new RecordingPlatformBridge(configDirectory);
         LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF, bridge);
         placeBlockAt(session, chest);
 
@@ -1108,7 +1107,7 @@ class CarryForwardWiringTest {
 
     @Test
     void noNoteIsSentWithChatMessagesOff(@TempDir Path saves, @TempDir Path configDirectory) throws Exception {
-        RecordingBridge bridge = new RecordingBridge(configDirectory);
+        RecordingPlatformBridge bridge = new RecordingPlatformBridge(configDirectory);
         LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF, bridge, "showChatMessages=false");
         bufferChunk(session, new ChunkPos(chest), snapshotWithoutBlockEntities());
         placeBlockAt(session, chest);
@@ -1123,7 +1122,7 @@ class CarryForwardWiringTest {
     void theNoteIsSentOnceAcrossTheDimensionChange(@TempDir Path saves, @TempDir Path configDirectory)
             throws Exception {
         ChunkPos pos = new ChunkPos(chest);
-        RecordingBridge bridge = new RecordingBridge(configDirectory);
+        RecordingPlatformBridge bridge = new RecordingPlatformBridge(configDirectory);
         LiveCaptureSession session = session(DownloadMode.NEW, RecaptureMode.OFF, bridge);
         AsyncSaveWriter writer = openNewWorld(session, LevelStorageSource.createDefault(saves));
         bufferChunk(session, pos, snapshotWithoutBlockEntities());
@@ -1138,7 +1137,7 @@ class CarryForwardWiringTest {
         openCell(session, chest, "minecraft:diamond");
         session.onContainerScreenClosed();
 
-        assertEquals(1, bridge.sent.size(), "the note is shown once per download, across dimensions");
+        assertEquals(1, bridge.sent().size(), "the note is shown once per download, across dimensions");
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the download drains cleanly");
     }
 
@@ -1608,29 +1607,5 @@ class CarryForwardWiringTest {
         Field field = LiveCaptureSession.class.getDeclaredField("captured");
         field.setAccessible(true);
         ((Map<ChunkPos, ChunkSnapshotSource>) field.get(session)).put(pos, snapshot);
-    }
-
-    private static final class RecordingBridge extends HeadlessPlatformBridge {
-        private final List<ChatCopy> sent = new ArrayList<>();
-
-        private RecordingBridge(Path configDirectory) {
-            super(configDirectory);
-        }
-
-        @Override
-        public void sendChat(ChatCopy line) {
-            sent.add(line);
-        }
-
-        @Override
-        public void sendToast(ToastCopy toast) {}
-
-        private List<String> sentKeys() {
-            List<String> keys = new ArrayList<>();
-            for (ChatCopy line : sent) {
-                keys.add(line.translationKey());
-            }
-            return keys;
-        }
     }
 }
