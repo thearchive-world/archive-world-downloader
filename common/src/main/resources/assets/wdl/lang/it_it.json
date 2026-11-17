@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Nota: alcune opzioni dei contenuti sono disattivate, quindi in questo download mancheranno quei contenuti.",
   "wdl.chat.container_not_saved": "Nota: questo contenitore non verrà salvato così com'è ora, perché l'opzione «Mantieni i chunk aggiornati» mantiene il primo download di questa zona. Riprendi questo download più tardi e riapri il contenitore per salvarlo.",
   "wdl.chat.download_incomplete": "Nota: questo download è incompleto. Impossibile salvare %s; controlla il registro.",
+  "wdl.chat.entities_skipped": "Nota: questo download ha esaurito la memoria per le entità, quindi quelle nuove che compaiono nella visuale non vengono salvate (saltate: %s). Fermare il download salva ciò che contiene. Riprenderlo poi salva di nuovo le nuove entità.",
   "wdl.chat.world_name_fallback": "Impossibile leggere il nome del mondo esistente, quindi verrà usato il nome predefinito.",
   "wdl.chat.gamerule_overrides_skipped": "Alcune sostituzioni delle regole di gioco non si applicano a questa versione di Minecraft e sono state saltate: %s",
   "wdl.chat.save_failed": "Salvataggio non riuscito: %s",
