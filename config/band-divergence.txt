@@ -155,6 +155,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # constants on EntityType and its Entity draws its id from a static counter, so the entity double takes a null level;
 # 26.2 moved the constants to EntityTypes and the id onto Level.getNextEntityId, so the double takes HeadlessLevel.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
+# 1.21.11's ChunkPos is a class keyed with toLong; 26.1 made it a record keyed with pack().
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # 1.21.11's ChunkPos is a class keyed with toLong; 26.1 made it a record keyed with pack(). And 1.21.11 keeps the
 # entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionShoulderTest.java
@@ -401,3 +403,7 @@ common/src/test/java/world/thearchive/wdl/testsupport/OldPlayerRecords.java
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # 1.21.11's ChunkPos is a class, so a chunk key is ChunkPos.asLong(x, z); 26.1 made it a record keyed with pack().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+
+# 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos); 26.1 made it a record with
+# ChunkPos.containing.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHeldEntityStoreTest.java
