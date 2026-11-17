@@ -98,6 +98,7 @@
   "wdl.chat.capture_partially_disabled": "Uwaga: część przełączników zawartości jest wyłączona, więc w tym pobraniu zabraknie tej zawartości.",
   "wdl.chat.container_not_saved": "Uwaga: ten pojemnik nie zostanie zapisany w obecnym stanie, ponieważ opcja „Aktualizuj chunki na bieżąco” zachowuje pierwsze pobranie tego obszaru. Aby zapisać pojemnik, wznów później to pobieranie i otwórz go ponownie.",
   "wdl.chat.download_incomplete": "Uwaga: to pobieranie jest niekompletne. Nie udało się zapisać %s; sprawdź dziennik.",
+  "wdl.chat.entities_skipped": "Uwaga: temu pobieraniu skończyła się pamięć na byty, więc nowe byty, które pojawią się w zasięgu wzroku, nie są zapisywane (pominięto: %s). Zatrzymanie pobierania zapisze to, co ma już w pamięci; po wznowieniu nowe byty znów będą zapisywane.",
   "wdl.chat.world_name_fallback": "Nie udało się odczytać nazwy istniejącego świata, więc użyto nazwy domyślnej.",
   "wdl.chat.gamerule_overrides_skipped": "Niektóre nadpisania zasad gry nie dotyczą tej wersji Minecrafta i zostały pominięte: %s",
   "wdl.chat.save_failed": "Zapis nie powiódł się: %s",

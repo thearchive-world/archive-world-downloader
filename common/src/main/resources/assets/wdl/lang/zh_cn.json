@@ -98,6 +98,7 @@
   "wdl.chat.capture_partially_disabled": "提示：部分内容开关已关闭，因此本次下载将缺少这些内容。",
   "wdl.chat.container_not_saved": "提示：此容器的当前状态不会被保存，因为“保持区块最新”会让此区域保留首次下载的内容。如需保存，请稍后继续本次下载，并再次打开此容器。",
   "wdl.chat.download_incomplete": "提示：本次下载不完整。%s项未能保存，请查看日志。",
+  "wdl.chat.entities_skipped": "提示：本次下载用于存放实体的内存已耗尽，因此新进入视野的实体不会被保存（已跳过：%s）。停止下载会保存已有内容；继续下载后，新实体会再次被保存。",
   "wdl.chat.world_name_fallback": "无法读取现有世界名称，将使用默认名称。",
   "wdl.chat.gamerule_overrides_skipped": "部分游戏规则覆盖不适用于此Minecraft版本，已跳过：%s",
   "wdl.chat.save_failed": "保存失败：%s",
