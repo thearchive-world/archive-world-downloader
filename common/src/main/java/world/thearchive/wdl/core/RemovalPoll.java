@@ -10,7 +10,11 @@ import java.util.logging.Logger;
 
 /**
  * Applies the queued stream events to the held records in queue order, dropping a record only when the rules judge its
- * removal a drop and its remove succeeds; {@link #run()} never throws, counting each failure and logging the first.
+ * removal a drop and its remove succeeds, and reporting every removal judged a keep through {@link Records#kept};
+ * {@link #run()} never throws, counting each failure and logging the first.
+ *
+ * <p>A keep is reported only when no rule can still drop that removal, so a removal that a rule can decide only later
+ * is reported as a keep only once that rule has decided.
  */
 public final class RemovalPoll {
     private static final Logger LOGGER = Logger.getLogger(RemovalPoll.class.getName());
@@ -25,6 +29,12 @@ public final class RemovalPoll {
 
         /** Whether any held record carries {@code uuid}. */
         boolean holdsUuid(UUID uuid);
+
+        /**
+         * The removal of {@code id} at {@code spawnNumber} was judged a keep, whether or not a record is held under
+         * that pair.
+         */
+        void kept(int id, long spawnNumber);
     }
 
     private final EntityStreamQueue queue;
@@ -69,7 +79,11 @@ public final class RemovalPoll {
             return;
         }
         RemovalRules.Verdict verdict = RemovalRules.decide(records.kindOf(event.id(), event.spawnNumber()), event);
-        if (verdict == RemovalRules.Verdict.KEEP || !records.remove(event.id(), event.spawnNumber())) {
+        if (verdict == RemovalRules.Verdict.KEEP) {
+            records.kept(event.id(), event.spawnNumber());
+            return;
+        }
+        if (!records.remove(event.id(), event.spawnNumber())) {
             return;
         }
         if (verdict == RemovalRules.Verdict.DEATH) {
