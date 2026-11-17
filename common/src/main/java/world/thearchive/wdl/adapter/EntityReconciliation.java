@@ -7,14 +7,16 @@ package world.thearchive.wdl.adapter;
  * A primed entity is one the accumulator does not hold, so {@code primedEncodeFailures} and {@code primedFlushDrops}
  * stay out of {@link #accounted} and {@link #unaccounted}; they join {@link #hasStructuralLoss} and
  * {@link #structuralLossCount} because either failure destroys a primed entity just as surely as a reconstructed one,
- * and the partial-download predicate must see both paths.
+ * and the partial-download predicate must see both paths. Skips at the entity memory budget are a loss counted on their
+ * own axis, so {@code budgetSkips} is accounted here and kept out of {@link #structuralLossCount}.
  */
 record EntityReconciliation(long received, int reconstructedWritten, int nestedPassengers,
         int droppedUncaptured, int sinkSkips, int createDrops, int encodeFailures, int flushDrops,
-        int abortDrops, int unboundDimensionDrops, int primedEncodeFailures, int primedFlushDrops, int endedDrops) {
+        int abortDrops, int unboundDimensionDrops, int primedEncodeFailures, int primedFlushDrops, int endedDrops,
+        int budgetSkips) {
     public long accounted() {
         return (long) reconstructedWritten + nestedPassengers + droppedUncaptured + sinkSkips + createDrops
-                + encodeFailures + flushDrops + abortDrops + unboundDimensionDrops + endedDrops;
+                + encodeFailures + flushDrops + abortDrops + unboundDimensionDrops + endedDrops + budgetSkips;
     }
 
     public long unaccounted() {

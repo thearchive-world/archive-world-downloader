@@ -30,6 +30,7 @@ import world.thearchive.wdl.core.ChatCopy;
 import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.MapManifest;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
@@ -287,7 +288,8 @@ class LiveCaptureSessionFailSoftTest {
         Field field = LiveCaptureSession.class.getDeclaredField("packetCapture");
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
-                new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.location().toString());
+                new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.location().toString(),
+                EntityBudget.ofBytes(Long.MAX_VALUE));
         field.set(session, capture);
         return capture;
     }
