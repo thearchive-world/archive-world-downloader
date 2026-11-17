@@ -51,6 +51,7 @@ import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.MapManifest;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
@@ -922,7 +923,8 @@ class LiveCaptureSessionLossTallyTest {
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
-                DimensionType.OVERWORLD.getName());
+                DimensionType.OVERWORLD.getName(),
+                EntityBudget.ofBytes(Long.MAX_VALUE));
         field.set(session, capture);
         return capture;
     }
