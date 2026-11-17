@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "참고: 일부 콘텐츠 토글이 꺼져 있어 이 다운로드에는 해당 콘텐츠가 빠집니다.",
   "wdl.chat.container_not_saved": "참고: 이 컨테이너의 현재 상태는 저장되지 않습니다. '청크 최신 유지'가 이 구역을 처음 저장한 그대로 두기 때문입니다. 저장하려면 나중에 이 다운로드를 이어받은 뒤 컨테이너를 다시 여세요.",
   "wdl.chat.download_incomplete": "참고: 이 다운로드는 불완전합니다. %s개를 저장하지 못했습니다. 로그를 확인하세요.",
+  "wdl.chat.entities_skipped": "참고: 이 다운로드는 개체를 담을 메모리가 부족해 새로 시야에 들어오는 개체는 저장되지 않습니다 (건너뜀: %s개). 다운로드를 중지하면 담고 있는 내용이 저장되고, 이어받으면 새 개체가 다시 저장됩니다.",
   "wdl.chat.world_name_fallback": "기존 세계 이름을 읽을 수 없어 기본 이름이 사용됩니다.",
   "wdl.chat.gamerule_overrides_skipped": "이 Minecraft 버전에 적용되지 않는 일부 게임 규칙 재정의를 건너뛰었습니다: %s",
   "wdl.chat.save_failed": "저장 실패: %s",
