@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Huomio: osa sisältövalinnoista on pois päältä, joten tästä latauksesta puuttuu kyseinen sisältö.",
   "wdl.chat.container_not_saved": "Huomio: tätä säiliötä ei tallenneta sellaisena kuin se nyt on, koska Pidä lohkot ajan tasalla -asetus säilyttää tämän alueen ensimmäisen latauksen. Jatka tätä latausta myöhemmin ja avaa säiliö uudelleen, jotta se tallennetaan.",
   "wdl.chat.download_incomplete": "Huomio: tämä lataus on epätäydellinen. %s ei voitu tallentaa; katso loki.",
+  "wdl.chat.entities_skipped": "Huomio: tämän latauksen muisti olioille on täynnä, joten uusia näkyviin tulevia olioita ei tallenneta (ohitettu: %s). Kun lataus pysäytetään, se tallentaa sisältämänsä; kun sitä jatketaan sen jälkeen, uudet oliot tallennetaan taas.",
   "wdl.chat.world_name_fallback": "Olemassa olevan maailman nimeä ei voitu lukea, joten käytetään oletusnimeä.",
   "wdl.chat.gamerule_overrides_skipped": "Jotkin pelisääntöjen korvaukset eivät sovi tähän Minecraft-versioon ja ohitettiin: %s",
   "wdl.chat.save_failed": "Tallennus epäonnistui: %s",
