@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -92,6 +93,52 @@ class RemovalPollTest {
         assertEquals(0, poll.projectileDrops());
         assertEquals(0, dropped.size());
         assertTrue(records.holds(5));
+    }
+
+    @Test
+    void aKeepIsReportedOnceWithItsIdAndSpawnNumber() {
+        records.hold(7, 3L, Kind.LIVING, A);
+        queue.append(EntityStreamEvent.removed(7, 3L, A, true, false, 5.0f));
+        poll().run();
+        assertEquals(Collections.singletonList("7/3"), records.keeps);
+        assertFalse(records.calls.contains("remove 7/3"));
+    }
+
+    @Test
+    void aDropIsNeverReportedAsKept() {
+        records.hold(7, 3L, Kind.LIVING, A);
+        queue.append(death(7, 3L, A));
+        RemovalPoll poll = poll();
+        poll.run();
+        assertTrue(records.keeps.isEmpty());
+        assertEquals(1, poll.deathDrops());
+    }
+
+    @Test
+    void aFailedRemoveIsNeverReportedAsKept() {
+        records.hold(7, 3L, Kind.LIVING, A);
+        records.refuseRemove(7);
+        queue.append(death(7, 3L, A));
+        RemovalPoll poll = poll();
+        poll.run();
+        assertTrue(records.keeps.isEmpty());
+        assertEquals(0, poll.deathDrops());
+        assertEquals(0, poll.projectileDrops());
+    }
+
+    @Test
+    void aRemovalOfTheRecordNoLongerHeldIsReportedAsKeptWithItsOwnNumber() {
+        records.hold(7, 4L, Kind.LIVING, A);
+        queue.append(death(7, 3L, A));
+        poll().run();
+        assertEquals(Collections.singletonList("7/3"), records.keeps);
+    }
+
+    @Test
+    void aSpawnIsNeverReportedAsKept() {
+        queue.append(EntityStreamEvent.spawned(7, 3L, A));
+        poll().run();
+        assertTrue(records.keeps.isEmpty());
     }
 
     @Test
@@ -293,6 +340,7 @@ class RemovalPollTest {
         private final Map<Integer, Throwable> removeThrows = new HashMap<>();
         private final Set<Integer> refusedRemoves = new HashSet<>();
         final List<String> calls = new ArrayList<>();
+        final List<String> keeps = new ArrayList<>();
 
         void hold(int id, long spawnNumber, Kind kind, UUID uuid) {
             spawnNumbers.put(id, spawnNumber);
@@ -345,6 +393,11 @@ class RemovalPollTest {
         public boolean holdsUuid(UUID uuid) {
             calls.add("holds " + uuid);
             return uuids.containsValue(uuid);
+        }
+
+        @Override
+        public void kept(int id, long spawnNumber) {
+            keeps.add(id + "/" + spawnNumber);
         }
 
         private static void rethrow(@Nullable Throwable thrown) {
