@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Cuidu: angunas upcionis de cuntiníu están desativáas, así qu'a esta descarga le faltará esi cuntiníu.",
   "wdl.chat.container_not_saved": "Cuidu: esti conteneor nu se guardará tal cumu está n'esti momentu, porqui la upción «Caltener los chunks al diya» caltien la primera descarga d'esta zona. Pa guardalo, reanuda esta descarga más tardi y güelvi a abrilo.",
   "wdl.chat.download_incomplete": "Cuidu: esta descarga está incompleta. Nu se pudo guardar %s; rivisa'l rigistru.",
+  "wdl.chat.entities_skipped": "Cuidu: esta descarga quedóse ensín memoria pa entidáis, así que las nuevas que se vean nu se guardan (umitías: %s). Al detener la descarga se guarda lo que tien; al reanudala, las nuevas güelven a guardase.",
   "wdl.chat.world_name_fallback": "Nu s'ha pudíu leer el llamatu del mundu esistenti, así que s'usa'l llamatu por defeutu.",
   "wdl.chat.gamerule_overrides_skipped": "Angunas anulacionis de reglas del juegu nu s'aplican a esta virsión de Minecraft y omitiéronse: %s",
   "wdl.chat.save_failed": "Error al guardar: %s",
