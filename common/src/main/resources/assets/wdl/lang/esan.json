@@ -98,6 +98,7 @@
   "wdl.chat.capture_partially_disabled": "Atençión: argunâ ôççionê de contenío êttán deçâttibâh, açí que a êtta dêccarga le fartará eçe contenío.",
   "wdl.chat.container_not_saved": "Atençión: êtte contenedôh no çe guardará tar como êttá aora, porque la ôççión «Mantenêh lô chunks al día» conçerba la primera dêccarga de êtta çona. Pa guardâl-lo, reanuda êtta dêccarga mâh tarde y buerbe a abrîl-lo.",
   "wdl.chat.download_incomplete": "Atençión: êtta dêccarga êttá incompleta. No çe pudo guardâh %s; rebiça'r rehîttro.",
+  "wdl.chat.entities_skipped": "Atençión: êtta dêccarga ç'a quedao çin memoria pa entidadê, açí que lâ nuebâ que çe bean no çe guardan (omitíâ: %s). Ar detenêh la dêccarga çe guarda lo que tiene; ar reanudâl-la, lâ nuebâ çe buerben a guardâh.",
   "wdl.chat.world_name_fallback": "No ç'a podío leêh er nombre der mundo eççîttente, açí que çe uça'r nombre por defêtto.",
   "wdl.chat.gamerule_overrides_skipped": "Argunâ anulaçionê de reglâ der huego no ç'aplican a êtta berçión de Minecraft y ç'an omitío: %s",
   "wdl.chat.save_failed": "Errôh ar guardâh: %s",
