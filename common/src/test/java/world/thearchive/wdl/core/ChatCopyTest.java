@@ -138,6 +138,19 @@ class ChatCopyTest {
     }
 
     @Test
+    void entitiesSkippedIsAnAmberLineWithTheCountInAmber() {
+        ChatCopy line = ChatCopy.entitiesSkipped(1_234_567_890_123L);
+
+        assertEquals("wdl.chat.entities_skipped", line.translationKey());
+        assertEquals(OptionalInt.of(BrandColors.AMBER), line.templateColor());
+        assertEquals(1, line.arguments().size());
+        assertEquals(Collections.singletonList("1234567890123"), tintedTexts(line, BrandColors.AMBER));
+        assertEquals("Note: this download is out of memory for entities, so new ones that come into view are not saved"
+                + " (skipped 1234567890123). Stopping the download saves what it holds; resuming it then saves new ones"
+                + " again.", resolve(line));
+    }
+
+    @Test
     void savedToCarriesTheTealOpenFolderLink() {
         ChatCopy line = ChatCopy.savedTo("w", "/saves/w");
 
