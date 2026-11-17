@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Obs: vissa innehållsinställningar är avstängda, så det innehållet saknas i den här nedladdningen.",
   "wdl.chat.container_not_saved": "Obs: den här behållaren sparas inte som den är nu, eftersom det här området behåller sin första nedladdning under Håll datablock aktuella. Återuppta den här nedladdningen senare och öppna behållaren igen för att spara den.",
   "wdl.chat.download_incomplete": "Obs: den här nedladdningen är ofullständig. %s kunde inte sparas; se loggen.",
+  "wdl.chat.entities_skipped": "Obs: minnet för entiteter i den här nedladdningen är fullt, så nya entiteter som kommer i bild sparas inte (överhoppade: %s). När nedladdningen stoppas sparas det den innehåller; när den sedan återupptas sparas nya entiteter igen.",
   "wdl.chat.world_name_fallback": "Kunde inte läsa den befintliga världens namn, så standardnamnet används.",
   "wdl.chat.gamerule_overrides_skipped": "Vissa spelregelöverskrivningar gäller inte för den här Minecraft-versionen och hoppades över: %s",
   "wdl.chat.save_failed": "Sparandet misslyckades: %s",

@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Obs: noen innholdsvalg er slått av, så denne nedlastingen vil mangle det innholdet.",
   "wdl.chat.container_not_saved": "Obs: denne beholderen blir ikke lagret slik den er nå, fordi dette området beholder sin første nedlasting under Hold verdensstykker oppdatert. Gjenoppta denne nedlastingen senere og åpne beholderen igjen for å lagre den.",
   "wdl.chat.download_incomplete": "Obs: denne nedlastingen er ufullstendig. Lagring av %s mislyktes; se loggen.",
+  "wdl.chat.entities_skipped": "Obs: minnet for enheter i denne nedlastingen er fullt, så nye enheter som kommer til syne, lagres ikke (hoppet over: %s). Når nedlastingen stoppes, lagres det den inneholder; når den deretter gjenopptas, lagres nye enheter igjen.",
   "wdl.chat.world_name_fallback": "Kunne ikke lese det eksisterende verdensnavnet, så det forvalgte navnet brukes.",
   "wdl.chat.gamerule_overrides_skipped": "Noen spilleregeloverstyringer gjelder ikke for denne Minecraft-versjonen og ble hoppet over: %s",
   "wdl.chat.save_failed": "Lagring mislyktes: %s",
