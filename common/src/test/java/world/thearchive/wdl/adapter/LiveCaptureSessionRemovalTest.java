@@ -43,6 +43,7 @@ import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
@@ -309,7 +310,8 @@ class LiveCaptureSessionRemovalTest {
         Field field = LiveCaptureSession.class.getDeclaredField("packetCapture");
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
-                new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.location().toString());
+                new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.location().toString(),
+                EntityBudget.ofBytes(Long.MAX_VALUE));
         field.set(session, capture);
         return capture;
     }
