@@ -56,6 +56,7 @@ import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
@@ -226,6 +227,23 @@ class LiveCaptureSessionShoulderTest {
         spawn(capture, 5, KIWI, kiwiChunk());
         session.promotePacketEntities(LiveCaptureSession.PromotePass.FINISH, 0, 0, 0);
         assertEquals(2, losses(session, "createDrops"), "once Kiwi hopped off, its new frame is promoted again");
+    }
+
+    @Test
+    void aParrotThatLandsOnTheShoulderAfterMovingToTheStoreIsOnTheShoulderOnly(@TempDir Path temporary)
+            throws Exception {
+        LiveCaptureSession session = session(temporary);
+        EntityPacketCapture capture = installPacketCapture(session);
+        captureTerrain(session, kiwiChunk());
+        spawn(capture, 1, KIWI, kiwiChunk());
+        capture.kept(1, capture.spawnCount());
+        assertEquals(1, capture.storedCount(), "precondition: Kiwi's finished record moved to the store");
+
+        bindKiwi(session, Level.OVERWORLD);
+
+        assertFalse(capture.tracks(1), "the bind took Kiwi's stored copy out");
+        assertFalse(capture.holdsUuid(KIWI), "so nothing of Kiwi is held to be written into the world");
+        assertEquals(0, capture.storedCount(), "and the store is empty again");
     }
 
     @Test
@@ -1055,7 +1073,8 @@ class LiveCaptureSessionShoulderTest {
         Field field = LiveCaptureSession.class.getDeclaredField("packetCapture");
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
-                new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.location().toString());
+                new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.location().toString(),
+                EntityBudget.ofBytes(Long.MAX_VALUE));
         field.set(session, capture);
         return capture;
     }
