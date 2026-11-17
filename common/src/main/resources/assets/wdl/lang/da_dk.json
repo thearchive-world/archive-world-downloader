@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Obs: nogle indholdsindstillinger er slået fra, så denne download vil mangle det indhold.",
   "wdl.chat.container_not_saved": "Obs: denne beholder gemmes ikke, som den er nu, fordi dette område beholder sin første download under Hold klodser opdaterede. Genoptag denne download senere og åbn beholderen igen for at gemme den.",
   "wdl.chat.download_incomplete": "Obs: denne download er ufuldstændig. %s kunne ikke gemmes; se loggen.",
+  "wdl.chat.entities_skipped": "Obs: hukommelsen til objekter i denne download er fuld, så nye objekter, der kommer til syne, bliver ikke gemt (sprunget over: %s). Når downloaden stoppes, gemmes det, den indeholder; når den derefter genoptages, gemmes nye objekter igen.",
   "wdl.chat.world_name_fallback": "Kunne ikke læse den eksisterende verdens navn, så standardnavnet bruges.",
   "wdl.chat.gamerule_overrides_skipped": "Nogle spilleregel-tilsidesættelser gælder ikke for denne Minecraft-version og blev sprunget over: %s",
   "wdl.chat.save_failed": "Kunne ikke gemme: %s",
