@@ -3,16 +3,12 @@
 
 package world.thearchive.wdl.fabric.gametest;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -49,7 +45,6 @@ public class WdlEndedEntityRemovalTest implements FabricClientGameTest {
     private static final Set<String> PROJECTILE_IDS = Set.of("minecraft:snowball", "minecraft:egg",
             "minecraft:firework_rocket");
     private static final int TELEPORT_BLOCKS = 400;
-    private static final int WAIT_TICKS = 200;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -68,15 +63,13 @@ public class WdlEndedEntityRemovalTest implements FabricClientGameTest {
                     WdlConfig.DEFAULTS);
             run.tick(5);
 
-            server.runCommand("summon minecraft:cow " + (minX + 3.5) + " " + groundY + " " + (minZ + 3.5)
-                    + " {NoAI:1b,CustomName:'\"" + DOOMED + "\"'}");
-            server.runCommand("summon minecraft:cow " + (minX + 12.5) + " " + groundY + " " + (minZ + 12.5)
-                    + " {NoAI:1b,CustomName:'\"" + LEAVER + "\"'}");
-            tickUntil(run, () -> context.computeOnClient(client -> holdsNamed(client, DOOMED)
-                    && holdsNamed(client, LEAVER)), "the client never held both summoned cows");
+            EntityFixture.summonNamedCow(server, minX + 3.5, groundY, minZ + 3.5, DOOMED);
+            EntityFixture.summonNamedCow(server, minX + 12.5, groundY, minZ + 12.5, LEAVER);
+            run.tickUntil(() -> context.computeOnClient(client -> EntityFixture.holdsNamed(client, DOOMED)
+                    && EntityFixture.holdsNamed(client, LEAVER)), "the client never held both summoned cows");
 
             server.runCommand("kill @e[type=minecraft:cow,name=" + DOOMED + "]");
-            tickUntil(run, () -> context.computeOnClient(client -> !holdsNamed(client, DOOMED)),
+            run.tickUntil(() -> context.computeOnClient(client -> !EntityFixture.holdsNamed(client, DOOMED)),
                     "the killed cow was never removed from the client's level");
 
             server.runCommand("summon minecraft:snowball " + (minX + 3.5) + " " + (groundY + 20) + " "
@@ -84,7 +77,7 @@ public class WdlEndedEntityRemovalTest implements FabricClientGameTest {
             server.runCommand("summon minecraft:firework_rocket " + (minX + 8.5) + " " + (groundY + 1) + " "
                     + (minZ + 8.5) + " {LifeTime:10}");
             Set<EntityType<?>> seen = new HashSet<>();
-            tickUntil(run, () -> context.computeOnClient(client -> {
+            run.tickUntil(() -> context.computeOnClient(client -> {
                 Set<EntityType<?>> present = projectileTypes(client);
                 seen.addAll(present);
                 return seen.equals(PROJECTILE_TYPES) && present.isEmpty();
@@ -93,15 +86,15 @@ public class WdlEndedEntityRemovalTest implements FabricClientGameTest {
 
             server.runCommand("tp @a " + (playerPos.getX() + TELEPORT_BLOCKS) + " " + groundY + " "
                     + playerPos.getZ());
-            tickUntil(run, () -> context.computeOnClient(
+            run.tickUntil(() -> context.computeOnClient(
                     client -> client.player.getX() > playerPos.getX() + TELEPORT_BLOCKS - 10),
                     "the teleport never reached the client");
             Path liveSaveRoot = run.saveRoot();
             AtomicReference<@Nullable RuntimeException> lastReadFailure = new AtomicReference<>();
-            tickUntil(run, () -> {
+            run.tickUntil(() -> {
                 try {
                     return CaptureReadback.readEntityChunkWhileRecording(liveSaveRoot, startChunk)
-                            .map(chunk -> hasNamed(CaptureReadback.entities(chunk), LEAVER))
+                            .map(chunk -> EntityFixture.namedCount(CaptureReadback.entities(chunk), LEAVER) > 0)
                             .orElse(false);
                 } catch (RuntimeException e) {
                     lastReadFailure.set(e);
@@ -114,16 +107,17 @@ public class WdlEndedEntityRemovalTest implements FabricClientGameTest {
 
             Optional<CompoundTag> startEntities = CaptureReadback.readEntityChunk(saveRoot, startChunk);
             Check.that(startEntities.isPresent(), "entity chunk " + startChunk + " is missing from the save");
-            Check.that(hasNamed(CaptureReadback.entities(startEntities.get()), LEAVER),
+            Check.that(EntityFixture.namedCount(CaptureReadback.entities(startEntities.get()), LEAVER) > 0,
                     "the cow that only left view is absent from its entity chunk: "
                             + CaptureReadback.entities(startEntities.get()));
 
             List<CompoundTag> saved = CaptureReadback.overworldEntityChunks(saveRoot).stream()
                     .flatMap(chunk -> CaptureReadback.entities(chunk).stream())
                     .toList();
-            Check.that(hasNamed(saved, LEAVER), "the save-wide entity read missed the cow that only left view, so "
-                    + "the absences below prove nothing");
-            Check.that(!hasNamed(saved, DOOMED), "the killed cow was written to the save");
+            Check.that(EntityFixture.namedCount(saved, LEAVER) > 0,
+                    "the save-wide entity read missed the cow that only left view, so "
+                            + "the absences below prove nothing");
+            Check.that(EntityFixture.namedCount(saved, DOOMED) == 0, "the killed cow was written to the save");
             List<String> endedProjectiles = saved.stream()
                     .map(entity -> entity.contains("id") ? entity.getString("id") : "?")
                     .filter(PROJECTILE_IDS::contains)
@@ -143,31 +137,6 @@ public class WdlEndedEntityRemovalTest implements FabricClientGameTest {
         }
     }
 
-    private static void tickUntil(CaptureDriver run, BooleanSupplier condition, String failure) {
-        tickUntil(run, condition, () -> failure);
-    }
-
-    private static void tickUntil(CaptureDriver run, BooleanSupplier condition, Supplier<String> failure) {
-        for (int tick = 0; tick < WAIT_TICKS; tick++) {
-            if (condition.getAsBoolean()) {
-                return;
-            }
-            run.tick(1);
-        }
-        if (!condition.getAsBoolean()) {
-            throw new AssertionError(failure.get() + " within " + WAIT_TICKS + " ticks");
-        }
-    }
-
-    private static boolean holdsNamed(Minecraft client, String name) {
-        for (Entity entity : client.level.entitiesForRendering()) {
-            if (name.equals(entity.getName().getString())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static Set<EntityType<?>> projectileTypes(Minecraft client) {
         Set<EntityType<?>> present = new HashSet<>();
         for (Entity entity : client.level.entitiesForRendering()) {
@@ -176,23 +145,5 @@ public class WdlEndedEntityRemovalTest implements FabricClientGameTest {
             }
         }
         return present;
-    }
-
-    private static boolean hasNamed(List<CompoundTag> entities, String name) {
-        return entities.stream().anyMatch(entity -> name.equals(customNameOf(entity)));
-    }
-
-    private static String customNameOf(CompoundTag entity) {
-        String json = entity.getString("CustomName");
-        if (json.isEmpty()) {
-            return "";
-        }
-        JsonElement name = JsonParser.parseString(json);
-        if (name.isJsonPrimitive()) {
-            return name.getAsString();
-        }
-        return name.isJsonObject() && name.getAsJsonObject().has("text")
-                ? name.getAsJsonObject().get("text").getAsString()
-                : "";
     }
 }
