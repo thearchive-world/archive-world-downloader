@@ -99,6 +99,7 @@
   "wdl.chat.capture_partially_disabled": "Let op: sommige inhoudsopties staan uit, dus deze download mist die inhoud.",
   "wdl.chat.container_not_saved": "Let op: deze container wordt niet opgeslagen zoals hij nu is, omdat dit gebied met de instelling 'Chunks actueel houden' zijn eerste download houdt. Hervat deze download later en open de container opnieuw om hem op te slaan.",
   "wdl.chat.download_incomplete": "Let op: deze download is incompleet. Opslaan van %s mislukt; bekijk het logboek.",
+  "wdl.chat.entities_skipped": "Let op: het geheugen van deze download voor entiteiten is vol, dus nieuwe entiteiten die in beeld komen worden niet opgeslagen (overgeslagen: %s). Bij het stoppen van de download wordt opgeslagen wat hij bevat; na het hervatten worden nieuwe entiteiten weer opgeslagen.",
   "wdl.chat.world_name_fallback": "Kon de bestaande wereldnaam niet lezen, dus de standaardnaam wordt gebruikt.",
   "wdl.chat.gamerule_overrides_skipped": "Sommige spelregel-overschrijvingen gelden niet voor deze Minecraft-versie en werden overgeslagen: %s",
   "wdl.chat.save_failed": "Opslaan mislukt: %s",

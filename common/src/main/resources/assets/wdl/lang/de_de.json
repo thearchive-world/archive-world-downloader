@@ -99,6 +99,7 @@
   "wdl.chat.capture_partially_disabled": "Hinweis: Einige Inhaltsoptionen sind deaktiviert, daher fehlen diesem Download diese Inhalte.",
   "wdl.chat.container_not_saved": "Hinweis: Dieser Behälter wird nicht in seinem jetzigen Zustand gespeichert, weil dieser Bereich mit der Einstellung „Chunks aktuell halten“ seinen ersten Download behält. Setze diesen Download später fort und öffne den Behälter erneut, um ihn zu speichern.",
   "wdl.chat.download_incomplete": "Hinweis: Dieser Download ist unvollständig. Speichern von %s fehlgeschlagen; siehe Ausgabeprotokoll.",
+  "wdl.chat.entities_skipped": "Hinweis: Der Arbeitsspeicher dieses Downloads für Objekte ist voll, daher werden neue Objekte, die ins Sichtfeld kommen, nicht gespeichert (übersprungen: %s). Beim Stoppen des Downloads wird gespeichert, was er enthält; nach dem Fortsetzen werden neue Objekte wieder gespeichert.",
   "wdl.chat.world_name_fallback": "Der vorhandene Weltname konnte nicht gelesen werden, daher wird der Standardname verwendet.",
   "wdl.chat.gamerule_overrides_skipped": "Einige Spielregel-Überschreibungen gelten für diese Minecraft-Version nicht und wurden übersprungen: %s",
   "wdl.chat.save_failed": "Speichern fehlgeschlagen: %s",
