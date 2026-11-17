@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Not: bazı içerik seçenekleri kapalı, bu yüzden bu indirmede o içerik eksik olacak.",
   "wdl.chat.container_not_saved": "Not: bu kap şu anki hâliyle kaydedilmeyecek, çünkü Yığınları Güncel Tut ayarı bu alanın ilk indirmesini korur. Kaydetmek için bu indirmeye daha sonra devam edin ve kabı tekrar açın.",
   "wdl.chat.download_incomplete": "Not: bu indirme tamamlanmadı. %s kaydedilemedi; günlüğü kontrol edin.",
+  "wdl.chat.entities_skipped": "Not: bu indirmede varlıklar için bellek tükendi, bu nedenle görüş alanına giren yeni varlıklar kaydedilmiyor (atlanan: %s). İndirmeyi durdurmak bellekte tutulanları kaydeder; devam ettirmek yeni varlıkları yeniden kaydeder.",
   "wdl.chat.world_name_fallback": "Mevcut dünya adı okunamadı, bu yüzden varsayılan ad kullanılıyor.",
   "wdl.chat.gamerule_overrides_skipped": "Bazı oyun kuralı ayarları bu Minecraft sürümü için geçerli değil ve atlandı: %s",
   "wdl.chat.save_failed": "Kayıt başarısız: %s",

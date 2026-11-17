@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Atenção: algumas opções de conteúdo estão desativadas, por isso esta transferência ficará sem esse conteúdo.",
   "wdl.chat.container_not_saved": "Atenção: este contentor não será guardado tal como está agora, porque a opção Manter chunks atualizados mantém a primeira transferência desta área. Para o guardares, retoma esta transferência mais tarde e abre-o novamente.",
   "wdl.chat.download_incomplete": "Atenção: esta transferência está incompleta. Não foi possível guardar %s; verifica o registo.",
+  "wdl.chat.entities_skipped": "Atenção: esta transferência está sem memória para entidades, por isso as novas entidades que entram no campo de visão não são guardadas (ignoradas: %s). Parar a transferência guarda o que ela já tem. Retomá-la depois volta a guardar as novas entidades.",
   "wdl.chat.world_name_fallback": "Não foi possível ler o nome do mundo existente, por isso é usado o nome predefinido.",
   "wdl.chat.gamerule_overrides_skipped": "Algumas substituições de regras do jogo não se aplicam a esta versão do Minecraft e foram ignoradas: %s",
   "wdl.chat.save_failed": "Falha ao guardar: %s",
