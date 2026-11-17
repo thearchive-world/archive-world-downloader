@@ -98,6 +98,7 @@
   "wdl.chat.capture_partially_disabled": "Note: some content toggles are off, so this download will be missing that content.",
   "wdl.chat.container_not_saved": "Note: this container won't be saved as it is now, because Keep Chunks Current keeps this area as it was first downloaded. To save it, resume this download later and open it again.",
   "wdl.chat.download_incomplete": "Note: this download is incomplete. %s could not be saved; check the log.",
+  "wdl.chat.entities_skipped": "Note: this download is out of memory for entities, so new ones that come into view are not saved (skipped %s). Stopping the download saves what it holds; resuming it then saves new ones again.",
   "wdl.chat.world_name_fallback": "Could not read the existing world name, so the default name is used.",
   "wdl.chat.gamerule_overrides_skipped": "Some game-rule overrides don't apply to this Minecraft version and were skipped: %s",
   "wdl.chat.save_failed": "Save failed: %s",
