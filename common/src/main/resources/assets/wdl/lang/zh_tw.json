@@ -99,6 +99,7 @@
   "wdl.chat.capture_partially_disabled": "提示：部分內容開關已關閉，因此本次下載將缺少這些內容。",
   "wdl.chat.container_not_saved": "提示：此容器的目前狀態不會被儲存，因為「保持區塊最新」會讓此區域保留首次下載的內容。如需儲存，請稍後繼續本次下載，並再次開啟此容器。",
   "wdl.chat.download_incomplete": "提示：本次下載不完整。%s項未能儲存，請查看記錄檔。",
+  "wdl.chat.entities_skipped": "提示：本次下載用於存放實體的記憶體已耗盡，因此新進入視野的實體不會被儲存（已略過：%s）。停止下載會儲存已有內容；繼續後，新的實體會再次被儲存。",
   "wdl.chat.world_name_fallback": "無法讀取現有世界名稱，將使用預設名稱。",
   "wdl.chat.gamerule_overrides_skipped": "部分遊戲規則覆寫不適用於此 Minecraft 版本，已略過：%s",
   "wdl.chat.save_failed": "儲存失敗：%s",
