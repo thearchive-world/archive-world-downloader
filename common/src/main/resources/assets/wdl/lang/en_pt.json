@@ -96,6 +96,7 @@
   "wdl.chat.capture_partially_disabled": "Avast: some booty switches be off, so this plunder be missin' that booty.",
   "wdl.chat.container_not_saved": "Avast: this coffer won't be stowed as it be now, because Keep chunks fresh keeps this area's first plunder. Press on wit' this plunder later an' open th' coffer again t' stow it.",
   "wdl.chat.download_incomplete": "Avast: this plunder be incomplete. %s couldn't be stowed; check yer log.",
+  "wdl.chat.entities_skipped": "Avast: this plunder be out o' memory for beasties, so new beasties that sail into view be not stowed (skipped: %s). Belayin' th' plunder stows what it holds. Pressin' on wit' it after that stows new beasties again.",
   "wdl.chat.world_name_fallback": "Couldn't read th' existin' sea's name, so th' standard name be used.",
   "wdl.chat.gamerule_overrides_skipped": "Some overrides o' th' rules o' th' sea don't fit this Minecraft version an' were skipped: %s",
   "wdl.chat.save_failed": "Stowin' foundered: %s",
