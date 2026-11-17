@@ -98,6 +98,7 @@
   "wdl.chat.capture_partially_disabled": "Poznámka: některé přepínače obsahu jsou vypnuté, takže v tomto stažení bude tento obsah chybět.",
   "wdl.chat.container_not_saved": "Poznámka: tato schránka se v současném stavu neuloží, protože si tato oblast kvůli možnosti „Udržovat chunky aktuální“ ponechává své první stažení. Chceš-li schránku uložit, pokračuj později v tomto stahování a otevři ji znovu.",
   "wdl.chat.download_incomplete": "Poznámka: toto stažení je neúplné. %s se nepodařilo uložit; zkontroluj protokol.",
+  "wdl.chat.entities_skipped": "Poznámka: tomuto stažení došla paměť pro entity, takže nové entity, které se objeví v dohledu, se neukládají (přeskočeno: %s). Zastavením stahování se uloží to, co už drží v paměti; po pokračování se nové entity zase ukládají.",
   "wdl.chat.world_name_fallback": "Nepodařilo se přečíst název stávajícího světa, proto se použije výchozí název.",
   "wdl.chat.gamerule_overrides_skipped": "Některá přepsání herních pravidel na tuto verzi Minecraftu neplatí a byla přeskočena: %s",
   "wdl.chat.save_failed": "Uložení selhalo: %s",
