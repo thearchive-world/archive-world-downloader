@@ -43,6 +43,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.impl.EntityKinds;
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
@@ -94,8 +95,8 @@ final class EntityPacketCapture
     private final SendRangeSampler sampler;
 
     EntityPacketCapture(boolean dumpReceivedFrames, SendRangeEstimator sendRange, SendRangeSampler sampler,
-            String dimensionId) {
-        super(dimensionId, EntityKinds::of);
+            String dimensionId, EntityBudget budget) {
+        super(dimensionId, EntityKinds::of, budget);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
