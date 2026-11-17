@@ -216,4 +216,6 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
+# Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMountReleaseTest.java
