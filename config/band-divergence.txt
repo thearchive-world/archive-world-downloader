@@ -116,6 +116,9 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/MultiplayerFixture
 # 26.1.2 waits for chunks through the fixture's clientWorld, fabric-api's TestClientLevelContext; at 26.2 fabric-api
 # 0.156.0 put the wait on the connection and the fixture exposes it directly.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlCoverageOverlayResumeTest.java
+# 26.1.2's fabric-api client gametest API has no TestServerContext.waitFor, which 26.2's fabric-api has, so the test
+# waits for the server to load the far chunk's entities by ticking until computeOnServer answers.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHeldEntityStoreTest.java
 # 26.1.2 waits for chunks through the fixture's clientWorld, fabric-api's TestClientLevelContext; at 26.2 fabric-api
 # 0.156.0 put the wait on the connection and the fixture exposes it directly.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlDisconnectFlushTest.java
@@ -197,6 +200,8 @@ fabric/build.gradle.kts
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
