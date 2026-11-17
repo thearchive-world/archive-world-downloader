@@ -27,6 +27,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
@@ -113,6 +114,7 @@ import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.CrafterSlots;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
+import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.FlushPolicy;
 import world.thearchive.wdl.core.GameRuleResolution;
 import world.thearchive.wdl.core.MapManifest;
@@ -150,6 +152,14 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private static final int NO_MENU = -1;
 
     private static final int KEEP_HOT_MARGIN = 2;
+
+    private static final int FINISH_SLICE_RECORDS = 25_000;
+
+    private static final long SKIP_NOTICE_INTERVAL_NANOS = 300_000_000_000L;
+    private static final long PILE_LOG_INTERVAL_NANOS = 600_000_000_000L;
+
+    private static final long BYTES_PER_MEGABYTE = 1_024L * 1_024L;
+    private static final double NANOS_PER_MILLI = 1_000_000.0;
 
     private static final int EDIT_ZONE_RADIUS = 1;
     private static final int EDIT_ZONE_PERIOD_TICKS = 20;
@@ -476,6 +486,19 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private int structuralEntitiesLost;
 
+    private int skippedEntitiesLost;
+
+    private boolean skipNoticeSent;
+    private long skipNoticeCount;
+    private long skipNoticeNanos;
+
+    private boolean pileLogStarted;
+    private long pileLogNanos;
+
+    private long keepHotPasses;
+    private long keepHotNanos;
+    private long keepHotWorstNanos;
+
     private int resumedMountsLost;
 
     private int playerRecordsLost;
@@ -541,7 +564,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         dimensionRebind.bind(targetDimension);
         SendRangeSampler sampler = new SendRangeSampler(System::nanoTime, cameraDetachedAtStart);
         this.packetCapture = config.captureEntities()
-                ? new EntityPacketCapture(config.dumpReceivedFrames(), sendRange, sampler, liveDimensionId)
+                ? new EntityPacketCapture(config.dumpReceivedFrames(), sendRange, sampler, liveDimensionId,
+                        EntityBudget.ofMaxHeap(Runtime.getRuntime().maxMemory()))
                 : null;
         this.interactionCapture = config.captureContainers()
                 ? new InteractionCapture(adapter.containerSink(), registries, this::isInteractionChunkCapturable,
@@ -783,12 +807,20 @@ public final class LiveCaptureSession implements CaptureController.Session {
                     }
                 }
             }
+            long nowNanos = System.nanoTime();
+            noteSkippedEntities(nowNanos);
+            logEntityPiles(nowNanos);
             long budgetNanos = config.encodeBudgetMillis() * 1_000_000L;
             long tickStartNanos = System.nanoTime();
             if (config.captureEntities()) {
                 encodeDeadlineNanos = tickStartNanos + budgetNanos / 2;
                 int keepHot = capChunks + KEEP_HOT_MARGIN;
+                long keepHotStartNanos = System.nanoTime();
                 promotePacketEntities(PromotePass.KEEP_HOT, hotCenter.x, hotCenter.z, keepHot);
+                long keepHotPassNanos = System.nanoTime() - keepHotStartNanos;
+                keepHotPasses++;
+                keepHotNanos += keepHotPassNanos;
+                keepHotWorstNanos = Math.max(keepHotWorstNanos, keepHotPassNanos);
             }
             encodeDeadlineNanos = tickStartNanos + budgetNanos;
             captureLoadedChunks(minecraft, player, hotCenter);
@@ -814,6 +846,53 @@ public final class LiveCaptureSession implements CaptureController.Session {
             captureTicks++;
         }
         pumpFlush(hotCenter);
+    }
+
+    void noteSkippedEntities(long nowNanos) {
+        EntityPacketCapture capture = this.packetCapture;
+        if (capture == null) {
+            return;
+        }
+        long skipped = capture.entitiesSkipped();
+        if (skipped == 0) {
+            return;
+        }
+        if (skipNoticeSent
+                && (skipped <= skipNoticeCount || nowNanos - skipNoticeNanos < SKIP_NOTICE_INTERVAL_NANOS)) {
+            return;
+        }
+        // Sent whatever showChatMessages says, as a save failure is: it reports a loss as it happens.
+        bridge.sendChat(ChatCopy.entitiesSkipped(skipped));
+        skipNoticeSent = true;
+        skipNoticeCount = skipped;
+        skipNoticeNanos = nowNanos;
+    }
+
+    void logEntityPiles(long nowNanos) {
+        EntityPacketCapture capture = this.packetCapture;
+        if (capture == null) {
+            return;
+        }
+        if (!pileLogStarted) {
+            pileLogStarted = true;
+            pileLogNanos = nowNanos;
+            return;
+        }
+        if (nowNanos - pileLogNanos < PILE_LOG_INTERVAL_NANOS) {
+            return;
+        }
+        pileLogNanos = nowNanos;
+        int held = capture.heldCount();
+        int stored = capture.storedCount();
+        EntityBudget budget = capture.budget();
+        LOGGER.info("entity piles: {} held in view, {} stored, {} MB estimated of a {} MB budget, {} MB of heap in use",
+                held, stored, budget.estimateBytes(held, stored) / BYTES_PER_MEGABYTE,
+                budget.budgetBytes() / BYTES_PER_MEGABYTE, heapInUseBytes() / BYTES_PER_MEGABYTE);
+    }
+
+    private static long heapInUseBytes() {
+        Runtime runtime = Runtime.getRuntime();
+        return runtime.totalMemory() - runtime.freeMemory();
     }
 
     /**
@@ -2159,21 +2238,29 @@ public final class LiveCaptureSession implements CaptureController.Session {
         EntityReconciliation reconciliation = new EntityReconciliation(capture.spawnCount(), packetEntitiesWritten,
                 nestedPassengers, droppedUncaptured, reconstructSinkSkips, createDrops, reconstructEncodeFailures,
                 reconstructFlushDrops, drainAbortDrops, unboundDimensionDrops, primeEncodeFailures,
-                primeFlushDrops, (int) (removals.deathDrops() + removals.projectileDrops()));
+                primeFlushDrops, (int) (removals.deathDrops() + removals.projectileDrops()),
+                (int) Math.min(capture.entitiesSkipped(), Integer.MAX_VALUE));
         LOGGER.info("entity capture: received {} spawn packets; wrote {} reconstructed roots (+{} nested "
                 + "passengers); dropped {} uncaptured + {} sink-refused + {} create-fail + {} encode-fail + {} "
                 + "flush-loss + {} abandoned by a failed drain + {} held for another dimension; primed {} "
                 + "written ({} sink-refused, {} encode-fail, {} flush-loss); left out {} killed + {} ended "
-                + "projectiles; {} not written as a root (reload/id-reuse churn, not loss); {} spawns skipped at "
-                + "the tracking ceiling",
+                + "projectiles; {} not written as a root (reload/id-reuse churn, not loss); {} skipped at the "
+                + "entity memory budget (lost)",
                 reconciliation.received(), reconciliation.reconstructedWritten(), reconciliation.nestedPassengers(),
                 reconciliation.droppedUncaptured(), reconciliation.sinkSkips(), reconciliation.createDrops(),
                 reconciliation.encodeFailures(), reconciliation.flushDrops(), reconciliation.abortDrops(),
                 reconciliation.unboundDimensionDrops(), primedEntitiesWritten, primeSinkSkips, primeEncodeFailures,
                 primeFlushDrops, removals.deathDrops(), removals.projectileDrops(), reconciliation.unaccounted(),
-                capture.droppedAtCapacity());
+                reconciliation.budgetSkips());
+        skippedEntitiesLost = reconciliation.budgetSkips();
         LOGGER.info("entity removal rules: polled {} stream events, {} failed, in {} ms", removals.polled(),
                 removals.failed(), removals.nanos() / 1_000_000L);
+        double keepHotMeanMillis = keepHotPasses == 0 ? 0.0 : keepHotNanos / (double) keepHotPasses / NANOS_PER_MILLI;
+        LOGGER.info("entity store: peak {} copies, {} replaced by a newer record; keep-hot pass {} ms mean and {} ms "
+                + "worst over {} ticks; {} MB of heap in use of {} MB", capture.storedPeak(), capture.replacedCopies(),
+                String.format(Locale.ROOT, "%.2f", keepHotMeanMillis),
+                String.format(Locale.ROOT, "%.2f", keepHotWorstNanos / NANOS_PER_MILLI), keepHotPasses,
+                heapInUseBytes() / BYTES_PER_MEGABYTE, Runtime.getRuntime().maxMemory() / BYTES_PER_MEGABYTE);
         if (reconciliation.hasStructuralLoss()) {
             structuralEntitiesLost = reconciliation.structuralLossCount();
             LOGGER.warn("entity capture: structural loss this download, {} entities in flush-failed chunks + {} "
@@ -3413,7 +3500,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (pass == PromotePass.KEEP_HOT && !hasEncodeBudget()) {
                 break;
             }
-            promoteChunk(pos, capture.dropChunk(liveDimensionId, chunkKey));
+            if (pass == PromotePass.KEEP_HOT) {
+                promoteChunk(pos, capture.dropChunk(liveDimensionId, chunkKey));
+                continue;
+            }
+            FrameSlices.slices(capture.dropChunk(liveDimensionId, chunkKey), FINISH_SLICE_RECORDS)
+                    .forEach(slice -> promoteChunk(pos, slice));
         }
     }
 
@@ -3608,12 +3700,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
         // "nothing else was lost" from "this build had no such line" cannot check the clean verdict at all.
         LOGGER.info("counted capture losses for {}: {} chunk captures, {} maps, {} map remaps, {} idcounts, "
                 + "{} map manifest, {} block containers, {} entity containers, {} container vehicles, "
-                + "{} villager trades, {} predicted interactions, {} structural entities, {} resumed mounts, "
-                + "{} player records, {} finish steps",
+                + "{} villager trades, {} predicted interactions, {} structural entities, {} skipped entities, "
+                + "{} resumed mounts, {} player records, {} finish steps",
                 saveName, chunksCaptureFailed, mapsFailed.get(), mapsRemapFailed, idCountsFailed,
                 mapManifestLosses(), blockContainersFailed, entityContainersFailed, containerVehiclesLost,
-                villagerTradesLost, interactionCapturesLost, structuralEntitiesLost, resumedMountsLost,
-                playerRecordsLost, finishStepsFailed);
+                villagerTradesLost, interactionCapturesLost, structuralEntitiesLost, skippedEntitiesLost,
+                resumedMountsLost, playerRecordsLost, finishStepsFailed);
         String zipFileName = result.zipFileName();
         ToastCopy toast;
         if (partial && zipFileName != null) {
@@ -3796,11 +3888,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private int failedWriteCount(int chunksFailed, int entityChunksFailed) {
-        int total = 0;
+        long total = 0;
         for (int axis : countedLosses(chunksFailed, entityChunksFailed).values()) {
             total += axis;
         }
-        return total;
+        return (int) Math.min(total, Integer.MAX_VALUE);
     }
 
     /**
@@ -3821,6 +3913,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         putLoss(losses, "villager_trades", villagerTradesLost);
         putLoss(losses, "predicted_interactions", interactionCapturesLost);
         putLoss(losses, "structural_entities", structuralEntitiesLost);
+        putLoss(losses, "skipped_entities", skippedEntitiesLost);
         putLoss(losses, "resumed_mounts", resumedMountsLost);
         putLoss(losses, "player_records", playerRecordsLost);
         putLoss(losses, "finish_steps", finishStepsFailed);
