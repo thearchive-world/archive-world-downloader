@@ -156,6 +156,16 @@ public final class ChatCopy {
         return new ChatCopy("wdl.chat.download_incomplete", OptionalInt.of(BrandColors.AMBER), arguments);
     }
 
+    /**
+     * The notice that new entities are being skipped at the memory budget, whose {@code skipped} counts skipped spawn
+     * packets, so an entity shown twice after the budget counts twice.
+     */
+    public static ChatCopy entitiesSkipped(long skipped) {
+        List<Argument> arguments = new ArrayList<>();
+        arguments.add(amber(Long.toString(skipped)));
+        return new ChatCopy("wdl.chat.entities_skipped", OptionalInt.of(BrandColors.AMBER), arguments);
+    }
+
     /** The completion destination line whose link opens the download's save folder. */
     public static ChatCopy savedTo(String folderName, String folderPath) {
         List<Argument> arguments = new ArrayList<>();
