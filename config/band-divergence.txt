@@ -895,6 +895,12 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # readPacketData, removes through SPacketDestroyEntities, stashes NBTTagCompound tags, and builds its session with
 # DimensionType.OVERWORLD and its packet capture with the dimension as DimensionType.OVERWORLD.getName().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# 1.12.2 is classic MCP, so the store test spawns its zombie through an SPacketSpawnMob buffer filled with
+# readPacketData from a PacketBuffer with its EntityList id, kills it through an SPacketEntityMetadata carrying an
+# EntityDataManager.DataEntry under a DataParameter and an SPacketDestroyEntities, keys its chunk with ChunkPos.asLong,
+# and builds its session with DimensionType.OVERWORLD and its capture with DimensionType.OVERWORLD.getName(). Java 8
+# form: no List.of or Map.of.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 
 # 1.12.2 is classic MCP, so the kinds test builds SPacketSpawnMob, SPacketSpawnObject, SPacketSpawnPainting and
 # SPacketSpawnExperienceOrb from PacketBuffer buffers, names its mobs by class through EntityList, and writes the
