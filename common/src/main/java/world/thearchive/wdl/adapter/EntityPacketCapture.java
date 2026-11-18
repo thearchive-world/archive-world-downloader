@@ -13,6 +13,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
@@ -20,10 +22,13 @@ import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
+import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityLinkPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
@@ -40,6 +45,7 @@ import org.jspecify.annotations.Nullable;
 import world.thearchive.wdl.adapter.impl.EntityKinds;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 
@@ -91,8 +97,8 @@ final class EntityPacketCapture
     private final SendRangeSampler sampler;
 
     EntityPacketCapture(boolean dumpReceivedFrames, SendRangeEstimator sendRange, SendRangeSampler sampler,
-            String dimensionId, EntityBudget budget) {
-        super(dimensionId, EntityKinds::of, budget);
+            String dimensionId, EntityBudget budget, PlayerEntityIds players, boolean pickupRules) {
+        super(dimensionId, EntityKinds::of, budget, players, pickupRules);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
@@ -125,9 +131,11 @@ final class EntityPacketCapture
             sampler.onAnomalyPacket();
         } else if (packet instanceof ClientboundRespawnPacket respawn) {
             enterDimension(respawn.commonPlayerSpawnInfo().dimension().identifier().toString());
+            noteRespawn();
             sampler.onRespawn();
         } else if (packet instanceof ClientboundLoginPacket login) {
             enterDimension(login.commonPlayerSpawnInfo().dimension().identifier().toString());
+            noteLogin(login.playerId());
             sampler.onRespawn();
         } else if (packet instanceof ClientboundSetCameraPacket) {
             sampler.onSetCamera();
@@ -143,12 +151,34 @@ final class EntityPacketCapture
             onTeleport(teleport);
         } else if (packet instanceof ClientboundEntityPositionSyncPacket sync) {
             onPositionSync(sync);
+        } else if (packet instanceof ClientboundTakeItemEntityPacket take) {
+            noteTake(take.getItemId(), take.getPlayerId(), take.getAmount());
+        } else if (packet instanceof ClientboundSetTimePacket time) {
+            noteGameTime(time.gameTime());
+        }
+    }
+
+    public void noteAdjacency(Packet<?> packet) {
+        if (!(packet instanceof ClientboundTakeItemEntityPacket || packet instanceof ClientboundRemoveEntitiesPacket
+                || packet instanceof ClientboundContainerSetSlotPacket
+                || packet instanceof ClientboundContainerSetContentPacket
+                || packet instanceof ClientboundSetCursorItemPacket)) {
+            noteOtherPacket();
+        }
+    }
+
+    public void onServerCount(ClientboundSetEntityDataPacket packet, int itemDataId) {
+        for (SynchedEntityData.DataValue<?> value : packet.packedItems()) {
+            if (value.id() == itemDataId && value.value() instanceof ItemStack stack) {
+                recordServerCount(packet.id(), stack.getCount());
+            }
         }
     }
 
     private void onAdd(ClientboundAddEntityPacket add, IntSet bundleNamedIds) {
         observeSendRange(add, bundleNamedIds);
         if (add.getType() == EntityType.PLAYER) {
+            notePlayerSpawn(add.getId());
             return; // the client builds a RemotePlayer for PLAYER, and players are not saved as entities
         }
         EntityPos pos = new EntityPos(add.getX(), add.getY(), add.getZ(), add.getYRot(), add.getXRot());
