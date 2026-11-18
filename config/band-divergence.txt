@@ -174,7 +174,8 @@ common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 # WdlRegionStorage through WorldPaths.openRegionStorage; 1.12.2 has no MerchantOffers or ItemCost, so a trade is a
 # MerchantRecipe of plain ItemStacks in a MerchantRecipeList, and no EntityType, so the spawn packet is an
 # SPacketSpawnObject built from a positioned source entity (setUniqueId, setLocationAndAngles); the NBT is classic MCP
-# (NBTTagCompound, NBTTagList).
+# (NBTTagCompound, NBTTagList); the session is built with DimensionType.OVERWORLD, which 1.12.2 names, the capture
+# takes the dimension as DimensionType.OVERWORLD.getName(), and a chunk key is ChunkPos.asLong.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
 
 # Added, absent from dev and 1.13.2: drives LiveCaptureSession.bindOpenedContainer against a 1.12.2 TileEntityFurnace
