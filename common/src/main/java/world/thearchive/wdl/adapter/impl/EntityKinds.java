@@ -5,6 +5,7 @@ package world.thearchive.wdl.adapter.impl;
 
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
 import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
 import net.minecraft.world.entity.EntityType;
 
@@ -18,6 +19,9 @@ public final class EntityKinds {
         if (spawn instanceof ClientboundAddMobPacket) {
             return RemovalRules.Kind.LIVING;
         }
+        if (spawn instanceof ClientboundAddExperienceOrbPacket) {
+            return RemovalRules.Kind.XP_ORB;
+        }
         if (!(spawn instanceof ClientboundAddEntityPacket add)) {
             return RemovalRules.Kind.OTHER;
         }
@@ -25,6 +29,15 @@ public final class EntityKinds {
         if (type == EntityType.SNOWBALL || type == EntityType.EGG) {
             return RemovalRules.Kind.THROWN;
         }
-        return type == EntityType.FIREWORK_ROCKET ? RemovalRules.Kind.FIREWORK : RemovalRules.Kind.OTHER;
+        if (type == EntityType.FIREWORK_ROCKET) {
+            return RemovalRules.Kind.FIREWORK;
+        }
+        if (type == EntityType.ITEM) {
+            return RemovalRules.Kind.ITEM;
+        }
+        if (type == EntityType.ARROW || type == EntityType.SPECTRAL_ARROW || type == EntityType.TRIDENT) {
+            return RemovalRules.Kind.ARROW;
+        }
+        return RemovalRules.Kind.OTHER;
     }
 }

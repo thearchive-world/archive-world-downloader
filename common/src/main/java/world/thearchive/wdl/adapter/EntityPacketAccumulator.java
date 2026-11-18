@@ -23,18 +23,23 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import world.thearchive.wdl.core.CountedGameTime;
 import world.thearchive.wdl.core.DroppedEntities;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.EntityStreamQueue;
+import world.thearchive.wdl.core.ItemCounts;
+import world.thearchive.wdl.core.PickupAdjacency;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.RemovalPoll;
 import world.thearchive.wdl.core.RemovalRules;
 
 /**
  * A removal alone evicts nothing: it does not tell death from unload, and evicting on it would defeat holding entities
  * independent of unload. A removal takes a record out early only when {@link #removalPoll} judged it a drop by
- * {@link RemovalRules}. Stale state is otherwise superseded: a fresh {@link #spawn} for a reused id replaces the prior
- * entity wholesale (a new identity, all post-spawn state cleared, its end and burst marks with it).
+ * {@link RemovalRules}: a death, a projectile's end or a player's pickup. Stale state is otherwise superseded: a fresh
+ * {@link #spawn} for a reused id replaces the prior entity wholesale (a new identity, all post-spawn state cleared, its
+ * end, burst and take marks with it).
  *
  * <p>A chunk key is dimension-local (the overworld and the nether share the whole position space), so every held entity
  * also carries the dimension it was announced in. A key held for the world the player left must not match a captured
@@ -56,10 +61,12 @@ import world.thearchive.wdl.core.RemovalRules;
  * moves ({@link #positionOf}) on the single Netty event-loop thread, while the client main thread reads and drains
  * ({@link #chunks}/{@link #dropChunk}/{@link #holdsUuid}/{@link #heldDimensions} and the counters), runs
  * {@link #removalPoll}, which calls {@link #remove} and {@link #kept}, and reads {@link #dropped}. The map of records
- * in view is concurrent, the mutable per-entity fields are volatile for cross-thread visibility except the end and
- * burst marks, which only the Netty thread reads and writes, and the per-entity writes for one id are all on that one
- * Netty thread. The main thread removes a record only if the map still holds that same record, so one the Netty thread
- * replaced in between is neither written from its old state nor deleted.
+ * in view is concurrent, the mutable per-entity fields are volatile for cross-thread visibility except the end, burst
+ * and take marks and the stored item count, which only the Netty thread reads and writes, and the per-entity writes for
+ * one id are all on that one Netty thread. The pickup adjacency, the counted game time and the player ids are the Netty
+ * thread's alone, the player ids from the moment the capture is switched on: their creator fills them before that. The
+ * main thread removes a record only if the map still holds that same record, so one the Netty thread replaced in
+ * between is neither written from its old state nor deleted.
  *
  * <p>The count of held records per UUID is changed by both threads, each change on the thread that made the change to
  * the map it pairs with and only when that change happened: {@link #spawn} counts the new record up before it puts it,
@@ -75,6 +82,8 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     private static final long BYTES_PER_MEGABYTE = 1_024L * 1_024L;
 
     private static final int[] NO_PASSENGERS = new int[0];
+
+    private static final long NOT_TAKEN = Long.MIN_VALUE;
 
     private final Map<Integer, Held<P, V, E>> byId = new ConcurrentHashMap<>();
 
@@ -100,6 +109,12 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     private final RemovalPoll removalPoll;
 
+    private final PlayerEntityIds players;
+
+    private final PickupAdjacency adjacency = new PickupAdjacency();
+
+    private final CountedGameTime gameTime = new CountedGameTime();
+
     private volatile String streamDimension;
 
     private volatile long spawnCount;
@@ -120,6 +135,11 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         private volatile boolean rider;
         private boolean endSignal;
         private boolean burstSignal;
+        private long takenAt = NOT_TAKEN;
+        // The count of the stack the server last sent at the item's data id, less what collectors that are not players
+        // took since. A stack sent at that id is recorded whatever the entity's kind, so the count means something
+        // only for an item.
+        private int serverCount = ItemCounts.UNKNOWN;
 
         private Held(UUID uuid, String dimension, long chunkPos, EntityPos pos, P spawn, long spawnNumber) {
             this.uuid = uuid;
@@ -133,11 +153,13 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     private record Stored<P, V, E>(String dimension, PacketEntity<P, V, E> entity) {}
 
-    EntityPacketAccumulator(String dimension, Function<P, RemovalRules.Kind> kinds, EntityBudget budget) {
+    EntityPacketAccumulator(String dimension, Function<P, RemovalRules.Kind> kinds, EntityBudget budget,
+            PlayerEntityIds players, boolean pickupRules) {
         this.streamDimension = dimension;
         this.kinds = kinds;
         this.budget = budget;
-        this.removalPoll = new RemovalPoll(events, this, dropped, System::nanoTime);
+        this.players = players;
+        this.removalPoll = new RemovalPoll(events, this, dropped, pickupRules, System::nanoTime);
     }
 
     /**
@@ -192,11 +214,53 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     public void noteRemoved(int id, float health) {
+        players.remove(id);
         Held<P, V, E> held = byId.get(id);
         if (held != null) {
             events.append(EntityStreamEvent.removed(id, held.spawnNumber, held.uuid, held.endSignal, held.burstSignal,
-                    health));
+                    health, adjacency.takenRightBefore(id), held.takenAt != NOT_TAKEN && gameTime.live(held.takenAt)));
         }
+    }
+
+    void noteTake(int collectedId, int collectorId, int amount) {
+        boolean byPlayer = players.contains(collectorId);
+        adjacency.take(collectedId, byPlayer);
+        Held<P, V, E> held = byId.get(collectedId);
+        if (held == null) {
+            return;
+        }
+        if (!byPlayer) {
+            held.serverCount = ItemCounts.afterTakeByOther(held.serverCount, amount);
+        } else if (ItemCounts.takeMatches(held.serverCount, amount)) {
+            held.takenAt = gameTime.count();
+        }
+    }
+
+    void recordServerCount(int id, int count) {
+        Held<P, V, E> held = byId.get(id);
+        if (held != null) {
+            held.serverCount = ItemCounts.fromServer(count);
+        }
+    }
+
+    void noteOtherPacket() {
+        adjacency.other();
+    }
+
+    void noteGameTime(long gameTime) {
+        this.gameTime.time(gameTime);
+    }
+
+    void notePlayerSpawn(int id) {
+        players.add(id);
+    }
+
+    void noteLogin(int downloaderId) {
+        players.login(downloaderId);
+    }
+
+    void noteRespawn() {
+        players.respawn();
     }
 
     public RemovalPoll removalPoll() {
