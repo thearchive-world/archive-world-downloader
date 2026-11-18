@@ -1097,6 +1097,12 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # builds the session with DimensionType keys and no registries, and below 1.15 ClientboundAddMobPacket carries the
 # synched data inline, so a hand-written mob spawn buffer ends with an empty synched-value list.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.16 the dimension keys are DimensionType values and the session takes no registries, so the test builds its
+# session on DimensionType.OVERWORLD and names the dimension through DimensionType.getName; below 1.17 a packet has no
+# FriendlyByteBuf constructor, so the test builds the mob and data packets empty and fills them through read, and
+# SynchedEntityData.pack throws IOException; below 1.15 ClientboundAddMobPacket carries the synched data inline, so
+# the hand-written mob spawn buffer ends with an empty synched-value list. Java 8 form: no List.of or Map.of.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), and
 # below 1.15 ClientboundAddMobPacket carries the synched data inline, so a hand-written mob spawn buffer ends with an
 # empty synched-value list.
