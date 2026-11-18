@@ -194,7 +194,9 @@ common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 # MerchantOffers or ItemCost, so a trade is a MerchantRecipe of plain ItemStacks in a MerchantRecipeList, and below 1.13
 # no EntityType, so the spawn packet is an SPacketSpawnObject built from a positioned source entity (setUniqueId,
 # setLocationAndAngles); the NBT is classic MCP (NBTTagCompound, NBTTagList). Below 1.11 there is no NonNullList, so the
-# container double takes an ItemStack array, and the block-entity ids are the unnamespaced Chest and EnderChest.
+# container double takes an ItemStack array, and the block-entity ids are the unnamespaced Chest and EnderChest. The
+# session is built with DimensionType.OVERWORLD, the capture takes the dimension as DimensionType.OVERWORLD.getName(),
+# and a chunk key is ChunkPos.asLong over ChunkPos's chunkXPos and chunkZPos fields.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
 
 # Added, absent from dev: drives LiveCaptureSession.bindOpenedContainer against a TileEntityFurnace and its
@@ -960,7 +962,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging) and slf4j enters the
-# library set at 1.17, so below 1.17 the per-class logger is acquired through log4j2's LogManager directly.
+# library set at 1.17, so below 1.17 the per-class logger is acquired through log4j2's LogManager directly. Java 8
+# form: no records or List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies
+# through Guava ImmutableList.copyOf.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j enters the library set at 1.17, so below 1.17 the per-class
