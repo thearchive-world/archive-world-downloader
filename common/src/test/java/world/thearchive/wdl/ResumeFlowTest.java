@@ -84,6 +84,11 @@ class ResumeFlowTest {
         }
 
         @Override
+        public boolean isReplayPlayback() {
+            return false;
+        }
+
+        @Override
         public boolean isBlockingScreenOpen() {
             return false;
         }

@@ -89,7 +89,8 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
 
     // isInstance(null) is false, which is the sole guard over the shutdown window where the singleplayer server field
     // is already cleared but isLocalServer is not.
-    private boolean isReplayPlayback() {
+    @Override
+    public boolean isReplayPlayback() {
         if (replayProbe == null) {
             replayProbe = FlashbackReplayProbe.resolve(isModLoaded(FlashbackReplayProbe.MOD_ID));
         }
