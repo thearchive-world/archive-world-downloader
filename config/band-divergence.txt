@@ -834,8 +834,8 @@ common/src/test/java/world/thearchive/wdl/adapter/DimensionRebindTest.java
 # and ImmutableList.of.
 common/src/test/java/world/thearchive/wdl/adapter/EntityBufferTest.java
 
-# Java 8 form: no Set.of (Java 9) or no-argument Optional.orElseThrow (Java 10), so the expected chunk sets are Guava
-# ImmutableSet.of and the passenger lookup uses get.
+# Java 8 form: no Set.of (Java 9), List.copyOf or no-argument Optional.orElseThrow (Java 10), so the expected sets are
+# Guava ImmutableSet.of, the dimension copy is ImmutableList.copyOf and the passenger lookup uses get.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketAccumulatorTest.java
 
 # Two of the ten band-neutral curated game-rule specs have no rule at 1.16.5 (doWardenSpawning arrived at 1.19 and
@@ -885,7 +885,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging), and below 1.17 there is
-# no slf4j either, so the per-class logger is acquired through log4j2 LogManager directly.
+# no slf4j either, so the per-class logger is acquired through log4j2 LogManager directly. Java 8 form: no records or
+# List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies through Guava
+# ImmutableList.copyOf.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
