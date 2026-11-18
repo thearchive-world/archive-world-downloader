@@ -149,7 +149,8 @@ common/src/test/java/world/thearchive/wdl/testsupport/SyntheticChunks.java
 # 1.21.11's ChunkPos is a class, so the test keys a chunk with toLong; 26.1 made it a record keyed with pack().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionDimensionRebindTest.java
 # 1.21.11's ChunkPos is a class, so the test keys a chunk with ChunkPos.asLong(x, z); 26.1 made it a record keyed with
-# pack(). And 1.21.11 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+# pack(). And 1.21.11 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes. And 1.21.11's
+# time packet carries the day time and its tick flag; 26.1.2 replaced both with a map of clock updates.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # 1.21.11's ChunkPos is a class keyed with toLong (26.1 made it a record keyed with pack()); it keeps the entity type
 # constants on EntityType and its Entity draws its id from a static counter, so the entity double takes a null level;
