@@ -23,6 +23,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
@@ -39,11 +40,13 @@ import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.EntityBudget;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.core.report.DownloadCountsBuilder;
+import world.thearchive.wdl.platform.PlatformBridge;
 import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
 import world.thearchive.wdl.testsupport.LogCapture;
 import world.thearchive.wdl.testsupport.TestRegistries;
@@ -53,6 +56,8 @@ class LiveCaptureSessionRemovalTest {
     private static final UUID SECOND = UUID.fromString("a81f3e60-24c9-4d7b-b0e2-6f5c18d94a37");
     private static final UUID THIRD = UUID.fromString("3e9b0d72-c614-4a58-9f2d-07a6e5b1c843");
     private static final String SESSION_LOGGER = LiveCaptureSession.class.getName();
+    private static final int DOWNLOADER = 100;
+    private static final int OTHER_PLAYER = 101;
 
     // Not the game's own health data id, so production code that hard-coded that id would find no health here.
     private static final int HEALTH = 40;
@@ -69,7 +74,7 @@ class LiveCaptureSessionRemovalTest {
     @Test
     void aKilledMobIsGoneAfterThePoll(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
-        EntityPacketCapture capture = installPacketCapture(session);
+        EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
         kill(capture, 1, FIRST);
 
         session.pollRemovals();
@@ -81,7 +86,7 @@ class LiveCaptureSessionRemovalTest {
     @Test
     void settlingSwitchesTheHandlerOffAndPolls(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
-        EntityPacketCapture capture = installPacketCapture(session);
+        EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
         try {
             EntityPacketCapture.activate(capture);
             kill(capture, 1, FIRST);
@@ -106,7 +111,7 @@ class LiveCaptureSessionRemovalTest {
     @Test
     void aDroppedEntityIsNotRetriedFromTheLevel(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
-        EntityPacketCapture capture = installPacketCapture(session);
+        EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
         // The level-free fixture throws out of level(), the retry's first read, and counts that as an encode failure.
         Set<UUID> refused = state(session, "primeRefusedEntities");
         refused.add(FIRST);
@@ -122,7 +127,7 @@ class LiveCaptureSessionRemovalTest {
     @Test
     void aDroppedVillagersTradesAreDiscardedAndNotCountedLost(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
-        EntityPacketCapture capture = installPacketCapture(session);
+        EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
         Map<UUID, CompoundTag> stash = state(session, "merchantStash");
         DownloadCountsBuilder counts = state(session, "reportCounts");
         stash.put(FIRST, new CompoundTag());
@@ -153,7 +158,7 @@ class LiveCaptureSessionRemovalTest {
 
     private static void assertDroppedContentsDiscarded(LiveCaptureSession session, String countedAs)
             throws Exception {
-        EntityPacketCapture capture = installPacketCapture(session);
+        EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
         Map<UUID, CompoundTag> stash = state(session, "entityContainerStash");
         DownloadCountsBuilder counts = state(session, "reportCounts");
         stash.put(FIRST, new CompoundTag());
@@ -180,7 +185,7 @@ class LiveCaptureSessionRemovalTest {
     @Test
     void aTickPollsBeforeItReadsTheClient(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
-        EntityPacketCapture capture = installPacketCapture(session);
+        EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
         kill(capture, 1, FIRST);
 
         // Headless there is no client, so the tick throws at its first read of it.
@@ -203,7 +208,7 @@ class LiveCaptureSessionRemovalTest {
                             new HeadlessPlatformBridge(temporary), config, null, Level.OVERWORLD, Level.OVERWORLD,
                             registries, new DownloadTarget("headless", null, DownloadMode.NEW),
                             new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                            BobbyChunkFilter.INACTIVE, () -> {}, null));
+                            BobbyChunkFilter.INACTIVE, () -> {}, null, new PlayerEntityIds()));
 
             assertNull(EntityPacketCapture.active(),
                     "a session that was never built must leave no handler filling its queue");
@@ -215,7 +220,7 @@ class LiveCaptureSessionRemovalTest {
     @Test
     void theFinishLineCountsWhatTheRulesLeftOut(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
-        EntityPacketCapture capture = installPacketCapture(session);
+        EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
         kill(capture, 1, FIRST);
         kill(capture, 2, SECOND);
         spawn(capture, 3, THIRD, EntityType.FIREWORK_ROCKET);
@@ -235,6 +240,91 @@ class LiveCaptureSessionRemovalTest {
             assertTrue(rulesLine.contains("6 stream events"),
                     "three spawns and three removals were polled: " + rulesLine);
         }
+    }
+
+    @Test
+    void aPickedUpItemIsLeftOutAndNotWrittenBack(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
+        pickUp(capture, 1, FIRST, DOWNLOADER);
+
+        session.pollRemovals();
+
+        assertTrue(session.isDropped(FIRST), "the item the downloader took is left out of the save");
+        try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
+            session.reportEntityReconciliation();
+
+            String entityLine = line(captured, "entity capture:");
+            assertTrue(entityLine.contains("+ 1 picked up +"), entityLine);
+            assertTrue(entityLine.contains("+ 0 picked up late;"), entityLine);
+            assertTrue(entityLine.contains("; 0 not written as a root"),
+                    "the picked up item is accounted for, not churn: " + entityLine);
+        }
+    }
+
+    @Test
+    void aPickupDuringReplayPlaybackIsKept(@TempDir Path temporary) throws Exception {
+        try {
+            LiveCaptureSession playback = entitySession(new ReplayPlaybackBridge(temporary, true), downloaderOnly());
+            EntityPacketCapture playbackCapture = state(playback, "packetCapture");
+            pickUp(playbackCapture, 1, FIRST, DOWNLOADER);
+            playback.pollRemovals();
+
+            assertTrue(playbackCapture.tracks(1), "during playback the taken item stays in the store");
+            assertFalse(playback.isDropped(FIRST), "so it is saved");
+            String playbackLine = finishLine(playback);
+            assertTrue(playbackLine.contains("+ 0 picked up +"), playbackLine);
+            deactivateWhateverIsActive();
+
+            LiveCaptureSession live = entitySession(new ReplayPlaybackBridge(temporary, false), downloaderOnly());
+            EntityPacketCapture liveCapture = state(live, "packetCapture");
+            pickUp(liveCapture, 1, FIRST, DOWNLOADER);
+            live.pollRemovals();
+
+            assertFalse(liveCapture.tracks(1), "outside playback the same steps take the item out of the store");
+            assertTrue(live.isDropped(FIRST), "and leave it out of the save");
+            String liveLine = finishLine(live);
+            assertTrue(liveLine.contains("+ 1 picked up +"), liveLine);
+        } finally {
+            deactivateWhateverIsActive();
+        }
+    }
+
+    @Test
+    void aPlayerInViewAtTheStartCollects(@TempDir Path temporary) throws Exception {
+        PlayerEntityIds players = downloaderOnly();
+        players.add(OTHER_PLAYER);
+        try {
+            LiveCaptureSession session = entitySession(new HeadlessPlatformBridge(temporary), players);
+            EntityPacketCapture capture = state(session, "packetCapture");
+            pickUp(capture, 1, FIRST, OTHER_PLAYER);
+
+            session.pollRemovals();
+
+            assertTrue(session.isDropped(FIRST),
+                    "the other player was in view when the download started, so their take leaves the item out");
+        } finally {
+            deactivateWhateverIsActive();
+        }
+    }
+
+    private static String finishLine(LiveCaptureSession session) {
+        try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
+            session.reportEntityReconciliation();
+            return line(captured, "entity capture:");
+        }
+    }
+
+    private static void pickUp(EntityPacketCapture capture, int id, UUID uuid, int collector) {
+        spawn(capture, id, uuid, EntityType.ITEM);
+        capture.accept(new ClientboundTakeItemEntityPacket(id, collector, 1), IntSets.EMPTY_SET);
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(id), HEALTH);
+    }
+
+    private static PlayerEntityIds downloaderOnly() {
+        PlayerEntityIds players = new PlayerEntityIds();
+        players.login(DOWNLOADER);
+        return players;
     }
 
     private static String line(LogCapture captured, String prefix) {
@@ -282,15 +372,30 @@ class LiveCaptureSessionRemovalTest {
                 null, Level.OVERWORLD, Level.OVERWORLD, registries,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, () -> {},
-                null);
+                null, new PlayerEntityIds());
     }
 
-    private static EntityPacketCapture installPacketCapture(LiveCaptureSession session) throws Exception {
+    /** Builds a session that publishes its own packet capture as the active one; the caller must switch it off. */
+    private static LiveCaptureSession entitySession(PlatformBridge bridge, PlayerEntityIds players) {
+        Properties properties = new Properties();
+        properties.setProperty("captureEntities", "true");
+        properties.setProperty("captureContainers", "false");
+        WdlConfig config = WdlConfig.parse(properties);
+        assertTrue(config.captureEntities(), "the fixture must build a packet capture");
+        assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
+        return new LiveCaptureSession(new VersionAdapterImpl(), bridge, config, null, Level.OVERWORLD,
+                Level.OVERWORLD, registries, new DownloadTarget("headless", null, DownloadMode.NEW),
+                new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
+                BobbyChunkFilter.INACTIVE, () -> {}, null, players);
+    }
+
+    private static EntityPacketCapture installPacketCapture(LiveCaptureSession session, PlayerEntityIds players)
+            throws Exception {
         Field field = LiveCaptureSession.class.getDeclaredField("packetCapture");
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.identifier().toString(),
-                EntityBudget.ofBytes(Long.MAX_VALUE));
+                EntityBudget.ofBytes(Long.MAX_VALUE), players, true);
         field.set(session, capture);
         return capture;
     }
@@ -306,6 +411,20 @@ class LiveCaptureSessionRemovalTest {
         Field field = LiveCaptureSession.class.getDeclaredField(name);
         field.setAccessible(true);
         return (T) field.get(session);
+    }
+
+    private static final class ReplayPlaybackBridge extends HeadlessPlatformBridge {
+        private final boolean replayPlayback;
+
+        ReplayPlaybackBridge(Path configDirectory, boolean replayPlayback) {
+            super(configDirectory);
+            this.replayPlayback = replayPlayback;
+        }
+
+        @Override
+        public boolean isReplayPlayback() {
+            return replayPlayback;
+        }
     }
 
     private static final class ThrowingContainerSinkAdapter implements VersionAdapter {

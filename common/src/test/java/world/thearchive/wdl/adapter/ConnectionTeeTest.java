@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -18,31 +20,43 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.core.EntityBudget;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.testsupport.LogCapture;
 import world.thearchive.wdl.testsupport.TestRegistries;
 
 class ConnectionTeeTest {
-    // Not the game's own health data id, so production code that hard-coded that id would find no health here.
+    // Not the game's own health and item data ids, so production code that hard-coded either would find no value here.
     private static final int HEALTH = 40;
+    private static final int ITEM_DATA = 41;
+    private static final int DOWNLOADER = 100;
     private static final String OVERWORLD = "minecraft:overworld";
 
     @BeforeAll
@@ -146,6 +160,165 @@ class ConnectionTeeTest {
         }
     }
 
+    @Test
+    void inventoryPacketsBetweenTakeAndRemovalKeepTheTake() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 7, EntityType.ITEM);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 1));
+            channel.writeInbound(new ClientboundContainerSetSlotPacket(0, 1, 36, new ItemStack(Items.STONE)));
+            channel.writeInbound(new ClientboundContainerSetContentPacket(0, 2, List.of(new ItemStack(Items.STONE)),
+                    ItemStack.EMPTY));
+            channel.writeInbound(new ClientboundSetCursorItemPacket(ItemStack.EMPTY));
+            channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+        });
+        capture.removalPoll().run();
+
+        assertEquals(1, capture.removalPoll().pickupDrops(),
+                "the collector's own inventory updates stand between the take and the removal");
+        assertEquals(0, capture.removalPoll().latePickupDrops());
+        assertFalse(capture.tracks(7));
+    }
+
+    @Test
+    void anyOtherPacketBetweenEndsIt() {
+        List<Packet<?>> between = List.of(new ClientboundSystemChatPacket(Component.literal("hello"), false),
+                new ClientboundContainerSetDataPacket(0, 0, 100));
+        for (Packet<?> other : between) {
+            EntityPacketCapture capture = capture();
+            hold(capture, 7, EntityType.ITEM);
+            EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+            runWhileActive(capture, () -> {
+                channel.writeInbound(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 1));
+                channel.writeInbound(other);
+                channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+            });
+            capture.removalPoll().run();
+
+            String name = other.getClass().getSimpleName();
+            assertEquals(0, capture.removalPoll().pickupDrops(), name + " ends the take right before");
+            assertEquals(1, capture.removalPoll().latePickupDrops(), name + " leaves the late mark");
+        }
+    }
+
+    @Test
+    void aBundledTakeAndRemovalAreJudgedPacketByPacket() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 7, EntityType.ITEM);
+        hold(capture, 8, EntityType.ITEM);
+        ClientboundBundlePacket adjacent = new ClientboundBundlePacket(
+                List.<Packet<? super ClientGamePacketListener>>of(
+                        new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 1), new ClientboundRemoveEntitiesPacket(7)));
+        ClientboundBundlePacket apart = new ClientboundBundlePacket(
+                List.<Packet<? super ClientGamePacketListener>>of(
+                        new ClientboundTakeItemEntityPacket(8, DOWNLOADER, 1),
+                        new ClientboundSystemChatPacket(Component.literal("hello"), false),
+                        new ClientboundRemoveEntitiesPacket(8)));
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(adjacent);
+            channel.writeInbound(apart);
+        });
+        capture.removalPoll().run();
+
+        assertEquals(1, capture.removalPoll().pickupDrops(), "a take and its removal side by side in a bundle");
+        assertEquals(1, capture.removalPoll().latePickupDrops(), "another sub-packet between them ends the take");
+        assertFalse(capture.tracks(7));
+        assertFalse(capture.tracks(8));
+    }
+
+    @Test
+    void theDataPacketReachesTheCountWithTheItemDataId() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 7, EntityType.ITEM);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(itemData(7, 10));
+            channel.writeInbound(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 7));
+            channel.writeInbound(new ClientboundSystemChatPacket(Component.literal("hello"), false));
+            channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+        });
+        capture.removalPoll().run();
+
+        assertTrue(capture.tracks(7), "the stored count of 10 sets no mark for a take of 7");
+        assertEquals(0, capture.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void aThrowingCountReadStillRecordsTheValue() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 7, EntityType.ITEM);
+        IllegalStateException ownFailure = new IllegalStateException("the item data id could not be read");
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee() {
+            @Override
+            protected int itemDataId() {
+                throw ownFailure;
+            }
+        });
+
+        try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
+            runWhileActive(capture, () -> channel.writeInbound(itemData(7, 10)));
+
+            assertEquals(1, log.count(), "only the data branch's own catch logs");
+            assertTrue(log.rendered(0).contains("noting an item count failed"), log.rendered(0));
+            assertSame(ownFailure, log.thrown(0));
+        }
+        assertNotNull(capture.syncedValue(7, ITEM_DATA), "the data packet's values are still recorded");
+    }
+
+    @Test
+    void aThrowingRemovalNoteStillEndsTheTake() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 7, EntityType.ITEM);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee() {
+            private boolean failed;
+
+            @Override
+            protected int healthDataId() {
+                if (!failed) {
+                    failed = true;
+                    throw new IllegalStateException("the health id could not be read");
+                }
+                return HEALTH;
+            }
+        });
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 1));
+            channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+            channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+        });
+        capture.removalPoll().run();
+
+        assertEquals(0, capture.removalPoll().pickupDrops(),
+                "the removal whose note failed still ends the take for the next removal");
+        assertEquals(1, capture.removalPoll().latePickupDrops(), "only the late mark is left");
+    }
+
+    @Test
+    void aRemovalOfTwoIdsAfterTakeDropsOnlyTheTakenOne() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 1, EntityType.ITEM);
+        hold(capture, 2, EntityType.ITEM);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(new ClientboundTakeItemEntityPacket(2, DOWNLOADER, 1));
+            channel.writeInbound(new ClientboundRemoveEntitiesPacket(1, 2));
+        });
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(2), "the taken id is dropped");
+        assertTrue(capture.tracks(1), "the other id in the same removal is kept");
+        assertEquals(1, capture.removalPoll().pickupDrops());
+        assertEquals(0, capture.removalPoll().latePickupDrops());
+    }
+
     private static class TestTee extends ConnectionTee {
         @Override
         protected Channel channel(Connection connection) {
@@ -172,6 +345,11 @@ class ConnectionTeeTest {
         protected int healthDataId() {
             return HEALTH;
         }
+
+        @Override
+        protected int itemDataId() {
+            return ITEM_DATA;
+        }
     }
 
     private static void runWhileActive(EntityPacketCapture capture, Runnable body) {
@@ -193,14 +371,27 @@ class ConnectionTeeTest {
                 IntSets.EMPTY_SET);
     }
 
+    private static void hold(EntityPacketCapture capture, int id, EntityType<?> type) {
+        UUID uuid = new UUID(1, id);
+        capture.spawn(id, uuid, new ChunkPos(0, 0).pack(), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
+                new ClientboundAddEntityPacket(id, uuid, 0.0, 64.0, 0.0, 0f, 0f, type, 0, Vec3.ZERO, 0.0));
+    }
+
+    private static ClientboundSetEntityDataPacket itemData(int id, int count) {
+        return new ClientboundSetEntityDataPacket(id, List.of(new SynchedEntityData.DataValue<>(ITEM_DATA,
+                EntityDataSerializers.ITEM_STACK, new ItemStack(Items.STONE, count))));
+    }
+
     private static ClientboundEntityEventPacket entityEvent(int id, byte eventId) {
         return ClientboundEntityEventPacket.STREAM_CODEC
                 .decode(new FriendlyByteBuf(Unpooled.buffer().writeInt(id).writeByte(eventId)));
     }
 
     private static EntityPacketCapture capture() {
+        PlayerEntityIds players = new PlayerEntityIds();
+        players.login(DOWNLOADER);
         return new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), OVERWORLD,
-                EntityBudget.ofBytes(Long.MAX_VALUE));
+                EntityBudget.ofBytes(Long.MAX_VALUE), players, true);
     }
 }
