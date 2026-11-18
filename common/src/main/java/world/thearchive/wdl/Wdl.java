@@ -26,6 +26,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
@@ -104,6 +105,13 @@ public final class Wdl {
     // unless the loader guards that close. Open it on the next client tick instead, after that close has run.
     private static @Nullable Runnable pendingScreenOpen;
 
+    /**
+     * A loader's join hook can run inside the game's login handling, before the local player has its entity id, camera
+     * and game mode, so an auto-download start runs from the next client tick, and only while this field still holds
+     * the current connection.
+     */
+    private static @Nullable ClientPacketListener joinStartDue;
+
     // Constructed by initialize() once the controller and bridge are live.
     @SuppressWarnings("NullAway.Init")
     private static ResumeFlow resumeFlow;
@@ -172,7 +180,7 @@ public final class Wdl {
         // the tee raises its own signal and the controller polls it each tick, stopping the download.
         controller.setTransferStopPoll(ConnectionTee::consumeTransferSignal);
         bridge.onServerJoin(controller::onServerJoin);
-        bridge.onServerJoin(Wdl::onServerJoin);
+        bridge.onServerJoin(Wdl::markJoinStartDue);
         bridge.onServerJoin(Wdl::onUpdateAvailableJoin);
         bridge.registerCommands(new WdlCommands(Wdl::onStart, Wdl::onStartNamed, Wdl::onStop, Wdl::onStatus,
                 Wdl::onConfig, Wdl::onResume, Wdl::openDownloadsFromCommand));
@@ -235,6 +243,18 @@ public final class Wdl {
         resumeFlow.begin(defaultBaseName(), true);
     }
 
+    private static void markJoinStartDue() {
+        joinStartDue = Minecraft.getInstance().getConnection();
+    }
+
+    private static void runDueJoinStart() {
+        ClientPacketListener due = joinStartDue;
+        joinStartDue = null;
+        if (due != null && due == Minecraft.getInstance().getConnection()) {
+            onServerJoin();
+        }
+    }
+
     /**
      * The config is re-read so a hand-edit applies.
      */
@@ -250,8 +270,8 @@ public final class Wdl {
         if (state != CaptureState.IDLE || !bridge.isRemoteWorld()) {
             return;
         }
-        // Must stay below the gate above: this hook also fires for the integrated server, so hoisting it would speak on
-        // every genuine singleplayer world load while autoDownload is on.
+        // Must stay below the gate above: the join start also runs for the integrated server, so hoisting it would
+        // speak on every genuine singleplayer world load while autoDownload is on.
         if (!hasSourceIdentity()) {
             bridge.sendChat(ChatCopy.startNeedsName());
             return;
@@ -293,7 +313,7 @@ public final class Wdl {
     }
 
     /**
-     * Second join hook, deliberately separate from {@link #onServerJoin()} (which early-returns when
+     * A join hook of its own, apart from the auto-download start ({@link #onServerJoin()}, which early-returns when
      * {@code autoDownload} is off). The config is re-read so a hand-edit applies.
      */
     private static void onUpdateAvailableJoin() {
@@ -369,6 +389,7 @@ public final class Wdl {
         // State-independent of captureEntities, so a signal raised between downloads is discarded for every
         // download kind, not only when an entity capture activates.
         ConnectionTee.clearTransferSignal();
+        joinStartDue = null;
         controller.start(() -> new LiveCaptureSession(adapter, bridge, config, level, target,
                 controller.savedChunks(), controller.coveredChunks(), controller.sendRange(),
                 bridge.isModLoaded("xaeroplus") || bridge.isModLoaded("journeymap"),
@@ -510,10 +531,12 @@ public final class Wdl {
     }
 
     /**
-     * Advance the controller each tick, then consume any pending screen open. The slot is cleared before the open runs,
-     * so a re-entrant defer during the open is preserved rather than dropped.
+     * Each tick, run any due join start first, then advance the controller, then consume any pending screen open. The
+     * screen slot is cleared before the open runs, so a re-entrant defer during the open is preserved rather than
+     * dropped.
      */
     private static void onClientTick() {
+        runDueJoinStart();
         controller.tick();
         outlineTick();
         restoreTick();
