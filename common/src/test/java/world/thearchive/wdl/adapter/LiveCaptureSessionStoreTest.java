@@ -45,6 +45,7 @@ import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.EntityBudget;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
@@ -378,14 +379,14 @@ class LiveCaptureSessionStoreTest {
         return new LiveCaptureSession(new VersionAdapterImpl(), bridge, config, null, DimensionType.field_18954,
                 DimensionType.field_18954, new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                BobbyChunkFilter.INACTIVE, () -> {}, null);
+                BobbyChunkFilter.INACTIVE, () -> {}, null, new PlayerEntityIds());
     }
 
     private static EntityPacketCapture installPacketCapture(LiveCaptureSession session, EntityBudget budget)
             throws Exception {
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
-                DimensionType.getName(DimensionType.field_18954).toString(), budget);
+                DimensionType.getName(DimensionType.field_18954).toString(), budget, new PlayerEntityIds(), true);
         field("packetCapture").set(session, capture);
         return capture;
     }

@@ -113,6 +113,7 @@ import world.thearchive.wdl.core.GameRuleResolution;
 import world.thearchive.wdl.core.MapManifest;
 import world.thearchive.wdl.core.OutlineClass;
 import world.thearchive.wdl.core.OutlineClassifier;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.RecaptureMode;
 import world.thearchive.wdl.core.RecapturePolicy;
 import world.thearchive.wdl.core.RecoveredCoverage;
@@ -518,7 +519,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 VanillaDimensions.forType(level.getDimension().getType()),
                 level.getDimension().getType(), target, overlayIndex, coveredIndex, sendRange,
                 overlayActive, cameraDetachedAtStart, bobbyFilter, saveCompletePoke,
-                resolvePlayerIds(Minecraft.getInstance()));
+                resolvePlayerIds(Minecraft.getInstance()), playersInView(Minecraft.getInstance(), level));
     }
 
     LiveCaptureSession(VersionAdapter adapter, PlatformBridge bridge, WdlConfig config,
@@ -526,7 +527,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             DownloadTarget target, SavedChunkIndex overlayIndex,
             CoveredChunkIndex coveredIndex, SendRangeEstimator sendRange, boolean overlayActive,
             boolean cameraDetachedAtStart, BobbyChunkFilter bobbyFilter, Runnable saveCompletePoke,
-            @Nullable PlayerIds playerIds) {
+            @Nullable PlayerIds playerIds, PlayerEntityIds players) {
         this.adapter = adapter;
         this.bridge = bridge;
         this.bobbyFilter = bobbyFilter;
@@ -547,7 +548,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         SendRangeSampler sampler = new SendRangeSampler(System::nanoTime, cameraDetachedAtStart);
         this.packetCapture = config.captureEntities()
                 ? new EntityPacketCapture(config.dumpReceivedFrames(), sendRange, sampler, liveDimensionId,
-                        EntityBudget.ofMaxHeap(Runtime.getRuntime().maxMemory()))
+                        EntityBudget.ofMaxHeap(Runtime.getRuntime().maxMemory()), players, !bridge.isReplayPlayback())
                 : null;
         this.interactionCapture = config.captureContainers()
                 ? new InteractionCapture(adapter.containerSink(), this::isInteractionChunkCapturable,
@@ -1078,7 +1079,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         for (Entity entity : level().getEntitiesOfClass(Entity.class, bounds, candidate -> true)) {
             capture.primeSeed(entity, player.x, player.z, plausibleMaxBlocks, overlayDimensionId);
             if (entity instanceof Player || capture.tracks(entity.getId())
-                    || !new ChunkPos(new BlockPos(entity)).equals(pos) || isDropped(entity.getUUID())) {
+                    || !new ChunkPos(new BlockPos(entity)).equals(pos) || isDropped(entity)) {
                 continue;
             }
             UUID uuid = entity.getUUID();
@@ -2041,6 +2042,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
         return capture != null && capture.dropped().contains(uuid);
     }
 
+    boolean isDropped(Entity entity) {
+        EntityPacketCapture capture = this.packetCapture;
+        return capture != null && capture.isDropped(entity);
+    }
+
     private void deactivatePacketCapture() {
         EntityPacketCapture capture = this.packetCapture;
         if (capture != null) {
@@ -2147,19 +2153,21 @@ public final class LiveCaptureSession implements CaptureController.Session {
         EntityReconciliation reconciliation = new EntityReconciliation(capture.spawnCount(), packetEntitiesWritten,
                 nestedPassengers, droppedUncaptured, reconstructSinkSkips, createDrops, reconstructEncodeFailures,
                 reconstructFlushDrops, drainAbortDrops, unboundDimensionDrops, primeEncodeFailures,
-                primeFlushDrops, (int) (removals.deathDrops() + removals.projectileDrops()),
+                primeFlushDrops, (int) (removals.deathDrops() + removals.projectileDrops() + removals.pickupDrops()
+                        + removals.latePickupDrops()),
                 (int) Math.min(capture.entitiesSkipped(), Integer.MAX_VALUE));
         LOGGER.info("entity capture: received {} spawn packets; wrote {} reconstructed roots (+{} nested "
                 + "passengers); dropped {} uncaptured + {} sink-refused + {} create-fail + {} encode-fail + {} "
                 + "flush-loss + {} abandoned by a failed drain + {} held for another dimension; primed {} "
                 + "written ({} sink-refused, {} encode-fail, {} flush-loss); left out {} killed + {} ended "
-                + "projectiles; {} not written as a root (reload/id-reuse churn, not loss); {} skipped at the "
-                + "entity memory budget (lost)",
+                + "projectiles + {} picked up + {} picked up late; {} not written as a root (reload/id-reuse "
+                + "churn, not loss); {} skipped at the entity memory budget (lost)",
                 reconciliation.received(), reconciliation.reconstructedWritten(), reconciliation.nestedPassengers(),
                 reconciliation.droppedUncaptured(), reconciliation.sinkSkips(), reconciliation.createDrops(),
                 reconciliation.encodeFailures(), reconciliation.flushDrops(), reconciliation.abortDrops(),
                 reconciliation.unboundDimensionDrops(), primedEntitiesWritten, primeSinkSkips, primeEncodeFailures,
-                primeFlushDrops, removals.deathDrops(), removals.projectileDrops(), reconciliation.unaccounted(),
+                primeFlushDrops, removals.deathDrops(), removals.projectileDrops(), removals.pickupDrops(),
+                removals.latePickupDrops(), reconciliation.unaccounted(),
                 reconciliation.budgetSkips());
         skippedEntitiesLost = reconciliation.budgetSkips();
         LOGGER.info("entity removal rules: polled {} stream events, {} failed, in {} ms", removals.polled(),
@@ -2213,7 +2221,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (direct == null || root == player || !root.hasOnePlayerPassenger()) {
                 return;
             }
-            if (isDropped(root.getUUID())) {
+            if (isDropped(root)) {
                 return;
             }
             Set<UUID> excluded = new HashSet<>();
@@ -2394,6 +2402,18 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private static PlayerIds resolvePlayerIds(Minecraft minecraft) {
         return new PlayerIds(Objects.requireNonNull(minecraft.player).getUUID(), singleplayerId(minecraft));
+    }
+
+    private static PlayerEntityIds playersInView(Minecraft minecraft, MultiPlayerLevel level) {
+        LocalPlayer downloader = Objects.requireNonNull(minecraft.player);
+        PlayerEntityIds players = new PlayerEntityIds();
+        players.login(downloader.getId());
+        for (Player other : level.field_4544) {
+            if (other != downloader) {
+                players.add(other.getId());
+            }
+        }
+        return players;
     }
 
     private static int currentDataVersion() {

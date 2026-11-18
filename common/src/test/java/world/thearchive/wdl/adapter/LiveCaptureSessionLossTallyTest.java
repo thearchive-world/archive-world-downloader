@@ -55,6 +55,7 @@ import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.MapManifest;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
@@ -106,7 +107,7 @@ class LiveCaptureSessionLossTallyTest {
                 DimensionType.field_18954, DimensionType.field_18954,
                 new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                BobbyChunkFilter.INACTIVE, () -> {}, null);
+                BobbyChunkFilter.INACTIVE, () -> {}, null, new PlayerEntityIds());
     }
 
     private static LiveCaptureSession voidSkippingSession(Path configDirectory) {
@@ -122,7 +123,7 @@ class LiveCaptureSessionLossTallyTest {
                 config, null, DimensionType.field_18954, DimensionType.field_18954,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {}, null);
+                () -> {}, null, new PlayerEntityIds());
     }
 
     private ChunkSnapshotSource voidChunk() {
@@ -930,7 +931,7 @@ class LiveCaptureSessionLossTallyTest {
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
                 DimensionType.getName(DimensionType.field_18954).toString(),
-                EntityBudget.ofBytes(Long.MAX_VALUE));
+                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true);
         field.set(session, capture);
         return capture;
     }

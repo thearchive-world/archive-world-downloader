@@ -8,10 +8,15 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
 
 final class ForgeConnectionTee extends ConnectionTee {
+    private final int healthDataId = LivingEntity.DATA_HEALTH_ID.getId();
+
+    private final int itemDataId = ItemEntity.DATA_ITEM.getId();
+
     private ForgeConnectionTee() {}
 
     static void install(Connection connection) {
@@ -52,6 +57,11 @@ final class ForgeConnectionTee extends ConnectionTee {
 
     @Override
     protected int healthDataId() {
-        return LivingEntity.DATA_HEALTH_ID.getId();
+        return healthDataId;
+    }
+
+    @Override
+    protected int itemDataId() {
+        return itemDataId;
     }
 }
