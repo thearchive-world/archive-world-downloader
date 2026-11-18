@@ -177,7 +177,8 @@ common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 # WdlRegionStorage through WorldPaths.openRegionStorage; 1.11.2 has no MerchantOffers or ItemCost, so a trade is a
 # MerchantRecipe of plain ItemStacks in a MerchantRecipeList, and no EntityType, so the spawn packet is an
 # SPacketSpawnObject built from a positioned source entity (setUniqueId, setLocationAndAngles); the NBT is classic MCP
-# (NBTTagCompound, NBTTagList).
+# (NBTTagCompound, NBTTagList); the session is built with DimensionType.OVERWORLD, which 1.12.2 names, the capture
+# takes the dimension as DimensionType.OVERWORLD.getName(), and a chunk key is ChunkPos.asLong.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
 
 # Added, absent from dev: drives LiveCaptureSession.bindOpenedContainer against a 1.11.2 TileEntityFurnace and its
@@ -930,7 +931,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging) and slf4j enters the
-# library set at 1.17, so at 1.11.2 the per-class logger is acquired through log4j2's LogManager directly.
+# library set at 1.17, so at 1.11.2 the per-class logger is acquired through log4j2's LogManager directly. Java 8
+# form: no records or List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies
+# through Guava ImmutableList.copyOf.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j enters the library set at 1.17, so at 1.11.2 the per-class
