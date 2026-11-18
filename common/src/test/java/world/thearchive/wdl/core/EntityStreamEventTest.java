@@ -27,7 +27,7 @@ class EntityStreamEventTest {
 
     @Test
     void aRemovalCarriesWhatTheStreamShowed() {
-        EntityStreamEvent event = EntityStreamEvent.removed(8, 4L, ID, true, false, 0.0f);
+        EntityStreamEvent event = EntityStreamEvent.removed(8, 4L, ID, true, false, 0.0f, false, false);
         assertEquals(EntityStreamEvent.Type.REMOVED, event.type());
         assertEquals(8, event.id());
         assertEquals(4L, event.spawnNumber());
@@ -35,7 +35,30 @@ class EntityStreamEventTest {
         assertTrue(event.endSignal());
         assertFalse(event.burstSignal());
         assertEquals(0.0f, event.health());
-        assertTrue(EntityStreamEvent.removed(8, 4L, ID, false, true, 2.5f).burstSignal());
-        assertEquals(2.5f, EntityStreamEvent.removed(8, 4L, ID, false, true, 2.5f).health());
+        assertTrue(EntityStreamEvent.removed(8, 4L, ID, false, true, 2.5f, false, false).burstSignal());
+        assertEquals(2.5f, EntityStreamEvent.removed(8, 4L, ID, false, true, 2.5f, false, false).health());
+    }
+
+    @Test
+    void aRemovalCarriesItsTakeSigns() {
+        EntityStreamEvent neither = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false);
+        assertFalse(neither.takenRightBefore());
+        assertFalse(neither.takenLate());
+        EntityStreamEvent rightBefore = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, true, false);
+        assertTrue(rightBefore.takenRightBefore());
+        assertFalse(rightBefore.takenLate());
+        EntityStreamEvent late = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, true);
+        assertFalse(late.takenRightBefore());
+        assertTrue(late.takenLate());
+        EntityStreamEvent both = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, true, true);
+        assertTrue(both.takenRightBefore());
+        assertTrue(both.takenLate());
+    }
+
+    @Test
+    void aSpawnCarriesNoTakeSign() {
+        EntityStreamEvent event = EntityStreamEvent.spawned(7, 3L, ID);
+        assertFalse(event.takenRightBefore());
+        assertFalse(event.takenLate());
     }
 }
