@@ -32,7 +32,11 @@ public interface PlatformBridge {
     /** Run {@code callback} on the client main thread when the client disconnects from a world/server. */
     void onDisconnect(Runnable callback);
 
-    /** Run {@code callback} when the client finishes joining a world/server. */
+    /**
+     * Run {@code callback} when the client joins a world or server, on some loaders partway through the game's login
+     * handling, before the local player has its entity id, is in the level, and has the camera and game mode, so a
+     * callback must not read any of those.
+     */
     void onServerJoin(Runnable callback);
 
     /** The loader's config directory. */
