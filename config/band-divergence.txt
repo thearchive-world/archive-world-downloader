@@ -52,7 +52,8 @@ common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # Below 1.21.2 the entity position wire differs: the absolute-only ClientboundTeleportEntityPacket replaces the newer
 # teleport plus ClientboundEntityPositionSyncPacket and PositionMoveRotation, the byte-encoded packet rotations are
 # decoded here, and the single BOAT and CHEST_BOAT types replace the per-wood split. EntityType.create takes the Level
-# alone below 1.21.2; 1.21.2 added the EntitySpawnReason parameter.
+# alone below 1.21.2; 1.21.2 added the EntitySpawnReason parameter. 1.21.1 has no ClientboundSetCursorItemPacket to let
+# through and reads the time packet's game time with getGameTime(); 1.21.3 has the cursor packet and a time record.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Below 1.21.2 LevelChunk has no setUnsavedListener, so re-capture polls isUnsaved over the keep-hot buffer and re-arms
@@ -180,3 +181,9 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 
 # 1.21.1 has one BOAT type; 1.21.2 split it into OAK_BOAT and the other per-wood types.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# 1.21.1 has no ClientboundSetCursorItemPacket, so the test sends the carried item as the server does there, a slot
+# packet for container -1 and slot -1; 1.21.3 has the cursor packet.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+# 1.21.1's CommonPlayerSpawnInfo has no sea level and its boat is the single BOAT; 1.21.3 has both per-wood boats and a
+# sea level.
+common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
