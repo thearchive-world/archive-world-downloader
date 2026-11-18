@@ -736,7 +736,10 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkShoulderParrotT
 
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
-# Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
+# Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier(). Below 1.21.5 the experience
+# orb has its own ClientboundAddExperienceOrbPacket, which carries no UUID, so the test builds that packet and checks
+# that the dropped set finds the client's own orb by the UUID made from its entity id, and any other entity by its own
+# UUID.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
@@ -752,3 +755,9 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/EntityFixture.java
 # 1.21.4's ServerLevel has no areEntitiesActuallyLoadedAndTicking, so the test waits until the far chunk's entities are
 # loaded and its position is entity-ticking.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHeldEntityStoreTest.java
+# Below 1.21.5 the whole-container packet's constructor takes a NonNullList, so the test builds its items with
+# NonNullList.of; 1.21.5 made the packet a record over a List.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+# Below 1.21.5 CompoundTag.getCompound and getString return the value itself, so the test reads a saved item's id and
+# an entity's id without unwrapping an Optional; 1.21.5 made both Optional.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPickupRemovalTest.java
