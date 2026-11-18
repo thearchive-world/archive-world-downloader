@@ -50,6 +50,12 @@ public interface PlatformBridge {
     boolean isRemoteWorld();
 
     /**
+     * Whether the world the client is attached to is a Flashback replay being played back. Call it on the client main
+     * thread.
+     */
+    boolean isReplayPlayback();
+
+    /**
      * Whether a screen is open. The chat screen does not count: it leaves the world and HUD visible, so drawing over
      * the world stays valid while it is up.
      */

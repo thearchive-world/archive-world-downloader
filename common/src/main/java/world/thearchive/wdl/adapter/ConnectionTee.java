@@ -18,6 +18,7 @@ import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
@@ -25,9 +26,11 @@ import org.slf4j.Logger;
 
 /**
  * Runs on the Netty event-loop thread (the world state is applied later, on the main thread), so it treats each packet
- * as the source of truth at tee time and reads only the immutable, fully-materialized packet value objects and the
- * game's constant health data id. It feeds what it reads to the active capture on this same thread, and the capture
- * keeps its own state for the main thread to read.
+ * as the source of truth at tee time and reads only the fully-materialized packet value objects. It feeds what it reads
+ * to the active capture on this same thread, and the capture keeps its own state for the main thread to read. An item
+ * stack in a data packet is mutable, so its count is read before the packet is handed on, and so before the main thread
+ * can change the stack. {@link #healthDataId} and {@link #itemDataId} answer the game's constant data ids, which the
+ * loader's tee reads once, when it is built.
  */
 public abstract class ConnectionTee extends ChannelDuplexHandler {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -63,6 +66,8 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
     protected abstract int entityId(ClientboundEntityEventPacket event);
 
     protected abstract int healthDataId();
+
+    protected abstract int itemDataId();
 
     /**
      * Insert this tee into {@code connection}'s pipeline before {@code "packet_handler"}, once.
@@ -151,6 +156,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
     }
 
     private void routeOne(Packet<?> packet, EntityPacketCapture capture, IntSet bundleNamedIds) {
+        capture.noteAdjacency(packet);
         if (packet instanceof ClientboundMoveEntityPacket move) {
             // A relative move's entity id has no public getter, so the capture cannot read it.
             capture.onMove(entityId(move), move);
@@ -163,7 +169,15 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
                 LOGGER.warn("connection tee: noting a removal for the removal rules failed "
                         + "(the range sampler still gets it)", e);
             }
+            capture.noteOtherPacket();
             capture.accept(remove, bundleNamedIds);
+        } else if (packet instanceof ClientboundSetEntityDataPacket synced) {
+            try {
+                capture.onServerCount(synced, itemDataId());
+            } catch (Throwable e) {
+                LOGGER.warn("connection tee: noting an item count failed (the packet is still delivered)", e);
+            }
+            capture.accept(synced, bundleNamedIds);
         } else {
             capture.accept(packet, bundleNamedIds);
         }
