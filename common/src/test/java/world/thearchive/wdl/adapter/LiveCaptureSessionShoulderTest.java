@@ -57,6 +57,7 @@ import world.thearchive.wdl.core.CoveredChunkIndex;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.EntityBudget;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
@@ -137,7 +138,7 @@ class LiveCaptureSessionShoulderTest {
         return new LiveCaptureSession(adapter, new HeadlessPlatformBridge(configDirectory), config, null,
                 Level.OVERWORLD, Level.OVERWORLD, registries, new DownloadTarget("headless", null, mode),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                BobbyChunkFilter.INACTIVE, () -> {}, playerIds);
+                BobbyChunkFilter.INACTIVE, () -> {}, playerIds, new PlayerEntityIds());
     }
 
     private static LiveCaptureSession session(VersionAdapter adapter, Path configDirectory,
@@ -1074,7 +1075,7 @@ class LiveCaptureSessionShoulderTest {
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.location().toString(),
-                EntityBudget.ofBytes(Long.MAX_VALUE));
+                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true);
         field.set(session, capture);
         return capture;
     }
