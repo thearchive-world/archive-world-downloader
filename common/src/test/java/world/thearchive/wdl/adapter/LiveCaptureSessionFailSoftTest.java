@@ -32,6 +32,7 @@ import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.MapManifest;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
@@ -88,7 +89,7 @@ class LiveCaptureSessionFailSoftTest {
                 config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {}, null);
+                () -> {}, null, new PlayerEntityIds());
     }
 
     @Test
@@ -286,7 +287,7 @@ class LiveCaptureSessionFailSoftTest {
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
                 DimensionType.OVERWORLD.getName(),
-                EntityBudget.ofBytes(Long.MAX_VALUE));
+                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true);
         field.set(session, capture);
         return capture;
     }
