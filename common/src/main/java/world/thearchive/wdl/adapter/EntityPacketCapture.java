@@ -19,6 +19,9 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
 import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
 import net.minecraft.network.protocol.game.ClientboundAddPaintingPacket;
+import net.minecraft.network.protocol.game.ClientboundAddPlayerPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
@@ -29,6 +32,8 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityLinkPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
@@ -47,6 +52,7 @@ import org.jspecify.annotations.Nullable;
 import world.thearchive.wdl.adapter.impl.EntityKinds;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 
@@ -85,8 +91,8 @@ final class EntityPacketCapture
     private final SendRangeSampler sampler;
 
     EntityPacketCapture(boolean dumpReceivedFrames, SendRangeEstimator sendRange, SendRangeSampler sampler,
-            String dimensionId, EntityBudget budget) {
-        super(dimensionId, EntityKinds::of, budget);
+            String dimensionId, EntityBudget budget, PlayerEntityIds players, boolean pickupRules) {
+        super(dimensionId, EntityKinds::of, budget, players, pickupRules);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
@@ -119,15 +125,19 @@ final class EntityPacketCapture
             onAddPainting(painting);
         } else if (packet instanceof ClientboundAddExperienceOrbPacket orb) {
             onAddExperienceOrb(orb);
+        } else if (packet instanceof ClientboundAddPlayerPacket player) {
+            notePlayerSpawn(player.getEntityId());
         } else if (packet instanceof ClientboundRemoveEntitiesPacket remove) {
             onRemove(remove);
         } else if (packet instanceof ClientboundPlayerPositionPacket) {
             sampler.onAnomalyPacket();
         } else if (packet instanceof ClientboundRespawnPacket respawn) {
             enterDimension(respawn.getDimension().location().toString());
+            noteRespawn();
             sampler.onRespawn();
         } else if (packet instanceof ClientboundLoginPacket login) {
             enterDimension(login.getDimension().location().toString());
+            noteLogin(login.getPlayerId());
             sampler.onRespawn();
         } else if (packet instanceof ClientboundSetCameraPacket) {
             sampler.onSetCamera();
@@ -141,13 +151,36 @@ final class EntityPacketCapture
             onSetLink(link);
         } else if (packet instanceof ClientboundTeleportEntityPacket teleport) {
             onTeleport(teleport);
+        } else if (packet instanceof ClientboundTakeItemEntityPacket take) {
+            noteTake(take.getItemId(), take.getPlayerId(), take.getAmount());
+        } else if (packet instanceof ClientboundSetTimePacket time) {
+            noteGameTime(time.getGameTime());
+        }
+    }
+
+    public void noteAdjacency(Packet<?> packet) {
+        if (!(packet instanceof ClientboundTakeItemEntityPacket || packet instanceof ClientboundRemoveEntitiesPacket
+                || packet instanceof ClientboundContainerSetSlotPacket
+                || packet instanceof ClientboundContainerSetContentPacket)) {
+            noteOtherPacket();
+        }
+    }
+
+    public void onServerCount(ClientboundSetEntityDataPacket packet, int itemDataId) {
+        List<SynchedEntityData.DataItem<?>> items = packet.getUnpackedData();
+        if (items != null) {
+            for (SynchedEntityData.DataItem<?> value : items) {
+                if (value.getAccessor().getId() == itemDataId && value.getValue() instanceof ItemStack stack) {
+                    recordServerCount(packet.getId(), stack.getCount());
+                }
+            }
         }
     }
 
     private void onAdd(ClientboundAddEntityPacket add, IntSet bundleNamedIds) {
         observeSendRange(add, bundleNamedIds);
         if (add.getType() == EntityType.PLAYER) {
-            return; // the client builds a RemotePlayer for PLAYER, and players are not saved as entities
+            return; // players are not saved as entities
         }
         EntityPos pos = new EntityPos(add.getX(), add.getY(), add.getZ(),
                 decodeAngle((byte) add.getyRot()), decodeAngle((byte) add.getxRot()));
@@ -231,6 +264,14 @@ final class EntityPacketCapture
     private void onAddExperienceOrb(ClientboundAddExperienceOrbPacket orb) {
         EntityPos pos = new EntityPos(orb.getX(), orb.getY(), orb.getZ(), 0.0F, 0.0F);
         spawn(orb.getId(), syntheticUuid(orb.getId()), chunkKey(orb.getX(), orb.getZ()), pos, orb);
+    }
+
+    /**
+     * Looks up a live entity by the UUID its record carries: an orb's is made from its entity id, since the client
+     * gives its own orb another.
+     */
+    boolean isDropped(Entity entity) {
+        return dropped().contains(entity instanceof ExperienceOrb ? syntheticUuid(entity.getId()) : entity.getUUID());
     }
 
     private static UUID syntheticUuid(int id) {

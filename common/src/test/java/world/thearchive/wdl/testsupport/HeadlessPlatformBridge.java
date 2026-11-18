@@ -52,6 +52,11 @@ public class HeadlessPlatformBridge implements PlatformBridge {
     }
 
     @Override
+    public boolean isReplayPlayback() {
+        return false;
+    }
+
+    @Override
     public boolean isBlockingScreenOpen() {
         return false;
     }
