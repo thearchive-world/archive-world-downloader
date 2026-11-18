@@ -42,7 +42,9 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # so the open-time capture reads four.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
-# 26.2 builds a PosRot move from three short deltas; 26.3 wraps them in a VecDelta.Linear.
+# 26.2 builds a PosRot move from three short deltas and has no stepped move, and its CommonPlayerSpawnInfo takes a
+# nullable previous game type; 26.3 wraps the deltas in a VecDelta, adds VecDelta.Stepped and makes the previous game
+# type an Optional.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # 26.2 loads the worldgen registries under RegistryLayer.WORLDGEN from RegistryDataLoader.WORLDGEN_REGISTRIES; 26.3
 # renamed both WORLD.
