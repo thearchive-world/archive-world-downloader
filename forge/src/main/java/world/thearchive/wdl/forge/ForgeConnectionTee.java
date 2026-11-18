@@ -28,6 +28,8 @@ final class ForgeConnectionTee extends ConnectionTee {
     private static final Field HEALTH_FIELD =
             ReflectionHelper.findField(EntityLivingBase.class, "HEALTH", "field_184632_c");
 
+    private final int healthDataId = readHealthDataId();
+
     private ForgeConnectionTee() {}
 
     static void install(NetworkManager connection) {
@@ -76,6 +78,10 @@ final class ForgeConnectionTee extends ConnectionTee {
 
     @Override
     protected int healthDataId() {
+        return healthDataId;
+    }
+
+    private static int readHealthDataId() {
         try {
             return ((DataParameter<?>) HEALTH_FIELD.get(null)).getId();
         } catch (IllegalAccessException e) {

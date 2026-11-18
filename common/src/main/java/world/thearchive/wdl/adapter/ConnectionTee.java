@@ -21,9 +21,10 @@ import org.apache.logging.log4j.Logger;
 
 /**
  * Runs on the Netty event-loop thread (the world state is applied later, on the main thread), so it treats each packet
- * as the source of truth at tee time and reads only the immutable, fully-materialized packet value objects and the
- * game's constant health data id. It feeds what it reads to the active capture on this same thread, and the capture
- * keeps its own state for the main thread to read.
+ * as the source of truth at tee time and reads only the fully-materialized packet value objects. It feeds what it reads
+ * to the active capture on this same thread, and the capture keeps its own state for the main thread to read.
+ * {@link #healthDataId} answers the game's constant health data id, which the loader's tee reads once, when it is
+ * built.
  */
 public abstract class ConnectionTee extends ChannelDuplexHandler {
     private static final Logger LOGGER = LogManager.getLogger(ConnectionTee.class);
@@ -116,6 +117,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
     }
 
     private void routeOne(Packet<?> packet, EntityPacketCapture capture, IntSet bundleNamedIds) {
+        capture.noteAdjacency(packet);
         if (packet instanceof SPacketEntity) {
             SPacketEntity move = (SPacketEntity) packet;
             // A relative move's entity id has no public getter, so the capture cannot read it.
@@ -131,6 +133,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
                 LOGGER.warn("connection tee: noting a removal for the removal rules failed "
                         + "(the range sampler still gets it)", e);
             }
+            capture.noteOtherPacket();
             capture.accept(remove, bundleNamedIds);
         } else {
             capture.accept(packet, bundleNamedIds);

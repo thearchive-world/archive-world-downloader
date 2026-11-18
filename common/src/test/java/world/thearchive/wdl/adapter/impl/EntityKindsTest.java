@@ -53,11 +53,24 @@ class EntityKindsTest {
     }
 
     @Test
-    void arrowsItemsOrbsBoatsAndPaintingsAreOther() {
-        assertEquals(RemovalRules.Kind.OTHER, kindOf(60));
-        assertEquals(RemovalRules.Kind.OTHER, kindOf(2));
-        assertEquals(RemovalRules.Kind.OTHER, EntityKinds.of(experienceOrb()),
+    void anItemIsAnItem() {
+        assertEquals(RemovalRules.Kind.ITEM, kindOf(2));
+    }
+
+    @Test
+    void arrowsAreArrows() {
+        assertEquals(RemovalRules.Kind.ARROW, kindOf(60));
+        assertEquals(RemovalRules.Kind.ARROW, kindOf(91));
+    }
+
+    @Test
+    void anOrbIsAnOrb() {
+        assertEquals(RemovalRules.Kind.XP_ORB, EntityKinds.of(experienceOrb()),
                 "an experience orb arrives in a spawn packet of its own");
+    }
+
+    @Test
+    void boatsAndPaintingsAreOther() {
         assertEquals(RemovalRules.Kind.OTHER, kindOf(1));
         assertEquals(RemovalRules.Kind.OTHER, EntityKinds.of(painting()),
                 "a painting arrives in a spawn packet of its own");

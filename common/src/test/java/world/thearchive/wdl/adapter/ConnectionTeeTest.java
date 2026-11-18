@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
 import io.netty.buffer.Unpooled;
@@ -17,27 +18,39 @@ import it.unimi.dsi.fastutil.ints.IntSets;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.monster.EntityZombie;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.play.server.SPacketChat;
+import net.minecraft.network.play.server.SPacketCollectItem;
 import net.minecraft.network.play.server.SPacketDestroyEntities;
 import net.minecraft.network.play.server.SPacketEntity;
 import net.minecraft.network.play.server.SPacketEntityMetadata;
 import net.minecraft.network.play.server.SPacketEntityStatus;
+import net.minecraft.network.play.server.SPacketSetSlot;
 import net.minecraft.network.play.server.SPacketSpawnMob;
+import net.minecraft.network.play.server.SPacketSpawnObject;
+import net.minecraft.network.play.server.SPacketWindowItems;
+import net.minecraft.network.play.server.SPacketWindowProperty;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.text.TextComponentString;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.core.EntityBudget;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.testsupport.LogCapture;
@@ -46,6 +59,7 @@ import world.thearchive.wdl.testsupport.TestRegistries;
 class ConnectionTeeTest {
     // Not the game's own health data id, so production code that hard-coded that id would find no health here.
     private static final int HEALTH = 40;
+    private static final int DOWNLOADER = 100;
     private static final String OVERWORLD = "minecraft:overworld";
 
     @BeforeAll
@@ -129,6 +143,99 @@ class ConnectionTeeTest {
         }
     }
 
+    @Test
+    void inventoryPacketsBetweenTakeAndRemovalKeepTheTake() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 7, 2);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+        List<ItemStack> window = Arrays.asList(null, new ItemStack(Items.DIAMOND));
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(new SPacketCollectItem(7, DOWNLOADER));
+            channel.writeInbound(new SPacketSetSlot(0, 36, new ItemStack(Items.DIAMOND)));
+            channel.writeInbound(new SPacketWindowItems(0, window));
+            channel.writeInbound(new SPacketSetSlot(-1, -1, null));
+            channel.writeInbound(new SPacketDestroyEntities(7));
+        });
+        capture.removalPoll().run();
+
+        assertEquals(1, capture.removalPoll().pickupDrops(),
+                "the collector's own inventory updates stand between the take and the removal");
+        assertEquals(0, capture.removalPoll().latePickupDrops());
+        assertFalse(capture.tracks(7));
+    }
+
+    @Test
+    void anyOtherPacketBetweenEndsIt() {
+        List<Packet<?>> between = ImmutableList.of(
+                new SPacketChat(new TextComponentString("hello")),
+                new SPacketWindowProperty(0, 0, 100));
+        for (Packet<?> other : between) {
+            EntityPacketCapture capture = capture();
+            hold(capture, 7, 2);
+            EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+            runWhileActive(capture, () -> {
+                channel.writeInbound(new SPacketCollectItem(7, DOWNLOADER));
+                channel.writeInbound(other);
+                channel.writeInbound(new SPacketDestroyEntities(7));
+            });
+            capture.removalPoll().run();
+
+            String name = other.getClass().getSimpleName();
+            assertEquals(0, capture.removalPoll().pickupDrops(), name + " ends the take right before");
+            assertEquals(1, capture.removalPoll().latePickupDrops(), name + " leaves the late mark");
+        }
+    }
+
+    @Test
+    void aThrowingRemovalNoteStillEndsTheTake() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 7, 2);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee() {
+            private boolean failed;
+
+            @Override
+            protected int healthDataId() {
+                if (!failed) {
+                    failed = true;
+                    throw new IllegalStateException("the health id could not be read");
+                }
+                return HEALTH;
+            }
+        });
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(new SPacketCollectItem(7, DOWNLOADER));
+            channel.writeInbound(new SPacketDestroyEntities(7));
+            channel.writeInbound(new SPacketDestroyEntities(7));
+        });
+        capture.removalPoll().run();
+
+        assertEquals(0, capture.removalPoll().pickupDrops(),
+                "the removal whose note failed still ends the take for the next removal");
+        assertEquals(1, capture.removalPoll().latePickupDrops(), "only the late mark is left");
+    }
+
+    @Test
+    void aRemovalOfTwoIdsAfterTakeDropsOnlyTheTakenOne() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 1, 2);
+        hold(capture, 2, 2);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(new SPacketCollectItem(2, DOWNLOADER));
+            channel.writeInbound(new SPacketDestroyEntities(1, 2));
+        });
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(2), "the taken id is dropped");
+        assertTrue(capture.tracks(1), "the other id in the same removal is kept");
+        assertEquals(1, capture.removalPoll().pickupDrops());
+        assertEquals(0, capture.removalPoll().latePickupDrops());
+    }
+
     private static class TestTee extends ConnectionTee {
         @Override
         protected Channel channel(NetworkManager connection) {
@@ -210,6 +317,25 @@ class ConnectionTeeTest {
         capture.accept(decoded(new SPacketEntityMetadata(), data), IntSets.EMPTY_SET);
     }
 
+    private static void hold(EntityPacketCapture capture, int id, int objectType) {
+        UUID uuid = new UUID(1, id);
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
+        spawn.writeVarInt(id);
+        spawn.writeUniqueId(uuid);
+        spawn.writeByte(objectType);
+        spawn.writeDouble(0.0);
+        spawn.writeDouble(64.0);
+        spawn.writeDouble(0.0);
+        spawn.writeByte(0);
+        spawn.writeByte(0);
+        spawn.writeInt(0);
+        spawn.writeShort(0);
+        spawn.writeShort(0);
+        spawn.writeShort(0);
+        capture.spawn(id, uuid, ChunkPos.asLong(0, 0), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
+                decoded(new SPacketSpawnObject(), spawn));
+    }
+
     private static SPacketEntityStatus entityEvent(int id, byte eventId) {
         return decoded(new SPacketEntityStatus(),
                 new PacketBuffer(Unpooled.buffer().writeInt(id).writeByte(eventId)));
@@ -234,8 +360,10 @@ class ConnectionTeeTest {
     }
 
     private static EntityPacketCapture capture() {
+        PlayerEntityIds players = new PlayerEntityIds();
+        players.login(DOWNLOADER);
         return new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), OVERWORLD,
-                EntityBudget.ofBytes(Long.MAX_VALUE));
+                EntityBudget.ofBytes(Long.MAX_VALUE), players, true);
     }
 }
