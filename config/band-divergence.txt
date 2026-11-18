@@ -1201,6 +1201,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob and data packets empty and fills
 # them through read, and SynchedEntityData.pack throws IOException. Java 8 form: no List.of or Set.of.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob and data packets empty and fills
+# them through read, and SynchedEntityData.pack throws IOException. Java 8 form: no List.of or Map.of.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob, painting and orb spawn packets
 # empty and fills them through read.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
