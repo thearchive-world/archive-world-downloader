@@ -52,6 +52,7 @@ import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.OutlineClass;
 import world.thearchive.wdl.core.OutlineClassifier;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.RecaptureMode;
 import world.thearchive.wdl.core.SaveProgress;
 import world.thearchive.wdl.core.SavedChunkIndex;
@@ -1584,7 +1585,7 @@ class CarryForwardWiringTest {
                 config, null, Level.OVERWORLD, Level.OVERWORLD, TestRegistries.frozen(),
                 new DownloadTarget("headless", null, mode), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {}, null);
+                () -> {}, null, new PlayerEntityIds());
     }
 
     private static WorldPaths paths(Path save) throws Exception {

@@ -7,24 +7,40 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.IntSets;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundAddPlayerPacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
 import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.core.EntityBudget;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.testsupport.TestRegistries;
@@ -34,8 +50,12 @@ class EntityPacketCaptureTest {
     private static final UUID RIDER_UUID = new UUID(0, 2);
     private static final String OVERWORLD = "minecraft:overworld";
 
-    // Not the game's own health data id, so production code that hard-coded that id would find no health here.
+    // Not the game's own health and item data ids, so production code that hard-coded either would find no value here.
     private static final int HEALTH = 40;
+    private static final int ITEM_DATA = 41;
+
+    private static final int DOWNLOADER = 100;
+    private static final int OTHER_PLAYER = 101;
 
     @BeforeAll
     static void bootstrapVanillaStatics() {
@@ -170,7 +190,7 @@ class EntityPacketCaptureTest {
     @Test
     void anotherKindIsKeptEvenWithTheEndEventAndZeroFloat() {
         EntityPacketCapture capture = capture();
-        spawn(capture, 6, EntityType.ARROW);
+        spawn(capture, 6, EntityType.BOAT);
         syncValue(capture, 6, EntityDataSerializers.FLOAT, 0.0f);
         capture.onEntityEvent(6, (byte) 3);
         capture.onRemoval(new ClientboundRemoveEntitiesPacket(6), HEALTH);
@@ -201,6 +221,134 @@ class EntityPacketCaptureTest {
     void aRemovalNamingSeveralIdsJudgesEachOnItsOwn() {
         assertOnlyTheKilledMobIsDropped(1, 7, 8, new ClientboundRemoveEntitiesPacket(7, 1, 8));
         assertOnlyTheKilledMobIsDropped(11, 17, 18, new ClientboundRemoveEntitiesPacket(11, 18, 17));
+    }
+
+    @Test
+    void aTakePacketReachesTheAccumulator() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 7, EntityType.ITEM);
+
+        capture.accept(take(7, DOWNLOADER, 1), IntSets.EMPTY_SET);
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH);
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(7), "the downloader's take right before the removal drops the item");
+        assertEquals(1, capture.removalPoll().pickupDrops());
+    }
+
+    @Test
+    void aTimePacketIsCounted() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 7, EntityType.ITEM);
+
+        capture.accept(take(7, DOWNLOADER, 1), IntSets.EMPTY_SET);
+        routeThroughTheTee(capture, time(1000L));
+        routeThroughTheTee(capture, time(1020L));
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH);
+        capture.removalPoll().run();
+
+        assertTrue(capture.tracks(7), "two counted time packets after the take end its mark");
+        assertEquals(0, capture.removalPoll().latePickupDrops());
+        assertEquals(0, capture.removalPoll().pickupDrops());
+    }
+
+    @Test
+    void aPlayerFromItsOwnSpawnPacketCollects() {
+        EntityPacketCapture capture = capture();
+        capture.accept(addPlayer(OTHER_PLAYER), IntSets.EMPTY_SET);
+        spawn(capture, 7, EntityType.ITEM);
+
+        capture.accept(take(7, OTHER_PLAYER, 1), IntSets.EMPTY_SET);
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH);
+        capture.removalPoll().run();
+
+        assertEquals(1, capture.removalPoll().pickupDrops(), "a player shown by its spawn packet is a collector");
+        assertFalse(capture.tracks(7));
+        assertFalse(capture.tracks(OTHER_PLAYER), "the player itself is not held");
+    }
+
+    @Test
+    void aLoginPacketMakesItsPlayerTheDownloader() {
+        EntityPacketCapture capture = capture();
+        capture.accept(login(OTHER_PLAYER), IntSets.EMPTY_SET);
+        spawn(capture, 7, EntityType.ITEM);
+        spawn(capture, 8, EntityType.ITEM);
+
+        capture.accept(take(7, OTHER_PLAYER, 1), IntSets.EMPTY_SET);
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH);
+        capture.accept(take(8, DOWNLOADER, 1), IntSets.EMPTY_SET);
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(8), HEALTH);
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(7), "the login packet's player collects");
+        assertTrue(capture.tracks(8), "the login forgets the downloader's id from before it");
+        assertEquals(1, capture.removalPoll().pickupDrops());
+    }
+
+    @Test
+    void aTakeByTheDownloaderAfterRespawnPacketIsPlayersTake() {
+        EntityPacketCapture capture = capture();
+        capture.accept(login(OTHER_PLAYER), IntSets.EMPTY_SET);
+        capture.accept(respawn(), IntSets.EMPTY_SET);
+        spawn(capture, 7, EntityType.ITEM);
+
+        capture.accept(take(7, OTHER_PLAYER, 1), IntSets.EMPTY_SET);
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH);
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(7), "a respawn keeps the downloader's own id");
+        assertEquals(1, capture.removalPoll().pickupDrops());
+    }
+
+    @Test
+    void aPlayerSeenBeforeRespawnNoLongerCollects() {
+        EntityPacketCapture capture = capture();
+        capture.accept(addPlayer(OTHER_PLAYER), IntSets.EMPTY_SET);
+        capture.accept(respawn(), IntSets.EMPTY_SET);
+        spawn(capture, 7, EntityType.ITEM);
+
+        capture.accept(take(7, OTHER_PLAYER, 1), IntSets.EMPTY_SET);
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH);
+        capture.removalPoll().run();
+
+        assertTrue(capture.tracks(7), "a player seen before the respawn collects only once shown again");
+        assertEquals(0, capture.removalPoll().pickupDrops());
+    }
+
+    @Test
+    void anItemsCountComesFromItsDataPacket() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 7, EntityType.ITEM);
+        spawn(capture, 8, EntityType.ITEM);
+        capture.onServerCount(itemData(7, ITEM_DATA, 10), ITEM_DATA);
+        capture.onServerCount(itemData(8, ITEM_DATA, 10), ITEM_DATA);
+
+        capture.accept(take(7, DOWNLOADER, 7), IntSets.EMPTY_SET);
+        capture.noteOtherPacket();
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH);
+        capture.accept(take(8, DOWNLOADER, 10), IntSets.EMPTY_SET);
+        capture.noteOtherPacket();
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(8), HEALTH);
+        capture.removalPoll().run();
+
+        assertTrue(capture.tracks(7), "a take of 7 from a stack of 10 is a partial pickup and sets no mark");
+        assertFalse(capture.tracks(8), "a take of the whole stack sets the mark");
+        assertEquals(1, capture.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void aStackUnderAnotherIdIsNoCount() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 7, EntityType.ITEM);
+        capture.onServerCount(itemData(7, ITEM_DATA + 1, 10), ITEM_DATA);
+
+        capture.accept(take(7, DOWNLOADER, 7), IntSets.EMPTY_SET);
+        capture.noteOtherPacket();
+        capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH);
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(7), "with no count stored the take's amount is not tested");
+        assertEquals(1, capture.removalPoll().latePickupDrops());
     }
 
     private static void assertOnlyTheKilledMobIsDropped(int killed, int leftView, int hurt,
@@ -243,10 +391,54 @@ class EntityPacketCaptureTest {
                 List.of(new SynchedEntityData.DataValue<>(HEALTH, serializer, value))), IntSets.EMPTY_SET);
     }
 
+    private static void routeThroughTheTee(EntityPacketCapture capture, Packet<?> packet) {
+        capture.noteAdjacency(packet);
+        capture.accept(packet, IntSets.EMPTY_SET);
+    }
+
+    private static ClientboundSetEntityDataPacket itemData(int id, int key, int count) {
+        return new ClientboundSetEntityDataPacket(id, List.of(
+                new SynchedEntityData.DataValue<>(key, EntityDataSerializers.ITEM_STACK,
+                        new ItemStack(Items.STONE, count))));
+    }
+
+    private static ClientboundTakeItemEntityPacket take(int item, int collector, int amount) {
+        return new ClientboundTakeItemEntityPacket(item, collector, amount);
+    }
+
+    private static ClientboundSetTimePacket time(long gameTime) {
+        return new ClientboundSetTimePacket(gameTime, 0L, true);
+    }
+
+    private static ClientboundLoginPacket login(int playerId) {
+        return new ClientboundLoginPacket(playerId, false, GameType.SURVIVAL, null, Set.of(Level.OVERWORLD),
+                RegistryAccess.EMPTY, BuiltinDimensionTypes.OVERWORLD, Level.OVERWORLD, 0L, 20, 10, 10, false, true,
+                false, false, Optional.empty(), 0);
+    }
+
+    private static ClientboundRespawnPacket respawn() {
+        return new ClientboundRespawnPacket(BuiltinDimensionTypes.OVERWORLD, Level.OVERWORLD, 0L, GameType.SURVIVAL,
+                null, false, false, ClientboundRespawnPacket.KEEP_ALL_DATA, Optional.empty(), 0);
+    }
+
+    private static ClientboundAddPlayerPacket addPlayer(int id) {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        buffer.writeVarInt(id);
+        buffer.writeUUID(new UUID(2, id));
+        buffer.writeDouble(0.0);
+        buffer.writeDouble(64.0);
+        buffer.writeDouble(0.0);
+        buffer.writeByte(0);
+        buffer.writeByte(0);
+        return new ClientboundAddPlayerPacket(buffer);
+    }
+
     private static EntityPacketCapture capture() {
+        PlayerEntityIds players = new PlayerEntityIds();
+        players.login(DOWNLOADER);
         return new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), OVERWORLD,
-                EntityBudget.ofBytes(Long.MAX_VALUE));
+                EntityBudget.ofBytes(Long.MAX_VALUE), players, true);
     }
 
     private static EntityPos position(EntityPacketCapture capture, int id) {
