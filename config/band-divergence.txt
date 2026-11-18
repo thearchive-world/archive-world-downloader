@@ -962,7 +962,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging) and slf4j a 1.17
-# addition, so at 1.12.2 the per-class logger is acquired through log4j2's LogManager directly.
+# addition, so at 1.12.2 the per-class logger is acquired through log4j2's LogManager directly. Java 8 form: no records
+# or List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies through Guava
+# ImmutableList.copyOf.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j a 1.17 one, so at 1.12.2 the per-class logger is acquired
