@@ -5,6 +5,7 @@ package world.thearchive.wdl.adapter.impl;
 
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 
@@ -15,6 +16,9 @@ public final class EntityKinds {
 
     /** The removal rules' kind of the entity {@code spawn} announces, for the client thread only. */
     public static RemovalRules.Kind of(Packet<?> spawn) {
+        if (spawn instanceof ClientboundAddExperienceOrbPacket) {
+            return RemovalRules.Kind.XP_ORB;
+        }
         if (!(spawn instanceof ClientboundAddEntityPacket add)) {
             return RemovalRules.Kind.OTHER;
         }
@@ -24,6 +28,12 @@ public final class EntityKinds {
         }
         if (type == EntityType.FIREWORK_ROCKET) {
             return RemovalRules.Kind.FIREWORK;
+        }
+        if (type == EntityType.ITEM) {
+            return RemovalRules.Kind.ITEM;
+        }
+        if (type == EntityType.ARROW || type == EntityType.SPECTRAL_ARROW || type == EntityType.TRIDENT) {
+            return RemovalRules.Kind.ARROW;
         }
         return DefaultAttributes.hasSupplier(type) ? RemovalRules.Kind.LIVING : RemovalRules.Kind.OTHER;
     }
