@@ -20,9 +20,11 @@ import net.minecraft.entity.item.EntityMinecart;
 import net.minecraft.entity.item.EntityPainting;
 import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.ItemStack;
 import net.minecraft.network.Packet;
 import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.network.play.server.SPacketCamera;
+import net.minecraft.network.play.server.SPacketCollectItem;
 import net.minecraft.network.play.server.SPacketDestroyEntities;
 import net.minecraft.network.play.server.SPacketEntity;
 import net.minecraft.network.play.server.SPacketEntityAttach;
@@ -33,10 +35,14 @@ import net.minecraft.network.play.server.SPacketJoinGame;
 import net.minecraft.network.play.server.SPacketPlayerPosLook;
 import net.minecraft.network.play.server.SPacketRespawn;
 import net.minecraft.network.play.server.SPacketSetPassengers;
+import net.minecraft.network.play.server.SPacketSetSlot;
 import net.minecraft.network.play.server.SPacketSpawnExperienceOrb;
 import net.minecraft.network.play.server.SPacketSpawnMob;
 import net.minecraft.network.play.server.SPacketSpawnObject;
 import net.minecraft.network.play.server.SPacketSpawnPainting;
+import net.minecraft.network.play.server.SPacketSpawnPlayer;
+import net.minecraft.network.play.server.SPacketTimeUpdate;
+import net.minecraft.network.play.server.SPacketWindowItems;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
@@ -50,6 +56,7 @@ import org.jspecify.annotations.Nullable;
 import world.thearchive.wdl.adapter.impl.EntityKinds;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 
@@ -83,8 +90,8 @@ final class EntityPacketCapture
     private final SendRangeSampler sampler;
 
     EntityPacketCapture(boolean dumpReceivedFrames, SendRangeEstimator sendRange, SendRangeSampler sampler,
-            String dimensionId, EntityBudget budget) {
-        super(dimensionId, EntityKinds::of, budget);
+            String dimensionId, EntityBudget budget, PlayerEntityIds players, boolean pickupRules) {
+        super(dimensionId, EntityKinds::of, budget, players, pickupRules);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
@@ -121,6 +128,9 @@ final class EntityPacketCapture
         } else if (packet instanceof SPacketSpawnExperienceOrb) {
             SPacketSpawnExperienceOrb orb = (SPacketSpawnExperienceOrb) packet;
             onAddExperienceOrb(orb);
+        } else if (packet instanceof SPacketSpawnPlayer) {
+            SPacketSpawnPlayer player = (SPacketSpawnPlayer) packet;
+            notePlayerSpawn(player.getEntityID());
         } else if (packet instanceof SPacketDestroyEntities) {
             SPacketDestroyEntities remove = (SPacketDestroyEntities) packet;
             onRemove(remove);
@@ -129,10 +139,12 @@ final class EntityPacketCapture
         } else if (packet instanceof SPacketRespawn) {
             SPacketRespawn respawn = (SPacketRespawn) packet;
             enterDimension(DimensionType.getById(respawn.getDimensionID()).getName());
+            noteRespawn();
             sampler.onRespawn();
         } else if (packet instanceof SPacketJoinGame) {
             SPacketJoinGame login = (SPacketJoinGame) packet;
             enterDimension(DimensionType.getById(login.getDimension()).getName());
+            noteLogin(login.getPlayerId());
             sampler.onRespawn();
         } else if (packet instanceof SPacketCamera) {
             sampler.onSetCamera();
@@ -151,6 +163,30 @@ final class EntityPacketCapture
         } else if (packet instanceof SPacketEntityTeleport) {
             SPacketEntityTeleport teleport = (SPacketEntityTeleport) packet;
             onTeleport(teleport);
+        } else if (packet instanceof SPacketCollectItem) {
+            SPacketCollectItem take = (SPacketCollectItem) packet;
+            noteTake(take.getCollectedItemEntityID(), take.getEntityID(), take.getAmount());
+        } else if (packet instanceof SPacketTimeUpdate) {
+            SPacketTimeUpdate time = (SPacketTimeUpdate) packet;
+            noteGameTime(time.getTotalWorldTime());
+        }
+    }
+
+    public void noteAdjacency(Packet<?> packet) {
+        if (!(packet instanceof SPacketCollectItem || packet instanceof SPacketDestroyEntities
+                || packet instanceof SPacketSetSlot || packet instanceof SPacketWindowItems)) {
+            noteOtherPacket();
+        }
+    }
+
+    public void onServerCount(SPacketEntityMetadata packet, int itemDataId) {
+        List<EntityDataManager.DataEntry<?>> items = packet.getDataManagerEntries();
+        if (items != null) {
+            for (EntityDataManager.DataEntry<?> value : items) {
+                if (value.getKey().getId() == itemDataId && value.getValue() instanceof ItemStack) {
+                    recordServerCount(packet.getEntityId(), ((ItemStack) value.getValue()).getCount());
+                }
+            }
         }
     }
 
@@ -186,6 +222,15 @@ final class EntityPacketCapture
     private void onAddExperienceOrb(SPacketSpawnExperienceOrb orb) {
         EntityPos pos = new EntityPos(orb.getX(), orb.getY(), orb.getZ(), 0.0F, 0.0F);
         spawn(orb.getEntityID(), syntheticUuid(orb.getEntityID()), chunkKey(orb.getX(), orb.getZ()), pos, orb);
+    }
+
+    /**
+     * Looks up a live entity by the UUID its record carries: an orb's is made from its entity id, since the client
+     * gives its own orb another.
+     */
+    boolean isDropped(Entity entity) {
+        return dropped()
+                .contains(entity instanceof EntityXPOrb ? syntheticUuid(entity.getEntityId()) : entity.getUniqueID());
     }
 
     private static UUID syntheticUuid(int id) {

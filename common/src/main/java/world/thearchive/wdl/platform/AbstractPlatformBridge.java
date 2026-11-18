@@ -86,7 +86,8 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
         return connection == null || !connection.getNetworkManager().isChannelOpen();
     }
 
-    private boolean isReplayPlayback() {
+    @Override
+    public boolean isReplayPlayback() {
         if (replayProbe == null) {
             replayProbe = FlashbackReplayProbe.resolve(isModLoaded(FlashbackReplayProbe.MOD_ID));
         }
