@@ -1126,12 +1126,13 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTes
 # from a buffer with object 76; and the overworld DimensionType is unnamed in the bridge mapping at 1.13.2
 # (field_18954), so the session fixture names that constant.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
-# Below 1.16 the dimension keys are DimensionType values and the session takes no registries, and the overworld
-# DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the test builds its session on that
-# constant and names the dimension through DimensionType.getName; below 1.17 a packet has no FriendlyByteBuf
-# constructor, so the test builds the mob and data packets empty and fills them through read, and
-# SynchedEntityData.pack throws IOException; below 1.15 ClientboundAddMobPacket carries the synched data inline, so
-# the hand-written mob spawn buffer ends with an empty synched-value list. Java 8 form: no List.of or Map.of.
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), the
+# dimension keys are DimensionType values and the session takes no registries, and the overworld DimensionType is
+# unnamed in the bridge mapping at 1.13.2 (field_18954), so the test builds its session on that constant and names the
+# dimension through DimensionType.getName; below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds
+# the mob and data packets empty and fills them through read, and SynchedEntityData.pack throws IOException; below 1.15
+# ClientboundAddMobPacket carries the synched data inline, so the hand-written mob spawn buffer ends with an empty
+# synched-value list. Java 8 form: no List.of or Map.of.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.14 a general spawn packet names its entity by object number, so the test reads each kind from a buffer with
 # the object numbers 61 (snowball), 62 (egg), 76 (firework rocket), 60, 2 and 1 (arrow, item, boat), and the armor
