@@ -899,6 +899,11 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # test writes the type byte it finds for the mob's class in EntityList.ID_TO_CLASS.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 
+# 1.10.2's mob spawn packet carries the entity type as one byte and its EntityList has no getID(Class), so the store
+# test writes the type byte it finds for the mob's class in EntityList.ID_TO_CLASS; 1.10.2's ChunkPos fields are
+# chunkXPos and chunkZPos.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
+
 # 1.10.2's mob spawn packet carries the entity type as one byte and its EntityList has no getID(Class), so the kinds
 # test writes the type byte it finds for the mob's class in EntityList.ID_TO_CLASS.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
