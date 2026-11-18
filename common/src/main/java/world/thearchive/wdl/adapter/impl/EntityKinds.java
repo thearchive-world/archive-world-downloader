@@ -21,6 +21,15 @@ public final class EntityKinds {
         if (type == EntityType.FIREWORK_ROCKET) {
             return RemovalRules.Kind.FIREWORK;
         }
+        if (type == EntityType.ITEM) {
+            return RemovalRules.Kind.ITEM;
+        }
+        if (type == EntityType.ARROW || type == EntityType.SPECTRAL_ARROW || type == EntityType.TRIDENT) {
+            return RemovalRules.Kind.ARROW;
+        }
+        if (type == EntityType.EXPERIENCE_ORB) {
+            return RemovalRules.Kind.XP_ORB;
+        }
         return DefaultAttributes.hasSupplier(type) ? RemovalRules.Kind.LIVING : RemovalRules.Kind.OTHER;
     }
 }

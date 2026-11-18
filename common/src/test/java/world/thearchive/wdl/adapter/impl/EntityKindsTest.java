@@ -41,10 +41,25 @@ class EntityKindsTest {
     }
 
     @Test
-    void arrowsItemsOrbsAndBoatsAreOther() {
-        assertEquals(RemovalRules.Kind.OTHER, kindOf(EntityType.ARROW));
-        assertEquals(RemovalRules.Kind.OTHER, kindOf(EntityType.ITEM));
-        assertEquals(RemovalRules.Kind.OTHER, kindOf(EntityType.EXPERIENCE_ORB));
+    void anItemIsAnItem() {
+        assertEquals(RemovalRules.Kind.ITEM, kindOf(EntityType.ITEM));
+    }
+
+    @Test
+    void arrowsAreArrows() {
+        assertEquals(RemovalRules.Kind.ARROW, kindOf(EntityType.ARROW));
+        assertEquals(RemovalRules.Kind.ARROW, kindOf(EntityType.SPECTRAL_ARROW));
+        assertEquals(RemovalRules.Kind.ARROW, kindOf(EntityType.TRIDENT),
+                "a trident is an arrow the player picks up like the others");
+    }
+
+    @Test
+    void anOrbIsAnOrb() {
+        assertEquals(RemovalRules.Kind.XP_ORB, kindOf(EntityType.EXPERIENCE_ORB));
+    }
+
+    @Test
+    void boatsAreOther() {
         assertEquals(RemovalRules.Kind.OTHER, kindOf(EntityType.OAK_BOAT));
     }
 
