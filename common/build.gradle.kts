@@ -119,6 +119,10 @@ pitest {
         "world.thearchive.wdl.core.DroppedEntities",
         "world.thearchive.wdl.core.RemovalPoll",
         "world.thearchive.wdl.core.EntityBudget",
+        "world.thearchive.wdl.core.PlayerEntityIds",
+        "world.thearchive.wdl.core.PickupAdjacency",
+        "world.thearchive.wdl.core.CountedGameTime",
+        "world.thearchive.wdl.core.ItemCounts",
         // Subpackage enrollments (core.report, adapter.impl): the PitestAllowlistEnrollmentTest registry
         // guard reaches only top-level core/ and adapter/ classes, so these are enrolled by hand; its
         // source-file check still fails the build if an entry here stops resolving to a production class.
