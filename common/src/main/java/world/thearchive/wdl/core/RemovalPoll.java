@@ -40,17 +40,22 @@ public final class RemovalPoll {
     private final EntityStreamQueue queue;
     private final Records records;
     private final DroppedEntities dropped;
+    private final boolean pickupRules;
     private final LongSupplier nanoClock;
     private long polled;
     private long deathDrops;
     private long projectileDrops;
+    private long pickupDrops;
+    private long latePickupDrops;
     private long failed;
     private long nanos;
 
-    public RemovalPoll(EntityStreamQueue queue, Records records, DroppedEntities dropped, LongSupplier nanoClock) {
+    public RemovalPoll(EntityStreamQueue queue, Records records, DroppedEntities dropped, boolean pickupRules,
+            LongSupplier nanoClock) {
         this.queue = queue;
         this.records = records;
         this.dropped = dropped;
+        this.pickupRules = pickupRules;
         this.nanoClock = nanoClock;
     }
 
@@ -78,7 +83,8 @@ public final class RemovalPoll {
             dropped.remove(uuid);
             return;
         }
-        RemovalRules.Verdict verdict = RemovalRules.decide(records.kindOf(event.id(), event.spawnNumber()), event);
+        RemovalRules.Verdict verdict = RemovalRules.decide(records.kindOf(event.id(), event.spawnNumber()), event,
+                pickupRules);
         if (verdict == RemovalRules.Verdict.KEEP) {
             records.kept(event.id(), event.spawnNumber());
             return;
@@ -88,8 +94,12 @@ public final class RemovalPoll {
         }
         if (verdict == RemovalRules.Verdict.DEATH) {
             deathDrops++;
-        } else {
+        } else if (verdict == RemovalRules.Verdict.PROJECTILE_END) {
             projectileDrops++;
+        } else if (verdict == RemovalRules.Verdict.PICKUP) {
+            pickupDrops++;
+        } else {
+            latePickupDrops++;
         }
         if (!records.holdsUuid(uuid)) {
             dropped.add(uuid);
@@ -114,6 +124,14 @@ public final class RemovalPoll {
 
     public long projectileDrops() {
         return projectileDrops;
+    }
+
+    public long pickupDrops() {
+        return pickupDrops;
+    }
+
+    public long latePickupDrops() {
+        return latePickupDrops;
     }
 
     public long failed() {
