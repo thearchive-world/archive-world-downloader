@@ -46,20 +46,25 @@ public class RestoreFlowTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        try (MultiplayerFixture fixture = MultiplayerFixture.connect(context);
-                LogCapture chat = new LogCapture(BRIDGE_LOGGER)) {
-            Path saves = context.computeOnClient(client -> client.getLevelSource().getBaseDir());
-            chipRoundTrip(context, saves);
-            blockedOfferPath(context, saves, chat);
-            foreignOccupantRefusal(context, saves, chat);
-            terminalReTest(context, saves);
-            newArmTempRootRefusal(context, saves, chat);
-            sweepBusyCopy(context, saves, chat);
-            junctionStaleRowCauses(context, saves);
-            ownerRoutedAutoJoinChat(context, saves, chat);
-            nameFieldAcrossTheSweepFlip(context, saves);
+        byte[] configBefore = readConfig();
+        try {
+            try (MultiplayerFixture fixture = MultiplayerFixture.connect(context);
+                    LogCapture chat = new LogCapture(BRIDGE_LOGGER)) {
+                Path saves = context.computeOnClient(client -> client.getLevelSource().getBaseDir());
+                chipRoundTrip(context, saves);
+                blockedOfferPath(context, saves, chat);
+                foreignOccupantRefusal(context, saves, chat);
+                terminalReTest(context, saves);
+                newArmTempRootRefusal(context, saves, chat);
+                sweepBusyCopy(context, saves, chat);
+                junctionStaleRowCauses(context, saves);
+                ownerRoutedAutoJoinChat(context, saves, chat);
+                nameFieldAcrossTheSweepFlip(context, saves);
+            }
+            singleplayerWorldOpenSilent(context);
+        } finally {
+            restoreConfig(configBefore);
         }
-        singleplayerWorldOpenSilent(context);
     }
 
     private void chipRoundTrip(ClientGameTestContext context, Path saves) {
@@ -242,10 +247,12 @@ public class RestoreFlowTest implements FabricClientGameTest {
         closeScreen(context);
         waitIdle(context);
         chat.clear();
-        context.runOnClient(client -> Wdl.launchSweep(saves));
-        fireJoin(context);
-        Check.that(chatContains(chat, resolved("wdl.chat.busy_restoring_sweep")),
-                "an auto-download join during a sweep must get the sweep-flavored busy chat");
+        try (SweepHold hold = holdSweep()) {
+            context.runOnClient(client -> Wdl.launchSweep(saves));
+            fireJoin(context);
+            Check.that(chatContains(chat, resolved("wdl.chat.busy_restoring_sweep")),
+                    "an auto-download join during a sweep must get the sweep-flavored busy chat");
+        }
         waitIdle(context);
         endCase(context, saves, "wdl-restore-8");
     }
@@ -473,6 +480,7 @@ public class RestoreFlowTest implements FabricClientGameTest {
                         ClientPlayNetworking.getSender(), client);
             }
         });
+        context.waitTick();
     }
 
     // A key the catalog does not carry renders back as the key itself, which no chat line or toast ever contains, so an
@@ -502,13 +510,33 @@ public class RestoreFlowTest implements FabricClientGameTest {
     }
 
     private static void writeConfig(String configLines) {
-        Path path = FabricLoader.getInstance().getConfigDir().resolve("wdl.properties");
+        Path path = configFile();
         try {
             Files.createDirectories(path.getParent());
             Files.writeString(path, "appendDateSuffix=false\n" + configLines);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static byte[] readConfig() {
+        try {
+            return Files.readAllBytes(configFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void restoreConfig(byte[] bytes) {
+        try {
+            Files.write(configFile(), bytes);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static Path configFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("wdl.properties");
     }
 
     private static SweepHold holdSweep() {
