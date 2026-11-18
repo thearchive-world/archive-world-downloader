@@ -8,10 +8,15 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
 
 final class NeoForgeConnectionTee extends ConnectionTee {
+    private final int healthDataId = LivingEntity.DATA_HEALTH_ID.id();
+
+    private final int itemDataId = ItemEntity.DATA_ITEM.id();
+
     private NeoForgeConnectionTee() {}
 
     static void install(Connection connection) {
@@ -35,6 +40,11 @@ final class NeoForgeConnectionTee extends ConnectionTee {
 
     @Override
     protected int healthDataId() {
-        return LivingEntity.DATA_HEALTH_ID.id();
+        return healthDataId;
+    }
+
+    @Override
+    protected int itemDataId() {
+        return itemDataId;
     }
 }

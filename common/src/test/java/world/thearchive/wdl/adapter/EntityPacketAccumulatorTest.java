@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.ItemCounts;
+import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.RemovalRules;
 
 class EntityPacketAccumulatorTest {
@@ -35,13 +37,24 @@ class EntityPacketAccumulatorTest {
     private static final long ELSEWHERE = 300L;
     private static final String OVERWORLD = "overworld";
     private static final String NETHER = "the_nether";
+    private static final int DOWNLOADER = 50;
+    private static final int NO_PLAYER = 77;
+    private static final int OTHER_PLAYER = 30;
 
     private static EntityPacketAccumulator<String, String, String> accumulator() {
         return accumulator(EntityBudget.ofBytes(Long.MAX_VALUE));
     }
 
     private static EntityPacketAccumulator<String, String, String> accumulator(EntityBudget budget) {
-        return new EntityPacketAccumulator<>(OVERWORLD, EntityPacketAccumulatorTest::kindOf, budget);
+        return accumulator(budget, true);
+    }
+
+    private static EntityPacketAccumulator<String, String, String> accumulator(EntityBudget budget,
+            boolean pickupRules) {
+        PlayerEntityIds players = new PlayerEntityIds();
+        players.login(DOWNLOADER);
+        return new EntityPacketAccumulator<>(OVERWORLD, EntityPacketAccumulatorTest::kindOf, budget, players,
+                pickupRules);
     }
 
     private static RemovalRules.Kind kindOf(String spawn) {
@@ -53,6 +66,15 @@ class EntityPacketAccumulatorTest {
         }
         if (spawn.startsWith("firework")) {
             return RemovalRules.Kind.FIREWORK;
+        }
+        if (spawn.startsWith("item")) {
+            return RemovalRules.Kind.ITEM;
+        }
+        if (spawn.startsWith("arrow")) {
+            return RemovalRules.Kind.ARROW;
+        }
+        if (spawn.startsWith("xp-orb")) {
+            return RemovalRules.Kind.XP_ORB;
         }
         return RemovalRules.Kind.OTHER;
     }
@@ -70,6 +92,11 @@ class EntityPacketAccumulatorTest {
     private static void kill(EntityPacketAccumulator<String, String, String> accumulator, int id) {
         accumulator.recordEndSignal(id);
         accumulator.noteRemoved(id, 0.0f);
+        accumulator.removalPoll().run();
+    }
+
+    private static void removeAndPoll(EntityPacketAccumulator<String, String, String> accumulator, int id) {
+        accumulator.noteRemoved(id, EntityStreamEvent.HEALTH_UNKNOWN);
         accumulator.removalPoll().run();
     }
 
@@ -909,6 +936,294 @@ class EntityPacketAccumulatorTest {
         assertFalse(accumulator.tracks(8));
         assertEquals(0, accumulator.storedCount());
         assertFalse(accumulator.holdsUuid(UUID_A));
+    }
+
+    @Test
+    void aPlayersTakeRightBeforeTheRemovalDropsAnItem() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().pickupDrops());
+        assertFalse(accumulator.tracks(7));
+        assertTrue(accumulator.dropped().contains(UUID_A), "the picked-up item is remembered");
+    }
+
+    @Test
+    void aTakeByAnUnseenCollectorDropsNothing() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+
+        accumulator.noteTake(7, NO_PLAYER, 1);
+        removeAndPoll(accumulator, 7);
+
+        assertTrue(accumulator.tracks(7), "a collector never seen as a player is no player");
+        assertEquals(0, accumulator.removalPoll().pickupDrops());
+        assertEquals(0, accumulator.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void anotherPacketBetweenTakeAndRemovalLeavesOnlyTheLateRule() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        accumulator.noteOtherPacket();
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().latePickupDrops());
+        assertEquals(0, accumulator.removalPoll().pickupDrops());
+        assertFalse(accumulator.tracks(7));
+    }
+
+    @Test
+    void aRemovalNamingSeveralIdsAfterTakeCarriesTheTakeOnlyForTheTakenId() {
+        for (int[] order : new int[][] { { 1, 2 }, { 2, 1 } }) {
+            EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+            spawnAt(accumulator, 1, UUID_A, "item");
+            spawnAt(accumulator, 2, UUID_B, "item");
+
+            accumulator.noteTake(2, DOWNLOADER, 1);
+            for (int id : order) {
+                accumulator.noteRemoved(id, EntityStreamEvent.HEALTH_UNKNOWN);
+            }
+            accumulator.removalPoll().run();
+
+            String removalOrder = order[0] + " then " + order[1];
+            assertEquals(1, accumulator.removalPoll().pickupDrops(), removalOrder);
+            assertEquals(0, accumulator.removalPoll().latePickupDrops(), removalOrder);
+            assertFalse(accumulator.tracks(2), removalOrder);
+            assertTrue(accumulator.tracks(1), "the id not taken is kept: " + removalOrder);
+            assertEquals(1, accumulator.storedCount(), removalOrder);
+        }
+    }
+
+    @Test
+    void aMarkEndsAfterTwoCountedTimePackets() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        spawnAt(accumulator, 8, UUID_B, "item");
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        accumulator.noteTake(8, DOWNLOADER, 1);
+        accumulator.noteOtherPacket();
+
+        accumulator.noteGameTime(1000L);
+        removeAndPoll(accumulator, 8);
+        accumulator.noteGameTime(1020L);
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().latePickupDrops(), "one counted packet leaves the mark live");
+        assertFalse(accumulator.tracks(8));
+        assertTrue(accumulator.tracks(7), "the second counted packet ends the mark");
+    }
+
+    @Test
+    void aMarkHoldsTheCountAtItsTake() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        spawnAt(accumulator, 8, UUID_B, "item");
+        accumulator.noteGameTime(1000L);
+        accumulator.noteGameTime(1020L);
+        accumulator.noteGameTime(1040L);
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        accumulator.noteTake(8, DOWNLOADER, 1);
+        accumulator.noteOtherPacket();
+
+        accumulator.noteGameTime(1060L);
+        removeAndPoll(accumulator, 8);
+        accumulator.noteGameTime(1080L);
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().latePickupDrops(), "one counted packet after the take");
+        assertFalse(accumulator.tracks(8));
+        assertTrue(accumulator.tracks(7), "the second counted packet after the take ends the mark");
+    }
+
+    @Test
+    void aMarkEndsWhenGameTimeStepsBack() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        accumulator.noteGameTime(1000L);
+
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        accumulator.noteOtherPacket();
+        accumulator.noteGameTime(900L);
+        removeAndPoll(accumulator, 7);
+
+        assertTrue(accumulator.tracks(7));
+        assertEquals(0, accumulator.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void aNewSpawnForTheIdEndsTheMark() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item-taken");
+
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        accumulator.noteOtherPacket();
+        spawnAt(accumulator, 7, UUID_B, "item-new");
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(0, accumulator.removalPoll().latePickupDrops());
+        List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+        assertEquals(1, drained.size());
+        assertEquals("item-new", drained.get(0).spawn(), "the new record is held");
+    }
+
+    @Test
+    void aTakeWhoseAmountDiffersFromTheStoredCountSetsNoMark() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        accumulator.recordServerCount(7, 10);
+
+        accumulator.noteTake(7, DOWNLOADER, 7);
+        accumulator.noteOtherPacket();
+        removeAndPoll(accumulator, 7);
+
+        assertTrue(accumulator.tracks(7));
+        assertEquals(0, accumulator.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void aTakeWhoseAmountMatchesTheStoredCountSetsTheMark() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        accumulator.recordServerCount(7, 10);
+
+        accumulator.noteTake(7, DOWNLOADER, 10);
+        accumulator.noteOtherPacket();
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().latePickupDrops());
+        assertFalse(accumulator.tracks(7));
+    }
+
+    @Test
+    void aTakeByCollectorThatIsNoPlayerLowersTheCountAndMarksNothing() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        accumulator.recordServerCount(7, 10);
+
+        accumulator.noteTake(7, NO_PLAYER, 4);
+        accumulator.noteTake(7, DOWNLOADER, 6);
+        accumulator.noteOtherPacket();
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().latePickupDrops(), "6 matches 10 less the mob's 4");
+        assertFalse(accumulator.tracks(7));
+
+        spawnAt(accumulator, 8, UUID_B, "item");
+        accumulator.recordServerCount(8, 10);
+        accumulator.noteTake(8, NO_PLAYER, 4);
+        removeAndPoll(accumulator, 8);
+
+        assertTrue(accumulator.tracks(8), "a mob's take alone marks nothing");
+        assertEquals(1, accumulator.removalPoll().latePickupDrops());
+        assertEquals(0, accumulator.removalPoll().pickupDrops());
+    }
+
+    @Test
+    void aCountOfZeroOrBelowLeavesTheAmountUntested() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        accumulator.recordServerCount(7, -56);
+
+        accumulator.noteTake(7, DOWNLOADER, 7);
+        accumulator.noteOtherPacket();
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void aTakeWithNoAmountIsPlayersTakeOfAnyCount() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        accumulator.recordServerCount(7, 10);
+
+        accumulator.noteTake(7, DOWNLOADER, ItemCounts.NO_AMOUNT);
+        accumulator.noteOtherPacket();
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void aRemovedPlayerNoLongerCollects() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        accumulator.notePlayerSpawn(OTHER_PLAYER);
+        accumulator.noteRemoved(OTHER_PLAYER, EntityStreamEvent.HEALTH_UNKNOWN);
+        spawnAt(accumulator, 7, UUID_A, "item");
+
+        accumulator.noteTake(7, OTHER_PLAYER, 1);
+        removeAndPoll(accumulator, 7);
+
+        assertTrue(accumulator.tracks(7));
+        assertEquals(0, accumulator.removalPoll().pickupDrops());
+    }
+
+    @Test
+    void aSpawnedPlayersTakeIsPlayersTake() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        accumulator.notePlayerSpawn(OTHER_PLAYER);
+        spawnAt(accumulator, 7, UUID_A, "item");
+
+        accumulator.noteTake(7, OTHER_PLAYER, 1);
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, accumulator.removalPoll().pickupDrops());
+        assertFalse(accumulator.tracks(7));
+    }
+
+    @Test
+    void aTakeForStoredCopyMarksNothing() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+        keep(accumulator, 7);
+        long polledBefore = accumulator.removalPoll().polled();
+
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        accumulator.removalPoll().run();
+
+        assertEquals(polledBefore, accumulator.removalPoll().polled(), "a take appends nothing");
+        assertEquals(1, accumulator.storedCount());
+        assertEquals(0, accumulator.heldCount());
+        List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+        assertEquals(1, drained.size(), "the store's copy is still there");
+        assertEquals(UUID_A, drained.get(0).uuid());
+        assertEquals("item", drained.get(0).spawn());
+    }
+
+    @Test
+    void aTakeForDrainedRecordIsNotJudged() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 7, UUID_A, "item");
+
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        accumulator.noteOtherPacket();
+        List<PacketEntity<String, String, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+        removeAndPoll(accumulator, 7);
+
+        assertEquals(1, drained.size());
+        assertEquals(7, drained.get(0).id());
+        assertEquals(1, accumulator.removalPoll().polled(), "only the spawn reaches the poll");
+        assertEquals(0, accumulator.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void noPickupIsDroppedWhenThePickupRulesAreOff() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator(EntityBudget.ofBytes(Long.MAX_VALUE),
+                false);
+        spawnAt(accumulator, 7, UUID_A, "item");
+
+        accumulator.noteTake(7, DOWNLOADER, 1);
+        removeAndPoll(accumulator, 7);
+
+        assertTrue(accumulator.tracks(7));
+        assertEquals(0, accumulator.removalPoll().pickupDrops());
+        assertEquals(0, accumulator.removalPoll().latePickupDrops());
     }
 
     @Test
