@@ -868,12 +868,20 @@ common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 # does not exist at 1.19 or below.
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 
+# 1.11.2 has no ChatType (1.12.2's SPacketChat takes one), so the tee test's chat packet is built from its component
+# alone, a system message; its NonNullList has no from, so the whole-container packet's list is built with withSize and
+# set; and the item stack goes under DataSerializers.OPTIONAL_ITEM_STACK, 1.11.2's serializer for EntityItem.ITEM
+# (1.12.2's is ITEM_STACK).
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+
 # 1.11.2 has no EntityType: the spawn packet is an SPacketSpawnObject built from a positioned source entity with an
 # object type id, the move packets are the SPacketEntity.S16PacketEntityLook and S17PacketEntityLookMove forms, the
 # headless doubles override the abstract entityInit, and a case dev lacks pins that a reconstructed EntityItemFrame
 # keeps the facing the packet's data carries (EnumFacing.getHorizontalIndex), built against the HeadlessLevel; the tags
 # are classic MCP NBTTagCompound. The removal tests spawn the projectiles that way with the object numbers 61
-# (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow), and read the zombie's SPacketSpawnMob from a buffer.
+# (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow), and read the zombie's SPacketSpawnMob from a buffer. The
+# pickup tests send the item stack under DataSerializers.OPTIONAL_ITEM_STACK, 1.11.2's serializer for EntityItem.ITEM
+# (1.12.2's is ITEM_STACK).
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.11.2 (doVinesSpread, doWardenSpawning,
