@@ -61,24 +61,25 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # final class with explicit fields and accessors.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPos.java
 
-# Reads ChunkSnapshotSource.SectionData (no SerializableChunkData.SectionData below 1.21.2). Below the 1.21 update
-# leash state lives on Mob rather than Leashable, so a saved leash is rebound via Mob.setLeashedTo. Below 1.20.5 there
-# is no SimpleRegionStorage and below 1.15 no IOWorker, so the writer is opened through WorldPaths.openRegionStorage,
-# the mod's own region store; below 1.20.3 there is no Crafter menu, so the crafter legs are dropped, and
+# Reads ChunkSnapshotSource.SectionData (no SerializableChunkData.SectionData below 1.21.2). Below the 1.21 update leash
+# state lives on Mob rather than Leashable, so a saved leash is rebound via Mob.setLeashedTo. Below 1.20.5 there is no
+# SimpleRegionStorage and below 1.15 no IOWorker, so the writer is opened through WorldPaths.openRegionStorage, the
+# mod's own region store; below 1.20.3 there is no Crafter menu, so the crafter legs are dropped, and
 # NbtIo.readCompressed takes no NbtAccounter; below 1.20.2 the server brand is LocalPlayer.getServerBrand; below 1.20
 # Entity.level is a public field, so the camera-anchor guard reads camera.level. Below 1.17 entities live inside the
 # region chunk, so the writer is built with the region opener alone. Below 1.16 ServerData.motd is a plain String,
-# null-guarded inline. 1.13.2 has no lectern (LecternMenu is 1.14), no AbstractVillager (the merchant is a Villager),
-# no MerchantMenu.getOffers (the offers are read from the MerchantScreen's merchant, class_1145 via method_1160 and
+# null-guarded inline. 1.13.2 has no lectern (LecternMenu is 1.14), no AbstractVillager (the merchant is a Villager), no
+# MerchantMenu.getOffers (the offers are read from the MerchantScreen's merchant, class_1145 via method_1160 and
 # method_3545), no LevelChunk.isUnsaved (the dirty poll is the should-save query method_3893(false) and the re-arm
-# stamps setLastSaveTime, bounding the residual to one re-encode per entity-bearing chunk per 600 ticks), no
-# SectionPos, BlockPos.of (method_10488), MapItem.makeKey (the map_ prefix and MapItem.method_16115),
+# stamps setLastSaveTime, bounding the residual to one re-encode per entity-bearing chunk per 600 ticks), no SectionPos,
+# BlockPos.of (method_10488), MapItem.makeKey (the map_ prefix and MapItem.method_16115),
 # SharedConstants.getCurrentVersion (the DataVersion is the literal 1631), LevelStorageSource.getBaseDir (the saves
 # directory is passed in) or Executor on Minecraft (method_6635); the chunk lookup is ChunkSource.method_17044 with
-# ChunkStatus.field_18865 set, and entitiesForRendering is the field_4541 list. encodeQuiesced is not volatile: with
-# no Fabric tree, every path that takes or reads the hold is the client thread. From 1.13.2 through 1.15.2 Forge
-# patches the player write path with a per-dimension spawn map whose null key throws at finish, so a player serialize
-# that throws falls back to a salvaged record started from the inventory alone.
+# ChunkStatus.field_18865 set, entitiesForRendering is the field_4541 list, and Level has no players(), so the start
+# read walks the field_4544 player list. encodeQuiesced is not volatile: with no Fabric tree, every path that takes or
+# reads the hold is the client thread. From 1.13.2 through 1.15.2 Forge patches the player write path with a
+# per-dimension spawn map whose null key throws at finish, so a player serialize that throws falls back to a salvaged
+# record started from the inventory alone.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # Absent from dev: 1.13.2's LevelChunk has no isUnsaved reader (1.14.4 has one, which 1.14.4's test reads alongside
@@ -768,10 +769,18 @@ common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 # ChiseledBookShelfBlock does not exist below 1.19.
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 
+# Below 1.14 a general spawn packet names its entity by object number, so the test builds the held item's spawn from a
+# buffer with object 2 (1.14.4's is built from its EntityType); and 1.13.2's Items lists no block item, so the test's
+# stacks are diamonds, not stone.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+
 # Below 1.19 the spawn is split by packet, so the synthetic add-entity packets are 1.13.2's: ClientboundAddEntityPacket
 # is built from a placeholder Entity and the object-type id (10, a minecart), and the Rot and PosRot move packets are
 # the unnamed class_2030 and class_2029 with long deltas. The projectile spawns are built the same way from a
-# placeholder Entity with the object numbers 61 (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow).
+# placeholder Entity with the object numbers 61 (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow), the items
+# with object 2 and the boat with object 1. 1.13.2's login and respawn packets take a Difficulty, and its login packet
+# no chunk radius, so the test builds both with those constructors on the bridge's field_18954 overworld; and 1.13.2's
+# Items lists no block item, so the test's stack is a diamond, not stone.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.13.2 (doTraderSpawning and doPatrolSpawning
@@ -1123,8 +1132,9 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
 
 # Below 1.14 a general spawn packet names its entity by object number, so the test builds the firework rocket's spawn
-# from a buffer with object 76; and the overworld DimensionType is unnamed in the bridge mapping at 1.13.2
-# (field_18954), so the session fixture names that constant.
+# from a buffer with object 76 and the picked-up item from one with object 2; and the overworld DimensionType is unnamed
+# in the bridge mapping at 1.13.2 (field_18954), so the session fixture names that constant. 1.13.2's ExperienceOrb and
+# ItemEntity have no EntityType constructor, so the test builds the client's orb and item with the level alone.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), the
 # dimension keys are DimensionType values and the session takes no registries, and the overworld DimensionType is
@@ -1135,6 +1145,6 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.
 # synched-value list. Java 8 form: no List.of or Map.of.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.14 a general spawn packet names its entity by object number, so the test reads each kind from a buffer with
-# the object numbers 61 (snowball), 62 (egg), 76 (firework rocket), 60, 2 and 1 (arrow, item, boat), and the armor
-# stand arrives as object 78 rather than in the mob packet.
+# the object numbers 61 (snowball), 62 (egg), 76 (firework rocket), 60, 91, 94, 2 and 1 (arrow, spectral arrow, trident,
+# item, boat), and the armor stand arrives as object 78 rather than in the mob packet.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
