@@ -78,8 +78,14 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # experience orb has its own ClientboundAddExperienceOrbPacket, which carries no UUID, so the accumulator is typed over
 # Packet and createSpawnEntity rebuilds either spawn packet's entity (an ExperienceOrb directly, any other through the
 # pre-spawn-reason EntityType.create(Level)); EntityType.HAPPY_GHAST arrives at 1.21.6 and CAMEL_HUSK, NAUTILUS and
-# ZOMBIE_NAUTILUS at 1.21.11, so the mount set lacks them.
+# ZOMBIE_NAUTILUS at 1.21.11, so the mount set lacks them. 1.20.1 spawns a player through its own
+# ClientboundAddPlayerPacket, so the capture notes the player from that packet and the add-entity PLAYER arm, which
+# the client skips there, notes nothing; 1.20.2 has no such packet and spawns players through add-entity.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
+# 1.20.1's login and respawn packets carry no CommonPlayerSpawnInfo and a player spawns through
+# ClientboundAddPlayerPacket, which the test builds from a byte buffer; 1.20.2 has the spawn info and spawns players
+# through add-entity.
+common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Below 1.21.2 there is no chunk unsaved-listener, so re-capture polls isUnsaved over the keep-hot buffer; it also reads
 # the mod's own ChunkSnapshotSource.SectionData and reconstructs entities through EntityPacketCapture.createSpawnEntity,
