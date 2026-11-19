@@ -96,9 +96,9 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # there is no GLOW_ITEM_FRAME type, ClientboundRemoveEntitiesPacket.getEntityIds returns an int array rather than an
 # IntList, Entity has no recreateFromPacket (an item frame and a leash knot are rebuilt from the add packet's position
 # and data by hand), and ClientboundMoveEntityPacket has no getXa/getYa/getZa, so the relative move takes the three
-# short deltas the loader tee read from the packet's protected fields. Below 1.17 there is no EntityEvent class, so
-# the end and burst event numbers 3 and 17 are two private constants. Java 8 form: every pattern instanceof over the
-# spawn, move and remove packets is unbound, and there is no Set.of.
+# short deltas the loader tee read from the packet's protected fields. Below 1.17 there is no EntityEvent class, so the
+# end and burst event numbers 3 and 17 are two private constants. Java 8 form: every pattern instanceof is unbound, and
+# there is no Set.of.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Java 8 form (java_version 8): no records (Java 16), so this MC-free packet-position carrier is a final class with
@@ -823,8 +823,8 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # without the trailing double the 1.19 constructor added, so the synthetic add-entity packets are built with the
 # ten-argument form. Below 1.17 the relative move hands the capture its three short deltas alongside the packet
 # (ClientboundMoveEntityPacket having no getXa/getYa/getZa). Below 1.17 a packet has no FriendlyByteBuf constructor, so
-# the test builds the mob spawn and synced-data packets empty and fills them through read, and SynchedEntityData.pack
-# throws IOException. Java 8 form: no List.of or Set.of.
+# the test builds the mob spawn, player spawn and synced-data packets empty and fills them through read, and
+# SynchedEntityData.pack throws IOException. Java 8 form: no List.of or Set.of.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Java 8 form: no List.of (Java 9), so the expected order lists are Guava ImmutableList.of.
@@ -1198,10 +1198,12 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 
 # Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds each spawn, data and entity-event packet
 # empty and fills it through read, and SynchedEntityData.pack throws IOException; the tee declares moveDeltaX/Y/Z, so
-# the test tee implements them. Java 8 form: no List.of.
+# the test tee implements them. 1.16.5's slot and whole-container packets carry no state id, and its whole-container
+# packet no carried item (1.17.1's do), so the test builds them from the (int, int, ItemStack) and (int, NonNullList)
+# constructors. Java 8 form: no List.of.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
-# Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob and data packets empty and fills
-# them through read, and SynchedEntityData.pack throws IOException. Java 8 form: no List.of or Set.of.
+# Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob, data and orb spawn packets empty
+# and fills them through read, and SynchedEntityData.pack throws IOException. Java 8 form: no List.of or Set.of.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 # Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob and data packets empty and fills
 # them through read, and SynchedEntityData.pack throws IOException. Java 8 form: no List.of or Map.of.
