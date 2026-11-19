@@ -731,7 +731,7 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 # SerializableUUID.uuidToIntArray.
 common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
 
-# Below 1.19.4 there are no bundle packets, so the bundle routing test does not exist; below 1.19 a mob arrives in
+# Below 1.19.4 there are no bundle packets, so the bundle tests do not exist; below 1.19 a mob arrives in
 # ClientboundAddMobPacket, built here from a FriendlyByteBuf; below 1.19.3 a synced value is a
 # SynchedEntityData.DataItem and ClientboundSetEntityDataPacket takes no id and value list, so the test builds the data
 # packet from a FriendlyByteBuf that SynchedEntityData.pack fills.
