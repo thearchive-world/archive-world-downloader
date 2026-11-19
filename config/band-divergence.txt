@@ -61,8 +61,11 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # through EntityMinecart.create, the item frame, painting and leash knot through their positioned constructors), a mob's
 # synched data arrives inline via SPacketSpawnMob.getDataManagerEntries, the entered dimension is DimensionType.getById
 # on the SPacketRespawn and SPacketJoinGame ids, the lightning SPacketSpawnGlobalEntity is left unread, the removal is
-# SPacketDestroyEntities with its ids read through getEntityIDs, and the data and math types are
-# EntityDataManager.DataEntry, MathHelper and Vec3d.
+# SPacketDestroyEntities with its ids read through getEntityIDs, the take is SPacketCollectItem
+# (getCollectedItemEntityID, getEntityID, getAmount), the time packet is SPacketTimeUpdate read through
+# getTotalWorldTime, a player arrives in SPacketSpawnPlayer, the login packet's player id is
+# SPacketJoinGame.getPlayerId, the inventory packets let through are SPacketSetSlot and SPacketWindowItems, and the data
+# and math types are EntityDataManager.DataEntry, MathHelper and Vec3d.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # The Java 8 floor has no records, so this MC-free packet-position carrier, a record from 1.17.1 up, is a final class
@@ -85,10 +88,11 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPos.java
 # the leash is rebound with EntityLiving.setLeashHolder, Minecraft is no Executor (finishes are scheduled with
 # addScheduledTask), the advancements are NetHandlerPlayClient.getAdvancementManager, the stats are
 # EntityPlayerSP.getStatFileWriter and getServerBrand is on the player, neither progress surface carries a DataVersion,
-# the singleplayer id is Minecraft.getSession().getProfile().getId() (Forge's Session.getProfile already
-# falls back to the name-derived EntityPlayer.getUUID for an unparsable account id, so there is no SingleplayerId),
-# the camera guard reads camera.world, and ServerData.serverMOTD is a null-guarded String. encodeQuiesced is not
-# volatile: with no Fabric tree, every path that takes or reads the hold is the client thread.
+# the singleplayer id is Minecraft.getSession().getProfile().getId() (Forge's Session.getProfile already falls back to
+# the name-derived EntityPlayer.getUUID for an unparsable account id, so there is no SingleplayerId), the camera guard
+# reads camera.world, the start read walks the world's playerEntities list, and ServerData.serverMOTD is a null-guarded
+# String. encodeQuiesced is not volatile: with no Fabric tree, every path that takes or reads the hold is the client
+# thread.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # Absent from dev: 1.12.2's Chunk has no isUnsaved reader, so the dirty poll uses the should-save query
@@ -724,8 +728,8 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # backend-transfer signal (signalTransfer, consumeTransferSignal) stays wired but is never raised. At 1.12.2 the packet
 # types are classic MCP: the connection is NetworkManager, the relative-move packet is SPacketEntity, whose int deltas
 # the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the
-# entity-event packet is SPacketEntityStatus with its event number read through getOpCode, and the removal packet is
-# SPacketDestroyEntities.
+# entity-event packet is SPacketEntityStatus with its event number read through getOpCode, the removal packet is
+# SPacketDestroyEntities, and the data packet whose item count the tee notes is SPacketEntityMetadata.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # At 1.12.2 the shared mount-menu read names the classic net.minecraft.entity.Entity and
@@ -756,8 +760,8 @@ forge/src/main/resources/META-INF/accesstransformer.cfg
 # the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no compile-time
 # widening), and narrows the packet's int move deltas (public getX, getY and getZ) to the shared ConnectionTee
 # contract's short, exact since the deltas are read as a sign-extended short off the wire. It reads
-# SPacketEntityStatus's entity id and EntityLivingBase.HEALTH the same way, with the searge field_149164_a and
-# field_184632_c, where 1.13.2's tee reads both as widened fields.
+# SPacketEntityStatus's entity id, EntityLivingBase.HEALTH and EntityItem.ITEM the same way, with the searge
+# field_149164_a, field_184632_c and field_184533_c, where 1.13.2's tee reads all three as widened fields.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
 # Absent from dev: the Forge mount-menu read names the non-public ContainerHorseInventory.horse the access transformer
@@ -884,17 +888,24 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # (firework rocket) and 60 (arrow), read the zombie's SPacketSpawnMob from a buffer through readPacketData with its
 # EntityList id, send its health as an EntityDataManager.DataEntry under a DataParameter in an SPacketEntityMetadata
 # written by EntityDataManager.writeEntries (the non-float case under DataSerializers.VARINT), and remove it through
-# SPacketDestroyEntities.
+# SPacketDestroyEntities. The pickup tests send the take as SPacketCollectItem, the time as SPacketTimeUpdate, a player
+# as SPacketSpawnPlayer, the login and respawn as SPacketJoinGame and SPacketRespawn, and the item stack in an
+# SPacketEntityMetadata under DataSerializers.ITEM_STACK.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # 1.12.2 is classic MCP, so the tee test reads the entity-event packet as SPacketEntityStatus, the removal as
 # SPacketDestroyEntities, the zombie's spawn as an SPacketSpawnMob filled through readPacketData from a PacketBuffer
-# with its EntityList id, and its health as an EntityDataManager.DataEntry under a DataParameter.
+# with its EntityList id, and its health as an EntityDataManager.DataEntry under a DataParameter; the pickup tests hold
+# their item through an SPacketSpawnObject buffer, send the take as SPacketCollectItem, the inventory packets as
+# SPacketSetSlot and SPacketWindowItems, the other packets as SPacketChat and SPacketWindowProperty, and the item stack
+# in an SPacketEntityMetadata under DataSerializers.ITEM_STACK.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 
-# 1.12.2 is classic MCP, so the session test spawns through SPacketSpawnMob and SPacketSpawnObject buffers filled with
-# readPacketData, removes through SPacketDestroyEntities, stashes NBTTagCompound tags, and builds its session with
-# DimensionType.OVERWORLD and its packet capture with the dimension as DimensionType.OVERWORLD.getName().
+# 1.12.2 is classic MCP, so the session test spawns through SPacketSpawnMob, SPacketSpawnObject and
+# SPacketSpawnExperienceOrb buffers filled with readPacketData, takes through SPacketCollectItem, removes through
+# SPacketDestroyEntities, builds the client's orb and item as EntityXPOrb and EntityItem with no world, stashes
+# NBTTagCompound tags, and builds its session with DimensionType.OVERWORLD and its packet capture with the dimension as
+# DimensionType.OVERWORLD.getName().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 # 1.12.2 is classic MCP, so the store test spawns its zombie through an SPacketSpawnMob buffer filled with
 # readPacketData from a PacketBuffer with its EntityList id, kills it through an SPacketEntityMetadata carrying an
@@ -905,7 +916,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 
 # 1.12.2 is classic MCP, so the kinds test builds SPacketSpawnMob, SPacketSpawnObject, SPacketSpawnPainting and
 # SPacketSpawnExperienceOrb from PacketBuffer buffers, names its mobs by class through EntityList, and writes the
-# painting's art as its title string.
+# painting's art as its title string; 1.12.2 has no trident (1.13.2 adds it), so the arrow test reads the arrow and the
+# spectral arrow only.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.12.2 (doVinesSpread, doWardenSpawning,
