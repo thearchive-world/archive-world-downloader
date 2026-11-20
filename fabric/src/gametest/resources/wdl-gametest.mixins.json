@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "world.thearchive.wdl.fabric.gametest.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientPacketListenerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
