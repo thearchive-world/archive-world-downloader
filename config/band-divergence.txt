@@ -408,3 +408,6 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.
 # 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos); 26.1 made it a record with
 # ChunkPos.containing.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHeldEntityStoreTest.java
+# 1.21.11 builds with Java 21 (java_version=21), so the game-test mixin config sets compatibilityLevel JAVA_21;
+# 26.1.2 and later build with Java 25 and set JAVA_25.
+fabric/src/gametest/resources/wdl-gametest.mixins.json
