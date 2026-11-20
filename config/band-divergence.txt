@@ -101,7 +101,9 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 # The 1.13.2 loader detects a disconnect on a client-tick edge, one tick past the player that the level-install method
 # (Minecraft.method_18206) nulls, so the bridge SPI carries a second edge and a predicate dev's has no equivalent of:
 # onLevelTeardown, fired from the loader's own world-unload signal while the local player is still live, and
-# isConnectionClosed, which tells a subscriber which kind of teardown it is being called for.
+# isConnectionClosed, which tells a subscriber which kind of teardown it is being called for. Its onServerJoin
+# Javadoc keeps "finishes joining", true at 1.13.2, where the join runs at a client tick end after the login; dev's
+# says the hook can run partway through the login.
 common/src/main/java/world/thearchive/wdl/platform/PlatformBridge.java
 
 # Pins the pause-menu row placement against 1.13.2's unnamed class_356 buttons over the 200-wide column of the 1.13.2
@@ -737,7 +739,9 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 # version is RealmsSharedConstants.VERSION_STRING; its LevelStorageSource has no getBaseDir, so the saves directory is
 # getLevelPath(""); and Minecraft is no Executor, so the completion poke is scheduled through method_6635.
 # stopForLeave stops the download for the Forge bridge when the hardcore death screen opens the title screen with the
-# world still loaded, a leave with no disconnect at 1.13.2 and below; from 1.14 that button disconnects first.
+# world still loaded, a leave with no disconnect at 1.13.2 and below; from 1.14 that button disconnects first. The
+# join-start field's Javadoc states only the rule, since the 1.13.2 loader's join already runs at a client tick end
+# after the login.
 common/src/main/java/world/thearchive/wdl/Wdl.java
 
 # 1.13.2's LevelStorageSource has no getBaseDir (1.14.4), so the saves directory is read as getLevelPath(""), the base
