@@ -845,7 +845,7 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 # RealmsSharedConstants.VERSION_STRING; the saves directory is gameDir/saves (no LevelStorageSource); Minecraft is no
 # Executor, so the completion poke goes through addScheduledTask; and the client API is classic MCP
 # (Minecraft.getMinecraft, displayGuiScreen, currentScreen, getRenderViewEntity, getPositionEyes,
-# getCurrentServerData().serverName).
+# getCurrentServerData().serverName, NetHandlerPlayClient).
 # stopForLeave stops the download for the Forge bridge when the hardcore death screen opens the title screen with the
 # world still loaded, a leave with no disconnect at 1.13.2 and below; from 1.14 that button disconnects first.
 common/src/main/java/world/thearchive/wdl/Wdl.java
