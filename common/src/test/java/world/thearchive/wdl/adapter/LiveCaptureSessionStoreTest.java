@@ -39,6 +39,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.ChatCopy;
@@ -343,7 +344,7 @@ class LiveCaptureSessionStoreTest {
         }
         capture.accept(decoded(new SPacketEntityMetadata(), data), IntSets.EMPTY_SET);
         capture.onEntityEvent(id, END_EVENT);
-        capture.onRemoval(new SPacketDestroyEntities(id), HEALTH);
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, null));
     }
 
     private static <T extends Packet<?>> T decoded(T packet, PacketBuffer buffer) {
@@ -396,7 +397,8 @@ class LiveCaptureSessionStoreTest {
             throws Exception {
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
-                DimensionType.OVERWORLD.getName(), budget, new PlayerEntityIds(), true);
+                DimensionType.OVERWORLD.getName(), budget, new PlayerEntityIds(), true, true,
+                new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
         field("packetCapture").set(session, capture);
         return capture;
     }

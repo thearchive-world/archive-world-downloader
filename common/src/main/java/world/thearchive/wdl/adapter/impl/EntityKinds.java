@@ -3,6 +3,8 @@
 
 package world.thearchive.wdl.adapter.impl;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityMinecartHopper;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.SPacketSpawnExperienceOrb;
 import net.minecraft.network.play.server.SPacketSpawnMob;
@@ -12,12 +14,14 @@ import world.thearchive.wdl.core.RemovalRules;
 
 public final class EntityKinds {
     private static final int SPAWN_OBJECT_ITEM = 2;
+    private static final int SPAWN_OBJECT_MINECART = 10;
     private static final int SPAWN_OBJECT_ARROW = 60;
     private static final int SPAWN_OBJECT_SNOWBALL = 61;
     private static final int SPAWN_OBJECT_EGG = 62;
     private static final int SPAWN_OBJECT_FIREWORK_ROCKET = 76;
     private static final int SPAWN_OBJECT_ARMOR_STAND = 78;
     private static final int SPAWN_OBJECT_SPECTRAL_ARROW = 91;
+    private static final int MINECART_DATA_HOPPER = 5;
 
     private EntityKinds() {}
 
@@ -48,5 +52,37 @@ public final class EntityKinds {
             default:
                 return RemovalRules.Kind.OTHER;
         }
+    }
+
+    /** Whether {@code spawn} announces a dropped item, safe on any thread. */
+    public static boolean isItem(Packet<?> spawn) {
+        return spawn instanceof SPacketSpawnObject && ((SPacketSpawnObject) spawn).getType() == SPAWN_OBJECT_ITEM;
+    }
+
+    /** Whether {@code spawn} announces a hopper minecart, safe on any thread. */
+    public static boolean isHopperMinecart(Packet<?> spawn) {
+        if (!(spawn instanceof SPacketSpawnObject)) {
+            return false;
+        }
+        SPacketSpawnObject add = (SPacketSpawnObject) spawn;
+        return add.getType() == SPAWN_OBJECT_MINECART && add.getData() == MINECART_DATA_HOPPER;
+    }
+
+    public static boolean isHopperMinecart(Entity entity) {
+        return entity.getClass() == EntityMinecartHopper.class;
+    }
+
+    /** The squared speed, in blocks a tick, in the spawn of a hopper minecart, safe on any thread. */
+    public static double cartSpeedSquared(Packet<?> spawn) {
+        SPacketSpawnObject add = (SPacketSpawnObject) spawn;
+        double x = add.getSpeedX() / 8000.0;
+        double y = add.getSpeedY() / 8000.0;
+        double z = add.getSpeedZ() / 8000.0;
+        return x * x + y * y + z * z;
+    }
+
+    /** The squared length of {@code cart}'s velocity on this client, for the client thread only. */
+    public static double cartSpeedSquared(Entity cart) {
+        return cart.motionX * cart.motionX + cart.motionY * cart.motionY + cart.motionZ * cart.motionZ;
     }
 }

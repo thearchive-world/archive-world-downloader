@@ -5,9 +5,13 @@ package world.thearchive.wdl.adapter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.common.base.Optional;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.IntSets;
@@ -15,11 +19,17 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.item.EntityItemFrame;
+import net.minecraft.entity.item.EntityMinecartHopper;
 import net.minecraft.entity.monster.EntityZombie;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.Packet;
 import net.minecraft.network.PacketBuffer;
@@ -31,6 +41,7 @@ import net.minecraft.network.play.server.SPacketCollectItem;
 import net.minecraft.network.play.server.SPacketDestroyEntities;
 import net.minecraft.network.play.server.SPacketEntity;
 import net.minecraft.network.play.server.SPacketEntityMetadata;
+import net.minecraft.network.play.server.SPacketEntityTeleport;
 import net.minecraft.network.play.server.SPacketJoinGame;
 import net.minecraft.network.play.server.SPacketRespawn;
 import net.minecraft.network.play.server.SPacketSpawnMob;
@@ -40,6 +51,7 @@ import net.minecraft.network.play.server.SPacketTimeUpdate;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.DimensionType;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.GameType;
@@ -47,7 +59,11 @@ import net.minecraft.world.WorldType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
+import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.EntityBudget;
+import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.ItemFacts;
 import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
@@ -59,8 +75,9 @@ class EntityPacketCaptureTest {
     private static final UUID RIDER_UUID = new UUID(0, 2);
     private static final String OVERWORLD = "minecraft:overworld";
 
-    // Not the game's own health data id, so production code that hard-coded that id would find no health here.
+    // Not the game's own health and item data ids, so production code that hard-coded either would find no value here.
     private static final int HEALTH = 40;
+    private static final int ITEM_DATA = 41;
 
     private static final int DOWNLOADER = 100;
     private static final int OTHER_PLAYER = 101;
@@ -142,7 +159,7 @@ class EntityPacketCaptureTest {
         spawnZombie(capture, 1);
         syncValue(capture, 1, DataSerializers.FLOAT, 0.0f);
         capture.onEntityEvent(1, (byte) 3);
-        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+        remove(capture, new SPacketDestroyEntities(1));
 
         capture.removalPoll().run();
 
@@ -156,7 +173,7 @@ class EntityPacketCaptureTest {
         capture.accept(zombieSpawn(1, new UUID(1, 1), ImmutableList.of(new EntityDataManager.DataEntry<>(
                 new DataParameter<>(HEALTH, DataSerializers.FLOAT), 0.0f))), IntSets.EMPTY_SET);
         capture.onEntityEvent(1, (byte) 3);
-        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+        remove(capture, new SPacketDestroyEntities(1));
 
         capture.removalPoll().run();
 
@@ -170,7 +187,7 @@ class EntityPacketCaptureTest {
         spawnZombie(capture, 1);
         syncValue(capture, 1, DataSerializers.FLOAT, 4.0f);
         capture.onEntityEvent(1, (byte) 3);
-        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+        remove(capture, new SPacketDestroyEntities(1));
 
         assertKeptOnThePoll(capture, 1, "a mob with health left did not die, whatever event came with it");
     }
@@ -180,7 +197,7 @@ class EntityPacketCaptureTest {
         EntityPacketCapture capture = capture();
         spawnZombie(capture, 1);
         capture.onEntityEvent(1, (byte) 3);
-        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+        remove(capture, new SPacketDestroyEntities(1));
 
         assertKeptOnThePoll(capture, 1, "a health value never synced counts as alive");
     }
@@ -191,7 +208,7 @@ class EntityPacketCaptureTest {
         spawnZombie(capture, 1);
         syncValue(capture, 1, DataSerializers.VARINT, 0);
         capture.onEntityEvent(1, (byte) 3);
-        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+        remove(capture, new SPacketDestroyEntities(1));
 
         assertKeptOnThePoll(capture, 1, "only a float under the health id is read as health");
     }
@@ -201,7 +218,7 @@ class EntityPacketCaptureTest {
         EntityPacketCapture capture = capture();
         spawnZombie(capture, 1);
         syncValue(capture, 1, DataSerializers.FLOAT, 0.0f);
-        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+        remove(capture, new SPacketDestroyEntities(1));
 
         assertKeptOnThePoll(capture, 1, "a removal with no end event is a mob leaving view, not a death");
     }
@@ -213,8 +230,8 @@ class EntityPacketCaptureTest {
         spawn(capture, 3, 62);
         capture.onEntityEvent(2, (byte) 3);
         capture.onEntityEvent(3, (byte) 3);
-        capture.onRemoval(new SPacketDestroyEntities(2), HEALTH);
-        capture.onRemoval(new SPacketDestroyEntities(3), HEALTH);
+        remove(capture, new SPacketDestroyEntities(2));
+        remove(capture, new SPacketDestroyEntities(3));
 
         capture.removalPoll().run();
 
@@ -230,8 +247,8 @@ class EntityPacketCaptureTest {
         spawn(capture, 5, 76);
         capture.onEntityEvent(4, (byte) 17);
         capture.onEntityEvent(5, (byte) 3);
-        capture.onRemoval(new SPacketDestroyEntities(4), HEALTH);
-        capture.onRemoval(new SPacketDestroyEntities(5), HEALTH);
+        remove(capture, new SPacketDestroyEntities(4));
+        remove(capture, new SPacketDestroyEntities(5));
 
         capture.removalPoll().run();
 
@@ -246,7 +263,7 @@ class EntityPacketCaptureTest {
         spawn(capture, 6, 1);
         syncValue(capture, 6, DataSerializers.FLOAT, 0.0f);
         capture.onEntityEvent(6, (byte) 3);
-        capture.onRemoval(new SPacketDestroyEntities(6), HEALTH);
+        remove(capture, new SPacketDestroyEntities(6));
 
         assertKeptOnThePoll(capture, 6, "an entity neither living nor thrown is never dropped by these rules");
     }
@@ -257,14 +274,14 @@ class EntityPacketCaptureTest {
         spawnZombie(capture, 1);
         syncValue(capture, 1, DataSerializers.FLOAT, 0.0f);
         capture.onEntityEvent(1, (byte) 2);
-        capture.onRemoval(new SPacketDestroyEntities(1), HEALTH);
+        remove(capture, new SPacketDestroyEntities(1));
 
         assertKeptOnThePoll(capture, 1, "an event number other than the end is no announcement of death");
 
         EntityPacketCapture rocketCapture = capture();
         spawn(rocketCapture, 4, 76);
         rocketCapture.onEntityEvent(4, (byte) 2);
-        rocketCapture.onRemoval(new SPacketDestroyEntities(4), HEALTH);
+        remove(rocketCapture, new SPacketDestroyEntities(4));
 
         assertKeptOnThePoll(rocketCapture, 4,
                 "an event number other than the burst is no announcement that a rocket ended");
@@ -282,7 +299,7 @@ class EntityPacketCaptureTest {
         spawn(capture, 7, 2);
 
         capture.accept(take(7, DOWNLOADER), IntSets.EMPTY_SET);
-        capture.onRemoval(new SPacketDestroyEntities(7), HEALTH);
+        remove(capture, new SPacketDestroyEntities(7));
         capture.removalPoll().run();
 
         assertFalse(capture.tracks(7), "the downloader's take right before the removal drops the item");
@@ -297,7 +314,7 @@ class EntityPacketCaptureTest {
         capture.accept(take(7, DOWNLOADER), IntSets.EMPTY_SET);
         routeThroughTheTee(capture, time(1000L));
         routeThroughTheTee(capture, time(1020L));
-        capture.onRemoval(new SPacketDestroyEntities(7), HEALTH);
+        remove(capture, new SPacketDestroyEntities(7));
         capture.removalPoll().run();
 
         assertTrue(capture.tracks(7), "two counted time packets after the take end its mark");
@@ -312,7 +329,7 @@ class EntityPacketCaptureTest {
         spawn(capture, 7, 2);
 
         capture.accept(take(7, OTHER_PLAYER), IntSets.EMPTY_SET);
-        capture.onRemoval(new SPacketDestroyEntities(7), HEALTH);
+        remove(capture, new SPacketDestroyEntities(7));
         capture.removalPoll().run();
 
         assertEquals(1, capture.removalPoll().pickupDrops(), "a player shown by its spawn packet is a collector");
@@ -328,9 +345,9 @@ class EntityPacketCaptureTest {
         spawn(capture, 8, 2);
 
         capture.accept(take(7, OTHER_PLAYER), IntSets.EMPTY_SET);
-        capture.onRemoval(new SPacketDestroyEntities(7), HEALTH);
+        remove(capture, new SPacketDestroyEntities(7));
         capture.accept(take(8, DOWNLOADER), IntSets.EMPTY_SET);
-        capture.onRemoval(new SPacketDestroyEntities(8), HEALTH);
+        remove(capture, new SPacketDestroyEntities(8));
         capture.removalPoll().run();
 
         assertFalse(capture.tracks(7), "the login packet's player collects");
@@ -346,7 +363,7 @@ class EntityPacketCaptureTest {
         spawn(capture, 7, 2);
 
         capture.accept(take(7, OTHER_PLAYER), IntSets.EMPTY_SET);
-        capture.onRemoval(new SPacketDestroyEntities(7), HEALTH);
+        remove(capture, new SPacketDestroyEntities(7));
         capture.removalPoll().run();
 
         assertFalse(capture.tracks(7), "a respawn keeps the downloader's own id");
@@ -361,7 +378,7 @@ class EntityPacketCaptureTest {
         spawn(capture, 7, 2);
 
         capture.accept(take(7, OTHER_PLAYER), IntSets.EMPTY_SET);
-        capture.onRemoval(new SPacketDestroyEntities(7), HEALTH);
+        remove(capture, new SPacketDestroyEntities(7));
         capture.removalPoll().run();
 
         assertTrue(capture.tracks(7), "a player seen before the respawn collects only once shown again");
@@ -373,19 +390,374 @@ class EntityPacketCaptureTest {
         EntityPacketCapture capture = capture();
         spawn(capture, 7, 2);
         spawn(capture, 8, 2);
-        capture.recordServerCount(7, 10);
+        capture.onServerCount(itemData(7, ITEM_DATA, 10), ITEM_DATA, ItemStack::getItemDamage);
 
         capture.accept(take(7, DOWNLOADER), IntSets.EMPTY_SET);
         capture.noteOtherPacket();
-        capture.onRemoval(new SPacketDestroyEntities(7), HEALTH);
+        remove(capture, new SPacketDestroyEntities(7));
         capture.accept(take(8, DOWNLOADER), IntSets.EMPTY_SET);
         capture.noteOtherPacket();
-        capture.onRemoval(new SPacketDestroyEntities(8), HEALTH);
+        remove(capture, new SPacketDestroyEntities(8));
         capture.removalPoll().run();
 
         assertFalse(capture.tracks(7), "a take carries no amount, so a stored count of 10 does not stop the mark");
         assertFalse(capture.tracks(8), "a take of an item with no stored count sets the mark");
         assertEquals(2, capture.removalPoll().latePickupDrops());
+    }
+
+    @Test
+    void anItemsDataPacketGivesItsCountAndKey() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 7, 2);
+        spawn(capture, 8, 2);
+        routeThroughTheTee(capture, itemData(7, ITEM_DATA, 10));
+        routeThroughTheTee(capture, itemData(8, ITEM_DATA, 4));
+        remove(capture, new SPacketDestroyEntities(8));
+        routeThroughTheTee(capture, itemData(7, ITEM_DATA, 14));
+
+        capture.removalPoll().run();
+
+        assertEquals(1, capture.removalPoll().mergeDrops(),
+                "the rise of 4 matches the removed stack of 4 only when a fresh stack's key equals the stored one");
+        assertFalse(capture.tracks(8), "the item merged into the other stack leaves the download");
+        assertTrue(capture.tracks(7), "the stack it merged into stays");
+    }
+
+    @Test
+    void aStackUnderAnotherIdIsNoCount() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 7, 2);
+        spawn(capture, 8, 2);
+        routeThroughTheTee(capture, itemData(7, ITEM_DATA, 10));
+        routeThroughTheTee(capture, itemData(8, ITEM_DATA, 4));
+        remove(capture, new SPacketDestroyEntities(8));
+        capture.onServerCount(itemData(7, ITEM_DATA + 1, 14), ITEM_DATA, ItemStack::getItemDamage);
+
+        capture.removalPoll().run();
+
+        assertEquals(0, capture.removalPoll().mergeDrops(), "a stack under another data id is not the item's count");
+    }
+
+    @Test
+    void anAbsentStackClearsTheStoredCount() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 7, 2);
+        spawn(capture, 8, 2);
+        routeThroughTheTee(capture, itemData(7, ITEM_DATA, 10));
+        routeThroughTheTee(capture, itemData(8, ITEM_DATA, 4));
+        remove(capture, new SPacketDestroyEntities(8));
+        routeThroughTheTee(capture, itemData(7, ITEM_DATA, Optional.absent()));
+        routeThroughTheTee(capture, itemData(7, ITEM_DATA, 14));
+
+        capture.removalPoll().run();
+
+        assertEquals(0, capture.removalPoll().mergeDrops(),
+                "after the absent stack the count of 14 is the first one known, so it is no rise of 4");
+    }
+
+    @Test
+    void aStackOfAnUnknownItemMatchesNoRemovedStack() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 7, 2);
+        spawn(capture, 8, 2);
+        // The Forge tee reads the damage field and never the item, which getItemDamage needs; each stack here is
+        // sent at damage 0.
+        ToIntFunction<ItemStack> fieldRead = stack -> 0;
+        routeThroughTheTee(capture, unknownItemData(7, 10), fieldRead);
+        routeThroughTheTee(capture, unknownItemData(8, 4), fieldRead);
+        remove(capture, new SPacketDestroyEntities(8));
+        routeThroughTheTee(capture, unknownItemData(7, 14), fieldRead);
+
+        capture.removalPoll().run();
+
+        assertEquals(0, capture.removalPoll().mergeDrops(),
+                "the game merges no stack whose item the client does not know, so a rise of one matches nothing");
+    }
+
+    @Test
+    void aFrameWithStackIsNoItem() {
+        EntityPacketCapture capture = capture();
+        spawn(capture, 9, 71);
+        spawn(capture, 7, 2);
+        routeThroughTheTee(capture, itemData(9, ITEM_DATA, 1));
+        routeThroughTheTee(capture, itemData(7, ITEM_DATA, 1));
+
+        EntityStreamEvent frame = Objects.requireNonNull(
+                capture.noteRemoved(9, EntityStreamEvent.HEALTH_UNKNOWN, () -> true, 0.0, 0.0, 0));
+        EntityStreamEvent item = Objects.requireNonNull(
+                capture.noteRemoved(7, EntityStreamEvent.HEALTH_UNKNOWN, () -> true, 0.0, 0.0, 0));
+
+        assertNull(frame.facts(), "a frame's stack at the same data id makes it no item");
+        ItemFacts facts = item.facts();
+        assertNotNull(facts, "an item with the same stack has item facts");
+        assertNotNull(facts.key());
+        assertEquals(1, facts.count());
+    }
+
+    @Test
+    void theDimensionIsSpelledAsTheStreams() {
+        EntityPacketCapture capture = capture();
+        capture.accept(respawn(DimensionType.NETHER), IntSets.EMPTY_SET);
+        spawn(capture, 7, 2);
+
+        EntityStreamEvent removal = Objects.requireNonNull(
+                capture.noteRemoved(7, EntityStreamEvent.HEALTH_UNKNOWN, () -> true, 0.0, 0.0, 0));
+
+        assertEquals(HopperLookupImpl.dimensionId(DimensionType.NETHER),
+                Objects.requireNonNull(removal.facts()).dimension(),
+                "the lookup's dimension and the stream's are one spelling, or no marker would ever find a hopper");
+    }
+
+    @Test
+    void aRemovalPacketDropsItsHeldCarts() {
+        EntityPacketCapture capture = capture();
+        UUID cartUuid = new UUID(1, 5);
+        UUID itemUuid = new UUID(1, 7);
+        capture.accept(addEntity(5, cartUuid, 10, 5, 0.5, 64.0, 0.5, Vec3d.ZERO), IntSets.EMPTY_SET);
+        capture.accept(addEntity(7, itemUuid, 2, 0, 0.5, 64.2, 0.5, Vec3d.ZERO), IntSets.EMPTY_SET);
+        EntityStreamEvent whileHeld = Objects.requireNonNull(
+                capture.noteRemoved(7, EntityStreamEvent.HEALTH_UNKNOWN, () -> true, 0.0, 0.0, 0));
+
+        capture.onRemoval(new SPacketDestroyEntities(5), HEALTH, () -> true);
+        EntityStreamEvent afterward = Objects.requireNonNull(
+                capture.noteRemoved(7, EntityStreamEvent.HEALTH_UNKNOWN, () -> true, 0.0, 0.0, 0));
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, whileHeld.hopper(), "the held cart reaches the item at its place");
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, afterward.hopper(),
+                "the cart's removal packet took it out of the index, so the item waits for its marker");
+    }
+
+    @Test
+    void aSeededCartAnswersAnItem() {
+        Map<String, Consumer<EntityPacketCapture>> arms = ImmutableMap.of(
+                "a relative move", capture -> capture.onMove(5, (short) (7 * 4096), (short) 0, (short) 0,
+                        new SPacketEntity.S17PacketEntityLookMove(5, 7 * 4096, 0, 0, (byte) 0, (byte) 0,
+                                true)),
+                "a teleport", capture -> capture.accept(teleport(5, 7.5, 64.0, 0.5), IntSets.EMPTY_SET));
+        arms.forEach((arm, move) -> {
+            EntityPacketCapture capture = capture();
+            seed(capture, 5, 0.5, 64.0, 0.5);
+            spawnAt(capture, 7, 2, 7.5, 64.0, 0.5);
+            spawnAt(capture, 8, 2, 0.5, 64.0, 0.5);
+
+            move.accept(capture);
+
+            assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper(), arm + " moved the seed");
+            assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(capture, 8).hopper(),
+                    arm + " moved the seed away from where it was seeded");
+        });
+    }
+
+    @Test
+    void aSeedIsDroppedAtItsRemovalPacketAfterTheItemsOfThePacket() {
+        for (int[] packet : new int[][] { { 7, 5 }, { 5, 7 } }) {
+            EntityPacketCapture capture = capture();
+            seed(capture, 5, 0.5, 64.0, 0.5);
+            spawnAt(capture, 7, 2, 0.5, 64.2, 0.5);
+            spawnAt(capture, 8, 2, 0.5, 64.2, 0.5);
+
+            List<EntityStreamEvent> events = capture.onRemoval(new SPacketDestroyEntities(packet), HEALTH,
+                    () -> true);
+            EntityStreamEvent later = removal(capture, 8);
+
+            String order = packet[0] + " then " + packet[1];
+            assertEquals(1, events.size(), "the seed is no record of its own: " + order);
+            assertEquals(EntityStreamEvent.HOPPER_AT, events.get(0).hopper(), order);
+            assertEquals(EntityStreamEvent.HOPPER_PENDING, later.hopper(), "a later packet: " + order);
+        }
+    }
+
+    @Test
+    void aRelativeMoveInTheSeedWindowIsReplayedOntoTheSeed() {
+        EntityPacketCapture capture = capture();
+        spawnAt(capture, 7, 2, 7.5, 64.0, 0.5);
+        spawnAt(capture, 8, 2, 0.5, 64.0, 0.5);
+        capture.requestSeeds();
+        capture.openSeedWindow();
+
+        capture.onMove(5, (short) (7 * 4096), (short) 0, (short) 0,
+                new SPacketEntity.S15PacketEntityRelMove(5, 7 * 4096, 0, 0, true));
+        capture.publishSeeds(ImmutableList.of(new EntityPacketAccumulator.Seed(5, OVERWORLD, 0.5, 64.0, 0.5, false)));
+        capture.adoptSeeds();
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper(),
+                "the move was resolved against the seed once the seed was put in");
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(capture, 8).hopper());
+    }
+
+    @Test
+    void aTeleportEntersWaitingCartAtItsPosition() {
+        EntityPacketCapture capture = capture();
+        spawnMoving(capture, 10, 10, 5, new Vec3d(0.4, 0.0, 0.0));
+        spawnAt(capture, 7, 2, 40.0, 64.0, 0.0);
+
+        capture.accept(teleport(10, 40.0, 64.0, 0.0), IntSets.EMPTY_SET);
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper(),
+                "the cart that spawned rolling is entered at its full position");
+    }
+
+    @Test
+    void aRelativeMoveLeavesWaitingCartWaiting() {
+        EntityPacketCapture capture = capture();
+        spawnMoving(capture, 10, 10, 5, new Vec3d(0.4, 0.0, 0.0));
+        spawnAt(capture, 7, 2, 0.0, 64.0, 0.0);
+
+        capture.onMove(10, (short) 1638, (short) 0, (short) 0,
+                new SPacketEntity.S15PacketEntityRelMove(10, 1638, 0, 0, true));
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(capture, 7).hopper(),
+                "a relative move counts from the spawn's place, so it does not end the waiting");
+    }
+
+    @Test
+    void aStillCartFromItsSpawnPacketAnswersAtOnce() {
+        EntityPacketCapture capture = capture();
+        spawnMoving(capture, 10, 10, 5, Vec3d.ZERO);
+        spawnAt(capture, 7, 2, 0.0, 64.0, 0.0);
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper(),
+                "a cart that spawned still is entered at its spawn place");
+    }
+
+    @Test
+    void aRollingItemIsNoCart() {
+        EntityPacketCapture capture = capture();
+        spawnMoving(capture, 7, 2, 0, new Vec3d(0.4, 0.0, 0.0));
+        spawnAt(capture, 8, 2, 40.0, 64.0, 0.0);
+
+        capture.accept(teleport(7, 40.0, 64.0, 0.0), IntSets.EMPTY_SET);
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(capture, 8).hopper(),
+                "an item is never a hopper cart, however fast it spawned");
+    }
+
+    @Test
+    void aTeleportOfAnIdNotHeldSeedsWaitingSeed() {
+        EntityPacketCapture capture = capture();
+        seed(capture, new EntityPacketAccumulator.Seed(10, OVERWORLD, 0.0, 64.0, 0.0, true));
+        spawnAt(capture, 7, 2, 40.0, 64.0, 0.0);
+
+        capture.accept(teleport(10, 40.0, 64.0, 0.0), IntSets.EMPTY_SET);
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper(),
+                "the rolling seed is seeded at its full position");
+    }
+
+    @Test
+    void aSeedCarriesWhetherItsCartIsRolling() {
+        EntityMinecartHopper cart = new EntityMinecartHopper(HeadlessLevel.get());
+        cart.serverPosX = 3L * 4096;
+        cart.serverPosY = 64L * 4096;
+        cart.serverPosZ = 5L * 4096;
+        cart.setPosition(4.0, 64.0, 5.0);
+
+        cart.motionX = 0.4;
+        assertTrue(EntityPacketCapture.seedOf(cart, OVERWORLD).rolling(), "a cart with the server's speed rolls");
+        cart.motionX = 0.0;
+        EntityPacketAccumulator.Seed still = EntityPacketCapture.seedOf(cart, OVERWORLD);
+        assertFalse(still.rolling(), "a cart with no speed does not");
+        assertEquals(3.0, still.x(), "the seed is at the position moves count from, not where the cart is drawn");
+    }
+
+    @Test
+    void aRemovalWellInsideThePublishedViewOpensWait() {
+        EntityStreamEvent event = removalNearRunningCart(capture -> capture.publishView(OVERWORLD, 2.6, 0.5, 128));
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, event.hopper(), "the wait the published view let open closed at it");
+    }
+
+    @Test
+    void aRemovalOutsideThePublishedViewOpensNoWait() {
+        EntityStreamEvent event = removalNearRunningCart(capture -> {
+            capture.publishView(OVERWORLD, 2.6, 0.5, 128);
+            capture.publishView(OVERWORLD, 2.6, 100.5, 128);
+        });
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(),
+                "the latest published view lies 100 blocks away along z, past its limit of 32");
+    }
+
+    @Test
+    void aViewPublishedInTheWorldTheStreamLeftOpensNoWait() {
+        EntityStreamEvent event = removalNearRunningCart(capture -> {
+            capture.publishView(OVERWORLD, 2.6, 0.5, 128);
+            capture.enterDimension(HopperLookupImpl.dimensionId(DimensionType.NETHER));
+        });
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(),
+                "the cart and the item are the nether's, measured from no place of the nether");
+    }
+
+    @Test
+    void aRemovalBeforeAnyViewIsPublishedOpensNoWait() {
+        EntityStreamEvent event = removalNearRunningCart(capture -> {});
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
+    }
+
+    @Test
+    void aCaptureWithoutCartWaitsOpensNoWaitInsideThePublishedView() {
+        EntityStreamEvent event = removalNearRunningCart(capture(false),
+                capture -> capture.publishView(OVERWORLD, 2.6, 0.5, 128));
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(),
+                "no wait opened, so the marker's no hopper answered the removal before the cart swept the item");
+    }
+
+    private static EntityStreamEvent removalNearRunningCart(Consumer<EntityPacketCapture> view) {
+        return removalNearRunningCart(capture(), view);
+    }
+
+    /** An item removal next to a running hopper cart whose next position sweeps the item. */
+    private static EntityStreamEvent removalNearRunningCart(EntityPacketCapture capture,
+            Consumer<EntityPacketCapture> view) {
+        view.accept(capture);
+        capture.accept(addEntity(5, new UUID(1, 5), 10, 5, 0.5, 64.0, 0.5, Vec3d.ZERO), IntSets.EMPTY_SET);
+        capture.onMove(5, (short) 1536, (short) 0, (short) 0,
+                new SPacketEntity.S15PacketEntityRelMove(5, 1536, 0, 0, true));
+        spawnAt(capture, 7, 2, 2.6, 64.0, 0.5);
+        EntityStreamEvent event = capture.onRemoval(new SPacketDestroyEntities(7), HEALTH, () -> true).get(0);
+        event.answerHopper(false);
+        capture.onMove(5, (short) 4096, (short) 0, (short) 0,
+                new SPacketEntity.S15PacketEntityRelMove(5, 4096, 0, 0, true));
+        return event;
+    }
+
+    private static void seed(EntityPacketCapture capture, int id, double x, double y, double z) {
+        seed(capture, new EntityPacketAccumulator.Seed(id, OVERWORLD, x, y, z, false));
+    }
+
+    private static void seed(EntityPacketCapture capture, EntityPacketAccumulator.Seed seed) {
+        capture.requestSeeds();
+        assertTrue(capture.openSeedWindow(), "precondition: a seed window opens");
+        capture.publishSeeds(ImmutableList.of(seed));
+        capture.adoptSeeds();
+    }
+
+    private static void spawnAt(EntityPacketCapture capture, int id, int objectType, double x, double y, double z) {
+        capture.accept(addEntity(id, new UUID(1, id), objectType, 0, x, y, z, Vec3d.ZERO), IntSets.EMPTY_SET);
+    }
+
+    private static void spawnMoving(EntityPacketCapture capture, int id, int objectType, int data, Vec3d velocity) {
+        capture.accept(addEntity(id, new UUID(1, id), objectType, data, 0.0, 64.0, 0.0, velocity), IntSets.EMPTY_SET);
+    }
+
+    private static EntityStreamEvent removal(EntityPacketCapture capture, int id) {
+        return Objects.requireNonNull(capture.noteRemoved(id, EntityStreamEvent.HEALTH_UNKNOWN, () -> true, 0.0, 0.0,
+                0));
+    }
+
+    private static SPacketEntityTeleport teleport(int id, double x, double y, double z) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
+        buffer.writeVarInt(id);
+        buffer.writeDouble(x);
+        buffer.writeDouble(y);
+        buffer.writeDouble(z);
+        buffer.writeByte(0);
+        buffer.writeByte(0);
+        buffer.writeBoolean(true);
+        return decoded(new SPacketEntityTeleport(), buffer);
     }
 
     private static void assertOnlyTheKilledMobIsDropped(int killed, int leftView, int hurt,
@@ -399,7 +771,7 @@ class EntityPacketCaptureTest {
         spawnZombie(capture, hurt);
         syncValue(capture, hurt, DataSerializers.FLOAT, 4.0f);
         capture.onEntityEvent(hurt, (byte) 3);
-        capture.onRemoval(removal, HEALTH);
+        remove(capture, removal);
 
         capture.removalPoll().run();
 
@@ -481,8 +853,50 @@ class EntityPacketCaptureTest {
     }
 
     private static void routeThroughTheTee(EntityPacketCapture capture, Packet<?> packet) {
+        routeThroughTheTee(capture, packet, ItemStack::getItemDamage);
+    }
+
+    private static void routeThroughTheTee(EntityPacketCapture capture, Packet<?> packet,
+            ToIntFunction<ItemStack> rawDamage) {
         capture.noteAdjacency(packet);
         capture.accept(packet, IntSets.EMPTY_SET);
+        if (packet instanceof SPacketEntityMetadata) {
+            capture.onServerCount((SPacketEntityMetadata) packet, ITEM_DATA, rawDamage);
+        }
+    }
+
+    private static void remove(EntityPacketCapture capture, SPacketDestroyEntities packet) {
+        capture.append(capture.onRemoval(packet, HEALTH, null));
+    }
+
+    private static SPacketEntityMetadata itemData(int id, int key, int count) {
+        return itemData(id, key, Optional.of(new ItemStack(Items.DIAMOND, count)));
+    }
+
+    private static SPacketEntityMetadata itemData(int id, int key, Optional<ItemStack> sent) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
+        buffer.writeVarInt(id);
+        try {
+            EntityDataManager.writeEntries(ImmutableList.of(new EntityDataManager.DataEntry<>(
+                    new DataParameter<>(key, DataSerializers.OPTIONAL_ITEM_STACK), sent)), buffer);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return decoded(new SPacketEntityMetadata(), buffer);
+    }
+
+    /** The item's stack written as the game writes one, at an item id above the highest the item registry gives. */
+    private static SPacketEntityMetadata unknownItemData(int id, int count) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
+        buffer.writeVarInt(id);
+        buffer.writeByte(ITEM_DATA);
+        buffer.writeVarInt(DataSerializers.getSerializerId(DataSerializers.OPTIONAL_ITEM_STACK));
+        buffer.writeShort(Short.MAX_VALUE);
+        buffer.writeByte(count);
+        buffer.writeShort(0);
+        buffer.writeByte(0);
+        buffer.writeByte(255);
+        return decoded(new SPacketEntityMetadata(), buffer);
     }
 
     private static SPacketCollectItem take(int item, int collector) {
@@ -499,8 +913,11 @@ class EntityPacketCaptureTest {
     }
 
     private static SPacketRespawn respawn() {
-        return new SPacketRespawn(DimensionType.OVERWORLD.getId(), EnumDifficulty.NORMAL, WorldType.DEFAULT,
-                GameType.SURVIVAL);
+        return respawn(DimensionType.OVERWORLD);
+    }
+
+    private static SPacketRespawn respawn(DimensionType dimension) {
+        return new SPacketRespawn(dimension.getId(), EnumDifficulty.NORMAL, WorldType.DEFAULT, GameType.SURVIVAL);
     }
 
     private static SPacketSpawnPlayer addPlayer(int id) {
@@ -517,11 +934,16 @@ class EntityPacketCaptureTest {
     }
 
     private static EntityPacketCapture capture() {
+        return capture(true);
+    }
+
+    private static EntityPacketCapture capture(boolean cartWaits) {
         PlayerEntityIds players = new PlayerEntityIds();
         players.login(DOWNLOADER);
         return new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), OVERWORLD,
-                EntityBudget.ofBytes(Long.MAX_VALUE), players, true);
+                EntityBudget.ofBytes(Long.MAX_VALUE), players, true, cartWaits,
+                new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
     }
 
     private static EntityPos position(EntityPacketCapture capture, int id) {
@@ -541,12 +963,23 @@ class EntityPacketCaptureTest {
     }
 
     private static SPacketSpawnObject addEntity(int id, UUID uuid, int objectType) {
+        return addEntity(id, uuid, objectType, 0, 0.0, 0.0, 0.0, Vec3d.ZERO);
+    }
+
+    private static SPacketSpawnObject addEntity(int id, UUID uuid, int objectType, int data, double x, double y,
+            double z, Vec3d velocity) {
         // This band's spawn packet is built from the spawned entity and an object-type id, not from an EntityType, so a
         // bare entity stands in for the object the id names.
         Entity source = new PlaceholderEntity();
         source.setEntityId(id);
         source.setUniqueId(uuid);
-        return new SPacketSpawnObject(source, objectType);
+        source.posX = x;
+        source.posY = y;
+        source.posZ = z;
+        source.motionX = velocity.xCoord;
+        source.motionY = velocity.yCoord;
+        source.motionZ = velocity.zCoord;
+        return new SPacketSpawnObject(source, objectType, data);
     }
 
     private static final class PlaceholderEntity extends Entity {
