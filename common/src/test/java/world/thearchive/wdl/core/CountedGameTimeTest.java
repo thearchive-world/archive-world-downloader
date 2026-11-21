@@ -133,4 +133,17 @@ class CountedGameTimeTest {
         assertEquals(2L, gameTime.count());
         assertTrue(gameTime.live(mark));
     }
+
+    @Test
+    void theStaticLiveAgreesWithTheInstanceLive() {
+        for (int count = 0; count <= 4; count++) {
+            assertEquals(count, gameTime.count());
+            for (long mark = 0L; mark <= 3L; mark++) {
+                assertEquals(gameTime.live(mark), CountedGameTime.live(mark, gameTime.count()), count + "/" + mark);
+            }
+            gameTime.time(1000L + 20L * count);
+        }
+        assertTrue(CountedGameTime.live(3L, 4L));
+        assertFalse(CountedGameTime.live(2L, 4L));
+    }
 }

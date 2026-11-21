@@ -58,6 +58,7 @@ class PitestAllowlistEnrollmentTest {
             "world.thearchive.wdl.core.ElapsedTime",
             "world.thearchive.wdl.core.GameRuleResolution",
             "world.thearchive.wdl.core.GameRuleSchema",
+            "world.thearchive.wdl.core.HopperLookup",
             "world.thearchive.wdl.core.HudAnchor",
             "world.thearchive.wdl.core.HudConfig",
             "world.thearchive.wdl.core.HudPeekMode",
