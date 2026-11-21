@@ -4,11 +4,14 @@
 package world.thearchive.wdl.adapter;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -20,13 +23,19 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.HopperArea;
+import world.thearchive.wdl.core.HopperRule;
 import world.thearchive.wdl.core.ItemCounts;
+import world.thearchive.wdl.core.ItemFacts;
 import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.RemovalRules;
+import world.thearchive.wdl.testsupport.LogCapture;
 
 class EntityPacketAccumulatorTest {
     private static final UUID UUID_A = new UUID(0, 1);
@@ -40,6 +49,11 @@ class EntityPacketAccumulatorTest {
     private static final int DOWNLOADER = 50;
     private static final int NO_PLAYER = 77;
     private static final int OTHER_PLAYER = 30;
+    private static final int ITEM_DATA = 8;
+    private static final String STONE = "stone";
+    private static final HopperRule HOPPER_RULE = new HopperRule(new HopperArea(
+            new double[][] { { 0.0, 0.6875, 0.0, 1.0, 2.0, 1.0 } }, new double[] { -0.5, 0.0, -0.5 },
+            new double[] { -0.49, 0.0, -0.49, 0.49, 0.7, 0.49 }, 2.0, 96.0, 16.0));
 
     private static EntityPacketAccumulator<String, String, String> accumulator() {
         return accumulator(EntityBudget.ofBytes(Long.MAX_VALUE));
@@ -53,8 +67,37 @@ class EntityPacketAccumulatorTest {
             boolean pickupRules) {
         PlayerEntityIds players = new PlayerEntityIds();
         players.login(DOWNLOADER);
-        return new EntityPacketAccumulator<>(OVERWORLD, EntityPacketAccumulatorTest::kindOf, budget, players,
-                pickupRules);
+        return new EntityPacketAccumulator<>(OVERWORLD, EntityPacketAccumulatorTest::kindOf,
+                EntityPacketAccumulatorTest::isItem, EntityPacketAccumulatorTest::isHopperCart,
+                EntityPacketAccumulatorTest::cartSpeedSquared, HOPPER_RULE, value -> value,
+                (dataId, stackKey, count) -> "restored " + dataId + " " + stackKey + " " + count, value -> false,
+                budget, players, pickupRules);
+    }
+
+    private static EntityPacketAccumulator<String, TestValue, String> valueAccumulator() {
+        PlayerEntityIds players = new PlayerEntityIds();
+        players.login(DOWNLOADER);
+        return new EntityPacketAccumulator<>(OVERWORLD, EntityPacketAccumulatorTest::kindOf,
+                EntityPacketAccumulatorTest::isItem, EntityPacketAccumulatorTest::isHopperCart,
+                EntityPacketAccumulatorTest::cartSpeedSquared, HOPPER_RULE, value -> value.inner,
+                (dataId, stackKey, count) -> new TestValue(dataId, new TestStack(stackKey, count)),
+                value -> value.inner instanceof TestStack stack && stack.count == 0,
+                EntityBudget.ofBytes(Long.MAX_VALUE), players, true);
+    }
+
+    private static boolean isItem(String spawn) {
+        return spawn.startsWith("item");
+    }
+
+    private static boolean isHopperCart(String spawn) {
+        return spawn.startsWith("hopper-cart");
+    }
+
+    private static double cartSpeedSquared(String spawn) {
+        if (!isHopperCart(spawn)) {
+            throw new AssertionError("cartSpeedSquared asked of " + spawn + ", which is no hopper cart");
+        }
+        return spawn.endsWith("-rolling") ? 1.0 : 0.0;
     }
 
     private static RemovalRules.Kind kindOf(String spawn) {
@@ -79,25 +122,32 @@ class EntityPacketAccumulatorTest {
         return RemovalRules.Kind.OTHER;
     }
 
-    private static void spawnAt(EntityPacketAccumulator<String, String, String> accumulator, int id, UUID uuid,
+    private static void spawnAt(EntityPacketAccumulator<String, ?, String> accumulator, int id, UUID uuid,
             String spawn) {
         accumulator.spawn(id, uuid, CHUNK, new EntityPos(0, 0, 0, 0f, 0f), spawn);
     }
 
     private static void keep(EntityPacketAccumulator<String, String, String> accumulator, int id) {
-        accumulator.noteRemoved(id, 5.0f);
+        noteRemoved(accumulator, id, 5.0f);
         accumulator.removalPoll().run();
     }
 
     private static void kill(EntityPacketAccumulator<String, String, String> accumulator, int id) {
         accumulator.recordEndSignal(id);
-        accumulator.noteRemoved(id, 0.0f);
+        noteRemoved(accumulator, id, 0.0f);
         accumulator.removalPoll().run();
     }
 
     private static void removeAndPoll(EntityPacketAccumulator<String, String, String> accumulator, int id) {
-        accumulator.noteRemoved(id, EntityStreamEvent.HEALTH_UNKNOWN);
+        noteRemoved(accumulator, id, EntityStreamEvent.HEALTH_UNKNOWN);
         accumulator.removalPoll().run();
+    }
+
+    private static void noteRemoved(EntityPacketAccumulator<String, ?, String> accumulator, int id, float health) {
+        EntityStreamEvent event = accumulator.noteRemoved(id, health, null, 0.0, 0.0, 0);
+        if (event != null) {
+            accumulator.append(List.of(event));
+        }
     }
 
     @Test
@@ -508,7 +558,7 @@ class EntityPacketAccumulatorTest {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         spawnAt(accumulator, 7, UUID_A, "living");
         accumulator.recordEndSignal(7);
-        accumulator.noteRemoved(7, 0.0f);
+        noteRemoved(accumulator, 7, 0.0f);
 
         accumulator.removalPoll().run();
 
@@ -522,7 +572,7 @@ class EntityPacketAccumulatorTest {
     void anEntityThatOnlyLeftViewStaysHeld() {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         spawnAt(accumulator, 7, UUID_A, "living");
-        accumulator.noteRemoved(7, 0.0f);
+        noteRemoved(accumulator, 7, 0.0f);
 
         accumulator.removalPoll().run();
 
@@ -538,7 +588,7 @@ class EntityPacketAccumulatorTest {
         spawnAt(accumulator, 7, UUID_A, "living");
         accumulator.recordEndSignal(7);
 
-        accumulator.noteRemoved(7, 0.0f);
+        noteRemoved(accumulator, 7, 0.0f);
 
         assertTrue(accumulator.tracks(7), "only the poll removes a record");
     }
@@ -550,8 +600,8 @@ class EntityPacketAccumulatorTest {
         spawnAt(accumulator, 8, UUID_B, "firework");
         accumulator.recordEndSignal(7);
         accumulator.recordBurstSignal(8);
-        accumulator.noteRemoved(7, EntityStreamEvent.HEALTH_UNKNOWN);
-        accumulator.noteRemoved(8, EntityStreamEvent.HEALTH_UNKNOWN);
+        noteRemoved(accumulator, 7, EntityStreamEvent.HEALTH_UNKNOWN);
+        noteRemoved(accumulator, 8, EntityStreamEvent.HEALTH_UNKNOWN);
 
         accumulator.removalPoll().run();
 
@@ -566,11 +616,11 @@ class EntityPacketAccumulatorTest {
         spawnAt(accumulator, 7, UUID_A, "living");
         accumulator.recordEndSignal(7);
         spawnAt(accumulator, 7, UUID_A, "living");
-        accumulator.noteRemoved(7, 0.0f);
+        noteRemoved(accumulator, 7, 0.0f);
         spawnAt(accumulator, 8, UUID_B, "firework");
         accumulator.recordBurstSignal(8);
         spawnAt(accumulator, 8, UUID_B, "firework");
-        accumulator.noteRemoved(8, EntityStreamEvent.HEALTH_UNKNOWN);
+        noteRemoved(accumulator, 8, EntityStreamEvent.HEALTH_UNKNOWN);
 
         accumulator.removalPoll().run();
 
@@ -585,7 +635,7 @@ class EntityPacketAccumulatorTest {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         spawnAt(accumulator, 7, UUID_A, "living");
         accumulator.recordEndSignal(7);
-        accumulator.noteRemoved(7, 0.0f);
+        noteRemoved(accumulator, 7, 0.0f);
         spawnAt(accumulator, 7, UUID_A, "living");
 
         accumulator.removalPoll().run();
@@ -601,7 +651,7 @@ class EntityPacketAccumulatorTest {
         spawnAt(accumulator, 7, UUID_A, "living");
         spawnAt(accumulator, 9, UUID_A, "living");
         accumulator.recordEndSignal(7);
-        accumulator.noteRemoved(7, 0.0f);
+        noteRemoved(accumulator, 7, 0.0f);
 
         accumulator.removalPoll().run();
 
@@ -613,7 +663,7 @@ class EntityPacketAccumulatorTest {
     @Test
     void aRemovalOfAnIdNotHeldAppendsNothing() {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
-        accumulator.noteRemoved(99, 0.0f);
+        noteRemoved(accumulator, 99, 0.0f);
 
         accumulator.removalPoll().run();
 
@@ -937,7 +987,7 @@ class EntityPacketAccumulatorTest {
 
             accumulator.noteTake(2, DOWNLOADER, 1);
             for (int id : order) {
-                accumulator.noteRemoved(id, EntityStreamEvent.HEALTH_UNKNOWN);
+                noteRemoved(accumulator, id, EntityStreamEvent.HEALTH_UNKNOWN);
             }
             accumulator.removalPoll().run();
 
@@ -1026,7 +1076,7 @@ class EntityPacketAccumulatorTest {
     void aTakeWhoseAmountDiffersFromTheStoredCountSetsNoMark() {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         spawnAt(accumulator, 7, UUID_A, "item");
-        accumulator.recordServerCount(7, 10);
+        accumulator.recordServerCount(7, 10, null, ITEM_DATA);
 
         accumulator.noteTake(7, DOWNLOADER, 7);
         accumulator.noteOtherPacket();
@@ -1040,7 +1090,7 @@ class EntityPacketAccumulatorTest {
     void aTakeWhoseAmountMatchesTheStoredCountSetsTheMark() {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         spawnAt(accumulator, 7, UUID_A, "item");
-        accumulator.recordServerCount(7, 10);
+        accumulator.recordServerCount(7, 10, null, ITEM_DATA);
 
         accumulator.noteTake(7, DOWNLOADER, 10);
         accumulator.noteOtherPacket();
@@ -1054,7 +1104,7 @@ class EntityPacketAccumulatorTest {
     void aTakeByCollectorThatIsNoPlayerLowersTheCountAndMarksNothing() {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         spawnAt(accumulator, 7, UUID_A, "item");
-        accumulator.recordServerCount(7, 10);
+        accumulator.recordServerCount(7, 10, null, ITEM_DATA);
 
         accumulator.noteTake(7, NO_PLAYER, 4);
         accumulator.noteTake(7, DOWNLOADER, 6);
@@ -1065,7 +1115,7 @@ class EntityPacketAccumulatorTest {
         assertFalse(accumulator.tracks(7));
 
         spawnAt(accumulator, 8, UUID_B, "item");
-        accumulator.recordServerCount(8, 10);
+        accumulator.recordServerCount(8, 10, null, ITEM_DATA);
         accumulator.noteTake(8, NO_PLAYER, 4);
         removeAndPoll(accumulator, 8);
 
@@ -1078,7 +1128,7 @@ class EntityPacketAccumulatorTest {
     void aCountOfZeroOrBelowLeavesTheAmountUntested() {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         spawnAt(accumulator, 7, UUID_A, "item");
-        accumulator.recordServerCount(7, -56);
+        accumulator.recordServerCount(7, -56, null, ITEM_DATA);
 
         accumulator.noteTake(7, DOWNLOADER, 7);
         accumulator.noteOtherPacket();
@@ -1091,7 +1141,7 @@ class EntityPacketAccumulatorTest {
     void aTakeWithNoAmountIsPlayersTakeOfAnyCount() {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         spawnAt(accumulator, 7, UUID_A, "item");
-        accumulator.recordServerCount(7, 10);
+        accumulator.recordServerCount(7, 10, null, ITEM_DATA);
 
         accumulator.noteTake(7, DOWNLOADER, ItemCounts.NO_AMOUNT);
         accumulator.noteOtherPacket();
@@ -1104,7 +1154,7 @@ class EntityPacketAccumulatorTest {
     void aRemovedPlayerNoLongerCollects() {
         EntityPacketAccumulator<String, String, String> accumulator = accumulator();
         accumulator.notePlayerSpawn(OTHER_PLAYER);
-        accumulator.noteRemoved(OTHER_PLAYER, EntityStreamEvent.HEALTH_UNKNOWN);
+        noteRemoved(accumulator, OTHER_PLAYER, EntityStreamEvent.HEALTH_UNKNOWN);
         spawnAt(accumulator, 7, UUID_A, "item");
 
         accumulator.noteTake(7, OTHER_PLAYER, 1);
@@ -1278,9 +1328,9 @@ class EntityPacketAccumulatorTest {
                                 new EntityPos(0, 0, 0, 0f, 0f), "living");
                     } else if (operation == 1) {
                         accumulator.recordEndSignal(id);
-                        accumulator.noteRemoved(id, 0.0f);
+                        noteRemoved(accumulator, id, 0.0f);
                     } else {
-                        accumulator.noteRemoved(id, 5.0f);
+                        noteRemoved(accumulator, id, 5.0f);
                     }
                     operations.incrementAndGet();
                 }
@@ -1325,6 +1375,1033 @@ class EntityPacketAccumulatorTest {
         assertEquals(0, accumulator.storedCount());
     }
 
+    @Test
+    void aRiseOfKnownCountAppendsRise() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+        spawnAt(accumulator, 2, UUID_B, "item");
+        itemPacket(accumulator, 2, STONE, 10);
+        itemPacket(accumulator, 2, STONE, 14);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(1, accumulator.removalPoll().mergeDrops());
+        assertFalse(accumulator.tracks(1), "the absorbed item is no longer held");
+        assertTrue(accumulator.dropped().contains(UUID_A), "and its UUID is remembered as dropped");
+    }
+
+    @Test
+    void theFirstCountIsBaseline() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+        spawnAt(accumulator, 2, UUID_B, "item");
+        itemPacket(accumulator, 2, STONE, 4);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(0, accumulator.removalPoll().mergeDrops());
+        assertTrue(accumulator.tracks(1));
+    }
+
+    @Test
+    void aCountAfterAnUnknownOneIsBaseline() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+        spawnAt(accumulator, 2, UUID_B, "item");
+        itemPacket(accumulator, 2, STONE, 10);
+        itemPacket(accumulator, 2, STONE, -1);
+        itemPacket(accumulator, 2, STONE, 4);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(0, accumulator.removalPoll().mergeDrops());
+        assertTrue(accumulator.tracks(1));
+    }
+
+    @Test
+    void aFallIsNoRise() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+        spawnAt(accumulator, 2, UUID_B, "item");
+        itemPacket(accumulator, 2, STONE, 10);
+        itemPacket(accumulator, 2, STONE, 6);
+
+        accumulator.removalPoll().run();
+        assertEquals(0, accumulator.removalPoll().mergeDrops(), "10 to 6 is a fall");
+
+        itemPacket(accumulator, 2, STONE, 10);
+        accumulator.removalPoll().run();
+        assertEquals(1, accumulator.removalPoll().mergeDrops(), "6 to 10 is a rise of 4");
+    }
+
+    @Test
+    void aRiseIsMeasuredAgainstTheStoredCountNotTheStack() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 6);
+        spawnAt(accumulator, 2, UUID_B, "item");
+        itemPacket(accumulator, 2, STONE, 10);
+        accumulator.noteTake(2, NO_PLAYER, 4);
+        itemPacket(accumulator, 2, STONE, 12);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(1, accumulator.removalPoll().mergeDrops(), "the stored 6 rose to 12, a rise of A's 6");
+    }
+
+    @Test
+    void aStackOnAnotherKindIsNoItemCount() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+        spawnAt(accumulator, 2, UUID_B, "firework");
+        itemPacket(accumulator, 2, STONE, 10);
+        itemPacket(accumulator, 2, STONE, 14);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(0, accumulator.removalPoll().mergeDrops());
+        assertTrue(accumulator.tracks(1));
+    }
+
+    @Test
+    void aRiseMatchesAnItemWhoseFirstPacketCarriedEveryValue() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        spawnAt(accumulator, 2, UUID_B, "item");
+        firstPacket(accumulator, 1, 3, false);
+        firstPacket(accumulator, 2, 10, false);
+        removedAnsweredNone(accumulator, 1);
+        itemPacket(accumulator, 2, STONE, 13);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(1, accumulator.removalPoll().mergeDrops());
+    }
+
+    @Test
+    void anotherSyncedValueKeepsItApart() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        spawnAt(accumulator, 2, UUID_B, "item");
+        firstPacket(accumulator, 1, 3, true);
+        firstPacket(accumulator, 2, 10, false);
+        removedAnsweredNone(accumulator, 1);
+        itemPacket(accumulator, 2, STONE, 13);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(0, accumulator.removalPoll().mergeDrops());
+        assertTrue(accumulator.tracks(1));
+    }
+
+    @Test
+    void aMobsTakeThatEmptiesTheCountOpensTheWindow() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        TestValue sent = itemPacket(accumulator, 1, STONE, 30);
+        accumulator.noteTake(1, NO_PLAYER, 30);
+        stackOf(sent).count = 0;
+        accumulator.noteGameTime(1000L);
+        accumulator.noteGameTime(1020L);
+
+        accumulator.removalPoll().run();
+
+        assertStack(accumulator.syncedValue(1, ITEM_DATA), STONE, 30);
+        assertEquals(1, accumulator.removalPoll().restored());
+    }
+
+    @Test
+    void aMobsPartialTakeOpensNoWindow() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        TestValue sent = itemPacket(accumulator, 1, STONE, 30);
+        accumulator.noteTake(1, NO_PLAYER, 10);
+        stackOf(sent).count = 0;
+        accumulator.noteGameTime(1000L);
+        accumulator.noteGameTime(1020L);
+
+        accumulator.removalPoll().run();
+
+        assertSame(sent, accumulator.syncedValue(1, ITEM_DATA), "the emptied value stays");
+        assertEquals(0, accumulator.removalPoll().restored());
+    }
+
+    @Test
+    void aCountFromTheServerInsideTheWindowIsNotOverwritten() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        TestValue sent = itemPacket(accumulator, 1, STONE, 30);
+        accumulator.noteTake(1, NO_PLAYER, 30);
+        stackOf(sent).count = 0;
+        TestValue newer = itemPacket(accumulator, 1, STONE, 25);
+        accumulator.noteGameTime(1000L);
+        accumulator.noteGameTime(1020L);
+
+        accumulator.removalPoll().run();
+
+        assertSame(newer, accumulator.syncedValue(1, ITEM_DATA), "the server's value wins");
+        assertStack(newer, STONE, 25);
+        assertEquals(0, accumulator.removalPoll().restored());
+    }
+
+    @Test
+    void aRemovalInsideTheWindowLeavesTheStackAlone() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        TestValue sent = itemPacket(accumulator, 1, STONE, 30);
+        accumulator.noteTake(1, NO_PLAYER, 30);
+        stackOf(sent).count = 0;
+        accumulator.noteGameTime(1000L);
+        removedAnsweredNone(accumulator, 1);
+        accumulator.noteGameTime(1020L);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(1, accumulator.storedCount());
+        List<PacketEntity<String, TestValue, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+        assertEquals(1, drained.size());
+        assertEquals(List.of(sent), drained.get(0).synced(), "the stored copy holds the emptied value");
+        assertEquals(0, accumulator.removalPoll().restored());
+    }
+
+    @Test
+    void aRemovalAfterTheWindowStoresTheRestoredStack() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        TestValue sent = itemPacket(accumulator, 1, STONE, 30);
+        accumulator.noteTake(1, NO_PLAYER, 30);
+        stackOf(sent).count = 0;
+        accumulator.noteGameTime(1000L);
+        accumulator.noteGameTime(1020L);
+        removedAnsweredNone(accumulator, 1);
+
+        accumulator.removalPoll().run();
+
+        assertEquals(1, accumulator.storedCount());
+        List<PacketEntity<String, TestValue, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+        assertEquals(1, drained.size());
+        assertEquals(1, drained.get(0).synced().size());
+        assertStack(drained.get(0).synced().get(0), STONE, 30);
+    }
+
+    @Test
+    void anItemRemovalCarriesItsFacts() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        accumulator.spawn(1, UUID_A, CHUNK, new EntityPos(1.5, 64.0, 2.5, 0f, 0f), "item");
+        itemPacket(accumulator, 1, STONE, 5);
+
+        ItemFacts facts = removal(accumulator, 1, () -> true).facts();
+
+        assertTrue(facts != null, "an item removal carries facts");
+        assertEquals(OVERWORLD, facts.dimension());
+        assertEquals(1.5, facts.x());
+        assertEquals(64.0, facts.y());
+        assertEquals(2.5, facts.z());
+        assertEquals(List.of(STONE), facts.key(), "the stack key, and no other synced value");
+        assertEquals(5, facts.count());
+    }
+
+    @Test
+    void aRemovalInAnotherDimensionIsAnsweredNoHopperAtOnce() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        accumulator.enterDimension(NETHER);
+
+        EntityStreamEvent event = removal(accumulator, 1, () -> true);
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
+    }
+
+    @Test
+    void aRemovalWithNoListenerIsAnsweredNoHopperAtOnce() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+
+        EntityStreamEvent event = removal(accumulator, 1, null);
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
+    }
+
+    @Test
+    void aRemovalInCartsReachIsAnsweredAtHopperAtOnce() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        spawnAt(accumulator, 1, UUID_A, "item");
+
+        EntityStreamEvent event = removal(accumulator, 1, () -> true);
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, event.hopper());
+    }
+
+    @Test
+    void aRemovalInAnotherDimensionIsNoHopperEvenInCartsReach() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        spawnAt(accumulator, 1, UUID_A, "item");
+        accumulator.enterDimension(NETHER);
+
+        EntityStreamEvent event = removal(accumulator, 1, () -> true);
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(), "the dimension is judged before the cart");
+    }
+
+    @Test
+    void aCartsReachIsAnsweredAtHopperWithNoListener() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        spawnAt(accumulator, 1, UUID_A, "item");
+
+        EntityStreamEvent event = removal(accumulator, 1, null);
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, event.hopper(), "the cart is judged before the missing listener");
+    }
+
+    @Test
+    void aMovedCartReachesFromWhereItMoved() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        accumulator.spawn(1, UUID_A, FAR, new EntityPos(40.0, 0.0, 0.0, 0f, 0f), "item");
+        accumulator.spawn(2, UUID_B, CHUNK, new EntityPos(0.0, 0.0, 0.0, 0f, 0f), "item");
+
+        accumulator.reposition(10, FAR, new EntityPos(40.0, 0.0, 0.0, 0f, 0f));
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(accumulator, 1, () -> true).hopper());
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 2, () -> true).hopper());
+    }
+
+    @Test
+    void aDrainedCartNoLongerReaches() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        accumulator.spawn(10, UUID_C, CHUNK, new EntityPos(5.0, 64.0, 5.0, 0f, 0f), "hopper-cart");
+        accumulator.spawn(1, UUID_A, FAR, new EntityPos(5.0, 64.0, 5.0, 0f, 0f), "item");
+
+        accumulator.dropChunk(OVERWORLD, CHUNK);
+        EntityStreamEvent event = removal(accumulator, 1, () -> true);
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, event.hopper());
+    }
+
+    @Test
+    void aRemovedCartStillReachesAnItemOfTheSamePacket() {
+        for (int[] packet : new int[][] { { 1, 10 }, { 10, 1 } }) {
+            EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+            spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+            spawnAt(accumulator, 1, UUID_A, "item");
+            spawnAt(accumulator, 2, UUID_B, "item");
+
+            List<EntityStreamEvent> events = new ArrayList<>();
+            for (int id : packet) {
+                events.add(removal(accumulator, id, () -> true));
+            }
+            accumulator.noteCartsRemoved(IntArrayList.wrap(packet));
+            EntityStreamEvent item = events.get(packet[0] == 1 ? 0 : 1);
+            EntityStreamEvent later = removal(accumulator, 2, () -> true);
+
+            String order = packet[0] + " then " + packet[1];
+            assertEquals(EntityStreamEvent.HOPPER_AT, item.hopper(), order);
+            assertEquals(EntityStreamEvent.HOPPER_PENDING, later.hopper(), "a later packet: " + order);
+        }
+    }
+
+    @Test
+    void aCartReplacedByAnotherSpawnNoLongerReaches() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        spawnAt(accumulator, 10, UUID_C, "living");
+        spawnAt(accumulator, 1, UUID_A, "item");
+
+        EntityStreamEvent event = removal(accumulator, 1, () -> true);
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, event.hopper());
+    }
+
+    @Test
+    void aNonItemRemovalHasNoFactsAndNoWait() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 1, UUID_A, "living");
+
+        EntityStreamEvent event = removal(accumulator, 1, () -> true);
+
+        assertNull(event.facts());
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
+    }
+
+    @Test
+    void aCountedTimePacketAppendsTimedEvent() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+        accumulator.removalPoll().run();
+
+        accumulator.noteGameTime(1000L);
+        accumulator.noteGameTime(1010L);
+        accumulator.removalPoll().run();
+        assertEquals(0, accumulator.storedCount(), "1010 is not counted, so the mark is still live");
+
+        accumulator.noteGameTime(1020L);
+        accumulator.removalPoll().run();
+        assertEquals(1, accumulator.storedCount(), "1000 and 1020 counted, so the mark ended and A was kept");
+    }
+
+    @Test
+    void aMergeDropRemovesTheCandidateFromTheRecordsInView() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        spawnAt(accumulator, 2, UUID_B, "item");
+        itemPacket(accumulator, 2, STONE, 10);
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+        itemPacket(accumulator, 2, STONE, 14);
+
+        accumulator.removalPoll().run();
+
+        assertFalse(accumulator.tracks(1), "neither in view nor in the store");
+        assertEquals(1, accumulator.heldCount(), "only B is held");
+        assertEquals(0, accumulator.storedCount());
+        assertEquals(1, accumulator.removalPoll().mergeDrops());
+    }
+
+    @Test
+    void aCandidateStaysInViewUntilItsMarkEnds() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+
+        accumulator.removalPoll().run();
+        assertEquals(1, accumulator.heldCount(), "a live candidate stays among the records in view");
+        assertEquals(0, accumulator.storedCount());
+
+        accumulator.noteGameTime(1000L);
+        accumulator.noteGameTime(1020L);
+        accumulator.removalPoll().run();
+        assertEquals(0, accumulator.heldCount());
+        assertEquals(1, accumulator.storedCount(), "its mark ended unused, so it was kept");
+    }
+
+    @Test
+    void aDrainedCandidateIsWrittenOnceAndNotDroppedLater() {
+        EntityPacketAccumulator<String, TestValue, String> accumulator = valueAccumulator();
+        removedAnsweredNone(accumulator, 1, UUID_A, STONE, 4);
+        accumulator.spawn(3, UUID_C, FAR, new EntityPos(0.0, 0.0, 0.0, 0f, 0f), "item");
+        itemPacket(accumulator, 3, STONE, 4);
+        removedAnsweredNone(accumulator, 3);
+        accumulator.spawn(2, UUID_B, ELSEWHERE, new EntityPos(0.0, 0.0, 0.0, 0f, 0f), "item");
+        accumulator.removalPoll().run();
+
+        List<PacketEntity<String, TestValue, String>> drained = accumulator.dropChunk(OVERWORLD, CHUNK);
+        itemPacket(accumulator, 2, STONE, 10);
+        itemPacket(accumulator, 2, STONE, 14);
+        accumulator.removalPoll().run();
+
+        assertEquals(1, drained.size(), "the drain held A once");
+        assertEquals(1, drained.get(0).id());
+        assertFalse(accumulator.tracks(3), "the rise absorbed C");
+        assertEquals(1, accumulator.removalPoll().mergeDrops());
+        assertTrue(accumulator.dropChunk(OVERWORLD, CHUNK).isEmpty(), "A is not written again");
+    }
+
+    @Test
+    void theSeedWindowOpensOnceRequestedAndAgainAfterCancel() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+
+        assertFalse(accumulator.openSeedWindow(), "no seeds were asked for");
+        accumulator.requestSeeds();
+        assertTrue(accumulator.openSeedWindow());
+        assertFalse(accumulator.openSeedWindow(), "one window at a time");
+        accumulator.cancelSeedWindow();
+        assertTrue(accumulator.openSeedWindow(), "a cancelled window leaves the request for a later packet");
+        accumulator.publishSeeds(List.of());
+        accumulator.adoptSeeds();
+        assertFalse(accumulator.openSeedWindow(), "adopted seeds end the request");
+    }
+
+    @Test
+    void aMoveInTheSeedWindowIsReplayedOntoTheSeed() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        accumulator.spawn(1, UUID_A, FAR, new EntityPos(40.0, 0.0, 0.0, 0f, 0f), "item");
+        spawnAt(accumulator, 2, UUID_B, "item");
+        accumulator.requestSeeds();
+        accumulator.openSeedWindow();
+
+        accumulator.moveSeed(10, position -> new double[] { position[0] + 40.0, position[1], position[2] });
+        accumulator.publishSeeds(List.of(seed(10, 0.0, 0.0, 0.0)));
+        accumulator.adoptSeeds();
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(accumulator, 1, () -> true).hopper(),
+                "the move journalled before the seed existed ran on the seed's position once it was put in");
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 2, () -> true).hopper());
+    }
+
+    @Test
+    void aRemovalInTheSeedWindowLeavesNoSeed() {
+        for (boolean held : new boolean[] { false, true }) {
+            EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+            accumulator.spawn(1, UUID_A, FAR, new EntityPos(0.0, 0.0, 0.0, 0f, 0f), "item");
+            if (held) {
+                spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+            }
+            accumulator.requestSeeds();
+            accumulator.openSeedWindow();
+
+            if (held) {
+                noteRemoved(accumulator, 10, EntityStreamEvent.HEALTH_UNKNOWN);
+            }
+            accumulator.noteCartsRemoved(IntArrayList.wrap(new int[] { 10 }));
+            if (held) {
+                accumulator.removalPoll().run();
+                accumulator.dropChunk(OVERWORLD, CHUNK);
+                assertFalse(accumulator.tracks(10), "precondition: the drain took the kept cart");
+            }
+            accumulator.publishSeeds(List.of(seed(10, 0.0, 0.0, 0.0)));
+            accumulator.adoptSeeds();
+
+            assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                    "held " + held + ": the removal the window journalled took the seed out again");
+        }
+    }
+
+    @Test
+    void aRespawnInTheSeedWindowDropsEverySeed() {
+        for (boolean login : new boolean[] { false, true }) {
+            EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+            spawnAt(accumulator, 1, UUID_A, "item");
+            accumulator.spawn(2, UUID_B, FAR, new EntityPos(40.0, 0.0, 0.0, 0f, 0f), "item");
+            accumulator.requestSeeds();
+            accumulator.openSeedWindow();
+
+            if (login) {
+                accumulator.noteLogin(DOWNLOADER);
+            } else {
+                accumulator.noteRespawn();
+            }
+            accumulator.publishSeeds(List.of(seed(10, 0.0, 0.0, 0.0), seed(11, 40.0, 0.0, 0.0)));
+            accumulator.adoptSeeds();
+
+            String step = login ? "a login" : "a respawn";
+            assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(), step);
+            assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 2, () -> true).hopper(), step);
+        }
+    }
+
+    @Test
+    void aSpawnInTheSeedWindowKeepsTheSpawnedCart() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        accumulator.spawn(2, UUID_B, FAR, new EntityPos(40.0, 0.0, 0.0, 0f, 0f), "item");
+        accumulator.requestSeeds();
+        accumulator.openSeedWindow();
+
+        accumulator.spawn(10, UUID_C, FAR, new EntityPos(40.0, 0.0, 0.0, 0f, 0f), "hopper-cart");
+        accumulator.publishSeeds(List.of(seed(10, 0.0, 0.0, 0.0)));
+        accumulator.adoptSeeds();
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(accumulator, 2, () -> true).hopper(),
+                "the cart spawned in the window keeps its spawned place");
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                "the seed of the held id is not put in");
+    }
+
+    @Test
+    void aThrowInTheReplayDoesNotReplayTwice() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        AtomicInteger first = new AtomicInteger();
+        AtomicInteger third = new AtomicInteger();
+        IllegalStateException failure = new IllegalStateException("a seed step that fails");
+        accumulator.requestSeeds();
+        accumulator.openSeedWindow();
+        accumulator.seedStep(first::incrementAndGet);
+        accumulator.seedStep(() -> {
+            throw failure;
+        });
+        accumulator.seedStep(third::incrementAndGet);
+        accumulator.publishSeeds(List.of());
+
+        try (LogCapture log = LogCapture.attach(EntityPacketAccumulator.class.getName())) {
+            assertDoesNotThrow(accumulator::adoptSeeds);
+            accumulator.adoptSeeds();
+
+            assertEquals(1, log.count(), "the failing step is logged once");
+            assertSame(failure, log.thrown(0));
+        }
+        assertEquals(1, first.get(), "the step before the throw ran once");
+        assertEquals(1, third.get(), "the step after the throw still ran, once");
+        accumulator.seedStep(first::incrementAndGet);
+        assertEquals(2, first.get(), "after the window a seed step runs at once");
+    }
+
+    @Test
+    void aSkippedSpawnDropsTheSeed() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator(EntityBudget.ofBytes(2 * 1_024L));
+        spawnAt(accumulator, 1, UUID_A, "item");
+        spawnAt(accumulator, 2, UUID_B, "living");
+        seedNow(accumulator, seed(10, 0.0, 0.0, 0.0));
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(accumulator, 1, () -> true).hopper(),
+                "precondition: the seed reaches the item");
+
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+
+        assertEquals(1, accumulator.entitiesSkipped(), "precondition: the spawn was skipped at the budget");
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper());
+    }
+
+    @Test
+    void aSeedIsDroppedAtAnySpawnOfItsId() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        seedNow(accumulator, seed(10, 0.0, 0.0, 0.0));
+
+        spawnAt(accumulator, 10, UUID_C, "living");
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper());
+    }
+
+    @Test
+    void aSeedIsDroppedAtItsRemovalAfterTheItemsOfItsPacket() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        spawnAt(accumulator, 2, UUID_B, "item");
+        seedNow(accumulator, seed(10, 0.0, 0.0, 0.0));
+
+        EntityStreamEvent item = removal(accumulator, 1, () -> true);
+        accumulator.noteCartsRemoved(IntArrayList.wrap(new int[] { 1, 10 }));
+        EntityStreamEvent later = removal(accumulator, 2, () -> true);
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, item.hopper(), "the item of the same packet is judged against it");
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, later.hopper(), "a later packet's item is not");
+    }
+
+    @Test
+    void aSeedIsDroppedAtLoginAndAtRespawn() {
+        for (boolean login : new boolean[] { false, true }) {
+            EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+            spawnAt(accumulator, 1, UUID_A, "item");
+            seedNow(accumulator, seed(10, 0.0, 0.0, 0.0));
+
+            if (login) {
+                accumulator.noteLogin(DOWNLOADER);
+            } else {
+                accumulator.noteRespawn();
+            }
+
+            assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                    login ? "a login" : "a respawn");
+        }
+    }
+
+    @Test
+    void aMovingHeldCartsNextMoveAnswersWaitingRemovalAtHopper() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        accumulator.reposition(10, CHUNK, new EntityPos(0.4, 0.0, 0.0, 0f, 0f));
+        accumulator.spawn(1, UUID_A, CHUNK, new EntityPos(1.5, 0.0, 0.0, 0f, 0f), "item");
+
+        EntityStreamEvent event = removal(accumulator, 1, () -> true, 1.5, 0.0, 128);
+        event.answerHopper(false);
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, event.hopper(), "the cart's next position is still to come");
+
+        accumulator.reposition(10, CHUNK, new EntityPos(1.2, 0.0, 0.0, 0f, 0f));
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, event.hopper(), "the reach swept to the next position holds it");
+    }
+
+    @Test
+    void aRemovalAtTheViewLimitOpensNoWait() {
+        for (double distance : new double[] { 79.9, 80.0 }) {
+            EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+            spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+            accumulator.reposition(10, CHUNK, new EntityPos(0.4, 0.0, 0.0, 0f, 0f));
+            accumulator.spawn(1, UUID_A, CHUNK, new EntityPos(1.5, 0.0, 0.0, 0f, 0f), "item");
+
+            EntityStreamEvent event = removal(accumulator, 1, () -> true, 1.5 + distance, 0.0, 96);
+            event.answerHopper(false);
+            accumulator.reposition(10, CHUNK, new EntityPos(1.2, 0.0, 0.0, 0f, 0f));
+
+            assertEquals(distance < 80.0 ? EntityStreamEvent.HOPPER_AT : EntityStreamEvent.HOPPER_NONE,
+                    event.hopper(), "an item " + distance + " blocks away at a view of 96 less the margin of 16");
+        }
+    }
+
+    @Test
+    void aRemovalInAnotherDimensionOpensNoWait() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        accumulator.reposition(10, CHUNK, new EntityPos(0.4, 0.0, 0.0, 0f, 0f));
+        accumulator.spawn(1, UUID_A, CHUNK, new EntityPos(1.5, 0.0, 0.0, 0f, 0f), "item");
+        accumulator.enterDimension(NETHER);
+
+        EntityStreamEvent event = removal(accumulator, 1, () -> true, 1.5, 0.0, 128);
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(),
+                "an item of the world the stream left is answered no hopper, with no wait left open on its old cart");
+    }
+
+    @Test
+    void aRemovalWithNoListenerOpensNoWait() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        accumulator.reposition(10, CHUNK, new EntityPos(0.4, 0.0, 0.0, 0f, 0f));
+        accumulator.spawn(1, UUID_A, CHUNK, new EntityPos(1.5, 0.0, 0.0, 0f, 0f), "item");
+
+        EntityStreamEvent event = removal(accumulator, 1, null, 1.5, 0.0, 128);
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(), "answered no hopper, with no wait left open");
+    }
+
+    @Test
+    void aCartThatSpawnsRollingAnswersNoRemovalAndOpensNoWait() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart-rolling");
+        accumulator.reposition(10, CHUNK, pos(0.4));
+        spawnAt(accumulator, 1, UUID_A, "item");
+        accumulator.spawn(2, UUID_B, CHUNK, pos(1.5), "item");
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                "a cart that spawned rolling reaches nothing while it waits");
+        EntityStreamEvent ahead = removal(accumulator, 2, () -> true, 1.5, 0.0, 128);
+        ahead.answerHopper(false);
+        assertEquals(EntityStreamEvent.HOPPER_NONE, ahead.hopper(), "no wait was opened on it");
+    }
+
+    @Test
+    void aSpeedOfExactlyTheLimitIsNotRollingAndOneJustAboveIs() {
+        double at = 160 / 8000.0;
+        double above = 161 / 8000.0;
+
+        assertFalse(EntityPacketAccumulator.rolling(at * at), "0.02 block a tick is not rolling");
+        assertTrue(EntityPacketAccumulator.rolling(above * above), "one wire unit more is");
+    }
+
+    @Test
+    void aRelativeMoveDoesNotEndTheWaiting() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart-rolling");
+        accumulator.spawn(1, UUID_A, CHUNK, pos(0.4), "item");
+        accumulator.spawn(2, UUID_B, FAR, pos(40.0), "item");
+
+        accumulator.reposition(10, CHUNK, pos(0.4));
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                "a relative move leaves the cart waiting");
+        accumulator.fullPosition(10, FAR, pos(40.0));
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(accumulator, 2, () -> true).hopper(),
+                "so its full position still enters it");
+    }
+
+    @Test
+    void theFirstFullPositionEntersTheCartThereAndTheNextMoveSweeps() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart-rolling");
+        accumulator.spawn(1, UUID_A, FAR, pos(40.0), "item");
+        accumulator.spawn(2, UUID_B, FAR, pos(41.5), "item");
+
+        accumulator.fullPosition(10, FAR, pos(40.0));
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(accumulator, 1, () -> true).hopper(),
+                "the cart is entered at its full position");
+        accumulator.reposition(10, FAR, pos(40.4));
+        EntityStreamEvent ahead = removal(accumulator, 2, () -> true, 41.5, 0.0, 128);
+        ahead.answerHopper(false);
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, ahead.hopper(), "the entered cart moved, so a wait opened");
+        accumulator.reposition(10, FAR, pos(41.2));
+        assertEquals(EntityStreamEvent.HOPPER_AT, ahead.hopper(), "the reach swept to the next position holds it");
+    }
+
+    @Test
+    void aLaterFullPositionMovesTheCartAndClosesItsWaitAtHopper() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart");
+        accumulator.fullPosition(10, CHUNK, pos(0.4));
+        accumulator.spawn(1, UUID_A, CHUNK, pos(1.5), "item");
+
+        EntityStreamEvent event = removal(accumulator, 1, () -> true, 1.5, 0.0, 128);
+        event.answerHopper(false);
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, event.hopper(),
+                "a full position moved the cart as a relative move does, so a wait opened");
+
+        accumulator.fullPosition(10, CHUNK, pos(1.2));
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, event.hopper(), "and the next full position swept the item");
+    }
+
+    @Test
+    void aFullPositionAfterTheCartsRemovalEntersNothing() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart-rolling");
+        spawnAt(accumulator, 1, UUID_A, "item");
+        noteRemoved(accumulator, 10, EntityStreamEvent.HEALTH_UNKNOWN);
+        accumulator.noteCartsRemoved(IntArrayList.wrap(new int[] { 10 }));
+
+        accumulator.fullPosition(10, CHUNK, pos(0.0));
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                "the cart's removal ended its waiting");
+    }
+
+    @Test
+    void aFullPositionAfterTheRecordWasDrainedEntersNothing() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart-rolling");
+        accumulator.spawn(1, UUID_A, FAR, pos(40.0), "item");
+        accumulator.dropChunk(OVERWORLD, CHUNK);
+
+        accumulator.fullPosition(10, FAR, pos(40.0));
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper());
+    }
+
+    @Test
+    void aRollingSeedWaitsForItsFirstFullPosition() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        accumulator.spawn(2, UUID_B, FAR, pos(40.0), "item");
+
+        seedNow(accumulator, rollingSeed(10));
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                "a rolling seed has no position yet");
+        accumulator.moveSeed(10, position -> new double[] { position[0] + 1.0, position[1], position[2] });
+        accumulator.teleportSeed(10, 40.0, 0.0, 0.0);
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(accumulator, 2, () -> true).hopper(),
+                "its first full position seeds it there");
+    }
+
+    @Test
+    void aWaitingSeedEndsAtItsRemoval() {
+        EntityPacketAccumulator<String, String, String> accumulator = waitingSeedOf10();
+
+        accumulator.noteCartsRemoved(IntArrayList.wrap(new int[] { 10 }));
+
+        assertWaitingSeedEnded(accumulator);
+    }
+
+    @Test
+    void aWaitingSeedEndsAtSpawnOfItsId() {
+        EntityPacketAccumulator<String, String, String> accumulator = waitingSeedOf10();
+
+        spawnAt(accumulator, 10, UUID_C, "living");
+
+        assertWaitingSeedEnded(accumulator);
+    }
+
+    @Test
+    void aWaitingSeedEndsAtLogin() {
+        EntityPacketAccumulator<String, String, String> accumulator = waitingSeedOf10();
+
+        accumulator.noteLogin(DOWNLOADER);
+
+        assertWaitingSeedEnded(accumulator);
+    }
+
+    @Test
+    void aWaitingSeedEndsAtRespawn() {
+        EntityPacketAccumulator<String, String, String> accumulator = waitingSeedOf10();
+
+        accumulator.noteRespawn();
+
+        assertWaitingSeedEnded(accumulator);
+    }
+
+    @Test
+    void aFullPositionInTheSeedWindowSeedsTheCartInStreamOrder() {
+        for (boolean removedAfter : new boolean[] { false, true }) {
+            EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+            accumulator.spawn(1, UUID_A, FAR, pos(40.0), "item");
+            accumulator.requestSeeds();
+            accumulator.openSeedWindow();
+
+            accumulator.teleportSeed(10, 40.0, 0.0, 0.0);
+            if (removedAfter) {
+                accumulator.noteCartsRemoved(IntArrayList.wrap(new int[] { 10 }));
+            }
+            accumulator.publishSeeds(List.of(rollingSeed(10)));
+            accumulator.adoptSeeds();
+
+            assertEquals(removedAfter ? EntityStreamEvent.HOPPER_PENDING : EntityStreamEvent.HOPPER_AT,
+                    removal(accumulator, 1, () -> true).hopper(),
+                    "removed after the full position " + removedAfter + ": the journal ran on the waiting seed");
+        }
+    }
+
+    @Test
+    void aRollingSeedOfTrackedIdIsNotKept() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "living");
+        spawnAt(accumulator, 1, UUID_A, "item");
+        seedNow(accumulator, rollingSeed(10));
+
+        accumulator.teleportSeed(10, 0.0, 0.0, 0.0);
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper());
+    }
+
+    @Test
+    void aFullPositionOfAnEntityThatIsNoCartMovesItAsBefore() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 3, UUID_C, "item-rolling");
+        accumulator.spawn(1, UUID_A, FAR, pos(40.0), "item");
+
+        accumulator.fullPosition(3, FAR, pos(40.0));
+
+        assertEquals(40.0, positionOf(accumulator, 3).x(), "the full position moved the item");
+        assertTrue(accumulator.chunks(OVERWORLD).contains(FAR), "and re-homed it to the chunk it ends in");
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                "an item is never a hopper cart, however fast it spawned");
+    }
+
+    @Test
+    void aWaitingCartsFullPositionRehomesItsRider() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart-rolling");
+        spawnAt(accumulator, 2, UUID_B, "living");
+        accumulator.recordPassengers(10, new int[] { 2 });
+
+        accumulator.fullPosition(10, FAR, pos(40.0));
+
+        assertEquals(Set.of(FAR), accumulator.chunks(OVERWORLD), "the rider goes with the cart it rides");
+    }
+
+    @Test
+    void aSecondSpawnOfTheIdIsJudgedOnItsOwnSpeed() {
+        for (boolean rollingFirst : new boolean[] { true, false }) {
+            EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+            spawnAt(accumulator, 1, UUID_A, "item");
+
+            spawnAt(accumulator, 10, UUID_C, rollingFirst ? "hopper-cart-rolling" : "hopper-cart");
+            spawnAt(accumulator, 10, UUID_C, rollingFirst ? "hopper-cart" : "hopper-cart-rolling");
+
+            assertEquals(rollingFirst ? EntityStreamEvent.HOPPER_AT : EntityStreamEvent.HOPPER_PENDING,
+                    removal(accumulator, 1, () -> true).hopper(),
+                    "rolling first " + rollingFirst + ": the second spawn's own speed decides");
+        }
+    }
+
+    @Test
+    void aCartEnteredAfterRespawnCarriesItsRecordsDimension() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart-rolling");
+        accumulator.enterDimension(NETHER);
+        spawnAt(accumulator, 1, UUID_A, "item");
+
+        accumulator.fullPosition(10, CHUNK, pos(0.0));
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                "the cart is the world's the player left, so it answers no item of the new one");
+    }
+
+    @Test
+    void aFullPositionForRollingCartTheBudgetSkippedEntersNothing() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator(EntityBudget.ofBytes(2 * 1_024L));
+        spawnAt(accumulator, 1, UUID_A, "item");
+        spawnAt(accumulator, 2, UUID_B, "living");
+        spawnAt(accumulator, 10, UUID_C, "hopper-cart-rolling");
+        assertEquals(1, accumulator.entitiesSkipped(), "precondition: the spawn was skipped at the budget");
+        assertFalse(accumulator.tracks(10), "precondition: no record is held for it");
+
+        accumulator.fullPosition(10, CHUNK, pos(0.0));
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper());
+    }
+
+    private static EntityPacketAccumulator<String, String, String> waitingSeedOf10() {
+        EntityPacketAccumulator<String, String, String> accumulator = accumulator();
+        spawnAt(accumulator, 1, UUID_A, "item");
+        seedNow(accumulator, rollingSeed(10));
+        return accumulator;
+    }
+
+    private static void assertWaitingSeedEnded(EntityPacketAccumulator<String, String, String> accumulator) {
+        accumulator.teleportSeed(10, 0.0, 0.0, 0.0);
+
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(accumulator, 1, () -> true).hopper(),
+                "a waiting seed that ended is not seeded at a later full position");
+    }
+
+    private static EntityPos positionOf(EntityPacketAccumulator<String, String, String> accumulator, int id) {
+        EntityPos position = accumulator.positionOf(id);
+        if (position == null) {
+            throw new AssertionError("no record held under " + id);
+        }
+        return position;
+    }
+
+    private static EntityPos pos(double x) {
+        return new EntityPos(x, 0.0, 0.0, 0f, 0f);
+    }
+
+    private static EntityPacketAccumulator.Seed seed(int id, double x, double y, double z) {
+        return new EntityPacketAccumulator.Seed(id, OVERWORLD, x, y, z, false);
+    }
+
+    private static EntityPacketAccumulator.Seed rollingSeed(int id) {
+        return new EntityPacketAccumulator.Seed(id, OVERWORLD, 0.0, 0.0, 0.0, true);
+    }
+
+    private static void seedNow(EntityPacketAccumulator<String, ?, String> accumulator,
+            EntityPacketAccumulator.Seed... seeds) {
+        accumulator.requestSeeds();
+        assertTrue(accumulator.openSeedWindow(), "precondition: a seed window opens");
+        accumulator.publishSeeds(List.of(seeds));
+        accumulator.adoptSeeds();
+    }
+
+    private static TestValue itemPacket(EntityPacketAccumulator<String, TestValue, String> accumulator, int id,
+            Object stackKey, int count) {
+        TestValue value = new TestValue(ITEM_DATA, new TestStack(stackKey, count));
+        accumulator.recordServerCount(id, count, stackKey, ITEM_DATA);
+        accumulator.recordData(id, ITEM_DATA, value);
+        return value;
+    }
+
+    private static void firstPacket(EntityPacketAccumulator<String, TestValue, String> accumulator, int id,
+            int count, boolean noGravity) {
+        TestValue stack = new TestValue(ITEM_DATA, new TestStack(STONE, count));
+        accumulator.recordServerCount(id, count, STONE, ITEM_DATA);
+        accumulator.recordData(id, 0, new TestValue(0, (byte) 0));
+        accumulator.recordData(id, 1, new TestValue(1, 300));
+        accumulator.recordData(id, 3, new TestValue(3, false));
+        accumulator.recordData(id, 4, new TestValue(4, false));
+        if (noGravity) {
+            accumulator.recordData(id, 5, new TestValue(5, true));
+        }
+        accumulator.recordData(id, ITEM_DATA, stack);
+    }
+
+    private static void removedAnsweredNone(EntityPacketAccumulator<String, TestValue, String> accumulator, int id,
+            UUID uuid, Object stackKey, int count) {
+        spawnAt(accumulator, id, uuid, "item");
+        itemPacket(accumulator, id, stackKey, count);
+        removedAnsweredNone(accumulator, id);
+    }
+
+    private static void removedAnsweredNone(EntityPacketAccumulator<String, TestValue, String> accumulator, int id) {
+        EntityStreamEvent event = removal(accumulator, id, () -> true);
+        event.answerHopper(false);
+        accumulator.append(List.of(event));
+    }
+
+    private static EntityStreamEvent removal(EntityPacketAccumulator<String, ?, String> accumulator, int id,
+            @Nullable BooleanSupplier accepting) {
+        return removal(accumulator, id, accepting, 0.0, 0.0, 0);
+    }
+
+    private static EntityStreamEvent removal(EntityPacketAccumulator<String, ?, String> accumulator, int id,
+            @Nullable BooleanSupplier accepting, double viewX, double viewZ, int viewBlocks) {
+        EntityStreamEvent event = accumulator.noteRemoved(id, EntityStreamEvent.HEALTH_UNKNOWN, accepting, viewX, viewZ,
+                viewBlocks);
+        if (event == null) {
+            throw new AssertionError("no record held under " + id);
+        }
+        return event;
+    }
+
+    private static TestStack stackOf(TestValue value) {
+        return (TestStack) value.inner;
+    }
+
+    private static void assertStack(@Nullable TestValue value, Object stackKey, int count) {
+        if (value == null) {
+            throw new AssertionError("no value");
+        }
+        assertEquals(ITEM_DATA, value.dataId);
+        assertEquals(stackKey, stackOf(value).key);
+        assertEquals(count, stackOf(value).count);
+    }
+
     private static Set<Integer> idsOf(List<PacketEntity<String, String, String>> drained) {
         Set<Integer> ids = new HashSet<>();
         drained.forEach(entity -> ids.add(entity.id()));
@@ -1350,6 +2427,26 @@ class EntityPacketAccumulatorTest {
                     pending.add(next);
                 }
             }
+        }
+    }
+
+    private static final class TestValue {
+        private final int dataId;
+        private final Object inner;
+
+        private TestValue(int dataId, Object inner) {
+            this.dataId = dataId;
+            this.inner = inner;
+        }
+    }
+
+    private static final class TestStack {
+        private final Object key;
+        private int count;
+
+        private TestStack(Object key, int count) {
+            this.key = key;
+            this.count = count;
         }
     }
 
