@@ -64,6 +64,7 @@ pitest {
     pitestVersion = "1.30.0"
     junit5PluginVersion = "1.2.3" // required: the test platform is JUnit 5
 
+    // PIT matches Outer$Inner through the glob Outer$*, never through Outer.
     targetClasses.set(listOf(
         "world.thearchive.wdl.core.CaptureController",
         "world.thearchive.wdl.core.CaptureOrder",
@@ -129,7 +130,7 @@ pitest {
         "world.thearchive.wdl.adapter.SingleplayerId",
         "world.thearchive.wdl.adapter.impl.NaturalEquipment",
         "world.thearchive.wdl.adapter.impl.PlayerIdRewrite",
-    ))
+    ).flatMap { listOf(it, "$it\$*") })
 
     // This is NOT the plugin default, which mirrors targetClasses. The *Test suffix is load-bearing, not decoration:
     // PIT loads every non-abstract class this glob matches to discover its test units, and a bare
