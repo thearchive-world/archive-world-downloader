@@ -58,6 +58,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import world.thearchive.wdl.adapter.impl.ContainerSinkImpl;
+import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CoveredChunkIndex;
@@ -722,11 +723,11 @@ class LiveCaptureSessionLossTallyTest {
 
     /**
      * Three entities across two captured chunks whose reconstructs all throw, two out of {@code level()} as an
-     * {@code IllegalStateException} and one, given a null spawn packet, as a {@code NullPointerException} from a
-     * different hop. The count discriminates three regressions at once: a catch hoisted out of the per-entity loop
-     * would destroy the siblings behind the first thrower, a throw that escaped the pass would never reach the later
-     * chunk, and a catch narrowed below {@code RuntimeException} would let one of the two exception types escape; none
-     * could then report three.
+     * {@code IllegalStateException} and one, whose held spawn packet is nulled after its spawn, as a
+     * {@code NullPointerException} from a different hop. The count discriminates three regressions at once: a catch
+     * hoisted out of the per-entity loop would destroy the siblings behind the first thrower, a throw that escaped the
+     * pass would never reach the later chunk, and a catch narrowed below {@code RuntimeException} would let one of the
+     * two exception types escape; none could then report three.
      */
     @Test
     void anEntityWhoseReconstructThrowsIsSkippedPerEntityRatherThanAbortingTheDrainedChunk(@TempDir Path temporary)
@@ -738,8 +739,9 @@ class LiveCaptureSessionLossTallyTest {
         captureTerrain(session, chunk);
         captureTerrain(session, laterChunk);
         spawn(capture, 1, VEHICLE, chunk);
-        capture.spawn(2, FRAME, chunk.pack(),
-                new EntityPos(chunk.getMinBlockX(), 64.0, chunk.getMinBlockZ(), 0f, 0f), null);
+        spawn(capture, 2, FRAME, chunk);
+        // The spawn reads the packet's type, so the packet is taken away only once it is held.
+        clearHeldSpawn(capture, 2);
         spawn(capture, 3, laterEntity, laterChunk);
         assertFalse(session.isPartialSave(0, 0), "nothing has drained, so the finish reads clean");
 
@@ -981,7 +983,8 @@ class LiveCaptureSessionLossTallyTest {
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.identifier().toString(),
-                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true);
+                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true, true,
+                new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
         field.set(session, capture);
         return capture;
     }
@@ -995,6 +998,16 @@ class LiveCaptureSessionLossTallyTest {
         capture.spawn(id, uuid, pos.pack(), new EntityPos(pos.getMinBlockX(), 64.0, pos.getMinBlockZ(), 0f, 0f),
                 new ClientboundAddEntityPacket(id, uuid, pos.getMinBlockX(), 64.0, pos.getMinBlockZ(), 0f, 0f,
                         EntityTypes.PIG, 0, Vec3.ZERO, 0.0));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void clearHeldSpawn(EntityPacketCapture capture, int id) throws Exception {
+        Field byIdField = EntityPacketAccumulator.class.getDeclaredField("byId");
+        byIdField.setAccessible(true);
+        Object held = ((Map<Integer, ?>) byIdField.get(capture)).get(id);
+        Field spawnField = held.getClass().getDeclaredField("spawn");
+        spawnField.setAccessible(true);
+        spawnField.set(held, null);
     }
 
     private static void captureTerrain(LiveCaptureSession session, ChunkPos pos) throws Exception {
