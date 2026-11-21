@@ -21,4 +21,16 @@ class EntityStreamQueueTest {
         assertSame(second, queue.poll());
         assertNull(queue.poll());
     }
+
+    @Test
+    void peekLeavesTheHeadInPlace() {
+        EntityStreamQueue queue = new EntityStreamQueue();
+        assertNull(queue.peek());
+        EntityStreamEvent first = EntityStreamEvent.spawned(1, 1L, new UUID(0L, 1L));
+        queue.append(first);
+        queue.append(EntityStreamEvent.spawned(2, 2L, new UUID(0L, 2L)));
+        assertSame(first, queue.peek());
+        assertSame(first, queue.peek());
+        assertSame(first, queue.poll());
+    }
 }
