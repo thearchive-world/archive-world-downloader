@@ -6,6 +6,7 @@ package world.thearchive.wdl.adapter.impl;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 
@@ -36,5 +37,19 @@ public final class EntityKinds {
             return RemovalRules.Kind.ARROW;
         }
         return DefaultAttributes.hasSupplier(type) ? RemovalRules.Kind.LIVING : RemovalRules.Kind.OTHER;
+    }
+
+    /** Whether {@code spawn} announces a dropped item, safe on any thread. */
+    public static boolean isItem(Packet<?> spawn) {
+        return spawn instanceof ClientboundAddEntityPacket add && add.getType() == EntityType.ITEM;
+    }
+
+    /** Whether {@code spawn} announces a hopper minecart, safe on any thread. */
+    public static boolean isHopperMinecart(Packet<?> spawn) {
+        return spawn instanceof ClientboundAddEntityPacket add && add.getType() == EntityType.HOPPER_MINECART;
+    }
+
+    public static boolean isHopperMinecart(Entity entity) {
+        return entity.getType() == EntityType.HOPPER_MINECART;
     }
 }
