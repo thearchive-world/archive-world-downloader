@@ -16,10 +16,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
+import java.util.function.UnaryOperator;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -29,7 +33,10 @@ import world.thearchive.wdl.core.DroppedEntities;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.EntityStreamQueue;
+import world.thearchive.wdl.core.HopperCarts;
+import world.thearchive.wdl.core.HopperRule;
 import world.thearchive.wdl.core.ItemCounts;
+import world.thearchive.wdl.core.ItemFacts;
 import world.thearchive.wdl.core.PickupAdjacency;
 import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.RemovalPoll;
@@ -37,10 +44,9 @@ import world.thearchive.wdl.core.RemovalRules;
 
 /**
  * A removal alone evicts nothing: it does not tell death from unload, and evicting on it would defeat holding entities
- * independent of unload. A removal takes a record out early only when {@link #removalPoll} judged it a drop by
- * {@link RemovalRules}: a death, a projectile's end or a player's pickup. Stale state is otherwise superseded: a fresh
- * {@link #spawn} for a reused id replaces the prior entity wholesale (a new identity, all post-spawn state cleared, its
- * end, burst and take marks with it).
+ * independent of unload. A removal takes a record out early only when {@link #removalPoll} judged it a drop. Stale
+ * state is otherwise superseded: a fresh {@link #spawn} for a reused id replaces the prior entity wholesale (a new
+ * identity, all post-spawn state cleared, its end, burst and take marks with it).
  *
  * <p>A chunk key is dimension-local (the overworld and the nether share the whole position space), so every held entity
  * also carries the dimension it was announced in. A key held for the world the player left must not match a captured
@@ -58,16 +64,30 @@ import world.thearchive.wdl.core.RemovalRules;
  * vehicle, so the server need not move it; {@link #recordPassengers} and {@link #reposition} re-home each rider to its
  * vehicle's chunk so vehicle and riders drain in one batch and the reconstruct can nest them.
  *
- * <p>Threading: the inbound tee writes (every mutator but {@link #remove} and {@link #kept}) and resolves relative
- * moves ({@link #positionOf}) on the single Netty event-loop thread, while the client main thread reads and drains
+ * <p>A hopper cart already in view when the capture starts never passes {@link #spawn}, so it is seeded. The tee opens
+ * a seed window at the top of a packet and queues the seed task, which the main thread runs just before that packet and
+ * which publishes the carts it read; until the first packet routed after that adopts them ({@link #adoptSeeds}), every
+ * step on seeds ({@link #seedStep}) is journalled, then replayed on top, so the seeds land in stream order.
+ *
+ * <p>Threading: the inbound tee writes (every mutator but {@link #remove}, {@link #kept}, {@link #restore},
+ * {@link #requestSeeds} and {@link #publishSeeds}) and resolves relative moves ({@link #positionOf}) on the single
+ * Netty event-loop thread, while the client main thread reads and drains
  * ({@link #chunks}/{@link #dropChunk}/{@link #holdsUuid}/{@link #heldDimensions} and the counters), runs
- * {@link #removalPoll}, which calls {@link #remove} and {@link #kept}, and reads {@link #dropped}. The map of records
- * in view is concurrent, the mutable per-entity fields are volatile for cross-thread visibility except the end, burst
- * and take marks and the stored item count, which only the Netty thread reads and writes, and the per-entity writes for
- * one id are all on that one Netty thread. The pickup adjacency, the counted game time and the player ids are the Netty
- * thread's alone, the player ids from the moment the capture is switched on: their creator fills them before that. The
- * main thread removes a record only if the map still holds that same record, so one the Netty thread replaced in
- * between is neither written from its old state nor deleted.
+ * {@link #removalPoll}, which calls {@link #remove}, {@link #kept} and {@link #restore}, reads {@link #dropped}, asks
+ * for seeds and runs the seed task. The map of records in view is concurrent, the mutable per-entity fields are
+ * volatile for cross-thread visibility except the end, burst, take and waiting marks, the stored item count and the
+ * item key, which only the Netty thread reads and writes. The per-entity writes for one id are all on that one Netty
+ * thread but {@link #restore}'s, the one main-thread write to a record's synced map: a conditional replace of the value
+ * it read, so a newer value the tee put there in between wins. The item data id is a volatile the Netty thread writes
+ * with each count and {@link #restore} reads. The index of hopper carts in view is written by both threads; the main
+ * thread's drops name the record's spawn number, so one never takes a newer cart of the id. The seed window, its
+ * journal and the waiting seeds are the Netty thread's alone. A spawn adds its cart before it puts the record, so a
+ * drain that takes the record at once finds its cart already there to drop. A waiting cart's first full position enters
+ * it inside the map's step for its id, so a drain that took the record first finds nothing entered and one that takes
+ * it after drops the entry. The pickup adjacency, the counted game time and the player ids are the Netty thread's
+ * alone, the player ids from the moment the capture is switched on: their creator fills them before that. The main
+ * thread removes a record only if the map still holds that same record, so one the Netty thread replaced in between is
+ * neither written from its old state nor deleted.
  *
  * <p>The count of held records per UUID is changed by both threads, each change on the thread that made the change to
  * the map it pairs with and only when that change happened: {@link #spawn} counts the new record up before it puts it,
@@ -85,6 +105,8 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     private static final int[] NO_PASSENGERS = new int[0];
 
     private static final long NOT_TAKEN = Long.MIN_VALUE;
+
+    static final double ROLLING_SPEED_SQUARED = 4.0E-4;
 
     private final Map<Integer, Held<P, V, E>> byId = new ConcurrentHashMap<>();
 
@@ -104,6 +126,24 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     private final Function<P, RemovalRules.Kind> kinds;
 
+    private final Predicate<P> items;
+
+    private final Predicate<P> hopperCarts;
+
+    private final ToDoubleFunction<P> cartSpeedSquared;
+
+    private final HopperRule hopperRule;
+
+    private final Function<V, Object> innerValue;
+
+    private final RestoredItem<V> restoredItem;
+
+    private final Predicate<V> emptied;
+
+    private final HopperCarts carts = new HopperCarts();
+
+    private volatile int itemDataId = -1;
+
     private final EntityStreamQueue events = new EntityStreamQueue();
 
     private final DroppedEntities dropped = new DroppedEntities();
@@ -122,11 +162,21 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     private volatile long entitiesSkipped;
 
+    private volatile boolean seedsWanted;
+
+    private @Nullable List<Runnable> seedJournal;
+
+    private volatile @Nullable List<Seed> publishedSeeds;
+
+    private final Map<Integer, String> waitingSeeds = new HashMap<>();
+
     private static final class Held<P, V, E> {
         private final UUID uuid;
         private final String dimension;
         private final P spawn;
         private final long spawnNumber;
+        private final boolean item;
+        private final boolean hopperCart;
         private final Map<Integer, V> synced = new ConcurrentHashMap<>();
         private final Map<Integer, E> equipment = new ConcurrentHashMap<>();
         private volatile long chunkPos;
@@ -141,15 +191,25 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         // took since. A stack sent at that id is recorded whatever the entity's kind, so the count means something
         // only for an item.
         private int serverCount = ItemCounts.UNKNOWN;
+        private @Nullable Object itemKey;
+        private boolean cartWaiting;
 
-        private Held(UUID uuid, String dimension, long chunkPos, EntityPos pos, P spawn, long spawnNumber) {
+        private Held(UUID uuid, String dimension, long chunkPos, EntityPos pos, P spawn, long spawnNumber,
+                boolean item, boolean hopperCart, boolean cartWaiting) {
             this.uuid = uuid;
             this.dimension = dimension;
             this.chunkPos = chunkPos;
             this.pos = pos;
             this.spawn = spawn;
             this.spawnNumber = spawnNumber;
+            this.item = item;
+            this.hopperCart = hopperCart;
+            this.cartWaiting = cartWaiting;
         }
+    }
+
+    interface RestoredItem<V> {
+        V value(int dataId, Object stackKey, int count);
     }
 
     private static final class Stored<P, V, E> {
@@ -162,10 +222,61 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         }
     }
 
-    EntityPacketAccumulator(String dimension, Function<P, RemovalRules.Kind> kinds, EntityBudget budget,
+    static final class Seed {
+        private final int id;
+        private final String dimension;
+        private final double x;
+        private final double y;
+        private final double z;
+        private final boolean rolling;
+
+        Seed(int id, String dimension, double x, double y, double z, boolean rolling) {
+            this.id = id;
+            this.dimension = dimension;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.rolling = rolling;
+        }
+
+        int id() {
+            return id;
+        }
+
+        String dimension() {
+            return dimension;
+        }
+
+        double x() {
+            return x;
+        }
+
+        double y() {
+            return y;
+        }
+
+        double z() {
+            return z;
+        }
+
+        boolean rolling() {
+            return rolling;
+        }
+    }
+
+    EntityPacketAccumulator(String dimension, Function<P, RemovalRules.Kind> kinds, Predicate<P> items,
+            Predicate<P> hopperCarts, ToDoubleFunction<P> cartSpeedSquared, HopperRule hopperRule,
+            Function<V, Object> innerValue, RestoredItem<V> restoredItem, Predicate<V> emptied, EntityBudget budget,
             PlayerEntityIds players, boolean pickupRules) {
         this.streamDimension = dimension;
         this.kinds = kinds;
+        this.items = items;
+        this.hopperCarts = hopperCarts;
+        this.cartSpeedSquared = cartSpeedSquared;
+        this.hopperRule = hopperRule;
+        this.innerValue = innerValue;
+        this.restoredItem = restoredItem;
+        this.emptied = emptied;
         this.budget = budget;
         this.players = players;
         this.removalPoll = new RemovalPoll(events, this, dropped, pickupRules, System::nanoTime);
@@ -179,11 +290,17 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         this.streamDimension = dimension;
     }
 
+    String streamDimension() {
+        return streamDimension;
+    }
+
     /**
      * Once the budget is reached, a new id is skipped and counted, while an id already held or stored is not; the
      * fed-spawn tally still ticks so the finish reconciliation stays honest about what arrived.
      */
     public void spawn(int id, UUID uuid, long chunkPos, EntityPos pos, P spawn) {
+        carts.drop(id, HopperCarts.SEEDED);
+        waitingSeeds.remove(id);
         long spawnNumber = ++spawnCount;
         if (!byId.containsKey(id) && !storedById.containsKey(id) && budget.reached(byId.size(), storedCount)) {
             if (entitiesSkipped == 0) {
@@ -195,9 +312,16 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
             entitiesSkipped++;
         } else {
             countUp(uuid);
-            Held<P, V, E> previous = byId.put(id, new Held<>(uuid, streamDimension, chunkPos, pos, spawn, spawnNumber));
+            boolean hopperCart = hopperCarts.test(spawn);
+            boolean waiting = hopperCart && rolling(cartSpeedSquared.applyAsDouble(spawn));
+            if (hopperCart && !waiting) {
+                carts.spawned(id, spawnNumber, streamDimension, pos.x(), pos.y(), pos.z());
+            }
+            Held<P, V, E> previous = byId.put(id, new Held<>(uuid, streamDimension, chunkPos, pos, spawn, spawnNumber,
+                    items.test(spawn), hopperCart, waiting));
             if (previous != null) {
                 countDown(previous.uuid);
+                carts.drop(id, previous.spawnNumber);
             }
         }
         events.append(EntityStreamEvent.spawned(id, spawnNumber, uuid));
@@ -222,12 +346,54 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         return held != null ? held.synced.get(key) : null;
     }
 
-    public void noteRemoved(int id, float health) {
+    public @Nullable EntityStreamEvent noteRemoved(int id, float health, @Nullable BooleanSupplier accepting,
+            double viewX, double viewZ, int viewBlocks) {
         players.remove(id);
         Held<P, V, E> held = byId.get(id);
-        if (held != null) {
-            events.append(EntityStreamEvent.removed(id, held.spawnNumber, held.uuid, held.endSignal, held.burstSignal,
-                    health, adjacency.takenRightBefore(id), held.takenAt != NOT_TAKEN && gameTime.live(held.takenAt)));
+        if (held == null) {
+            return null;
+        }
+        ItemFacts facts = held.item ? facts(held, held.serverCount) : null;
+        EntityStreamEvent event = EntityStreamEvent.removed(id, held.spawnNumber, held.uuid, held.endSignal,
+                held.burstSignal, health, adjacency.takenRightBefore(id),
+                held.takenAt != NOT_TAKEN && gameTime.live(held.takenAt), facts, gameTime.count(), accepting,
+                removalPoll.runs());
+        if (facts != null) {
+            if (!facts.dimension().equals(streamDimension)) {
+                event.answerHopper(false);
+            } else if (carts.reaches(facts.dimension(), facts.x(), facts.y(), facts.z(), hopperRule)) {
+                event.answerHopper(true);
+            } else if (accepting == null) {
+                event.answerHopper(false);
+            } else if (hopperRule.wellInsideView(facts.x(), facts.z(), viewX, viewZ, viewBlocks)) {
+                carts.openWaits(event, facts.dimension(), facts.x(), facts.y(), facts.z(), hopperRule);
+            }
+        }
+        return event;
+    }
+
+    /**
+     * Drops the hopper carts a removal packet named. Call it after the packet's removal events are built, so an item a
+     * cart took in the same packet is still judged against the cart, and before they are appended: once a cart's
+     * removal is appended the poll may move its record to the store, and the cart would then stay in the index.
+     */
+    void noteCartsRemoved(int[] ids) {
+        for (int id : ids) {
+            Held<P, V, E> held = byId.get(id);
+            if (held != null) {
+                held.cartWaiting = false;
+                carts.drop(id, held.spawnNumber);
+            }
+            seedStep(() -> {
+                carts.drop(id, HopperCarts.SEEDED);
+                waitingSeeds.remove(id);
+            });
+        }
+    }
+
+    void append(List<EntityStreamEvent> removals) {
+        for (EntityStreamEvent removal : removals) {
+            events.append(removal);
         }
     }
 
@@ -239,16 +405,34 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
             return;
         }
         if (!byPlayer) {
-            held.serverCount = ItemCounts.afterTakeByOther(held.serverCount, amount);
+            int before = held.serverCount;
+            held.serverCount = ItemCounts.afterTakeByOther(before, amount);
+            if (held.item && before != ItemCounts.UNKNOWN && held.serverCount == ItemCounts.UNKNOWN) {
+                events.append(EntityStreamEvent.emptied(collectedId, held.spawnNumber, facts(held, before),
+                        gameTime.count()));
+            }
         } else if (ItemCounts.takeMatches(held.serverCount, amount)) {
             held.takenAt = gameTime.count();
         }
     }
 
-    void recordServerCount(int id, int count) {
+    void recordServerCount(int id, int count, @Nullable Object stackKey, int dataId) {
+        itemDataId = dataId;
         Held<P, V, E> held = byId.get(id);
-        if (held != null) {
-            held.serverCount = ItemCounts.fromServer(count);
+        if (held == null) {
+            return;
+        }
+        int previous = held.serverCount;
+        held.serverCount = ItemCounts.fromServer(count);
+        if (!held.item) {
+            return;
+        }
+        if (stackKey != null) {
+            held.itemKey = stackKey;
+        }
+        if (previous != ItemCounts.UNKNOWN && held.serverCount > previous) {
+            events.append(EntityStreamEvent.rose(id, held.spawnNumber, facts(held, held.serverCount), previous,
+                    gameTime.count()));
         }
     }
 
@@ -257,7 +441,12 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     void noteGameTime(long gameTime) {
+        long before = this.gameTime.count();
         this.gameTime.time(gameTime);
+        long now = this.gameTime.count();
+        if (now != before) {
+            events.append(EntityStreamEvent.timed(now));
+        }
     }
 
     void notePlayerSpawn(int id) {
@@ -266,10 +455,107 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     void noteLogin(int downloaderId) {
         players.login(downloaderId);
+        seedStep(this::dropSeeds);
     }
 
     void noteRespawn() {
         players.respawn();
+        seedStep(this::dropSeeds);
+    }
+
+    private void dropSeeds() {
+        carts.dropSeeded();
+        waitingSeeds.clear();
+    }
+
+    void requestSeeds() {
+        seedsWanted = true;
+    }
+
+    boolean openSeedWindow() {
+        if (!seedsWanted || seedJournal != null) {
+            return false;
+        }
+        seedsWanted = false;
+        seedJournal = new ArrayList<>();
+        return true;
+    }
+
+    /** Closes the window whose seed task was not queued, leaving the request for a later packet. */
+    void cancelSeedWindow() {
+        seedJournal = null;
+        seedsWanted = true;
+    }
+
+    void publishSeeds(List<Seed> seeds) {
+        publishedSeeds = ImmutableList.copyOf(seeds);
+    }
+
+    void adoptSeeds() {
+        List<Seed> seeds = publishedSeeds;
+        if (seeds == null) {
+            return;
+        }
+        publishedSeeds = null;
+        List<Runnable> journal = seedJournal;
+        seedJournal = null;
+        for (Seed seed : seeds) {
+            if (!tracks(seed.id())) {
+                if (seed.rolling()) {
+                    waitingSeeds.put(seed.id(), seed.dimension());
+                } else {
+                    carts.seeded(seed.id(), seed.dimension(), seed.x(), seed.y(), seed.z());
+                }
+            }
+        }
+        if (journal == null) {
+            return;
+        }
+        for (Runnable step : journal) {
+            try {
+                step.run();
+            } catch (Throwable e) {
+                LOGGER.warn("replaying a hopper cart step onto the seeds failed (the later steps still run)", e);
+            }
+        }
+    }
+
+    void seedStep(Runnable step) {
+        List<Runnable> journal = seedJournal;
+        if (journal != null) {
+            journal.add(step);
+        } else {
+            step.run();
+        }
+    }
+
+    /** As a seed step, moves the seed of {@code id}, if any, along the path {@code path} maps its position to. */
+    void moveSeed(int id, UnaryOperator<double[]> path) {
+        seedStep(() -> {
+            double[] position = carts.position(id, HopperCarts.SEEDED);
+            if (position != null) {
+                carts.moved(id, HopperCarts.SEEDED, path.apply(position), hopperRule);
+            }
+        });
+    }
+
+    /** As a seed step, puts the seed of {@code id}, if any, at a full position, seeding it there if it waits. */
+    void teleportSeed(int id, double x, double y, double z) {
+        seedStep(() -> {
+            String dimension = waitingSeeds.remove(id);
+            if (dimension != null) {
+                carts.seeded(id, dimension, x, y, z);
+                return;
+            }
+            double[] position = carts.position(id, HopperCarts.SEEDED);
+            if (position != null) {
+                carts.moved(id, HopperCarts.SEEDED, new double[] { x, y, z }, hopperRule);
+            }
+        });
+    }
+
+    static boolean rolling(double speedSquared) {
+        return speedSquared > ROLLING_SPEED_SQUARED;
     }
 
     public RemovalPoll removalPoll() {
@@ -292,6 +578,7 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         if (held == null || held.spawnNumber != spawnNumber || !takeHeld(id, held)) {
             return false;
         }
+        carts.drop(id, spawnNumber);
         discardStored(id);
         return true;
     }
@@ -354,12 +641,42 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     public void reposition(int id, long chunkPos, EntityPos pos) {
+        reposition(id, chunkPos, pos, new double[] { pos.x(), pos.y(), pos.z() });
+    }
+
+    /** A move whose cart path, its {@code x, y, z} triples in order, ends at {@code pos}. */
+    void reposition(int id, long chunkPos, EntityPos pos, double[] path) {
         Held<P, V, E> held = byId.get(id);
         if (held != null) {
             held.chunkPos = chunkPos;
             held.pos = pos;
+            if (held.hopperCart) {
+                carts.moved(id, held.spawnNumber, path, hopperRule);
+            }
             reHomePassengers(held);
         }
+    }
+
+    /**
+     * For a packet that carries the whole position, never a relative move: it enters a hopper cart that waits for one
+     * there, and moves any other record as {@link #reposition} does.
+     */
+    void fullPosition(int id, long chunkPos, EntityPos pos) {
+        Held<P, V, E> held = byId.get(id);
+        if (held == null || !held.cartWaiting) {
+            reposition(id, chunkPos, pos);
+            return;
+        }
+        held.chunkPos = chunkPos;
+        held.pos = pos;
+        byId.computeIfPresent(id, (key, current) -> {
+            if (current == held) {
+                held.cartWaiting = false;
+                carts.spawned(id, held.spawnNumber, held.dimension, pos.x(), pos.y(), pos.z());
+            }
+            return current;
+        });
+        reHomePassengers(held);
     }
 
     public void recordRotation(int id, float yRot, float xRot) {
@@ -418,6 +735,20 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     @Override
+    public boolean restore(int id, long spawnNumber, Object key, int count) {
+        Held<P, V, E> held = byId.get(id);
+        if (held == null || held.spawnNumber != spawnNumber) {
+            return false;
+        }
+        int dataId = itemDataId;
+        V value = held.synced.get(dataId);
+        if (value == null || !emptied.test(value)) {
+            return false;
+        }
+        return held.synced.replace(dataId, value, restoredItem.value(dataId, ((List<?>) key).get(0), count));
+    }
+
+    @Override
     public void kept(int id, long spawnNumber) {
         Held<P, V, E> held = byId.get(id);
         if (held == null || held.spawnNumber != spawnNumber || held.passengers.length > 0 || held.rider) {
@@ -458,6 +789,8 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
             if (take.test(held) && takeHeld(id, held)) {
                 drained.add(snapshot(id, held));
                 discardStored(id);
+                carts.drop(id, held.spawnNumber);
+                removalPoll.drained(id, held.spawnNumber);
             }
         }
         return drained;
@@ -502,6 +835,27 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         if (takeStored(id) != null) {
             replacedCopies++;
         }
+    }
+
+    private ItemFacts facts(Held<P, V, E> held, int count) {
+        EntityPos pos = held.pos;
+        return new ItemFacts(held.dimension, pos.x(), pos.y(), pos.z(), itemKey(held), count);
+    }
+
+    private @Nullable Object itemKey(Held<P, V, E> held) {
+        Object stackKey = held.itemKey;
+        if (stackKey == null) {
+            return null;
+        }
+        int dataId = itemDataId;
+        List<Object> key = new ArrayList<>();
+        key.add(stackKey);
+        for (Map.Entry<Integer, V> value : new TreeMap<>(held.synced).entrySet()) {
+            if (value.getKey() != dataId) {
+                key.add(ImmutableList.of(value.getKey(), innerValue.apply(value.getValue())));
+            }
+        }
+        return ImmutableList.copyOf(key);
     }
 
     private static <P, V, E> PacketEntity<P, V, E> snapshot(int id, Held<P, V, E> held) {

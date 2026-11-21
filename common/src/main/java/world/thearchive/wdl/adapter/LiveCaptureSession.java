@@ -103,6 +103,7 @@ import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.Wdl;
+import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CaptureController;
 import world.thearchive.wdl.core.CaptureCounts;
@@ -186,6 +187,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private double lastTickPlayerX;
     private double lastTickPlayerZ;
     private boolean tickBaselineValid;
+    private boolean seedsRequested;
     private WeakReference<LocalPlayer> lastPlayer = new WeakReference<>(null);
     private final boolean overlayActive;
     private final Set<String> overlaySeededDimensions = new HashSet<>();
@@ -558,15 +560,17 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this.saveName = target.folderName();
         this.level = level;
         this.targetDimension = targetDimension;
-        this.liveDimensionId = liveDimension.location().toString();
+        this.liveDimensionId = HopperLookupImpl.dimensionId(liveDimension);
         this.registries = registries;
         this.playerIds = playerIds;
         registerDimensionScopedStores();
         dimensionRebind.bind(targetDimension);
         SendRangeSampler sampler = new SendRangeSampler(System::nanoTime, cameraDetachedAtStart);
+        boolean playback = bridge.isReplayPlayback();
         this.packetCapture = config.captureEntities()
                 ? new EntityPacketCapture(config.dumpReceivedFrames(), sendRange, sampler, liveDimensionId,
-                        EntityBudget.ofMaxHeap(Runtime.getRuntime().maxMemory()), players, !bridge.isReplayPlayback())
+                        EntityBudget.ofMaxHeap(Runtime.getRuntime().maxMemory()), players, !playback, !playback,
+                        new HopperLookupImpl(bobbyFilter))
                 : null;
         this.interactionCapture = config.captureContainers()
                 ? new InteractionCapture(adapter.containerSink(), registries, this::isInteractionChunkCapturable,
@@ -762,7 +766,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         @Nullable
         ChunkPos hotCenter = null;
         if (player != null && minecraft.level == level()) {
-            hotCenter = new ChunkPos(anchorEntity(minecraft, player).blockPosition());
+            Entity anchor = anchorEntity(minecraft, player);
+            hotCenter = new ChunkPos(anchor.blockPosition());
             capturedThisTick.clear();
             // Gate-arm before anything samples this tick: the speed gate must see the teleport
             // displacement before the prime loop can seed against un-pruned far entities.
@@ -773,6 +778,15 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 double displacement = tickBaselineValid ? Math.sqrt(dx * dx + dz * dz) : 0.0;
                 capture.sampler().gateArmTick(displacement,
                         minecraft.getCameraEntity() != player);
+            }
+            if (capture != null) {
+                int viewBlocks = SendRangeSampler.plausibleMaxBlocks(minecraft.options.renderDistance);
+                capture.publishView(HopperLookupImpl.dimensionId(level().dimension()), anchor.getX(), anchor.getZ(),
+                        viewBlocks);
+                if (!seedsRequested) {
+                    seedsRequested = true;
+                    capture.requestSeeds();
+                }
             }
             lastTickPlayerX = player.getX();
             lastTickPlayerZ = player.getZ();
@@ -950,7 +964,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     void rebindDimension(ResourceKey<Level> newTarget, ResourceKey<Level> liveDimension) {
         dimensionRebind.rebind(newTarget);
         this.targetDimension = newTarget;
-        this.liveDimensionId = liveDimension.location().toString();
+        this.liveDimensionId = HopperLookupImpl.dimensionId(liveDimension);
     }
 
     /**
@@ -2092,7 +2106,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     void settleEndedEntities() {
         deactivatePacketCapture();
-        pollRemovals();
+        EntityPacketCapture capture = this.packetCapture;
+        if (capture != null) {
+            capture.removalPoll().runToEnd();
+        }
     }
 
     void pollRemovals() {
@@ -2219,24 +2236,27 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 nestedPassengers, droppedUncaptured, reconstructSinkSkips, createDrops, reconstructEncodeFailures,
                 reconstructFlushDrops, drainAbortDrops, unboundDimensionDrops, primeEncodeFailures,
                 primeFlushDrops, (int) (removals.deathDrops() + removals.projectileDrops() + removals.pickupDrops()
-                        + removals.latePickupDrops()),
+                        + removals.latePickupDrops() + removals.hopperDrops() + removals.mergeDrops()),
                 (int) Math.min(capture.entitiesSkipped(), Integer.MAX_VALUE));
         LOGGER.info("entity capture: received {} spawn packets; wrote {} reconstructed roots (+{} nested "
                 + "passengers); dropped {} uncaptured + {} sink-refused + {} create-fail + {} encode-fail + {} "
                 + "flush-loss + {} abandoned by a failed drain + {} held for another dimension; primed {} "
                 + "written ({} sink-refused, {} encode-fail, {} flush-loss); left out {} killed + {} ended "
-                + "projectiles + {} picked up + {} picked up late; {} not written as a root (reload/id-reuse "
-                + "churn, not loss); {} skipped at the entity memory budget (lost)",
+                + "projectiles + {} picked up + {} picked up late + {} at a hopper + {} merged into a stack; {} not "
+                + "written as a root (reload/id-reuse churn, not loss); {} skipped at the entity memory budget (lost)",
                 reconciliation.received(), reconciliation.reconstructedWritten(), reconciliation.nestedPassengers(),
                 reconciliation.droppedUncaptured(), reconciliation.sinkSkips(), reconciliation.createDrops(),
                 reconciliation.encodeFailures(), reconciliation.flushDrops(), reconciliation.abortDrops(),
                 reconciliation.unboundDimensionDrops(), primedEntitiesWritten, primeSinkSkips, primeEncodeFailures,
                 primeFlushDrops, removals.deathDrops(), removals.projectileDrops(), removals.pickupDrops(),
-                removals.latePickupDrops(), reconciliation.unaccounted(),
+                removals.latePickupDrops(), removals.hopperDrops(), removals.mergeDrops(),
+                reconciliation.unaccounted(),
                 reconciliation.budgetSkips());
         skippedEntitiesLost = reconciliation.budgetSkips();
-        LOGGER.info("entity removal rules: polled {} stream events, {} failed, in {} ms", removals.polled(),
-                removals.failed(), removals.nanos() / 1_000_000L);
+        LOGGER.info("entity removal rules: polled {} stream events, {} failed, {} hopper checks given up, {} cart "
+                + "waits given up, {} stacks restored, in {} ms", removals.polled(), removals.failed(),
+                removals.hopperTimeouts(), removals.cartWaitTimeouts(), removals.restored(),
+                removals.nanos() / 1_000_000L);
         double keepHotMeanMillis = keepHotPasses == 0 ? 0.0 : keepHotNanos / (double) keepHotPasses / NANOS_PER_MILLI;
         LOGGER.info("entity store: peak {} copies, {} replaced by a newer record; keep-hot pass {} ms mean and {} ms "
                 + "worst over {} ticks; {} MB of heap in use of {} MB", capture.storedPeak(), capture.replacedCopies(),

@@ -91,6 +91,7 @@ class PitestAllowlistEnrollmentTest {
             "world.thearchive.wdl.adapter.EntityPacketCapture",
             "world.thearchive.wdl.adapter.EntitySink",
             "world.thearchive.wdl.adapter.EquipmentEntry",
+            "world.thearchive.wdl.adapter.HopperMarker",
             "world.thearchive.wdl.adapter.InteractionCapture",
             "world.thearchive.wdl.adapter.LecternSink",
             "world.thearchive.wdl.adapter.LevelDataWriter",
