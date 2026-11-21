@@ -34,6 +34,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
 import world.thearchive.wdl.adapter.impl.LevelDataWriterImpl;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
@@ -555,7 +556,8 @@ class LiveCaptureSessionResumedMountReleaseTest {
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
                 DimensionType.getName(DimensionType.OVERWORLD).toString(),
-                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true);
+                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true, true,
+                new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
         field.set(session, capture);
         return capture;
     }
