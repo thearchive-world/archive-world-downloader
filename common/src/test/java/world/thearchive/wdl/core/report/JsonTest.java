@@ -104,4 +104,44 @@ class JsonTest {
         assertEquals("{\"text\":\"a b\\u0001\"}", line);
         assertEquals("a b\u0001", Json.parseObject(line).get("text"));
     }
+
+    @Test
+    void aLineEndingInsideUnicodeEscapeIsMalformed() {
+        assertThrows(IllegalArgumentException.class, () -> Json.parseObject("{\"text\":\"\\u00"));
+        assertThrows(IllegalArgumentException.class, () -> Json.parseObject("{\"text\":\"\\u0041"));
+    }
+
+    @Test
+    void aLineEndingBeforeItsFirstKeyOrValueIsMalformed() {
+        assertThrows(IllegalArgumentException.class, () -> Json.parseObject("{"));
+        assertThrows(IllegalArgumentException.class, () -> Json.parseObject("{\"k\":"));
+    }
+
+    @Test
+    void aLineEndingRightAfterNumberIsMalformed() {
+        assertThrows(IllegalArgumentException.class, () -> Json.parseObject("{\"k\":1"));
+    }
+
+    @Test
+    void parsesSolidusCarriageReturnBackspaceAndFormFeedEscapes() {
+        assertEquals("/\r\b\f", Json.parseObject("{\"text\":\"\\/\\r\\b\\f\"}").get("text"));
+    }
+
+    @Test
+    void parsesNegativeIntegerAsLong() {
+        assertEquals(-5L, Json.parseObject("{\"k\":-5}").get("k"));
+    }
+
+    @Test
+    void parsesFractionAndExponentAsDouble() {
+        Map<String, Object> back = Json.parseObject("{\"fraction\":1.5,\"exponent\":2e3}");
+
+        assertEquals(1.5, back.get("fraction"));
+        assertEquals(2000.0, back.get("exponent"));
+    }
+
+    @Test
+    void parsesTrue() {
+        assertEquals(true, Json.parseObject("{\"ok\":true}").get("ok"));
+    }
 }
