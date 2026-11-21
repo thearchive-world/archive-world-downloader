@@ -12,6 +12,8 @@ import io.netty.channel.ChannelPromise;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.ints.IntSets;
+import java.util.List;
+import java.util.function.BooleanSupplier;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
@@ -22,15 +24,19 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+
+import world.thearchive.wdl.core.EntityStreamEvent;
 
 /**
  * Runs on the Netty event-loop thread (the world state is applied later, on the main thread), so it treats each packet
- * as the source of truth at tee time and reads only the fully-materialized packet value objects. It feeds what it reads
- * to the active capture on this same thread, and the capture keeps its own state for the main thread to read. An item
- * stack in a data packet is mutable, so its count is read before the packet is handed on, and so before the main thread
- * can change the stack. {@link #healthDataId} and {@link #itemDataId} answer the game's constant data ids, which the
- * loader's tee reads once, when it is built.
+ * as the source of truth at tee time and reads only the fully-materialized packet value objects, apart from
+ * {@code HopperMarker}'s reads of the client's packet queue and the connection's listener and its queueing of a task on
+ * that queue. It feeds what it reads to the active capture on this same thread, and the capture keeps its own state for
+ * the main thread to read. An item stack in a data packet is mutable, so its count is read before the packet is handed
+ * on, and so before the main thread can change the stack. {@link #healthDataId} and {@link #itemDataId} answer the
+ * game's constant data ids, which the loader's tee reads once, when it is built.
  */
 public abstract class ConnectionTee extends ChannelDuplexHandler {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -100,7 +106,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         EntityPacketCapture capture = EntityPacketCapture.active();
         if (capture != null && message instanceof Packet<?> packet) {
             try {
-                route(packet, capture);
+                route(context, packet, capture);
             } catch (Throwable e) {
                 LOGGER.warn("connection tee inspection failed (the packet is still delivered)", e);
             }
@@ -122,7 +128,35 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         super.write(context, message, promise);
     }
 
-    private void route(Packet<?> packet, EntityPacketCapture capture) {
+    @Nullable
+    BooleanSupplier accepting(ChannelHandlerContext context) {
+        return HopperMarker.accepting(context);
+    }
+
+    void queueMarker(ChannelHandlerContext context, List<EntityStreamEvent> events, EntityPacketCapture capture) {
+        HopperMarker.queue(context, events, capture.hopperRule(), capture.hopperLookup());
+    }
+
+    boolean scheduleSeeds(ChannelHandlerContext context, EntityPacketCapture capture) {
+        return HopperMarker.schedule(context, capture::readSeeds);
+    }
+
+    private void route(ChannelHandlerContext context, Packet<?> packet, EntityPacketCapture capture) {
+        // Opened before a bundle is unwrapped: the seed task queued here runs on the client thread before this packet
+        // and every one of its sub-packets.
+        if (capture.openSeedWindow()) {
+            boolean queued = false;
+            try {
+                queued = scheduleSeeds(context, capture);
+            } catch (Throwable e) {
+                LOGGER.warn("connection tee: queueing the hopper cart seed task failed (tried again next packet)", e);
+            } finally {
+                if (!queued) {
+                    capture.cancelSeedWindow();
+                }
+            }
+        }
+        capture.adoptSeeds();
         // The inbound bundler packs a delimited run of packets into one ClientboundBundlePacket before
         // packet_handler; the per-packet split happens later, at the listener (handleBundlePacket). Entity spawn
         // pairing data is bundled, so unwrap one level or the AddEntity and friends sit inside a wrapper (bundles
@@ -142,7 +176,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
             }
             for (Packet<?> sub : bundle.subPackets()) {
                 try {
-                    routeOne(sub, capture, named);
+                    routeOne(context, sub, capture, named);
                 } catch (Throwable e) {
                     // Per-sub-packet isolation: one throwing sub-packet must not drop the rest of the
                     // bundle. Bundles carry the spawn pairing data, so a dropped spawn would silently lose the
@@ -151,11 +185,12 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
                 }
             }
         } else {
-            routeOne(packet, capture, IntSets.EMPTY_SET);
+            routeOne(context, packet, capture, IntSets.EMPTY_SET);
         }
     }
 
-    private void routeOne(Packet<?> packet, EntityPacketCapture capture, IntSet bundleNamedIds) {
+    private void routeOne(ChannelHandlerContext context, Packet<?> packet, EntityPacketCapture capture,
+            IntSet bundleNamedIds) {
         capture.noteAdjacency(packet);
         if (packet instanceof ClientboundMoveEntityPacket move) {
             // A relative move's entity id has no public getter, so the capture cannot read it.
@@ -163,23 +198,45 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         } else if (packet instanceof ClientboundEntityEventPacket event) {
             capture.onEntityEvent(entityId(event), event.getEventId());
         } else if (packet instanceof ClientboundRemoveEntitiesPacket remove) {
+            List<EntityStreamEvent> events = List.of();
+            boolean appending = false;
             try {
-                capture.onRemoval(remove, healthDataId());
+                events = capture.onRemoval(remove, healthDataId(), accepting(context));
+                if (anyPending(events)) {
+                    queueMarker(context, events, capture);
+                }
+                appending = true;
+                capture.append(events);
             } catch (Throwable e) {
                 LOGGER.warn("connection tee: noting a removal for the removal rules failed "
                         + "(the range sampler still gets it)", e);
+                for (EntityStreamEvent event : events) {
+                    event.giveUp();
+                }
+                if (!appending) {
+                    capture.append(events);
+                }
             }
             capture.noteOtherPacket();
             capture.accept(remove, bundleNamedIds);
         } else if (packet instanceof ClientboundSetEntityDataPacket synced) {
+            capture.accept(synced, bundleNamedIds);
             try {
                 capture.onServerCount(synced, itemDataId());
             } catch (Throwable e) {
                 LOGGER.warn("connection tee: noting an item count failed (the packet is still delivered)", e);
             }
-            capture.accept(synced, bundleNamedIds);
         } else {
             capture.accept(packet, bundleNamedIds);
         }
+    }
+
+    private static boolean anyPending(List<EntityStreamEvent> events) {
+        for (EntityStreamEvent event : events) {
+            if (event.markerPending()) {
+                return true;
+            }
+        }
+        return false;
     }
 }
