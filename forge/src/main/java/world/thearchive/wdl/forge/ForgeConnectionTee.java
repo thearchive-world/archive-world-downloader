@@ -7,6 +7,7 @@ import io.netty.channel.Channel;
 import java.lang.reflect.Field;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.item.ItemStack;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.play.server.SPacketEntity;
@@ -15,10 +16,6 @@ import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
 
-/**
- * The two packets' entity id fields and the health and item data ids are read reflectively, each resolving once by
- * its dev (MCP) name with its production (searge) name.
- */
 final class ForgeConnectionTee extends ConnectionTee {
     private static final Field ENTITY_ID_FIELD =
             ReflectionHelper.findField(SPacketEntity.class, "entityId", "field_149074_a");
@@ -30,6 +27,9 @@ final class ForgeConnectionTee extends ConnectionTee {
             ReflectionHelper.findField(EntityLivingBase.class, "HEALTH", "field_184632_c");
 
     private static final Field ITEM_FIELD = ReflectionHelper.findField(EntityItem.class, "ITEM", "field_184533_c");
+
+    private static final Field DAMAGE_FIELD =
+            ReflectionHelper.findField(ItemStack.class, "itemDamage", "field_77991_e");
 
     private final int healthDataId = dataId(HEALTH_FIELD, "health");
 
@@ -89,6 +89,17 @@ final class ForgeConnectionTee extends ConnectionTee {
     @Override
     protected int itemDataId() {
         return itemDataId;
+    }
+
+    // The field holds the damage the packet carried; getItemDamage and getMetadata ask the stack's Item, which a
+    // mod can override.
+    @Override
+    protected int rawDamage(ItemStack stack) {
+        try {
+            return DAMAGE_FIELD.getInt(stack);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("could not read the stack's damage", e);
+        }
     }
 
     private static int dataId(Field field, String name) {

@@ -4,10 +4,13 @@
 package world.thearchive.wdl.adapter;
 
 import it.unimi.dsi.fastutil.ints.IntSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.multiplayer.WorldClient;
@@ -51,11 +54,18 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.DimensionType;
 import net.minecraft.world.World;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.impl.EntityKinds;
+import world.thearchive.wdl.adapter.impl.HopperGeometry;
+import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
+import world.thearchive.wdl.adapter.impl.ItemKeys;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.HopperLookup;
+import world.thearchive.wdl.core.HopperRule;
 import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
@@ -70,7 +80,13 @@ import world.thearchive.wdl.core.SendRangeSampler;
 final class EntityPacketCapture
         extends
         EntityPacketAccumulator<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry> {
+    private static final Logger LOGGER = LogManager.getLogger(EntityPacketCapture.class);
+
+    private static final HopperRule HOPPER_RULE = new HopperRule(HopperGeometry.AREA);
+
     private static volatile @Nullable EntityPacketCapture active;
+
+    private static final View NO_VIEW = new View("", 0.0, 0.0, 0);
 
     private static final int SPAWN_OBJECT_MINECART = 10;
     private static final int SPAWN_OBJECT_ITEM_FRAME = 71;
@@ -89,12 +105,37 @@ final class EntityPacketCapture
 
     private final SendRangeSampler sampler;
 
+    private final HopperLookup hopperLookup;
+
+    private final boolean cartWaits;
+
+    private volatile View view = NO_VIEW;
+
     EntityPacketCapture(boolean dumpReceivedFrames, SendRangeEstimator sendRange, SendRangeSampler sampler,
-            String dimensionId, EntityBudget budget, PlayerEntityIds players, boolean pickupRules) {
-        super(dimensionId, EntityKinds::of, budget, players, pickupRules);
+            String dimensionId, EntityBudget budget, PlayerEntityIds players, boolean pickupRules, boolean cartWaits,
+            HopperLookup hopperLookup) {
+        super(dimensionId, EntityKinds::of, EntityKinds::isItem, EntityKinds::isHopperMinecart,
+                EntityKinds::cartSpeedSquared, HOPPER_RULE, EntityDataManager.DataEntry::getValue, ItemKeys::value,
+                ItemKeys::emptied, budget, players, pickupRules);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
+        this.hopperLookup = hopperLookup;
+        this.cartWaits = cartWaits;
+    }
+
+    private static final class View {
+        private final String dimension;
+        private final double x;
+        private final double z;
+        private final int blocks;
+
+        private View(String dimension, double x, double z, int blocks) {
+            this.dimension = dimension;
+            this.x = x;
+            this.z = z;
+            this.blocks = blocks;
+        }
     }
 
     SendRangeSampler sampler() {
@@ -138,12 +179,12 @@ final class EntityPacketCapture
             sampler.onAnomalyPacket();
         } else if (packet instanceof SPacketRespawn) {
             SPacketRespawn respawn = (SPacketRespawn) packet;
-            enterDimension(DimensionType.getById(respawn.getDimensionID()).getName());
+            enterDimension(HopperLookupImpl.dimensionId(DimensionType.getById(respawn.getDimensionID())));
             noteRespawn();
             sampler.onRespawn();
         } else if (packet instanceof SPacketJoinGame) {
             SPacketJoinGame login = (SPacketJoinGame) packet;
-            enterDimension(DimensionType.getById(login.getDimension()).getName());
+            enterDimension(HopperLookupImpl.dimensionId(DimensionType.getById(login.getDimension())));
             noteLogin(login.getPlayerId());
             sampler.onRespawn();
         } else if (packet instanceof SPacketCamera) {
@@ -179,12 +220,14 @@ final class EntityPacketCapture
         }
     }
 
-    public void onServerCount(SPacketEntityMetadata packet, int itemDataId) {
+    public void onServerCount(SPacketEntityMetadata packet, int itemDataId, ToIntFunction<ItemStack> rawDamage) {
         List<EntityDataManager.DataEntry<?>> items = packet.getDataManagerEntries();
         if (items != null) {
             for (EntityDataManager.DataEntry<?> value : items) {
                 if (value.getKey().getId() == itemDataId && value.getValue() instanceof ItemStack) {
-                    recordServerCount(packet.getEntityId(), ((ItemStack) value.getValue()).getCount());
+                    ItemStack stack = (ItemStack) value.getValue();
+                    recordServerCount(packet.getEntityId(), stack.getCount(),
+                            ItemKeys.of(stack, rawDamage.applyAsInt(stack)), itemDataId);
                 }
             }
         }
@@ -297,6 +340,31 @@ final class EntityPacketCapture
         }
     }
 
+    /** The seed task, run on the client thread; it publishes even when the read fails, with the carts read so far. */
+    void readSeeds() {
+        List<Seed> seeds = new ArrayList<>();
+        try {
+            WorldClient level = Minecraft.getMinecraft().world;
+            if (level != null) {
+                String dimension = HopperLookupImpl.dimensionId(level.provider.getDimensionType());
+                for (Entity entity : level.loadedEntityList) {
+                    if (EntityKinds.isHopperMinecart(entity) && entity.isEntityAlive() && !entity.isRiding()) {
+                        seeds.add(seedOf(entity, dimension));
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            LOGGER.warn("reading the hopper minecarts in view failed (the ones read so far are seeded)", e);
+        } finally {
+            publishSeeds(seeds);
+        }
+    }
+
+    static Seed seedOf(Entity cart, String dimension) {
+        return new Seed(cart.getEntityId(), dimension, cart.serverPosX / 4096.0, cart.serverPosY / 4096.0,
+                cart.serverPosZ / 4096.0, rolling(EntityKinds.cartSpeedSquared(cart)));
+    }
+
     public void onEntityEvent(int id, byte eventId) {
         if (eventId == DEATH_EVENT) {
             recordEndSignal(id);
@@ -305,13 +373,49 @@ final class EntityPacketCapture
         }
     }
 
-    public void onRemoval(SPacketDestroyEntities packet, int healthDataId) {
+    /**
+     * Publishes, from the client thread, the point the removals' view test measures from, with its dimension in the
+     * stream's spelling and the view distance in blocks.
+     */
+    void publishView(String dimension, double x, double z, int viewBlocks) {
+        view = new View(dimension, x, z, viewBlocks);
+    }
+
+    List<EntityStreamEvent> onRemoval(SPacketDestroyEntities packet, int healthDataId,
+            @Nullable BooleanSupplier accepting) {
+        View published = view;
+        int viewBlocks = cartWaits && published.dimension.equals(streamDimension()) ? published.blocks : 0;
         int[] ids = packet.getEntityIDs();
-        for (int i = 0; i < ids.length; i++) {
-            EntityDataManager.DataEntry<?> synced = syncedValue(ids[i], healthDataId);
-            Object value = synced == null ? null : synced.getValue();
-            noteRemoved(ids[i], value instanceof Float ? (Float) value : EntityStreamEvent.HEALTH_UNKNOWN);
+        List<EntityStreamEvent> events = new ArrayList<>(ids.length);
+        try {
+            for (int i = 0; i < ids.length; i++) {
+                int id = ids[i];
+                try {
+                    EntityDataManager.DataEntry<?> synced = syncedValue(id, healthDataId);
+                    Object value = synced == null ? null : synced.getValue();
+                    float health = value instanceof Float ? (Float) value : EntityStreamEvent.HEALTH_UNKNOWN;
+                    EntityStreamEvent event = noteRemoved(id, health, accepting, published.x, published.z,
+                            viewBlocks);
+                    if (event != null) {
+                        events.add(event);
+                    }
+                } catch (Throwable e) {
+                    LOGGER.warn("connection tee: noting entity {} of a removal for the removal rules failed "
+                            + "(the packet's other entities are still noted)", id, e);
+                }
+            }
+        } finally {
+            noteCartsRemoved(ids);
         }
+        return events;
+    }
+
+    HopperRule hopperRule() {
+        return HOPPER_RULE;
+    }
+
+    HopperLookup hopperLookup() {
+        return hopperLookup;
     }
 
     private void onRemove(SPacketDestroyEntities packet) {
@@ -380,8 +484,10 @@ final class EntityPacketCapture
         sampler.markMovedAbsolute(id, x, z);
         EntityPos current = positionOf(id);
         if (current != null) {
-            reposition(id, chunkKey(x, z),
+            fullPosition(id, chunkKey(x, z),
                     new EntityPos(x, y, z, decodeAngle(packet.getYaw()), decodeAngle(packet.getPitch())));
+        } else {
+            teleportSeed(id, x, y, z);
         }
     }
 
@@ -398,6 +504,10 @@ final class EntityPacketCapture
         sampler.markMovedRelative(id, hasPosition && (xa != 0 || ya != 0 || za != 0));
         EntityPos current = positionOf(id);
         if (current == null) {
+            if (hasPosition) {
+                moveSeed(id, position -> new double[] {
+                        decodeAxis(position[0], xa), decodeAxis(position[1], ya), decodeAxis(position[2], za) });
+            }
             return;
         }
         float yRot = hasRotation ? decodeAngle(move.getYaw()) : current.yRot();

@@ -158,6 +158,7 @@ pitest {
         "world.thearchive.wdl.adapter.VanillaDimensions",
         "world.thearchive.wdl.adapter.impl.NaturalEquipment",
         "world.thearchive.wdl.adapter.impl.PlayerIdRewrite",
+        "world.thearchive.wdl.adapter.impl.ItemKeys",
     ).flatMap { listOf(it, "$it\$*") })
 
     // This is NOT the plugin default, which mirrors targetClasses. The *Test suffix is load-bearing, not decoration:
@@ -166,7 +167,7 @@ pitest {
     // classes (all of ours end in Test; no production class does).
     targetTests.set(listOf("world.thearchive.wdl.*Test"))
 
-    // All four method names are unique across the targetClasses, so the name globs hit only the intended methods. Never
+    // All five method names are unique across the targetClasses, so the name globs hit only the intended methods. Never
     // widen this to swallow a real survivor; strengthen the covering test instead. floorSliceSize: the empty-hot-set
     // guard (hotCount <= 0) is equivalent under ConditionalsBoundary because the ceil-division fall-through already
     // yields 0 at hotCount == 0. mergeOne: the block-entity scan bound (i < size) is equivalent under
@@ -174,8 +175,8 @@ pitest {
     // flipping either centerX + dx or centerZ + dz to a subtraction under MathMutator is equivalent, because dx and dz
     // each range over the symmetric interval from negative radius to radius and the inclusion test dx * dx + dz * dz <=
     // radiusSquared is unchanged by negating either offset, so the double loop assembles the identical final chunk set
-    // either way.
-    excludedMethods.set(listOf("floorSliceSize", "mergeOne", "schemeMismatch", "addDiscInto"))
+    // either way. hashCode: nothing hashes an item key, so a changed ItemKeys.Key hash changes no result.
+    excludedMethods.set(listOf("floorSliceSize", "mergeOne", "schemeMismatch", "addDiscInto", "hashCode"))
 
     outputFormats.set(listOf("HTML", "XML"))
     timestampedReports = false
