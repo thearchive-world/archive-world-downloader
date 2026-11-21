@@ -113,6 +113,12 @@ pitest {
         "world.thearchive.wdl.core.PickupAdjacency",
         "world.thearchive.wdl.core.CountedGameTime",
         "world.thearchive.wdl.core.ItemCounts",
+        "world.thearchive.wdl.core.ItemFacts",
+        "world.thearchive.wdl.core.ItemMarks",
+        "world.thearchive.wdl.core.MergeMatch",
+        "world.thearchive.wdl.core.HopperArea",
+        "world.thearchive.wdl.core.HopperRule",
+        "world.thearchive.wdl.core.HopperCarts",
         // Subpackage enrollments (core.report, adapter.impl): the PitestAllowlistEnrollmentTest registry
         // guard reaches only top-level core/ and adapter/ classes, so these are enrolled by hand; its
         // source-file check still fails the build if an entry here stops resolving to a production class.
