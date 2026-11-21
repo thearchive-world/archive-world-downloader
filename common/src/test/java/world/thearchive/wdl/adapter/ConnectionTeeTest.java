@@ -13,11 +13,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.ints.IntSets;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
@@ -43,10 +49,18 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
+import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.EntityBudget;
+import world.thearchive.wdl.core.EntityStreamEvent;
+import world.thearchive.wdl.core.HopperCarts;
+import world.thearchive.wdl.core.HopperLookup;
+import world.thearchive.wdl.core.HopperRule;
+import world.thearchive.wdl.core.ItemFacts;
 import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
@@ -57,6 +71,7 @@ class ConnectionTeeTest {
     // Not the game's own health and item data ids, so production code that hard-coded either would find no value here.
     private static final int HEALTH = 40;
     private static final int ITEM_DATA = 41;
+    private static final int OTHER_DATA = 42;
     private static final int DOWNLOADER = 100;
     private static final String OVERWORLD = "minecraft:overworld";
 
@@ -320,6 +335,273 @@ class ConnectionTeeTest {
         assertEquals(0, capture.removalPoll().latePickupDrops());
     }
 
+    @Test
+    void theRemovalsEventsAreAppendedAfterTheirMarkerIsQueued() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 2, 0.5, 64.0, 0.5);
+        MarkerTee tee = new MarkerTee();
+        List<Boolean> heldAtQueue = new ArrayList<>();
+        tee.atQueue = () -> {
+            capture.removalPoll().run();
+            heldAtQueue.add(capture.tracks(2));
+        };
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+
+        runWhileActive(capture, () -> channel.writeInbound(new ClientboundRemoveEntitiesPacket(2)));
+        capture.removalPoll().run();
+
+        assertEquals(List.of(true), heldAtQueue,
+                "the answered removal is not in the poll's queue yet when its marker is queued");
+        assertFalse(capture.tracks(2), "once appended, the removal at a hopper is dropped");
+        assertEquals(1, capture.removalPoll().hopperDrops());
+    }
+
+    @Test
+    void oneMarkerAnswersEveryItemOfRemovalPacket() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 1, 10.5, 64.0, 10.5);
+        holdAt(capture, 2, 0.5, 64.0, 0.5);
+        holdAt(capture, 3, -10.5, 64.0, -10.5);
+        MarkerTee tee = new MarkerTee();
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+
+        runWhileActive(capture, () -> channel.writeInbound(new ClientboundRemoveEntitiesPacket(1, 2, 3)));
+        capture.removalPoll().run();
+
+        assertEquals(1, tee.queued.size(), "one marker for the whole packet");
+        List<EntityStreamEvent> events = tee.queued.get(0);
+        assertEquals(List.of(10.5, 0.5, -10.5),
+                events.stream().map(event -> Objects.requireNonNull(event.facts()).x()).toList(),
+                "in the packet's order");
+        assertEquals(List.of(EntityStreamEvent.HOPPER_NONE, EntityStreamEvent.HOPPER_AT, EntityStreamEvent.HOPPER_NONE),
+                events.stream().map(EntityStreamEvent::hopper).toList(), "each answered on its own position");
+        assertTrue(capture.tracks(1));
+        assertFalse(capture.tracks(2), "the item at the hopper is dropped");
+        assertTrue(capture.tracks(3));
+        assertEquals(1, capture.removalPoll().hopperDrops());
+    }
+
+    @Test
+    void aThrowWhileQueueingAnswersNoHopperAndAppendsOnce() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 1, 10.5, 64.0, 10.5);
+        holdAt(capture, 2, 0.5, 64.0, 0.5);
+        IllegalStateException ownFailure = new IllegalStateException("the marker could not be queued");
+        MarkerTee tee = new MarkerTee();
+        tee.queueFailure = ownFailure;
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+        ClientboundRemoveEntitiesPacket removal = new ClientboundRemoveEntitiesPacket(1, 2);
+
+        try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
+            runWhileActive(capture, () -> channel.writeInbound(removal));
+
+            // Headless, the range sampler's read of the client singleton throws next, which the routing catch logs.
+            assertEquals(2, log.count(), "the removal arm's failure and the range sampler's failure are each logged");
+            assertSame(ownFailure, log.thrown(0), "the removal arm's own catch logs its failure");
+        }
+        capture.removalPoll().run();
+
+        List<EntityStreamEvent> events = tee.queued.get(0);
+        assertEquals(List.of(EntityStreamEvent.HOPPER_NONE, EntityStreamEvent.HOPPER_NONE),
+                events.stream().map(EntityStreamEvent::hopper).toList(), "no marker came, so no hopper");
+        assertEquals(4, capture.removalPoll().polled(), "the two spawns and each removal once");
+        assertEquals(0, capture.removalPoll().hopperDrops());
+        assertEquals(0, capture.removalPoll().hopperTimeouts(), "nothing was left waiting");
+        assertSame(removal, channel.readInbound(), "the removal is still delivered");
+    }
+
+    @Test
+    void theRemovalIsStillForwarded() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 2, 0.5, 64.0, 0.5);
+        MarkerTee tee = new MarkerTee();
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+        ClientboundRemoveEntitiesPacket removal = new ClientboundRemoveEntitiesPacket(2);
+
+        runWhileActive(capture, () -> channel.writeInbound(removal));
+
+        assertEquals(1, tee.queued.size(), "the marker was queued");
+        assertSame(removal, channel.readInbound(), "the removal is handed on after its marker");
+    }
+
+    @Test
+    void aBundledRemovalGetsItsMarkerBeforeTheBundleIsForwarded() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 1, 10.5, 64.0, 10.5);
+        holdAt(capture, 2, 0.5, 64.0, 0.5);
+        MarkerTee tee = new MarkerTee();
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+        List<Boolean> forwardedAtQueue = new ArrayList<>();
+        tee.atQueue = () -> forwardedAtQueue.add(!channel.inboundMessages().isEmpty());
+        ClientboundBundlePacket bundle = new ClientboundBundlePacket(List.<Packet<? super ClientGamePacketListener>>of(
+                new ClientboundRemoveEntitiesPacket(1),
+                new ClientboundSystemChatPacket(Component.literal("hello"), false),
+                new ClientboundRemoveEntitiesPacket(2)));
+
+        runWhileActive(capture, () -> channel.writeInbound(bundle));
+        capture.removalPoll().run();
+
+        assertEquals(List.of(false, false), forwardedAtQueue,
+                "each removal sub-packet's marker is queued before the bundle is handed on");
+        assertSame(bundle, channel.readInbound());
+        assertFalse(capture.tracks(2), "the bundled item at the hopper is dropped");
+        assertTrue(capture.tracks(1));
+    }
+
+    @Test
+    void aRiseKeyHoldsTheOtherValuesOfItsOwnPacket() {
+        EntityPacketCapture capture = capture();
+        hold(capture, 7, EntityType.ITEM);
+        hold(capture, 8, EntityType.ITEM);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(itemData(7, 1, false));
+            channel.writeInbound(itemData(8, 1, true));
+            channel.writeInbound(new ClientboundRemoveEntitiesPacket(8));
+            channel.writeInbound(itemData(7, 2, true));
+        });
+        capture.removalPoll().run();
+
+        assertEquals(1, capture.removalPoll().mergeDrops(),
+                "the rise's key holds the other value the same packet changed, which the removed stack carries");
+        assertFalse(capture.tracks(8), "the stack merged into the other leaves the download");
+        assertTrue(capture.tracks(7));
+    }
+
+    @Test
+    void theSeedTaskIsQueuedBeforeThePacketIsForwarded() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 7, 0.5, 64.0, 0.5);
+        SeedTee tee = new SeedTee();
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+        List<Boolean> forwardedAtQueue = new ArrayList<>();
+        tee.schedule = seeded -> {
+            forwardedAtQueue.add(!channel.inboundMessages().isEmpty());
+            seeded.publishSeeds(List.of(seedAt(5, 0.5, 64.0, 0.5)));
+            return true;
+        };
+        ClientboundSystemChatPacket first = chat();
+        capture.requestSeeds();
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(first);
+            channel.writeInbound(chat());
+        });
+
+        assertEquals(List.of(false), forwardedAtQueue, "one seed task, queued before its packet is handed on");
+        assertSame(first, channel.readInbound());
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper(), "the published seed was adopted");
+    }
+
+    @Test
+    void theSeedWindowOpensBeforeTheBundlesSubPackets() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 7, 7.5, 64.0, 0.5);
+        holdAt(capture, 8, 0.5, 64.0, 0.5);
+        SeedTee tee = new SeedTee();
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+        ClientboundBundlePacket bundle = new ClientboundBundlePacket(List.<Packet<? super ClientGamePacketListener>>of(
+                new ClientboundMoveEntityPacket.Pos(5, (short) (7 * 4096), (short) 0, (short) 0, true)));
+        capture.requestSeeds();
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(bundle);
+            capture.publishSeeds(List.of(seedAt(5, 0.5, 64.0, 0.5)));
+            channel.writeInbound(chat());
+        });
+
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper(),
+                "the bundled move came after the seed's read, so it was replayed onto the seed");
+        assertEquals(EntityStreamEvent.HOPPER_PENDING, removal(capture, 8).hopper());
+    }
+
+    @Test
+    void aRefusedSeedQueueCancelsTheWindow() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 7, 0.5, 64.0, 0.5);
+        SeedTee tee = new SeedTee();
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+        List<Boolean> answers = new ArrayList<>(List.of(false, true));
+        tee.schedule = seeded -> {
+            boolean queued = answers.remove(0);
+            if (queued) {
+                seeded.publishSeeds(List.of(seedAt(5, 0.5, 64.0, 0.5)));
+            }
+            return queued;
+        };
+        ClientboundSystemChatPacket first = chat();
+        capture.requestSeeds();
+
+        runWhileActive(capture, () -> {
+            channel.writeInbound(first);
+            channel.writeInbound(chat());
+        });
+
+        assertTrue(answers.isEmpty(), "the refused request was tried again at the next packet");
+        assertSame(first, channel.readInbound(), "the packet whose seed task was refused is still delivered");
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper());
+    }
+
+    @Test
+    void aThrowingSeedQueueCancelsTheWindowAndStillRoutesThePacket() {
+        EntityPacketCapture capture = capture();
+        holdZombie(capture, 1, 0.0f);
+        holdAt(capture, 7, 0.5, 64.0, 0.5);
+        IllegalStateException failure = new IllegalStateException("the seed task could not be queued");
+        SeedTee tee = new SeedTee();
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+        List<Boolean> answers = new ArrayList<>(List.of(false, true));
+        tee.schedule = seeded -> {
+            if (!answers.remove(0)) {
+                throw failure;
+            }
+            seeded.publishSeeds(List.of(seedAt(5, 0.5, 64.0, 0.5)));
+            return true;
+        };
+        capture.requestSeeds();
+
+        try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
+            runWhileActive(capture, () -> {
+                channel.writeInbound(entityEvent(1, (byte) 3));
+                channel.writeInbound(chat());
+            });
+
+            assertEquals(1, log.count(), "the failed queueing is logged");
+            assertSame(failure, log.thrown(0));
+        }
+        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(1), HEALTH, null));
+        capture.removalPoll().run();
+
+        assertFalse(capture.tracks(1), "the end event of the packet whose seed task failed was still routed");
+        assertTrue(answers.isEmpty(), "the request was tried again at the next packet");
+        assertEquals(EntityStreamEvent.HOPPER_AT, removal(capture, 7).hopper());
+    }
+
+    @Test
+    void theRemovalCatchGivesUpEveryEvent() {
+        EntityPacketCapture capture = capture();
+        holdAt(capture, 1, 1.5, 64.0, 0.5);
+        HopperRule rule = capture.hopperRule();
+        HopperCarts carts = new HopperCarts();
+        carts.spawned(9, 1L, OVERWORLD, 0.0, 64.0, 0.5);
+        carts.moved(9, 1L, new double[] { 0.4, 64.0, 0.5 }, rule);
+        MarkerTee tee = new MarkerTee();
+        tee.beforeQueue = events -> events.forEach(event -> {
+            ItemFacts facts = Objects.requireNonNull(event.facts());
+            carts.openWaits(event, OVERWORLD, facts.x(), facts.y(), facts.z(), rule);
+        });
+        tee.queueFailure = new IllegalStateException("the marker could not be queued");
+        EmbeddedChannel channel = new EmbeddedChannel(tee);
+
+        runWhileActive(capture, () -> channel.writeInbound(new ClientboundRemoveEntitiesPacket(1)));
+        EntityStreamEvent event = tee.queued.get(0).get(0);
+
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(), "given up although its cart wait was open");
+        carts.moved(9, 1L, new double[] { 1.2, 64.0, 0.5 }, rule);
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(), "the wait closing afterward changes nothing");
+    }
+
     private static class TestTee extends ConnectionTee {
         @Override
         protected Channel channel(Connection connection) {
@@ -353,6 +635,70 @@ class ConnectionTeeTest {
         }
     }
 
+    private static final class MarkerTee extends TestTee {
+        private final List<List<EntityStreamEvent>> queued = new ArrayList<>();
+        private Runnable atQueue = () -> {};
+        private Consumer<List<EntityStreamEvent>> beforeQueue = events -> {};
+        private @Nullable RuntimeException queueFailure;
+
+        @Override
+        @Nullable
+        BooleanSupplier accepting(ChannelHandlerContext context) {
+            return () -> true;
+        }
+
+        @Override
+        void queueMarker(ChannelHandlerContext context, List<EntityStreamEvent> events, EntityPacketCapture capture) {
+            beforeQueue.accept(events);
+            queued.add(events);
+            if (queueFailure != null) {
+                throw queueFailure;
+            }
+            HopperMarker.queue(events, capture.hopperRule(), new OneOpenHopper(), Runnable::run);
+            atQueue.run();
+        }
+    }
+
+    private static final class SeedTee extends TestTee {
+        private Predicate<EntityPacketCapture> schedule = seeded -> true;
+
+        @Override
+        protected int entityId(ClientboundMoveEntityPacket move) {
+            try {
+                Field entityId = ClientboundMoveEntityPacket.class.getDeclaredField("entityId");
+                entityId.setAccessible(true);
+                return entityId.getInt(move);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("could not read the move's id", e);
+            }
+        }
+
+        @Override
+        boolean scheduleSeeds(ChannelHandlerContext context, EntityPacketCapture capture) {
+            return schedule.test(capture);
+        }
+    }
+
+    private static final class OneOpenHopper implements HopperLookup {
+        @Override
+        public Block at(int x, int y, int z) {
+            if (x == 0 && z == 0 && y == 63) {
+                return Block.HOPPER_ENABLED;
+            }
+            return x == 0 && z == 0 && y == 64 ? Block.EMPTY : Block.UNLOADED;
+        }
+
+        @Override
+        public String dimension() {
+            return OVERWORLD;
+        }
+
+        @Override
+        public boolean containerEntityIn(int x, int y, int z) {
+            return false;
+        }
+    }
+
     private static void runWhileActive(EntityPacketCapture capture, Runnable body) {
         EntityPacketCapture.activate(capture);
         try {
@@ -378,9 +724,35 @@ class ConnectionTeeTest {
                 new ClientboundAddEntityPacket(id, uuid, 0.0, 64.0, 0.0, 0f, 0f, type, 0, Vec3.ZERO, 0.0));
     }
 
+    private static void holdAt(EntityPacketCapture capture, int id, double x, double y, double z) {
+        UUID uuid = new UUID(1, id);
+        capture.spawn(id, uuid, ChunkPos.asLong(0, 0), new EntityPos(x, y, z, 0f, 0f),
+                new ClientboundAddEntityPacket(id, uuid, x, y, z, 0f, 0f, EntityType.ITEM, 0, Vec3.ZERO, 0.0));
+    }
+
+    private static ClientboundSetEntityDataPacket itemData(int id, int count, boolean otherValue) {
+        return new ClientboundSetEntityDataPacket(id, List.of(
+                new SynchedEntityData.DataValue<>(ITEM_DATA, EntityDataSerializers.ITEM_STACK,
+                        new ItemStack(Items.STONE, count)),
+                new SynchedEntityData.DataValue<>(OTHER_DATA, EntityDataSerializers.BOOLEAN, otherValue)));
+    }
+
     private static ClientboundSetEntityDataPacket itemData(int id, int count) {
         return new ClientboundSetEntityDataPacket(id, List.of(new SynchedEntityData.DataValue<>(ITEM_DATA,
                 EntityDataSerializers.ITEM_STACK, new ItemStack(Items.STONE, count))));
+    }
+
+    private static EntityPacketAccumulator.Seed seedAt(int id, double x, double y, double z) {
+        return new EntityPacketAccumulator.Seed(id, OVERWORLD, x, y, z);
+    }
+
+    private static EntityStreamEvent removal(EntityPacketCapture capture, int id) {
+        return Objects.requireNonNull(capture.noteRemoved(id, EntityStreamEvent.HEALTH_UNKNOWN, () -> true, 0.0, 0.0,
+                0));
+    }
+
+    private static ClientboundSystemChatPacket chat() {
+        return new ClientboundSystemChatPacket(Component.literal("hello"), false);
     }
 
     private static ClientboundEntityEventPacket entityEvent(int id, byte eventId) {
@@ -393,6 +765,7 @@ class ConnectionTeeTest {
         players.login(DOWNLOADER);
         return new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), OVERWORLD,
-                EntityBudget.ofBytes(Long.MAX_VALUE), players, true);
+                EntityBudget.ofBytes(Long.MAX_VALUE), players, true, true,
+                new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
     }
 }
