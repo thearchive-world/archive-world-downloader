@@ -208,11 +208,7 @@ final class Json {
         }
 
         char readUnicode() {
-            if (index + 4 > source.length()) {
-                throw malformed(source);
-            }
-            String hex = source.substring(index, index + 4);
-            index += 4;
+            String hex = new String(new char[] { next(), next(), next(), next() });
             try {
                 return (char) Integer.parseInt(hex, 16);
             } catch (NumberFormatException e) {
