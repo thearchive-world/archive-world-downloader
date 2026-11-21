@@ -50,6 +50,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import world.thearchive.wdl.adapter.impl.EntitySinkImpl;
+import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
 import world.thearchive.wdl.adapter.impl.LevelDataWriterImpl;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
@@ -1075,7 +1076,8 @@ class LiveCaptureSessionShoulderTest {
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false), Level.OVERWORLD.identifier().toString(),
-                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true);
+                EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true, true,
+                new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
         field.set(session, capture);
         return capture;
     }
