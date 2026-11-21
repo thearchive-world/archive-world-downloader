@@ -19,4 +19,9 @@ public final class EntityStreamQueue {
     EntityStreamEvent poll() {
         return events.poll();
     }
+
+    @Nullable
+    EntityStreamEvent peek() {
+        return events.peek();
+    }
 }

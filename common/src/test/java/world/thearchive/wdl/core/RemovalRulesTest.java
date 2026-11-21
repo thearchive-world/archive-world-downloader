@@ -13,12 +13,25 @@ import world.thearchive.wdl.core.RemovalRules.Verdict;
 
 class RemovalRulesTest {
     private static EntityStreamEvent removed(boolean endSignal, boolean burstSignal, float health) {
-        return EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), endSignal, burstSignal, health, false, false);
+        return EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), endSignal, burstSignal, health, false, false, null,
+                0L, null, 0L);
+    }
+
+    private static EntityStreamEvent answered(boolean takenRightBefore, boolean takenLate, boolean atHopper) {
+        EntityStreamEvent event = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false,
+                EntityStreamEvent.HEALTH_UNKNOWN, takenRightBefore, takenLate,
+                new ItemFacts("home", 0.5, 64.0, 0.5, "pebble", 4), 1L, () -> true, 0L);
+        event.answerHopper(atHopper);
+        return event;
+    }
+
+    private static EntityStreamEvent atHopper(boolean takenRightBefore, boolean takenLate) {
+        return answered(takenRightBefore, takenLate, true);
     }
 
     private static EntityStreamEvent taken(boolean takenRightBefore, boolean takenLate) {
         return EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false, EntityStreamEvent.HEALTH_UNKNOWN,
-                takenRightBefore, takenLate);
+                takenRightBefore, takenLate, null, 0L, null, 0L);
     }
 
     @Test
@@ -151,13 +164,15 @@ class RemovalRulesTest {
             assertEquals(Verdict.KEEP, RemovalRules.decide(kind, taken(false, true), false), kind.name());
             assertEquals(Verdict.KEEP, RemovalRules.decide(kind, taken(true, true), false), kind.name());
         }
-        EntityStreamEvent death = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), true, false, 0.0f, true, true);
+        EntityStreamEvent death = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), true, false, 0.0f, true, true,
+                null, 0L, null, 0L);
         assertEquals(Verdict.DEATH, RemovalRules.decide(Kind.LIVING, death, false));
     }
 
     @Test
     void aLivingEntityWithBothTakeSignsIsKept() {
-        EntityStreamEvent event = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false, 20.0f, true, true);
+        EntityStreamEvent event = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false, 20.0f, true, true,
+                null, 0L, null, 0L);
         assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.LIVING, event, true));
     }
 
@@ -166,5 +181,49 @@ class RemovalRulesTest {
         assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.OTHER, taken(true, true), true));
         assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.THROWN, taken(true, true), true));
         assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.FIREWORK, taken(true, true), true));
+    }
+
+    @Test
+    void anItemAtHopperIsHopperDrop() {
+        assertEquals(Verdict.HOPPER, RemovalRules.decide(Kind.ITEM, atHopper(false, false), true));
+    }
+
+    @Test
+    void aPickupWinsOverHopper() {
+        assertEquals(Verdict.PICKUP, RemovalRules.decide(Kind.ITEM, atHopper(true, false), true));
+        assertEquals(Verdict.PICKUP, RemovalRules.decide(Kind.ITEM, atHopper(true, true), true));
+        assertEquals(Verdict.LATE_PICKUP, RemovalRules.decide(Kind.ITEM, atHopper(false, true), true));
+    }
+
+    @Test
+    void anItemNotAtHopperIsKept() {
+        assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.ITEM, answered(false, false, false), true));
+        EntityStreamEvent pending = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false,
+                EntityStreamEvent.HEALTH_UNKNOWN, false, false, new ItemFacts("home", 0.5, 64.0, 0.5, "pebble", 4), 1L,
+                () -> true, 0L);
+        assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.ITEM, pending, true));
+    }
+
+    @Test
+    void noOtherKindReadsTheHopperAnswer() {
+        for (Kind kind : Kind.values()) {
+            if (kind == Kind.ITEM) {
+                continue;
+            }
+            for (boolean rightBefore : new boolean[] { false, true }) {
+                for (boolean late : new boolean[] { false, true }) {
+                    assertEquals(RemovalRules.decide(kind, taken(rightBefore, late), true),
+                            RemovalRules.decide(kind, atHopper(rightBefore, late), true), kind.name());
+                }
+            }
+        }
+        assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.ARROW, atHopper(false, false), true));
+        assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.XP_ORB, atHopper(false, false), true));
+    }
+
+    @Test
+    void theHopperRuleHoldsWithoutThePickupRules() {
+        assertEquals(Verdict.HOPPER, RemovalRules.decide(Kind.ITEM, atHopper(false, false), false));
+        assertEquals(Verdict.HOPPER, RemovalRules.decide(Kind.ITEM, atHopper(true, true), false));
     }
 }

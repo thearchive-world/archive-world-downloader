@@ -42,6 +42,11 @@ public final class CountedGameTime {
      * {@link #LIVE_COUNTS} since it was made.
      */
     public boolean live(long markCount) {
-        return count - markCount < LIVE_COUNTS;
+        return live(markCount, count);
+    }
+
+    /** Whether the mark that holds {@code markCount} is still live when the count is {@code nowCount}. */
+    public static boolean live(long markCount, long nowCount) {
+        return nowCount - markCount < LIVE_COUNTS;
     }
 }
