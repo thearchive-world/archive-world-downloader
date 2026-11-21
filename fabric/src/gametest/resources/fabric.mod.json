@@ -21,6 +21,8 @@
       "world.thearchive.wdl.fabric.gametest.WdlEntityCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlEndedEntityRemovalTest",
       "world.thearchive.wdl.fabric.gametest.WdlPickupRemovalTest",
+      "world.thearchive.wdl.fabric.gametest.WdlHopperMergeRemovalTest",
+      "world.thearchive.wdl.fabric.gametest.WdlHopperCartRemovalTest",
       "world.thearchive.wdl.fabric.gametest.WdlAutoDownloadEarlyJoinTest",
       "world.thearchive.wdl.fabric.gametest.WdlHeldEntityStoreTest",
       "world.thearchive.wdl.fabric.gametest.WdlEntityBudgetNoticeTest",
