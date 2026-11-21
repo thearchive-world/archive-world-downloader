@@ -4,6 +4,8 @@
 package world.thearchive.wdl.adapter.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -46,6 +48,21 @@ class EntityKindsTest {
     }
 
     @Test
+    void anItemIsAnItemOnEveryThread() {
+        assertTrue(EntityKinds.isItem(spawnOf(EntityType.ITEM)));
+        assertFalse(EntityKinds.isItem(spawnOf(EntityType.ITEM_FRAME)), "a frame carries a stack but is no item");
+        assertFalse(EntityKinds.isItem(spawnOf(EntityType.FIREWORK_ROCKET)),
+                "a rocket carries a stack but is no item");
+    }
+
+    @Test
+    void aHopperMinecartIsCart() {
+        assertTrue(EntityKinds.isHopperMinecart(spawnOf(EntityType.HOPPER_MINECART)));
+        assertFalse(EntityKinds.isHopperMinecart(spawnOf(EntityType.CHEST_MINECART)),
+                "a chest minecart holds items but takes none in");
+    }
+
+    @Test
     void arrowsAreArrows() {
         assertEquals(RemovalRules.Kind.ARROW, kindOf(EntityType.ARROW));
         assertEquals(RemovalRules.Kind.ARROW, kindOf(EntityType.SPECTRAL_ARROW));
@@ -64,7 +81,10 @@ class EntityKindsTest {
     }
 
     private static RemovalRules.Kind kindOf(EntityType<?> type) {
-        return EntityKinds.of(
-                new ClientboundAddEntityPacket(1, new UUID(0, 1), 0.0, 64.0, 0.0, 0f, 0f, type, 0, Vec3.ZERO, 0.0));
+        return EntityKinds.of(spawnOf(type));
+    }
+
+    private static ClientboundAddEntityPacket spawnOf(EntityType<?> type) {
+        return new ClientboundAddEntityPacket(1, new UUID(0, 1), 0.0, 64.0, 0.0, 0f, 0f, type, 0, Vec3.ZERO, 0.0);
     }
 }
