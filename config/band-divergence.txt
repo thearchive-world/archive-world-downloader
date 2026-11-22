@@ -449,6 +449,11 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 # the account id with getId.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlOrderedToSitCaptureTest.java
 
+# Below 1.21.10 the server handles a client's packets in its wait after a tick and not also just before the next tick,
+# as 1.21.10 does, so the client's acceptance of a teleport can arrive after a hop of the camera and send the player
+# back to its old place every tick after; before each hop the test waits until no teleport awaits its acceptance.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHopperCartRemovalTest.java
+
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
 # shoulder watch and Pitest lists no ShoulderWatch or ShoulderParrots.
 common/build.gradle.kts
@@ -458,6 +463,13 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityBuffer.java
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
 # shoulder watch and the accumulator has no dropUuid and keeps no index of stored copies by UUID.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
+# Below 1.21.10 the client has no packet queue: its packets reach the client thread as tasks in the queue
+# Minecraft.execute adds to, so the hopper marker is queued as a task there; from 1.21.10 packets have their own queue,
+# drained before the tasks, and the marker is a queued packet.
+common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+# Below 1.21.10 the class Javadoc names the client's task queue, where the hopper marker is queued; from 1.21.10 it
+# is the packet queue.
+common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
 # shoulder watch and the sink has no encodeShoulderParrot.
 common/src/main/java/world/thearchive/wdl/adapter/EntitySink.java
