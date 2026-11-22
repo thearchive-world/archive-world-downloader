@@ -46,6 +46,9 @@ common/src/main/java/world/thearchive/wdl/adapter/AsyncSaveWriter.java
 common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/main/java/world/thearchive/wdl/adapter/VanillaDimensions.java
+# Below 1.21.11 ResourceKey exposes its id as location() and a packet type's id is a ResourceLocation; 1.21.11
+# renamed them identifier() and Identifier.
+common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
 # NbtAccounter.uncompressedQuota arrives at 1.21.11; below it the compressed read takes unlimitedHeap.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
@@ -215,6 +218,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+# Below 1.21.11 AbstractMinecart and NewMinecartBehavior sit in the vehicle package; 1.21.11 moved them to
+# vehicle.minecart.
+common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
