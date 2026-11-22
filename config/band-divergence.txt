@@ -42,9 +42,10 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # so the open-time capture reads four.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
-# 26.2 builds a PosRot move from three short deltas and has no stepped move, and its CommonPlayerSpawnInfo takes a
-# nullable previous game type; 26.3 wraps the deltas in a VecDelta, adds VecDelta.Stepped and makes the previous game
-# type an Optional.
+# 26.2 builds a PosRot move from three short deltas and has no stepped move, syncs a position as one
+# PositionMoveRotation, and its CommonPlayerSpawnInfo takes a nullable previous game type; 26.3 wraps the deltas in
+# a VecDelta, adds VecDelta.Stepped, syncs through a PositionPath and two rotations and makes the previous game type
+# an Optional.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # 26.2 builds a Pos move from three short deltas; 26.3 wraps them in a VecDelta.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
