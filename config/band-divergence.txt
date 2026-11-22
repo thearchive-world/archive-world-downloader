@@ -50,7 +50,9 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 # resolution accessor is gameRules on 1.21.11's LevelData record, gameRuleResolution on 26.x's. And through 1.21.11 the
 # map id counter is data/idcounts.dat and a map data/map_<id>.dat; 26.1 moved them to data/minecraft/maps/last_id.dat
 # and data/minecraft/maps/<id>.dat. And through 1.21.11 the player record is in level.dat; 26.1 moved it to
-# players/data/<uuid>.dat, so 26.x builds the salvaged mount record with the player's UUID.
+# players/data/<uuid>.dat, so 26.x builds the salvaged mount record with the player's UUID. And through 1.21.11 the
+# overworld's storage folder is the level directory; 26.1 put every dimension under dimensions/minecraft/<name>, so
+# 26.x carries a note against rooting the save at the overworld's folder.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 # 1.21.11's ChunkPos is a class, so a chunk is built with new ChunkPos(BlockPos); 26.1 made it a record with
 # ChunkPos.containing.
@@ -150,7 +152,7 @@ common/src/test/java/world/thearchive/wdl/testsupport/SyntheticChunks.java
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionDimensionRebindTest.java
 # 1.21.11's ChunkPos is a class, so the test keys a chunk with ChunkPos.asLong(x, z); 26.1 made it a record keyed with
 # pack(). And 1.21.11 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes. And 1.21.11's
-# time packet carries the day time and its tick flag; 26.1.2 replaced both with a map of clock updates.
+# time packet carries the day time and its tick flag; 26.1 replaced both with a map of clock updates.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # 1.21.11's ChunkPos is a class keyed with toLong (26.1 made it a record keyed with pack()); it keeps the entity type
 # constants on EntityType and its Entity draws its id from a static counter, so the entity double takes a null level;
@@ -403,6 +405,7 @@ common/src/test/java/world/thearchive/wdl/testsupport/OldPlayerRecords.java
 # 1.21.11's ChunkPos is a class, so a chunk key is ChunkPos.asLong(x, z); 26.1 made it a record keyed with pack().
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # 1.21.11's ChunkPos is a class, so a chunk key is ChunkPos.asLong(x, z); 26.1 made it a record keyed with pack().
+# And 1.21.11's time packet carries the day time and its tick flag; 26.1 replaced both with a map of clock updates.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 
 # 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos); 26.1 made it a record with
