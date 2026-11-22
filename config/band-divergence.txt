@@ -74,6 +74,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTes
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+common/src/test/java/world/thearchive/wdl/adapter/impl/HopperGeometryTest.java
+# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionShoulderTest.java
