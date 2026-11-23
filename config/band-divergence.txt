@@ -54,6 +54,8 @@ common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # decoded here, and the single BOAT and CHEST_BOAT types replace the per-wood split. EntityType.create takes the Level
 # alone below 1.21.2; 1.21.2 added the EntitySpawnReason parameter. 1.21.1 has no ClientboundSetCursorItemPacket to let
 # through and reads the time packet's game time with getGameTime(); 1.21.3 has the cursor packet and a time record.
+# Below 1.21.2 there is no ClientboundMoveMinecartPacket or NewMinecartBehavior, so the capture has no minecart move arm
+# and a seed reads the position codec's base alone.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Below 1.21.2 LevelChunk has no setUnsavedListener, so re-capture polls isUnsaved over the keep-hot buffer and re-arms
@@ -185,5 +187,7 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
 # packet for container -1 and slot -1; 1.21.3 has the cursor packet.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # 1.21.1's CommonPlayerSpawnInfo has no sea level and its boat is the single BOAT; 1.21.3 has both per-wood boats and a
-# sea level.
+# sea level. Below 1.21.2 the teleport is absolute only and there is no minecart move packet, so the tests build the
+# teleport through its stream codec, replay the seed window and move the running cart with relative moves, and carry no
+# minecart arm tests.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
