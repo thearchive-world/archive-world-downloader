@@ -523,6 +523,12 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # Below 1.20.5 a packet is built from a FriendlyByteBuf through its own constructor; 1.20.5 moved packets to a
 # STREAM_CODEC.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# Below 1.20.5 the hopper's pickup area is the two shapes Hopper.INSIDE and Hopper.ABOVE; 1.20.5 made it the one box
+# Hopper.SUCK_AABB.
+common/src/test/java/world/thearchive/wdl/adapter/impl/HopperGeometryTest.java
+# Below 1.20.5 an item stack carries a tag, not components, so the item key is the item and the tag, and the tests
+# compare it with ItemEntity.areMergable, which reads a stack with an empty tag as one with none.
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
 # Below 1.20.5 a packet is built from a FriendlyByteBuf through its own constructor, so the test builds the orb's own
 # spawn packet with new ClientboundAddExperienceOrbPacket(buffer); 1.20.5 moved packets to a STREAM_CODEC.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
