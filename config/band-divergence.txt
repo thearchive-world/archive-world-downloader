@@ -62,6 +62,9 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # newer teleport plus ClientboundEntityPositionSyncPacket and PositionMoveRotation, the byte-encoded packet
 # rotations are decoded here, and the single BOAT and CHEST_BOAT types replace the per-wood split. Below the 1.21
 # update VecDeltaCodec has no getBase accessor, so the packet-visible base position is read via decode(0, 0, 0).
+# Below 1.21 the spawn packet carries the entity's position now, not the position the server counts moves from, so a
+# hopper minecart that spawns or is seeded rolling waits for its first full position before it is entered in the cart
+# index; from 1.21 the packet carries that base.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Below 1.21 the spawn packet carries the entity's position now, not the position the server counts moves from, so a
@@ -257,8 +260,14 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantOfferCaptureTest.java
 
 # From 1.20.2 a proxy's backend switch ends the download, and the Flashback repository carries no line below 1.21, so
 # the rider re-home test carries no recycled-id note, where 1.21.1 and up name a Flashback replay of such a switch.
+# Below 1.21 the spawn packet carries the entity's position now, not the position the server counts moves from, so a
+# hopper minecart that spawns or is seeded rolling waits for its first full position before it is entered in the cart
+# index; from 1.21 the packet carries that base.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketAccumulatorTest.java
 
 # From 1.20.2 a proxy's backend switch ends the download, and the Flashback repository carries no line below
 # 1.21, so the re-home guard carries no comment, where 1.21.1 and up name a Flashback replay of such a switch.
+# Below 1.21 the spawn packet carries the entity's position now, not the position the server counts moves from, so a
+# hopper minecart that spawns or is seeded rolling waits for its first full position before it is entered in the cart
+# index; from 1.21 the packet carries that base.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
