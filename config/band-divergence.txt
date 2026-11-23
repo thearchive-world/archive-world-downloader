@@ -67,10 +67,13 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 # animal.equine at 1.21.11), ResourceKey exposes its id as location() (identifier() at 1.21.11) and NbtAccounter has no
 # uncompressedQuota, so the compressed read takes unlimitedHeap. Below 1.21.9 the chest partner is reached through
 # ChestBlock.getConnectedDirection (getConnectedBlockPos at 1.21.9), Entity.startRiding has no third argument (added at
-# 1.21.9) and GameProfile reads as getName and getId (the record accessors name and id from 1.21.9).
+# 1.21.9) and GameProfile reads as getName and getId (the record accessors name and id from 1.21.9). Below 1.21.9 the
+# client receives a shoulder parrot's whole tag in the player's synced data, so the session runs no shoulder watch and
+# writes no shoulder entries.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
-# Below 1.21.11 ResourceKey exposes its id as location() (identifier() at 1.21.11); EntityType.HAPPY_GHAST arrives at
+# Below 1.21.11 ResourceKey exposes its id as location() (identifier() at 1.21.11), AbstractMinecart and
+# NewMinecartBehavior sit in the vehicle package (vehicle.minecart at 1.21.11), EntityType.HAPPY_GHAST arrives at
 # 1.21.6 and CAMEL_HUSK, NAUTILUS and ZOMBIE_NAUTILUS at 1.21.11.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
