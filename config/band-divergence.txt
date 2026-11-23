@@ -64,6 +64,20 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # update VecDeltaCodec has no getBase accessor, so the packet-visible base position is read via decode(0, 0, 0).
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
+# Below 1.21 the spawn packet carries the entity's position now, not the position the server counts moves from, so a
+# hopper minecart that spawns or is seeded rolling waits for its first full position before it is entered in the cart
+# index; from 1.21 the packet carries that base. The tests pin that wait through the teleport packet and the seed's
+# rolling read.
+common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
+
+# Below 1.21 a seed carries whether its cart is rolling, since a rolling seed waits for its first full position, so
+# the test's seed helper builds a still one.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+
+# Below 1.21 a hopper minecart that spawns or is seeded rolling waits for its first full position, so the plug reads
+# the cart's speed from its spawn packet and from the client's cart, and the tests pin both reads in blocks a tick.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+
 # Below 1.21.2 there is no chunk unsaved-listener, so re-capture polls isUnsaved over the keep-hot buffer here; it also
 # reads the mod's own ChunkSnapshotSource.SectionData and reconstructs entities through
 # EntityPacketCapture.createSpawnEntity, the pre-spawn-reason form. Below the 1.21 update leash state lives on Mob
