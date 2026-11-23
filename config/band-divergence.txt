@@ -761,3 +761,22 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # Below 1.21.5 CompoundTag.getCompound and getString return the value itself, so the test reads a saved item's id and
 # an entity's id without unwrapping an Optional; 1.21.5 made both Optional.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPickupRemovalTest.java
+# Below 1.21.9 the client has no packet queue: its packets reach the client thread as tasks in the queue
+# Minecraft.execute adds to, so the hopper marker is queued as a task there; from 1.21.9 packets have their own queue,
+# drained before the tasks, and the marker is a queued packet.
+common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+# Below 1.21.9 the class Javadoc names the client's task queue, where the hopper marker is queued; from 1.21.9 it
+# is the packet queue.
+common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
+# Below 1.21.11 NewMinecartBehavior sits in the vehicle package; 1.21.11 moved it to vehicle.minecart.
+common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
+# Below 1.21.5 CompoundTag.getCompound, getString and getInt return the value itself, so the test reads a saved item's
+# id and count without unwrapping an Optional or passing a default; 1.21.5 made them Optional or added the Or forms.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHopperMergeRemovalTest.java
+# Below 1.21.5 CompoundTag.getString returns the value itself, a list is read with getList and its element type, and
+# ListTag.getDouble takes no default; and fill and setblock have no strict mode, which 1.21.5 added, so the test places
+# its rails without it, letting each rail settle its shape against its neighbours as it is placed.
+# Below 1.21.10 the server handles a client's packets in its wait after a tick and not also just before the next tick,
+# as 1.21.10 does, so the client's acceptance of a teleport can arrive after a hop of the camera and send the player
+# back to its old place every tick after; before each hop the test waits until no teleport awaits its acceptance.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHopperCartRemovalTest.java
