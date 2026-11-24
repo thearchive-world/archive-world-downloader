@@ -70,7 +70,10 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # unnamespaced CamelCase registration name rather than a ResourceLocation, so objectEntityName returns 1.10.2's own
 # spellings (PrimedTnt, FallingSand, ThrownEnderpearl, FireworksRocketEntity) with no llama-spit or evocation-fangs row,
 # both entities arriving at 1.11, and Vec3d's fields are xCoord and zCoord rather than x and z. 1.10.2's
-# SPacketCollectItem carries no amount, so a take passes ItemCounts.NO_AMOUNT and no item count is read.
+# SPacketCollectItem carries no amount, so a take passes ItemCounts.NO_AMOUNT; the item's data value is a Guava
+# Optional<ItemStack>, so onServerCount reads the stack through it and the count from the public stackSize field. An
+# absent value, or a stack of an item the client does not know (a null item), records count 0 with no key, matching
+# 1.11.2, which reads the same bytes as an empty stack.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # The Java 8 floor has no records, so this MC-free packet-position carrier, a record from 1.17.1 up, is a final class
@@ -757,8 +760,7 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # types are classic MCP: the connection is NetworkManager, the relative-move packet is SPacketEntity, whose int deltas
 # the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the
 # entity-event packet is SPacketEntityStatus with its event number read through getOpCode, and the removal packet is
-# SPacketDestroyEntities. 1.10.2's SPacketCollectItem carries no amount, so no pickup rule reads an item's count and the
-# tee has no item data id and no branch that notes a count from SPacketEntityMetadata.
+# SPacketDestroyEntities.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # Below 1.13 the shared mount-menu read names the classic net.minecraft.entity.Entity and
@@ -789,8 +791,10 @@ forge/src/main/resources/META-INF/accesstransformer.cfg
 # name with the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no
 # compile-time widening), and narrows the packet's int move deltas (public getX, getY and getZ) to the shared
 # ConnectionTee contract's short, exact since the deltas are read as a sign-extended short off the wire.
-# It reads SPacketEntityStatus's entity id and EntityLivingBase.HEALTH the same way, with the searge field_149164_a and
-# field_184632_c, where 1.13.2's tee reads both as widened fields.
+# It reads SPacketEntityStatus's entity id, EntityLivingBase.HEALTH and EntityItem.ITEM the same way, with the searge
+# field_149164_a, field_184632_c and field_184533_c, where 1.13.2's tee reads all three as widened fields.
+# It reads ItemStack's package-private itemDamage the same way, with the searge field_77991_e, for the raw damage the
+# item key holds.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
 # Absent from dev: the Forge mount-menu read names the non-public ContainerHorseInventory field the access transformer
@@ -892,20 +896,25 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # are classic MCP NBTTagCompound. The removal tests spawn the projectiles that way with the object numbers 61
 # (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow), and read the zombie's SPacketSpawnMob from a buffer whose
 # entity type is one byte, 1.10.2's EntityList having no getID(Class), so the test finds that byte in
-# EntityList.ID_TO_CLASS. Its take is the two-value SPacketCollectItem; since 1.10.2 reads no item count, the count test
-# is aTakeMarksAnItemWhateverItsCount, a take with no amount marking whatever count is stored, and the test of a stack
-# under another id is absent.
+# EntityList.ID_TO_CLASS. 1.10.2's take is the two-value SPacketCollectItem, with no amount, so the count test is
+# aTakeMarksAnItemWhateverItsCount, a take marking whatever count the item's data packet stored, and the test of a
+# stack under another id reads the merge drops after a rise sent under that id; two tests pin that an absent value and
+# a stack of an unknown item record count 0, and the item data packets wrap the stack in a Guava Optional.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # 1.10.2's mob spawn packet carries the entity type as one byte and its EntityList has no getID(Class), so the tee test
 # writes the type byte it finds for the mob's class in EntityList.ID_TO_CLASS. 1.10.2 has no NonNullList or
 # ItemStack.EMPTY, so the whole-container packet takes a list whose empty slots are null; its take is the two-value
-# SPacketCollectItem; and the two item-count tests are absent, since 1.10.2 reads no count.
+# SPacketCollectItem; its item data packets wrap the stack in a Guava Optional under
+# DataSerializers.OPTIONAL_ITEM_STACK; and the test of a data packet reaching the count is absent, its observable being
+# a take's amount, which 1.10.2's take lacks.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 
 # 1.10.2's mob spawn packet carries the entity type as one byte and its EntityList has no getID(Class), so the session
 # test writes the type byte it finds for the mob's class in EntityList.ID_TO_CLASS. Its take is the two-value
-# SPacketCollectItem.
+# SPacketCollectItem. The item count is sent as a Guava Optional<ItemStack> and read through it and stackSize, and since
+# 1.10.2's client never empties a stack at a take, the villager's leftover is written from the stack the server sent
+# with no stack restored.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 
 # 1.10.2's mob spawn packet carries the entity type as one byte and its EntityList has no getID(Class), so the store
@@ -971,8 +980,7 @@ common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging) and slf4j enters the
 # library set at 1.17, so below 1.17 the per-class logger is acquired through log4j2's LogManager directly. Java 8 form:
 # no records or List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies through
-# Guava ImmutableList.copyOf. 1.10.2's SPacketCollectItem carries no amount and no packet sets an item's count, so the
-# stored count's comment names only recordServerCount, the one place it is set.
+# Guava ImmutableList.copyOf.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j enters the library set at 1.17, so below 1.17 the per-class
@@ -1476,5 +1484,6 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
 
 # 1.10.2's item data value is a Guava Optional<ItemStack> and a stack's count the public stackSize field (no getCount,
 # setCount, shrink or isEmpty), so the key test sets and lowers counts through stackSize, reads each value's stack
-# through the Optional, and counts an absent value and a stack of zero as emptied.
+# through the Optional, and counts an absent value, a stack of zero and a stack of an item the client does not know as
+# emptied, and neither an int nor an enderman's carried block (an Optional too).
 common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
