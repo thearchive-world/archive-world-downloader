@@ -768,3 +768,10 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 
 # Below 1.18 RegistryAccess has no Frozen nested type, so the registries variable is plain RegistryAccess.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+
+# 1.17.1 has no com.mojang.logging.LogUtils (1.18.2 ships it in com.mojang:logging), so the marker's logger is acquired
+# through slf4j LoggerFactory.
+common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+# The fastutil bundled with 1.17.1 (8.2.1) has no IntList.of() factory, so the cart removal tests wrap each id array
+# with IntArrayList.wrap.
+common/src/test/java/world/thearchive/wdl/adapter/EntityPacketAccumulatorTest.java
