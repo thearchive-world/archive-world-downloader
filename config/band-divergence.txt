@@ -127,15 +127,16 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # teleport plus ClientboundEntityPositionSyncPacket and PositionMoveRotation, the byte-encoded packet rotations are
 # decoded in the capture, and the single BOAT type replaces the per-wood split (the chest boat is a 1.19 addition).
 # Below 1.19 there is no VecDeltaCodec, and 1.15.2's Entity has no getPacketCoordinates (a 1.16.5 accessor absent at
-# 1.16), so the packet-visible base position is the entity's position(). Below 1.20.2 the respawn and login packets
-# carry no CommonPlayerSpawnInfo, so the entered dimension is read directly through the two packets' getDimension, which
-# below 1.16 returns a DimensionType named through DimensionType.getName (no ResourceKey). Below 1.17 there is no
-# GLOW_ITEM_FRAME type, ClientboundRemoveEntitiesPacket.getEntityIds returns an int array rather than an IntList, and
-# Entity has no recreateFromPacket (an item frame and a leash knot are rebuilt from the add packet's position and data
-# by hand); the relative move takes the three short deltas the loader tee reads off the packet's widened protected
-# fields. Below 1.16 the equipment packet is ClientboundSetEquippedItemPacket carrying one slot and stack
-# (ClientboundSetEquipmentPacket's slot list is a 1.16 addition), EntityType.chunkRange is the tracking range (renamed
-# clientTrackingRange at 1.16), there is no STRIDER type, and the send-range sample names the dimension through
+# 1.16), so the packet-visible base position is the entity's position(), and a cart seed reads its packet position from
+# the public xp, yp and zp longs over 4096. Below 1.20.2 the respawn and login packets carry no CommonPlayerSpawnInfo,
+# so the entered dimension is read directly through the two packets' getDimension, which below 1.16 returns a
+# DimensionType named through DimensionType.getName (no ResourceKey). Below 1.17 there is no GLOW_ITEM_FRAME type,
+# ClientboundRemoveEntitiesPacket.getEntityIds returns an int array rather than an IntList, and Entity has no
+# recreateFromPacket (an item frame and a leash knot are rebuilt from the add packet's position and data by hand); the
+# relative move takes the three short deltas the loader tee reads off the packet's widened protected fields. Below 1.16
+# the equipment packet is ClientboundSetEquippedItemPacket carrying one slot and stack (ClientboundSetEquipmentPacket's
+# slot list is a 1.16 addition), EntityType.chunkRange is the tracking range (renamed clientTrackingRange at 1.16),
+# there is no STRIDER type, and the send-range sample and the cart seeds name the dimension through
 # Level.getDimension().getType(). Java 8 form: every pattern instanceof is unbound, and there is no Set.of.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
@@ -925,7 +926,8 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # ten-argument form. The relative move hands the capture its three short deltas alongside the packet, the seam the
 # loader tees feed below 1.17; below 1.16 TestRegistries only runs the bootstrap. 1.15.2's login and respawn packets
 # take a DimensionType and a LevelType and no dimension key (1.16.5's take a ResourceKey<Level>, its login packet a
-# registry access too), so the test builds both on DimensionType.OVERWORLD. Java 8 form: no Set.of.
+# registry access too), so the test builds both on DimensionType.OVERWORLD. 1.15.2 shows a dropped item 64 blocks out
+# (1.16.5 96), so the published-view test's limit is 32. Java 8 form: no Set.of.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Below 1.16 TestRegistries only runs the bootstrap (no RegistryAccess). Java 8 form: no Set.of or List.of (Java 9),
