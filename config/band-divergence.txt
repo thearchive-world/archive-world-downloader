@@ -75,6 +75,8 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # packet-visible base position is Entity.getPacketCoordinates(). Below 1.20.2 the respawn and login packets carry no
 # CommonPlayerSpawnInfo, so the entered dimension is read directly through the two packets' getDimension. 1.17.1's
 # ClientboundLoginPacket is a class read through getPlayerId(); 1.18.2's is a record.
+# 1.17.1 has no com.mojang.logging.LogUtils (1.18.2 ships it in com.mojang:logging), so the capture's logger is acquired
+# through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Below 1.21.2 there is no chunk unsaved-listener, so re-capture polls isUnsaved over the keep-hot buffer in the
@@ -92,6 +94,8 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # report environment reads the server brand through LocalPlayer.getServerBrand(). Below 1.20 Entity.level is a
 # public field rather than the level() accessor, so the camera-anchor level guard reads camera.level directly. Below
 # 1.18 there is no server simulation distance, so the report environment carries the render distance in its place.
+# 1.17.1's Options has no getEffectiveRenderDistance (1.18.2 caps the client's setting by the server's), so the session
+# reads options.renderDistance, the client's own setting.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # 1.17.1's User has only the four-string constructor (name, uuid, access token, type), so the singleplayer id
@@ -587,6 +591,8 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # ten-argument form. 1.17.1's ClientboundLoginPacket constructor takes a RegistryAccess.RegistryHolder and a plain
 # DimensionType, so the test's login packet is built that way; 1.18.2's record takes a RegistryAccess.Frozen and a
 # Holder<DimensionType>.
+# 1.17.1's ClientboundRespawnPacket takes a plain DimensionType, so the respawn helper resolves the type from the
+# registry; 1.18.2's takes a Holder<DimensionType>.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Two of the ten band-neutral curated game-rule specs have no rule at 1.17.1 (doWardenSpawning arrived at 1.19 and
