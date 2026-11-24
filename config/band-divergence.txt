@@ -746,8 +746,10 @@ forge/src/main/resources/META-INF/accesstransformer.cfg
 # the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no compile-time
 # widening), and narrows the packet's int move deltas (public getX, getY and getZ) to the shared ConnectionTee
 # contract's short, exact since the deltas are read as a sign-extended short off the wire. It reads
-# SPacketEntityStatus's entity id and EntityLivingBase.HEALTH the same way, with the searge field_149164_a and
-# field_184632_c, where 1.13.2's tee reads both as widened fields.
+# SPacketEntityStatus's entity id, EntityLivingBase.HEALTH and EntityItem.ITEM the same way, with the searge
+# field_149164_a, field_184632_c and field_184533_c, where 1.13.2's tee reads all three as widened fields.
+# It reads ItemStack's package-private itemDamage the same way, with the searge field_77991_e, for the raw damage the
+# item key holds.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
 # Absent from dev: the Forge mount-menu read names the non-public ContainerHorseInventory.horse the access transformer
@@ -1387,3 +1389,11 @@ gradle/wrapper/gradle-wrapper.properties
 # lacking nine of the types the mod binds, so the Forge island bundles those classes into the ship jar and copies this
 # text beside them as META-INF/APACHE-2.0-fastutil.txt, fastutil's jar carrying no NOTICE file.
 APACHE-2.0.txt
+
+# 1.11.2's serializer for EntityItem.ITEM is DataSerializers.OPTIONAL_ITEM_STACK (1.12.2's is ITEM_STACK), so the
+# session test's item count is written under it.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
+
+# 1.11.2's serializer for EntityItem.ITEM is DataSerializers.OPTIONAL_ITEM_STACK (1.12.2's is ITEM_STACK), so the
+# key test's values are built under it.
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
