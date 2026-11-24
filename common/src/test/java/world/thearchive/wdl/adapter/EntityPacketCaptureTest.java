@@ -100,6 +100,33 @@ class EntityPacketCaptureTest {
     }
 
     @Test
+    void aMovedAxisIsRoundedDownAsTheServerRoundsIt() {
+        EntityPacketCapture capture = capture();
+        double upperHalf = 12.0 + 0.75 / 4096.0;
+        capture.spawn(1, VEHICLE_UUID, ChunkPos.asLong(0, 0), entityPos(upperHalf, 64.0, 8.0),
+                addEntity(1, VEHICLE_UUID));
+
+        capture.onMove(1, new ClientboundMoveEntityPacket.PosRot(1, (short) 1, (short) 0, (short) 0,
+                (byte) 0, (byte) 0, true));
+
+        assertEquals(12.0 + 1.0 / 4096.0, position(capture, 1).x(),
+                "the server counts a move from its own number, which it rounds down, not from the nearest one");
+    }
+
+    @Test
+    void anAxisWithZeroDeltaKeepsItsValue() {
+        EntityPacketCapture capture = capture();
+        double upperHalf = 64.0 + 0.75 / 4096.0;
+        capture.spawn(1, VEHICLE_UUID, ChunkPos.asLong(0, 0), entityPos(12.0, upperHalf, 8.0),
+                addEntity(1, VEHICLE_UUID));
+
+        capture.onMove(1, new ClientboundMoveEntityPacket.PosRot(1, (short) 1, (short) 0, (short) 0,
+                (byte) 0, (byte) 0, true));
+
+        assertEquals(upperHalf, position(capture, 1).y(), "an axis the move leaves alone keeps the value it holds");
+    }
+
+    @Test
     void aKilledMobIsDroppedOnThePoll() {
         EntityPacketCapture capture = capture();
         spawnZombie(capture, 1);
