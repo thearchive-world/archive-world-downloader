@@ -1112,3 +1112,6 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # below 1.15 ClientboundAddMobPacket carries the synched data inline, so a hand-written mob spawn buffer ends with an
 # empty synched-value list.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# 1.14.4's ItemEntity has no areMergable (its merge test is the private merge(ItemEntity)), so the test asks the game's
+# own merge by reflection on two headless item entities.
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
