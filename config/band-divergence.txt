@@ -99,6 +99,7 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # short deltas the loader tee read from the packet's protected fields. Below 1.17 there is no EntityEvent class, so the
 # end and burst event numbers 3 and 17 are two private constants. Java 8 form: every pattern instanceof is unbound, and
 # there is no Set.of.
+# Below 1.17 there is no slf4j, so the capture's logger is log4j2's; with no records the hopper view is a final class.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Java 8 form (java_version 8): no records (Java 16), so this MC-free packet-position carrier is a final class with
@@ -888,6 +889,8 @@ common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 # no slf4j either, so the per-class logger is acquired through log4j2 LogManager directly. Java 8 form: no records or
 # List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies through Guava
 # ImmutableList.copyOf.
+# The seed is a final class too, and since the removal packet's ids arrive as an int array, noteCartsRemoved takes
+# int[].
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
