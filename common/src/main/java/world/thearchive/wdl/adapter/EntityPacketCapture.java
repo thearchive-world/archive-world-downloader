@@ -409,7 +409,7 @@ final class EntityPacketCapture
     }
 
     private static double decodeAxis(double base, short delta) {
-        return delta == 0 ? base : (Math.round(base * 4096.0) + delta) / 4096.0;
+        return delta == 0 ? base : (Math.floor(base * 4096.0) + delta) / 4096.0;
     }
 
     private static float decodeAngle(byte packed) {
