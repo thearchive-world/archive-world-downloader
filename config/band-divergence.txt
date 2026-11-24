@@ -750,3 +750,11 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # type, built with the ten-argument constructor that lacks the trailing double 1.19 added; from 1.19 every one of them
 # arrives in the general packet.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+
+# 1.18.2's PacketListener has no isAcceptingMessages (1.19.4's has), so the marker's accepting test is the play
+# connection's isConnected, the test the game makes before it handles a queued packet, and the listener read returns
+# that Connection once its listener is the play listener.
+common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+# 1.18.2 has no SynchedEntityData.DataValue (1.19.4's record), so the tests build and read a SynchedEntityData.DataItem
+# over an EntityDataAccessor.
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
