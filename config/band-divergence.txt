@@ -66,6 +66,11 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # getTotalWorldTime, a player arrives in SPacketSpawnPlayer, the login packet's player id is
 # SPacketJoinGame.getPlayerId, the inventory packets let through are SPacketSetSlot and SPacketWindowItems, and the data
 # and math types are EntityDataManager.DataEntry, MathHelper and Vec3d.
+# The cart seeds are read from Minecraft.getMinecraft().world's loadedEntityList, skipping an entity no longer alive
+# (isEntityAlive), since a removed entity stays in that list until the next level tick, with each seed's position from
+# the public serverPosX, serverPosY and serverPosZ longs and its dimension through provider.getDimensionType.
+# Below 1.13 an item's damage is part of its identity (one dye item covers every color), so the item key holds the
+# stack's raw damage and onServerCount takes it as a function the tee supplies.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # The Java 8 floor has no records, so this MC-free packet-position carrier, a record from 1.17.1 up, is a final class
@@ -93,6 +98,8 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPos.java
 # reads camera.world, the start read walks the world's playerEntities list, and ServerData.serverMOTD is a null-guarded
 # String. encodeQuiesced is not volatile: with no Fabric tree, every path that takes or reads the hold is the client
 # thread.
+# The published view reads the anchor's posX and posZ and gameSettings.renderDistanceChunks, and the level's dimension
+# through provider.getDimensionType.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # Absent from dev: 1.12.2's Chunk has no isUnsaved reader, so the dirty poll uses the should-save query
@@ -730,6 +737,9 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the
 # entity-event packet is SPacketEntityStatus with its event number read through getOpCode, the removal packet is
 # SPacketDestroyEntities, and the data packet whose item count the tee notes is SPacketEntityMetadata.
+# Below 1.13 an item's damage is part of its identity, so the item key holds the stack's raw damage: the tee declares
+# rawDamage for the loader tee to read off ItemStack's package-private itemDamage and passes it to the capture's
+# onServerCount.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # At 1.12.2 the shared mount-menu read names the classic net.minecraft.entity.Entity and
@@ -762,6 +772,8 @@ forge/src/main/resources/META-INF/accesstransformer.cfg
 # contract's short, exact since the deltas are read as a sign-extended short off the wire. It reads
 # SPacketEntityStatus's entity id, EntityLivingBase.HEALTH and EntityItem.ITEM the same way, with the searge
 # field_149164_a, field_184632_c and field_184533_c, where 1.13.2's tee reads all three as widened fields.
+# It reads ItemStack's package-private itemDamage the same way, with the searge field_77991_e, for the raw damage the
+# item key holds.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
 # Absent from dev: the Forge mount-menu read names the non-public ContainerHorseInventory.horse the access transformer
@@ -891,6 +903,10 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # SPacketDestroyEntities. The pickup tests send the take as SPacketCollectItem, the time as SPacketTimeUpdate, a player
 # as SPacketSpawnPlayer, the login and respawn as SPacketJoinGame and SPacketRespawn, and the item stack in an
 # SPacketEntityMetadata under DataSerializers.ITEM_STACK.
+# The hopper minecart tests spawn it as object 10 with data 5 from a source entity whose motionX to motionZ give the
+# spawn's velocity, move it with S15PacketEntityRelMove, read the teleport as an SPacketEntityTeleport from a buffer,
+# and set a headless EntityMinecartHopper's serverPosX to serverPosZ apart from setPosition, with its motionX, for the
+# seed; each item count passes ItemStack.getItemDamage as the raw damage.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # 1.12.2 is classic MCP, so the tee test reads the entity-event packet as SPacketEntityStatus, the removal as
@@ -899,6 +915,10 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # their item through an SPacketSpawnObject buffer, send the take as SPacketCollectItem, the inventory packets as
 # SPacketSetSlot and SPacketWindowItems, the other packets as SPacketChat and SPacketWindowProperty, and the item stack
 # in an SPacketEntityMetadata under DataSerializers.ITEM_STACK.
+# The seed tee reads SPacketEntity's entity id by reflection on entityId, and the test tee answers the raw damage
+# through ItemStack.getItemDamage, which returns the stack's own field for a vanilla item. Below 1.13 a wool block's
+# color is its stack's damage, so the test that a rise keeps the damage of its stack sends red and white wool
+# (Blocks.WOOL at EnumDyeColor.getMetadata) through the channel.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 
 # 1.12.2 is classic MCP, so the session test spawns through SPacketSpawnMob, SPacketSpawnObject and
@@ -906,6 +926,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # SPacketDestroyEntities, builds the client's orb and item as EntityXPOrb and EntityItem with no world, stashes
 # NBTTagCompound tags, and builds its session with DimensionType.OVERWORLD and its packet capture with the dimension as
 # DimensionType.OVERWORLD.getName().
+# It sends the time as SPacketTimeUpdate and the item count in an SPacketEntityMetadata under
+# DataSerializers.ITEM_STACK, with ItemStack.getItemDamage as the raw damage. Below 1.13 a wool block's color is its
+# stack's damage, so the test that two colors never merge sends white and red wool, one item at two damage values.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 # 1.12.2 is classic MCP, so the store test spawns its zombie through an SPacketSpawnMob buffer filled with
 # readPacketData from a PacketBuffer with its EntityList id, kills it through an SPacketEntityMetadata carrying an
@@ -918,6 +941,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # SPacketSpawnExperienceOrb from PacketBuffer buffers, names its mobs by class through EntityList, and writes the
 # painting's art as its title string; 1.12.2 has no trident (1.13.2 adds it), so the arrow test reads the arrow and the
 # spectral arrow only.
+# A hopper minecart is object 10 with data 5 (data 1, a chest minecart, is not one), the spawn's velocity is in whole
+# 1/8000 units, and the client cart's velocity is set in motionX to motionZ of a headless EntityMinecartHopper.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.12.2 (doVinesSpread, doWardenSpawning,
