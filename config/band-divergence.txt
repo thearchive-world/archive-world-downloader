@@ -75,6 +75,8 @@ common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # through getValue(). Below 1.19 a mob and a painting arrive in ClientboundAddMobPacket and
 # ClientboundAddPaintingPacket, so the capture spawns from each and builds their entities from those packets, and 1.18.2
 # has no CHEST_BOAT, CAMEL, Display or INTERACTION type, so RANGE_SAMPLING_EXCLUSIONS names none of them.
+# Up to 1.18.2 the server rounds a sent position down (Mth.lfloor), so a relative move is decoded from the held value
+# rounded down; from 1.19.4 the game's VecDeltaCodec rounds to nearest.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Below 1.21.2 there is no chunk unsaved-listener, so re-capture polls isUnsaved over the keep-hot buffer here; it also
@@ -608,6 +610,9 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # ten-argument form. Below 1.19 a mob arrives in ClientboundAddMobPacket, built here from a FriendlyByteBuf; below
 # 1.19.3 a synced value is a SynchedEntityData.DataItem and ClientboundSetEntityDataPacket takes no id and value list,
 # so the test builds the data packet from a FriendlyByteBuf that SynchedEntityData.pack fills.
+# 1.18.2's ClientboundRespawnPacket takes eight arguments over a Holder<DimensionType>, and 1.18.2 has no
+# BuiltinDimensionTypes, so the respawn helper builds the type's holder from DimensionType's location keys; with no
+# VecDeltaCodec the seed test sets the cart's packet-visible position through Entity.setPacketCoordinates.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Two of the ten band-neutral curated game-rule specs have no rule at 1.18.2 (doWardenSpawning arrived at 1.19 and
