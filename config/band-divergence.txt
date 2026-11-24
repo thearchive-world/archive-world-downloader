@@ -1260,3 +1260,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap().
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), and
+# 1.15.2 has no EntityDimensions.makeBoundingBox, so the cart's box comes from EntityType.getAABB.
+common/src/test/java/world/thearchive/wdl/adapter/impl/HopperGeometryTest.java
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap().
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
