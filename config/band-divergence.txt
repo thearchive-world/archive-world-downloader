@@ -1436,3 +1436,17 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 
 # 1.12.2 is classic MCP, so the session test tames an EntityWolf and reads the OwnerUUID string from an NBTTagCompound.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
+
+# 1.12.2's client queue is the classic Minecraft.addScheduledTask, which runs the task at once on the client thread
+# and queues it otherwise, so the marker tests the play listener (NetworkManager.getNetHandler) first and keeps no
+# inline arm of its own; the connection's state is read through isChannelOpen.
+common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+
+# 1.12.2's TileEntityHopper.getCaptureItems builds its box inline, so the test asserts its one box by number, and the
+# cart's box is read from a headless EntityMinecartHopper after setPosition through getEntityBoundingBox.
+common/src/test/java/world/thearchive/wdl/adapter/impl/HopperGeometryTest.java
+
+# On 1.12.2 the item key holds the stack's raw damage, so the test passes it to ItemKeys.of and pins it against the
+# game's merge with two dyes of different damage; the merge keeps an empty tag apart from none (hasTagCompound is true
+# for it), so that pair is another key; the game's private merge is combineItems, asked by reflection.
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
