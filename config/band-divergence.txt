@@ -1211,3 +1211,12 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob, painting and orb spawn packets
 # empty and fills them through read.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+
+# Below 1.17 there is no slf4j, so the marker's logger is log4j2's. Java 8 form: a type test cannot bind a pattern
+# variable (Java 16), so the listener read tests and casts the pipeline's packet handler.
+common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+# Java 8 form: no List.of (Java 9), so the marker tests build their event lists and block keys with ImmutableList.of.
+common/src/test/java/world/thearchive/wdl/adapter/HopperMarkerTest.java
+# 1.16.5's ItemStack has no isSameItemSameTags, so the test checks the item and the tag with ItemStack.isSame and
+# ItemStack.tagMatches.
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
