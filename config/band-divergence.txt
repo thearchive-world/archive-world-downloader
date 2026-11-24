@@ -45,16 +45,17 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkSnapshotSource.java
 common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 
 # Below 1.21.2 the entity position wire is the absolute-only ClientboundTeleportEntityPacket (no
-# ClientboundEntityPositionSyncPacket) with byte-encoded rotations, decoded by the capture; below 1.20.2 the respawn
-# and login
-# packets carry no CommonPlayerSpawnInfo, so the entered dimension is read through their getDimension. Below 1.19 the
-# spawn is split across the AddEntity, AddMob, AddPainting and AddExperienceOrb packets (folded into AddEntity at 1.19
-# and 1.21.5), so the reconstruct dispatches on the concrete packet, and there is no Entity.recreateFromPacket (1.17),
-# so a hanging entity is built through its positioned constructor. 1.13.2's ClientboundAddEntityPacket carries an int
-# object-type id (method_7626) where 1.14.4's carries the EntityType, so the ids of the client's handleAddEntity switch
-# are mapped to types; its EntityType has no chunkRange, so only the decorations feed the range estimator and the
+# ClientboundEntityPositionSyncPacket) with byte-encoded rotations, decoded by the capture; below 1.20.2 the respawn and
+# login packets carry no CommonPlayerSpawnInfo, so the entered dimension is read through their getDimension. Below 1.19
+# the spawn is split across the AddEntity, AddMob, AddPainting and AddExperienceOrb packets (folded into AddEntity at
+# 1.19 and 1.21.5), so the reconstruct dispatches on the concrete packet, and there is no Entity.recreateFromPacket
+# (1.17), so a hanging entity is built through its positioned constructor. 1.13.2's ClientboundAddEntityPacket carries
+# an int object-type id (method_7626) where 1.14.4's carries the EntityType, so the ids of the client's handleAddEntity
+# switch are mapped to types; its EntityType has no chunkRange, so only the decorations feed the range estimator and the
 # range-10 exclusion list is dropped; Entity has no position(), so the base is read off the x, y and z fields; and the
-# Pos and PosRot move packets are unnamed in the bridge mapping (class_2028, class_2029).
+# Pos and PosRot move packets are unnamed in the bridge mapping (class_2028, class_2029). The hopper minecart seeds read
+# the level's loaded-entity list (field_4541; no entitiesForRendering), where a removed entity stays until the next
+# level tick, so a seed skips an entity that is no longer alive.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # The Java 8 floor has no records, so this MC-free packet-position carrier, a record from 1.17.1 up, is a
@@ -782,9 +783,11 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # is built from a placeholder Entity and the object-type id (10, a minecart), and the Rot and PosRot move packets are
 # the unnamed class_2030 and class_2029 with long deltas. The projectile spawns are built the same way from a
 # placeholder Entity with the object numbers 61 (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow), the items
-# with object 2 and the boat with object 1. 1.13.2's login and respawn packets take a Difficulty, and its login packet
-# no chunk radius, so the test builds both with those constructors on the bridge's field_18954 overworld; and 1.13.2's
-# Items lists no block item, so the test's stack is a diamond, not stone.
+# with object 2, the boat with object 1 and a hopper minecart with object 10 and data 5, whose velocity is set on the
+# placeholder's field_3255 to field_3257; a seeded cart's packet position is written straight into its xp, yp and zp.
+# 1.13.2's login and respawn packets take a Difficulty, and its login packet no chunk radius, so the test builds both
+# with those constructors on the bridge's field_18954 overworld; and 1.13.2's Items lists no block item, so the test's
+# stack is a diamond, not stone.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.13.2 (doTraderSpawning and doPatrolSpawning
@@ -1136,9 +1139,11 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
 
 # Below 1.14 a general spawn packet names its entity by object number, so the test builds the firework rocket's spawn
-# from a buffer with object 76 and the picked-up item from one with object 2; and the overworld DimensionType is unnamed
-# in the bridge mapping at 1.13.2 (field_18954), so the session fixture names that constant. 1.13.2's ExperienceOrb and
-# ItemEntity have no EntityType constructor, so the test builds the client's orb and item with the level alone.
+# from a buffer with object 76, the picked-up item from one with object 2 and the hopper minecart from one with object
+# 10 and data 5; 1.13.2's Items lists no block item, so the stacks are diamonds, not stone; and the overworld
+# DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture names that constant.
+# 1.13.2's ExperienceOrb and ItemEntity have no EntityType constructor, so the test builds the client's orb and item
+# with the level alone.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), the
 # dimension keys are DimensionType values and the session takes no registries, and the overworld DimensionType is
@@ -1150,7 +1155,9 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.14 a general spawn packet names its entity by object number, so the test reads each kind from a buffer with
 # the object numbers 61 (snowball), 62 (egg), 76 (firework rocket), 60, 91, 94, 2 and 1 (arrow, spectral arrow, trident,
-# item, boat), and the armor stand arrives as object 78 rather than in the mob packet.
+# item, boat), and the armor stand arrives as object 78 rather than in the mob packet. A hopper minecart is object 10
+# with data 5 (data 1, a chest minecart, is not one), the spawn's velocity is in whole 1/8000 units, and the client
+# cart's velocity is set in field_3255 to field_3257 of a headless MinecartHopper.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
 # 1.13.2's client queue is the 1.13 form of addScheduledTask (method_6635), which runs the task at once on the client
 # thread and queues it otherwise, so the marker tests the play listener first and keeps no inline arm of its own.
