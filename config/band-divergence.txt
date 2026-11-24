@@ -1473,3 +1473,8 @@ build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 # Below 1.11 an entity id is its unnamespaced EntityList registry name (Wolf, Boat, MinecartRideable, Item), so the
 # rewrite test tags its fixtures with those ids.
 common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
+
+# 1.10.2's item data value is a Guava Optional<ItemStack> and a stack's count the public stackSize field (no getCount,
+# setCount, shrink or isEmpty), so the key test sets and lowers counts through stackSize, reads each value's stack
+# through the Optional, and counts an absent value and a stack of zero as emptied.
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
