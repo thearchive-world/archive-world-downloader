@@ -1152,3 +1152,12 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # the object numbers 61 (snowball), 62 (egg), 76 (firework rocket), 60, 91, 94, 2 and 1 (arrow, spectral arrow, trident,
 # item, boat), and the armor stand arrives as object 78 rather than in the mob packet.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# 1.13.2's client queue is the 1.13 form of addScheduledTask (method_6635), which runs the task at once on the client
+# thread and queues it otherwise, so the marker tests the play listener first and keeps no inline arm of its own.
+common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+# 1.13.2's EntityType has no getAABB (the size is set on the entity), so the cart's box is read from a headless
+# MinecartHopper after setPos.
+common/src/test/java/world/thearchive/wdl/adapter/impl/HopperGeometryTest.java
+# 1.13.2's Items has no STONE or DIRT field under the bridge names, so the stacks are diamonds and emeralds, and the
+# game's private merge is method_3057, asked by reflection.
+common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
