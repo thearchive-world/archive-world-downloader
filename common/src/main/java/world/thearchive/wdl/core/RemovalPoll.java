@@ -20,6 +20,12 @@ import java.util.logging.Logger;
  * carry a key and a known count stays a candidate in {@link ItemMarks} while its mark is live, and is reported as a
  * keep when its mark ends without a rise absorbing it, unless a drain or a newer record of its id takes it out first.
  *
+ * <p>The stay-put rule ({@link StayPut}) is such a rule too: a living removal that no other rule dropped and that the
+ * rule marks stays open while its mark is pending, and is reported as a keep when the mark is taken off; only
+ * {@link #player} carries a mark out, and {@link #runToEnd()} keeps every mark still open. Before each {@link #run()}
+ * the rule takes its setting, then exactly one read, {@link #player} or {@link #noPlayer}; these never throw, counting
+ * each failure.
+ *
  * <p>{@link #run()} stops at an item removal whose hopper verdict is still pending and leaves it at the head of the
  * queue, so later events wait for it. It gives the removal up ({@link EntityStreamEvent#giveUp()}) when its listener no
  * longer accepts packets, or once {@link #BACKSTOP_TICKS} runs have passed since the run count it was built at. A
@@ -34,6 +40,7 @@ public final class RemovalPoll {
 
     private static final Logger LOGGER = Logger.getLogger(RemovalPoll.class.getName());
     private static final String MERGE = "MERGE";
+    private static final String STAY_PUT = "STAY_PUT";
 
     /** The held records, each named by its id and the spawn number it was created with. */
     public interface Records {
@@ -57,6 +64,12 @@ public final class RemovalPoll {
          * {@code count}, only over a stack the client emptied, and says whether it wrote.
          */
         boolean restore(int id, long spawnNumber, Object key, int count);
+
+        /**
+         * The {@link StayPut} facts of the record held under {@code id} with {@code spawnNumber}: its bits
+         * {@link StayPut#LISTED}, {@link StayPut#KEEP_SIGN} and {@link StayPut#NO_RETURN_SIGN}, or 0 when no record is.
+         */
+        int mobFacts(int id, long spawnNumber);
     }
 
     private final EntityStreamQueue queue;
@@ -65,6 +78,7 @@ public final class RemovalPoll {
     private final boolean pickupRules;
     private final LongSupplier nanoClock;
     private final ItemMarks marks;
+    private final StayPut stayPut;
     private volatile long runs;
     private long polled;
     private long deathDrops;
@@ -73,6 +87,7 @@ public final class RemovalPoll {
     private long latePickupDrops;
     private long hopperDrops;
     private long mergeDrops;
+    private long stayPutDrops;
     private long hopperTimeouts;
     private long cartWaitTimeouts;
     private long restored;
@@ -86,7 +101,21 @@ public final class RemovalPoll {
         this.dropped = dropped;
         this.pickupRules = pickupRules;
         this.nanoClock = nanoClock;
-        this.marks = new ItemMarks(new MarkOutcomes());
+        MarkOutcomes outcomes = new MarkOutcomes();
+        this.marks = new ItemMarks(outcomes);
+        this.stayPut = new StayPut(outcomes);
+    }
+
+    public void setting(boolean cleanUpMobs) {
+        guarded(() -> stayPut.setting(cleanUpMobs));
+    }
+
+    public void player(double x, double y, double z) {
+        guarded(() -> stayPut.player(x, y, z));
+    }
+
+    public void noPlayer() {
+        guarded(stayPut::noPlayer);
     }
 
     public void run() {
@@ -101,10 +130,11 @@ public final class RemovalPoll {
     /** A drain took the record held under {@code id} with {@code spawnNumber}, so no mark of it is reported. */
     public void drained(int id, long spawnNumber) {
         marks.forget(id, spawnNumber);
+        stayPut.forget(id, spawnNumber);
     }
 
     private void poll(boolean toEnd) {
-        try {
+        guarded(() -> {
             long start = nanoClock.getAsLong();
             EntityStreamEvent event;
             while ((event = queue.peek()) != null) {
@@ -121,8 +151,15 @@ public final class RemovalPoll {
             }
             if (toEnd) {
                 marks.close();
+                stayPut.close();
             }
             nanos += nanoClock.getAsLong() - start;
+        });
+    }
+
+    private void guarded(Runnable step) {
+        try {
+            step.run();
         } catch (Throwable e) {
             fail(e);
         }
@@ -173,6 +210,7 @@ public final class RemovalPoll {
             case SPAWNED:
                 dropped.remove(event.uuid());
                 marks.forget(event.id(), event.spawnNumber());
+                stayPut.spawned(event.uuid());
                 return;
             case ROSE:
                 marks.rose(event.id(), factsOf(event), event.previousCount(), event.timeCount());
@@ -182,6 +220,16 @@ public final class RemovalPoll {
                 return;
             case TIMED:
                 marks.time(event.timeCount());
+                stayPut.clock(event.gameTime());
+                return;
+            case RESTART:
+                stayPut.restart();
+                return;
+            case STARTED:
+                stayPut.started();
+                return;
+            case HIDDEN:
+                stayPut.hidden(event.uuid());
                 return;
             default:
                 applyRemoval(event);
@@ -205,6 +253,8 @@ public final class RemovalPoll {
                 if (ItemMarks.markKey(facts) != null) {
                     return;
                 }
+            } else if (kind == RemovalRules.Kind.LIVING && markedByStayPut(event)) {
+                return;
             }
             records.kept(id, spawnNumber);
             return;
@@ -227,6 +277,12 @@ public final class RemovalPoll {
             }
         }
         remember(event.uuid(), verdict);
+    }
+
+    private boolean markedByStayPut(EntityStreamEvent event) {
+        int id = event.id();
+        long spawnNumber = event.spawnNumber();
+        return stayPut.removed(id, spawnNumber, event.uuid(), records.mobFacts(id, spawnNumber), event.riding());
     }
 
     private void remember(UUID uuid, Object rule) {
@@ -271,6 +327,10 @@ public final class RemovalPoll {
         return mergeDrops;
     }
 
+    public long stayPutDrops() {
+        return stayPutDrops;
+    }
+
     public long hopperTimeouts() {
         return hopperTimeouts;
     }
@@ -296,13 +356,25 @@ public final class RemovalPoll {
     }
 
     /** Each outcome runs in its own catch, so one that throws costs only itself. */
-    private final class MarkOutcomes implements ItemMarks.Outcomes {
+    private final class MarkOutcomes implements ItemMarks.Outcomes, StayPut.Outcomes {
         @Override
         public void absorbed(int id, long spawnNumber, UUID uuid) {
             try {
                 if (records.remove(id, spawnNumber)) {
                     mergeDrops++;
                     remember(uuid, MERGE);
+                }
+            } catch (Throwable e) {
+                fail(e);
+            }
+        }
+
+        @Override
+        public void drop(int id, long spawnNumber, UUID uuid) {
+            try {
+                if (records.remove(id, spawnNumber)) {
+                    stayPutDrops++;
+                    remember(uuid, STAY_PUT);
                 }
             } catch (Throwable e) {
                 fail(e);

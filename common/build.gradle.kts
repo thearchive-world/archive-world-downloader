@@ -107,6 +107,8 @@ pitest {
         "world.thearchive.wdl.core.HopperArea",
         "world.thearchive.wdl.core.HopperRule",
         "world.thearchive.wdl.core.HopperCarts",
+        "world.thearchive.wdl.core.StayPut",
+        "world.thearchive.wdl.core.RidingGraph",
         // Subpackage enrollments (core.report, adapter.impl): the PitestAllowlistEnrollmentTest registry
         // guard reaches only top-level core/ and adapter/ classes, so these are enrolled by hand; its
         // source-file check still fails the build if an entry here stops resolving to a production class.
