@@ -128,4 +128,44 @@ class SettingsLayoutTest {
         assertEquals(mods, SettingsLayout.requiredMods("overlayCoveredColor"));
         assertEquals(mods, SettingsLayout.requiredMods("overlaySuspectColor"));
     }
+
+    private static SettingsLayout.Tab tab(String id) {
+        for (SettingsLayout.Tab tab : SettingsLayout.TABS) {
+            if (tab.id().equals(id)) {
+                return tab;
+            }
+        }
+        throw new AssertionError("no tab " + id);
+    }
+
+    @Test
+    void theMobsSectionFollowsContentsAndHoldsTheTwoRows() {
+        List<SettingsLayout.Section> sections = tab("download").sections();
+        List<String> labels = new ArrayList<>();
+        for (SettingsLayout.Section section : sections) {
+            labels.add(section.labelKey());
+        }
+        List<String> expectedLabels = new ArrayList<>();
+        expectedLabels.add("wdl.settings.section.contents");
+        expectedLabels.add("wdl.settings.section.mobs");
+        expectedLabels.add("wdl.settings.section.player_data");
+        expectedLabels.add("wdl.settings.section.output");
+        expectedLabels.add("wdl.settings.section.advanced");
+        assertEquals(expectedLabels, labels);
+
+        List<String> mobRows = new ArrayList<>();
+        mobRows.add("cleanUpMobsWhenStill");
+        mobRows.add("forceMobPersistence");
+        assertEquals(mobRows, sections.get(1).optionKeys(), "the new row first, then Keep Mobs from Despawning");
+
+        List<String> contents = sections.get(0).optionKeys();
+        assertEquals("skipVoidChunks", contents.get(contents.size() - 1), "contents ends at Skip Empty Chunks");
+    }
+
+    @Test
+    void theCleanUpRowHasNoMaster() {
+        assertTrue(allRowKeys().contains("cleanUpMobsWhenStill"), "the cleanup is a row");
+        assertTrue(SettingsLayout.masterKey("cleanUpMobsWhenStill") == null, "no row grays the cleanup out");
+        assertTrue(!SettingsLayout.ROW_MASTER.containsValue("cleanUpMobsWhenStill"), "the cleanup grays no row");
+    }
 }
