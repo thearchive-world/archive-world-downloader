@@ -94,6 +94,14 @@ class ConfigSchemaTest {
             + "server.\n"
             + "remapMapIds=true\n"
             + "\n"
+            + "# Stop saving despawning mobs that go out of view after you stay in one place. Staying means 1,800\n"
+            + "# ticks of the server's game time (90 seconds at full speed) within 8 blocks of where the wait began.\n"
+            + "# A mob that only moved out of view is left out too. Named, tamed, and saddled mobs are always kept.\n"
+            + "# These are usually kept too: mobs with gear their kind never spawns with and mobs riding something\n"
+            + "# or on a Lead. So are mobs that went out of view and came back while you stayed.\n"
+            + "# On by default. Set false on a server that hides mobs behind walls, to keep mobs that go out of view.\n"
+            + "cleanUpMobsWhenStill=true\n"
+            + "\n"
             + "# Keep every mob you download from despawning when the world is opened, not just name-tagged ones.\n"
             + "# Name-tagged mobs (pets, named Villagers) always survive the open regardless of this setting.\n"
             + "# Off by default: leaving it off matches vanilla, where an ordinary un-named mob may wander off or\n"
@@ -251,6 +259,14 @@ class ConfigSchemaTest {
             + "# send range, so its item frames and armor stands may still be missing. Same hue set as above.\n"
             + "overlaySuspectColor=AMBER\n";
 
+    private static final String APPROVED_CLEAN_UP_COMMENT = ""
+            + "Stop saving despawning mobs that go out of view after you stay in one place. Staying means 1,800 "
+            + "ticks of the server's game time (90 seconds at full speed) within 8 blocks of where the wait began. "
+            + "A mob that only moved out of view is left out too. Named, tamed, and saddled mobs are always kept. "
+            + "These are usually kept too: mobs with gear their kind never spawns with and mobs riding something "
+            + "or on a Lead. So are mobs that went out of view and came back while you stayed. "
+            + "On by default. Set false on a server that hides mobs behind walls, to keep mobs that go out of view.";
+
     @Test
     void loadMaterializesTheByteIdenticalDefaultTemplate(@TempDir Path directory) throws IOException {
         Path file = directory.resolve("wdl.properties");
@@ -361,7 +377,7 @@ class ConfigSchemaTest {
         assertFalse(reportKeys.contains("overlayCoveredColor"), "the covered marker hue is not reported");
         assertFalse(reportKeys.contains("overlaySuspectColor"), "the suspect marker hue is not reported");
         assertFalse(reportKeys.contains("renderCoverageOverlay"), "the overlay toggle is not reported");
-        assertEquals(22, ConfigSchema.REPORT_ORDER.size());
+        assertEquals(23, ConfigSchema.REPORT_ORDER.size());
     }
 
     @Test
@@ -434,6 +450,7 @@ class ConfigSchemaTest {
         values.put("saveItemCoordinates", "true");
         values.put("lockDownloadedMaps", "false");
         values.put("remapMapIds", "false");
+        values.put("cleanUpMobsWhenStill", "false");
         values.put("forceMobPersistence", "true");
         values.put("worldType", "DEFAULT");
         values.put("worldSeed", "42");
@@ -504,5 +521,61 @@ class ConfigSchemaTest {
                     option.key + " must move exactly its own projection entry; a swap of two same-typed reads in "
                             + "parse() lands the change on the wrong key and trips here");
         }
+    }
+
+    private static int position(Iterable<ConfigOption> options, String key) {
+        int index = 0;
+        for (ConfigOption option : options) {
+            if (option.key.equals(key)) {
+                return index;
+            }
+            index++;
+        }
+        throw new AssertionError(key + " is not listed");
+    }
+
+    @Test
+    void theCleanUpOptionSitsDirectlyBeforeForceMobPersistence() {
+        assertEquals(position(ConfigSchema.OPTIONS, "forceMobPersistence") - 1,
+                position(ConfigSchema.OPTIONS, "cleanUpMobsWhenStill"), "in the file's option order");
+        assertEquals(position(ConfigSchema.REPORT_ORDER, "forceMobPersistence") - 1,
+                position(ConfigSchema.REPORT_ORDER, "cleanUpMobsWhenStill"), "in the download report's order");
+    }
+
+    @Test
+    void theCleanUpCommentIsTheApprovedText() {
+        String preamble = ConfigSchema.option("cleanUpMobsWhenStill").preamble;
+        assertTrue(preamble.startsWith("\n# "), "the comment follows a blank line, as its neighbors' do");
+        assertTrue(preamble.endsWith("\n"), "the key's line follows the comment's last line");
+
+        StringBuilder joined = new StringBuilder();
+        for (String line : preamble.substring(1, preamble.length() - 1).split("\n", -1)) {
+            assertTrue(line.startsWith("# "), "every comment line opens with '# ': " + line);
+            if (joined.length() > 0) {
+                joined.append(' ');
+            }
+            joined.append(line.substring(2));
+        }
+
+        assertEquals(574, APPROVED_CLEAN_UP_COMMENT.length());
+        assertEquals(APPROVED_CLEAN_UP_COMMENT, joined.toString());
+    }
+
+    @Test
+    void aCleanUpSettingOfFalseIsReported() {
+        Properties properties = new Properties();
+        properties.setProperty("cleanUpMobsWhenStill", "false");
+
+        assertEquals(Collections.singletonMap("cleanUpMobsWhenStill", "false"),
+                WdlConfig.parse(properties).nonDefaultSettings(), "a download made with the cleanup off says so");
+    }
+
+    @Test
+    void theDefaultIsNot() {
+        Properties properties = new Properties();
+        properties.setProperty("cleanUpMobsWhenStill", "true");
+
+        assertTrue(WdlConfig.parse(properties).nonDefaultSettings().isEmpty(),
+                "the cleanup on is the default, so the report leaves it out");
     }
 }
