@@ -434,6 +434,7 @@ public final class Wdl {
                 controller.savedChunks(), controller.coveredChunks(), controller.sendRange(),
                 bridge.isModLoaded("xaeroplus") || bridge.isModLoaded("journeymap"),
                 minecraft.getCameraEntity() != minecraft.player, bobbyFilter,
+                hasSourceIdentity() && !ConnectionTee.playbackChannel(), () -> currentConfig.cleanUpMobsWhenStill(),
                 controller::tick));
         if (config.showChatMessages()) {
             bridge.sendChat(target.mode() == DownloadMode.RESUME

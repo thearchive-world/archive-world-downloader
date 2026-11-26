@@ -39,6 +39,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.SharedConstants;
@@ -102,6 +103,7 @@ import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.Wdl;
+import world.thearchive.wdl.adapter.impl.GameReads;
 import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CaptureController;
@@ -279,6 +281,18 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private final EntityBuffer entityBuffer = new EntityBuffer();
 
     private final @Nullable EntityPacketCapture packetCapture;
+
+    private final boolean ruleAllowed;
+
+    private final BooleanSupplier cleanUpMobs;
+
+    private final Consumer<RemovalPoll> playerRead;
+
+    private boolean lastCleanUp;
+
+    private boolean cleanUpChanged;
+
+    private boolean playerReadFailed;
 
     private final @Nullable InteractionCapture interactionCapture;
 
@@ -523,11 +537,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
     public LiveCaptureSession(VersionAdapter adapter, PlatformBridge bridge, WdlConfig config, MultiPlayerLevel level,
             DownloadTarget target, SavedChunkIndex overlayIndex, CoveredChunkIndex coveredIndex,
             SendRangeEstimator sendRange, boolean overlayActive, boolean cameraDetachedAtStart,
-            BobbyChunkFilter bobbyFilter, Runnable saveCompletePoke) {
+            BobbyChunkFilter bobbyFilter, boolean sourceKnown, BooleanSupplier cleanUpMobs, Runnable saveCompletePoke) {
         this(adapter, bridge, config, level,
                 VanillaDimensions.forType(level.getDimension().getType()),
                 level.getDimension().getType(), target, overlayIndex, coveredIndex, sendRange,
-                overlayActive, cameraDetachedAtStart, bobbyFilter, saveCompletePoke,
+                overlayActive, cameraDetachedAtStart, bobbyFilter, sourceKnown, cleanUpMobs,
+                poll -> GameReads.player(Minecraft.getInstance(), poll), saveCompletePoke,
                 resolvePlayerIds(Minecraft.getInstance()), playersInView(Minecraft.getInstance(), level));
     }
 
@@ -535,7 +550,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
             @Nullable MultiPlayerLevel level, DimensionType targetDimension, DimensionType liveDimension,
             DownloadTarget target, SavedChunkIndex overlayIndex,
             CoveredChunkIndex coveredIndex, SendRangeEstimator sendRange, boolean overlayActive,
-            boolean cameraDetachedAtStart, BobbyChunkFilter bobbyFilter, Runnable saveCompletePoke,
+            boolean cameraDetachedAtStart, BobbyChunkFilter bobbyFilter, boolean sourceKnown,
+            BooleanSupplier cleanUpMobs, Consumer<RemovalPoll> playerRead, Runnable saveCompletePoke,
             @Nullable PlayerIds playerIds, PlayerEntityIds players) {
         this.adapter = adapter;
         this.bridge = bridge;
@@ -556,6 +572,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
         dimensionRebind.bind(targetDimension);
         SendRangeSampler sampler = new SendRangeSampler(System::nanoTime, cameraDetachedAtStart);
         boolean playback = bridge.isReplayPlayback();
+        this.ruleAllowed = sourceKnown && !playback;
+        this.cleanUpMobs = cleanUpMobs;
+        this.playerRead = playerRead;
+        this.lastCleanUp = config.cleanUpMobsWhenStill();
+        if (!ruleAllowed) {
+            LOGGER.info("the stay-put cleanup is off for this download: {}",
+                    playback
+                            ? "it plays back a replay"
+                            : "it has no server identity, or its connection plays back a replay");
+        }
         this.packetCapture = config.captureEntities()
                 ? new EntityPacketCapture(config.dumpReceivedFrames(), sendRange, sampler, liveDimensionId,
                         EntityBudget.ofMaxHeap(Runtime.getRuntime().maxMemory()), players, !playback, !playback,
@@ -2097,9 +2123,27 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     void pollRemovals() {
+        boolean cleanUp = cleanUpMobs.getAsBoolean();
+        if (cleanUp != lastCleanUp) {
+            lastCleanUp = cleanUp;
+            cleanUpChanged = true;
+        }
         EntityPacketCapture capture = this.packetCapture;
         if (capture != null) {
-            capture.removalPoll().run();
+            RemovalPoll poll = capture.removalPoll();
+            poll.setting(ruleAllowed && cleanUp);
+            try {
+                playerRead.accept(poll);
+            } catch (Throwable e) {
+                // The read calls the poll last and the poll never throws, so a read that throws made no call yet.
+                poll.noPlayer();
+                if (!playerReadFailed) {
+                    playerReadFailed = true;
+                    LOGGER.warn("reading the player for the stay-put cleanup failed, so it is off while the read "
+                            + "fails; later failures are not logged", e);
+                }
+            }
+            poll.run();
         }
     }
 
@@ -2220,20 +2264,22 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 nestedPassengers, droppedUncaptured, reconstructSinkSkips, createDrops, reconstructEncodeFailures,
                 reconstructFlushDrops, drainAbortDrops, unboundDimensionDrops, primeEncodeFailures,
                 primeFlushDrops, (int) (removals.deathDrops() + removals.projectileDrops() + removals.pickupDrops()
-                        + removals.latePickupDrops() + removals.hopperDrops() + removals.mergeDrops()),
+                        + removals.latePickupDrops() + removals.hopperDrops() + removals.mergeDrops()
+                        + removals.stayPutDrops()),
                 (int) Math.min(capture.entitiesSkipped(), Integer.MAX_VALUE));
         LOGGER.info("entity capture: received {} spawn packets; wrote {} reconstructed roots (+{} nested "
                 + "passengers); dropped {} uncaptured + {} sink-refused + {} create-fail + {} encode-fail + {} "
                 + "flush-loss + {} abandoned by a failed drain + {} held for another dimension; primed {} "
                 + "written ({} sink-refused, {} encode-fail, {} flush-loss); left out {} killed + {} ended "
-                + "projectiles + {} picked up + {} picked up late + {} at a hopper + {} merged into a stack; {} not "
-                + "written as a root (reload/id-reuse churn, not loss); {} skipped at the entity memory budget (lost)",
+                + "projectiles + {} picked up + {} picked up late + {} at a hopper + {} merged into a stack + {} "
+                + "despawning mobs out of view during a stay; {} not written as a root (reload/id-reuse churn, not "
+                + "loss); {} skipped at the entity memory budget (lost)",
                 reconciliation.received(), reconciliation.reconstructedWritten(), reconciliation.nestedPassengers(),
                 reconciliation.droppedUncaptured(), reconciliation.sinkSkips(), reconciliation.createDrops(),
                 reconciliation.encodeFailures(), reconciliation.flushDrops(), reconciliation.abortDrops(),
                 reconciliation.unboundDimensionDrops(), primedEntitiesWritten, primeSinkSkips, primeEncodeFailures,
                 primeFlushDrops, removals.deathDrops(), removals.projectileDrops(), removals.pickupDrops(),
-                removals.latePickupDrops(), removals.hopperDrops(), removals.mergeDrops(),
+                removals.latePickupDrops(), removals.hopperDrops(), removals.mergeDrops(), removals.stayPutDrops(),
                 reconciliation.unaccounted(),
                 reconciliation.budgetSkips());
         skippedEntitiesLost = reconciliation.budgetSkips();
@@ -3763,7 +3809,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this.reportRoot = saveRoot;
         this.reportIdentity = identity;
         this.reportEnvironment = environment;
-        report.begin(saveRoot, identity, environment, config.nonDefaultSettings());
+        report.begin(saveRoot, identity, environment, reportSettings());
     }
 
     DownloadIdentity unidentifiedIdentity() {
@@ -3814,6 +3860,18 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 bridge.loaderVersion(), downloadName, sourceKind);
     }
 
+    /**
+     * The stay-put setting is read live, so its entry takes the last value the caller handed over rather than the
+     * download's config, and says when the value changed during the download.
+     */
+    private Map<String, String> reportSettings() {
+        Map<String, String> settings = config.nonDefaultSettings();
+        if (cleanUpChanged) {
+            settings.put("cleanUpMobsWhenStill", lastCleanUp + " (changed during the download)");
+        }
+        return settings;
+    }
+
     private void prepareReportCompletion() {
         Path root = reportRoot;
         DownloadIdentity identity = reportIdentity;
@@ -3829,7 +3887,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             chunkTotal += chunks;
         }
         this.pendingReport = new PendingReport(root, identity, environment,
-                config.nonDefaultSettings(), Instant.now().truncatedTo(ChronoUnit.SECONDS),
+                reportSettings(), Instant.now().truncatedTo(ChronoUnit.SECONDS),
                 chunkTotal, reportCounts.entityCount(), reportCounts.containerCount(), dimensions);
     }
 

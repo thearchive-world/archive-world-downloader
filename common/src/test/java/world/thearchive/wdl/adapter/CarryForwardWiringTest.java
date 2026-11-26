@@ -1545,8 +1545,9 @@ class CarryForwardWiringTest {
         return new LiveCaptureSession(new VersionAdapterImpl(), bridge,
                 config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, mode), new SavedChunkIndex(),
-                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {}, null, new PlayerEntityIds());
+                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
+                () -> true,
+                poll -> poll.player(0, 64, 0), () -> {}, null, new PlayerEntityIds());
     }
 
     private static WorldPaths paths(Path save) throws Exception {

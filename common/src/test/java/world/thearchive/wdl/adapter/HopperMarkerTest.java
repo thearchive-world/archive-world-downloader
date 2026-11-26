@@ -102,7 +102,7 @@ class HopperMarkerTest {
     }
 
     private static EntityStreamEvent removal(int id, String dimension, double x, double y, double z) {
-        return EntityStreamEvent.removed(id, id, new UUID(1, id), false, false, EntityStreamEvent.HEALTH_UNKNOWN,
+        return EntityStreamEvent.removed(id, id, new UUID(1, id), false, false, EntityStreamEvent.HEALTH_UNKNOWN, false,
                 false, false, new ItemFacts(dimension, x, y, z, null, 1), 0L, () -> true, 0L);
     }
 
