@@ -13,13 +13,13 @@ import world.thearchive.wdl.core.RemovalRules.Verdict;
 
 class RemovalRulesTest {
     private static EntityStreamEvent removed(boolean endSignal, boolean burstSignal, float health) {
-        return EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), endSignal, burstSignal, health, false, false, null,
-                0L, null, 0L);
+        return EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), endSignal, burstSignal, health, false, false, false,
+                null, 0L, null, 0L);
     }
 
     private static EntityStreamEvent answered(boolean takenRightBefore, boolean takenLate, boolean atHopper) {
         EntityStreamEvent event = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false,
-                EntityStreamEvent.HEALTH_UNKNOWN, takenRightBefore, takenLate,
+                EntityStreamEvent.HEALTH_UNKNOWN, takenRightBefore, takenLate, false,
                 new ItemFacts("home", 0.5, 64.0, 0.5, "pebble", 4), 1L, () -> true, 0L);
         event.answerHopper(atHopper);
         return event;
@@ -31,7 +31,7 @@ class RemovalRulesTest {
 
     private static EntityStreamEvent taken(boolean takenRightBefore, boolean takenLate) {
         return EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false, EntityStreamEvent.HEALTH_UNKNOWN,
-                takenRightBefore, takenLate, null, 0L, null, 0L);
+                takenRightBefore, takenLate, false, null, 0L, null, 0L);
     }
 
     @Test
@@ -165,14 +165,14 @@ class RemovalRulesTest {
             assertEquals(Verdict.KEEP, RemovalRules.decide(kind, taken(true, true), false), kind.name());
         }
         EntityStreamEvent death = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), true, false, 0.0f, true, true,
-                null, 0L, null, 0L);
+                false, null, 0L, null, 0L);
         assertEquals(Verdict.DEATH, RemovalRules.decide(Kind.LIVING, death, false));
     }
 
     @Test
     void aLivingEntityWithBothTakeSignsIsKept() {
         EntityStreamEvent event = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false, 20.0f, true, true,
-                null, 0L, null, 0L);
+                false, null, 0L, null, 0L);
         assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.LIVING, event, true));
     }
 
@@ -199,8 +199,8 @@ class RemovalRulesTest {
     void anItemNotAtHopperIsKept() {
         assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.ITEM, answered(false, false, false), true));
         EntityStreamEvent pending = EntityStreamEvent.removed(1, 1L, new UUID(0L, 1L), false, false,
-                EntityStreamEvent.HEALTH_UNKNOWN, false, false, new ItemFacts("home", 0.5, 64.0, 0.5, "pebble", 4), 1L,
-                () -> true, 0L);
+                EntityStreamEvent.HEALTH_UNKNOWN, false, false, false,
+                new ItemFacts("home", 0.5, 64.0, 0.5, "pebble", 4), 1L, () -> true, 0L);
         assertEquals(Verdict.KEEP, RemovalRules.decide(Kind.ITEM, pending, true));
     }
 
