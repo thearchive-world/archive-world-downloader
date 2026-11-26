@@ -51,8 +51,9 @@ class LiveCaptureSessionPlayerIdsTest {
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory), config,
                 null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
-                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {}, playerIds, new PlayerEntityIds());
+                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
+                () -> true,
+                poll -> poll.player(0, 64, 0), () -> {}, playerIds, new PlayerEntityIds());
     }
 
     private static String savedOwner(LiveCaptureSession session) {

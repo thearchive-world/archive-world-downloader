@@ -7,10 +7,13 @@ import com.google.common.base.Optional;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -28,6 +31,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.network.Packet;
 import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.network.play.server.SPacketCamera;
+import net.minecraft.network.play.server.SPacketChangeGameState;
 import net.minecraft.network.play.server.SPacketCollectItem;
 import net.minecraft.network.play.server.SPacketDestroyEntities;
 import net.minecraft.network.play.server.SPacketEntity;
@@ -58,10 +62,13 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
+import world.thearchive.wdl.adapter.impl.DespawningMobs;
 import world.thearchive.wdl.adapter.impl.EntityKinds;
+import world.thearchive.wdl.adapter.impl.GameReads;
 import world.thearchive.wdl.adapter.impl.HopperGeometry;
 import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
 import world.thearchive.wdl.adapter.impl.ItemKeys;
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.HopperLookup;
@@ -98,6 +105,8 @@ final class EntityPacketCapture
 
     private static final byte FIREWORKS_EXPLODE_EVENT = 17;
 
+    private static final int WIN_GAME_EVENT = 4;
+
     private final Set<String> receivedFrames = ConcurrentHashMap.newKeySet();
 
     private final boolean dumpReceivedFrames;
@@ -117,7 +126,7 @@ final class EntityPacketCapture
             HopperLookup hopperLookup) {
         super(dimensionId, EntityKinds::of, EntityKinds::isItem, EntityKinds::isHopperMinecart,
                 EntityKinds::cartSpeedSquared, HOPPER_RULE, EntityDataManager.DataEntry::getValue, ItemKeys::value,
-                ItemKeys::emptied, budget, players, pickupRules);
+                ItemKeys::emptied, EntityPacketCapture::mobFacts, budget, players, pickupRules);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
@@ -137,6 +146,17 @@ final class EntityPacketCapture
             this.z = z;
             this.blocks = blocks;
         }
+    }
+
+    private static int mobFacts(Packet<?> spawn, Map<Integer, EntityDataManager.DataEntry<?>> synced,
+            Map<Integer, EquipmentEntry> equipment, Object ids) {
+        return DespawningMobs.facts(spawn, id -> {
+            EntityDataManager.DataEntry<?> value = synced.get(id);
+            return value != null ? value.getValue() : null;
+        }, slot -> {
+            EquipmentEntry entry = equipment.get(slot.ordinal());
+            return entry != null ? entry.stack() : null;
+        }, (MobDataIds) ids);
     }
 
     SendRangeSampler sampler() {
@@ -211,6 +231,11 @@ final class EntityPacketCapture
         } else if (packet instanceof SPacketTimeUpdate) {
             SPacketTimeUpdate time = (SPacketTimeUpdate) packet;
             noteGameTime(time.getTotalWorldTime());
+        } else if (packet instanceof SPacketChangeGameState) {
+            SPacketChangeGameState event = (SPacketChangeGameState) packet;
+            if (event.getGameState() == WIN_GAME_EVENT) {
+                noteRestart();
+            }
         }
     }
 
@@ -346,23 +371,43 @@ final class EntityPacketCapture
         }
     }
 
-    /** The seed task, run on the client thread; it publishes even when the read fails, with the carts read so far. */
+    /** The seed task, run on the client thread. */
     void readSeeds() {
+        readSeeds(EntityPacketCapture::readCarts, () -> GameReads.mobsInView(Minecraft.getMinecraft()));
+    }
+
+    /**
+     * Reads the carts, which {@code cartsRead} adds to the list it is handed, and then the mobs, and publishes both
+     * even when a read fails: the carts read so far, and no mob list when the mob read failed.
+     */
+    void readSeeds(Consumer<List<Seed>> cartsRead, Supplier<List<SeededMob>> mobsRead) {
         List<Seed> seeds = new ArrayList<>();
+        List<SeededMob> mobs = null;
         try {
-            WorldClient level = Minecraft.getMinecraft().world;
-            if (level != null) {
-                String dimension = HopperLookupImpl.dimensionId(level.provider.getDimensionType());
-                for (Entity entity : level.loadedEntityList) {
-                    if (EntityKinds.isHopperMinecart(entity) && entity.isEntityAlive() && !entity.isRiding()) {
-                        seeds.add(seedOf(entity, dimension));
-                    }
+            try {
+                cartsRead.accept(seeds);
+            } catch (Throwable e) {
+                LOGGER.warn("reading the hopper minecarts in view failed (the ones read so far are seeded)", e);
+            }
+            try {
+                mobs = mobsRead.get();
+            } catch (Throwable e) {
+                LOGGER.warn("reading the mobs in view failed (the stay-put cleanup stays off for this download)", e);
+            }
+        } finally {
+            publishSeeds(seeds, mobs);
+        }
+    }
+
+    private static void readCarts(List<Seed> seeds) {
+        WorldClient level = Minecraft.getMinecraft().world;
+        if (level != null) {
+            String dimension = HopperLookupImpl.dimensionId(level.provider.getDimensionType());
+            for (Entity entity : level.loadedEntityList) {
+                if (EntityKinds.isHopperMinecart(entity) && entity.isEntityAlive() && !entity.isRiding()) {
+                    seeds.add(seedOf(entity, dimension));
                 }
             }
-        } catch (Throwable e) {
-            LOGGER.warn("reading the hopper minecarts in view failed (the ones read so far are seeded)", e);
-        } finally {
-            publishSeeds(seeds);
         }
     }
 
@@ -387,7 +432,7 @@ final class EntityPacketCapture
         view = new View(dimension, x, z, viewBlocks);
     }
 
-    List<EntityStreamEvent> onRemoval(SPacketDestroyEntities packet, int healthDataId,
+    List<EntityStreamEvent> onRemoval(SPacketDestroyEntities packet, int healthDataId, MobDataIds mobDataIds,
             @Nullable BooleanSupplier accepting) {
         View published = view;
         int viewBlocks = cartWaits && published.dimension.equals(streamDimension()) ? published.blocks : 0;
@@ -401,7 +446,7 @@ final class EntityPacketCapture
                     Object value = synced == null ? null : synced.getValue();
                     float health = value instanceof Float ? (Float) value : EntityStreamEvent.HEALTH_UNKNOWN;
                     EntityStreamEvent event = noteRemoved(id, health, accepting, published.x, published.z,
-                            viewBlocks);
+                            viewBlocks, mobDataIds);
                     if (event != null) {
                         events.add(event);
                     }
@@ -474,11 +519,13 @@ final class EntityPacketCapture
         if (tracks(packet.getEntityId())) {
             recordPassengers(packet.getEntityId(), packet.getPassengerIds());
         }
+        notePassengers(packet.getEntityId(), packet.getPassengerIds());
     }
 
     private void onSetLink(SPacketEntityAttach packet) {
         if (tracks(packet.getEntityId())) {
-            recordLeash(packet.getEntityId(), packet.getVehicleEntityId());
+            int holder = packet.getVehicleEntityId();
+            recordLeash(packet.getEntityId(), holder == -1 ? 0 : holder);
         }
     }
 
@@ -497,11 +544,6 @@ final class EntityPacketCapture
         }
     }
 
-    /**
-     * Vanilla's tracker sends a rider rotation but never a position, so a rider's held coordinates stay frozen at the
-     * last position the server sent; a chunk home derived from them would revert the re-home onto its vehicle and split
-     * the pair across two drain batches. A rotation-only update therefore leaves the home alone.
-     */
     public void onMove(int id, short xa, short ya, short za, SPacketEntity move) {
         boolean hasPosition = move instanceof SPacketEntity.S15PacketEntityRelMove
                 || move instanceof SPacketEntity.S17PacketEntityLookMove;

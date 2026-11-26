@@ -162,6 +162,7 @@ pitest {
         "world.thearchive.wdl.adapter.impl.NaturalEquipment",
         "world.thearchive.wdl.adapter.impl.PlayerIdRewrite",
         "world.thearchive.wdl.adapter.impl.ItemKeys",
+        "world.thearchive.wdl.adapter.impl.DespawningMobs",
     ).flatMap { listOf(it, "$it\$*") })
 
     // This is NOT the plugin default, which mirrors targetClasses. The *Test suffix is load-bearing, not decoration:

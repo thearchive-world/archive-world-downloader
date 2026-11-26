@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,7 +17,9 @@ import com.google.common.collect.ImmutableList;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.channel.local.LocalChannel;
 import it.unimi.dsi.fastutil.ints.IntSets;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -38,12 +41,16 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.EnumDyeColor;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.EnumPacketDirection;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.play.client.CPacketClientSettings;
+import net.minecraft.network.play.client.CPacketEntityAction;
+import net.minecraft.network.play.client.CPacketPlayer;
 import net.minecraft.network.play.server.SPacketChat;
 import net.minecraft.network.play.server.SPacketCollectItem;
 import net.minecraft.network.play.server.SPacketDestroyEntities;
@@ -53,6 +60,7 @@ import net.minecraft.network.play.server.SPacketEntityStatus;
 import net.minecraft.network.play.server.SPacketSetSlot;
 import net.minecraft.network.play.server.SPacketSpawnMob;
 import net.minecraft.network.play.server.SPacketSpawnObject;
+import net.minecraft.network.play.server.SPacketTimeUpdate;
 import net.minecraft.network.play.server.SPacketWindowItems;
 import net.minecraft.network.play.server.SPacketWindowProperty;
 import net.minecraft.util.math.ChunkPos;
@@ -62,6 +70,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
@@ -70,6 +79,7 @@ import world.thearchive.wdl.core.HopperLookup;
 import world.thearchive.wdl.core.HopperRule;
 import world.thearchive.wdl.core.ItemFacts;
 import world.thearchive.wdl.core.PlayerEntityIds;
+import world.thearchive.wdl.core.RemovalPoll;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.testsupport.LogCapture;
@@ -79,9 +89,11 @@ class ConnectionTeeTest {
     // Not the game's own health and item data ids, so production code that hard-coded either would find no value here.
     private static final int HEALTH = 40;
     private static final int ITEM_DATA = 41;
+    private static final MobDataIds MOB_DATA_IDS = new MobDataIds(50, 51, 52, 53);
     private static final int OTHER_DATA = 42;
     private static final int DOWNLOADER = 100;
     private static final String OVERWORLD = "minecraft:overworld";
+    private static final int SETTLE_RUNS = 20;
 
     @BeforeAll
     static void bootstrapVanillaStatics() {
@@ -422,7 +434,7 @@ class ConnectionTeeTest {
         List<Boolean> forwardedAtQueue = new ArrayList<>();
         tee.schedule = seeded -> {
             forwardedAtQueue.add(!channel.inboundMessages().isEmpty());
-            seeded.publishSeeds(ImmutableList.of(seedAt(5, 0.5, 64.0, 0.5)));
+            seeded.publishSeeds(ImmutableList.of(seedAt(5, 0.5, 64.0, 0.5)), null);
             return true;
         };
         SPacketChat first = chat();
@@ -448,7 +460,7 @@ class ConnectionTeeTest {
         tee.schedule = seeded -> {
             boolean queued = answers.remove(0);
             if (queued) {
-                seeded.publishSeeds(ImmutableList.of(seedAt(5, 0.5, 64.0, 0.5)));
+                seeded.publishSeeds(ImmutableList.of(seedAt(5, 0.5, 64.0, 0.5)), null);
             }
             return queued;
         };
@@ -478,7 +490,7 @@ class ConnectionTeeTest {
             if (!answers.remove(0)) {
                 throw failure;
             }
-            seeded.publishSeeds(ImmutableList.of(seedAt(5, 0.5, 64.0, 0.5)));
+            seeded.publishSeeds(ImmutableList.of(seedAt(5, 0.5, 64.0, 0.5)), null);
             return true;
         };
         capture.requestSeeds();
@@ -492,7 +504,7 @@ class ConnectionTeeTest {
             assertEquals(1, log.count(), "the failed queueing is logged");
             assertSame(failure, log.thrown(0));
         }
-        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, null));
         capture.removalPoll().run();
 
         assertFalse(capture.tracks(1), "the end event of the packet whose seed task failed was still routed");
@@ -524,10 +536,183 @@ class ConnectionTeeTest {
         assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(), "the wait closing afterward changes nothing");
     }
 
+    @Test
+    void anOutboundSettingsPacketRestarts() {
+        assertTrue(keptAfterWriting(settingsPacket()), "the client's settings packet restarts the wait");
+    }
+
+    @Test
+    void anotherOutboundPacketRestartsNothing() {
+        assertFalse(keptAfterWriting(new CPacketPlayer.Position(0.5, 64.0, 0.5, true)),
+                "a movement packet restarts nothing, so the same steps drop the zombie");
+    }
+
+    @Test
+    void aThrowAtTheSettingsPacketStillWritesIt() {
+        LinkageError failure = new LinkageError("the restart could not be noted");
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee() {
+            @Override
+            void settingsSent() {
+                throw failure;
+            }
+        });
+        CPacketClientSettings settings = settingsPacket();
+
+        try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
+            assertDoesNotThrow(() -> channel.writeOutbound(settings), "no failure of the tee's own stops the write");
+
+            assertEquals(1, log.count(), "the failure is logged once");
+            assertSame(failure, log.thrown(0));
+        }
+        assertSame(settings, channel.readOutbound(), "the settings packet is still written");
+    }
+
+    @Test
+    void aSettingsPacketWithNoActiveCaptureIsWritten() {
+        assertNull(EntityPacketCapture.active(), "precondition: no capture is active");
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+        CPacketClientSettings settings = settingsPacket();
+
+        try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
+            channel.writeOutbound(settings);
+
+            assertEquals(0, log.count(), "with no download running there is nothing to note and nothing fails");
+        }
+        assertSame(settings, channel.readOutbound(), "the settings packet is written");
+    }
+
+    @Test
+    void theOpenInventorySignalStillFires() throws Exception {
+        Field requested = OpenClickTracker.class.getDeclaredField("openInventoryRequested");
+        requested.setAccessible(true);
+        requested.setBoolean(null, false);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+        CPacketEntityAction command = openInventory(DOWNLOADER);
+        try {
+            channel.writeOutbound(command);
+
+            assertTrue(requested.getBoolean(null), "the request to open the vehicle's inventory is signalled");
+            assertSame(command, channel.readOutbound(), "and the packet is written");
+        } finally {
+            requested.setBoolean(null, false);
+        }
+    }
+
+    @Test
+    void anEmbeddedChannelIsPlaybackChannel() {
+        assertTrue(ConnectionTee.isPlayback(new EmbeddedChannel(new ChannelInboundHandlerAdapter())),
+                "a playback connection is built on one");
+
+        new ChannelTee(new EmbeddedChannel(new ChannelInboundHandlerAdapter()))
+                .installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
+
+        assertTrue(ConnectionTee.playbackChannel(), "the install records it");
+    }
+
+    @Test
+    void aLocalChannelIsNot() {
+        new ChannelTee(new EmbeddedChannel(new ChannelInboundHandlerAdapter()))
+                .installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
+        assertTrue(ConnectionTee.playbackChannel(), "precondition: the last install was on a playback channel");
+
+        assertFalse(ConnectionTee.isPlayback(new LocalChannel()), "the integrated server's channel is no playback");
+
+        new ChannelTee(new LocalChannel()).installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
+
+        assertFalse(ConnectionTee.playbackChannel(), "the last install records its own channel");
+    }
+
+    @Test
+    void anInstallThatThrowsBeforeItHasTheChannelRecordsNoPlayback() {
+        new ChannelTee(new EmbeddedChannel(new ChannelInboundHandlerAdapter()))
+                .installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
+        assertTrue(ConnectionTee.playbackChannel(), "precondition: the last install was on a playback channel");
+
+        try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
+            new TestTee().installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
+
+            assertEquals(1, log.count(), "the failed install is logged");
+        }
+        assertFalse(ConnectionTee.playbackChannel(), "an install that never had its channel records none");
+    }
+
+    private static boolean keptAfterWriting(Object message) {
+        EntityPacketCapture capture = capture();
+        holdZombieAt(capture, 7);
+        long last = stay(capture);
+        EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
+
+        runWhileActive(capture, () -> channel.writeOutbound(message));
+        assertSame(message, channel.readOutbound(), "the tee writes the packet on");
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(7), HEALTH, MOB_DATA_IDS, null));
+        times(capture, last);
+
+        boolean kept = capture.tracks(7);
+        assertEquals(kept ? 0 : 1, capture.removalPoll().stayPutDrops(), "a zombie no longer held was the rule's");
+        return kept;
+    }
+
+    /** One poll run with a player to follow at the zombie's place and the rule's setting on. */
+    private static void run(EntityPacketCapture capture) {
+        RemovalPoll poll = capture.removalPoll();
+        poll.setting(true);
+        poll.player(0.5, 64.0, 0.5);
+        poll.run();
+    }
+
+    /** Adopts an empty start read and stays past the wait; answers the last game time sent. */
+    private static long stay(EntityPacketCapture capture) {
+        capture.readSeeds(seeds -> {}, ImmutableList::of);
+        capture.adoptSeeds();
+        long time = 1000L;
+        for (; time <= 2820L; time += 20L) {
+            capture.accept(new SPacketTimeUpdate(time, 0L, true), IntSets.EMPTY_SET);
+            run(capture);
+        }
+        return time - 20L;
+    }
+
+    /** Lets the hold and settle runs pass for a removal after {@code last}. */
+    private static void times(EntityPacketCapture capture, long last) {
+        for (long time = last + 20L; time <= last + 120L; time += 20L) {
+            capture.accept(new SPacketTimeUpdate(time, 0L, true), IntSets.EMPTY_SET);
+            run(capture);
+        }
+        for (int i = 0; i < SETTLE_RUNS; i++) {
+            run(capture);
+        }
+    }
+
+    private static CPacketClientSettings settingsPacket() {
+        return new CPacketClientSettings();
+    }
+
+    private static CPacketEntityAction openInventory(int playerId) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
+        buffer.writeVarInt(playerId);
+        buffer.writeEnumValue(CPacketEntityAction.Action.OPEN_INVENTORY);
+        buffer.writeVarInt(0);
+        return decoded(new CPacketEntityAction(), buffer);
+    }
+
+    /** A tee installed on {@code installedOn}, whose pipeline has no packet handler, so the install adds nothing. */
+    private static final class ChannelTee extends TestTee {
+        private final Channel installedOn;
+
+        ChannelTee(Channel installedOn) {
+            this.installedOn = installedOn;
+        }
+
+        @Override
+        protected Channel channel(NetworkManager connection) {
+            return installedOn;
+        }
+    }
+
     private static class TestTee extends ConnectionTee {
         @Override
         protected Channel channel(NetworkManager connection) {
-            throw new UnsupportedOperationException("the test tee is never installed");
+            throw new UnsupportedOperationException("the test tee has no channel");
         }
 
         @Override
@@ -574,6 +759,11 @@ class ConnectionTeeTest {
         @Override
         protected int rawDamage(ItemStack stack) {
             return stack.getItemDamage();
+        }
+
+        @Override
+        protected MobDataIds mobDataIds() {
+            return MOB_DATA_IDS;
         }
     }
 
@@ -679,6 +869,30 @@ class ConnectionTeeTest {
         capture.accept(decoded(new SPacketEntityMetadata(), data), IntSets.EMPTY_SET);
     }
 
+    private static void holdZombieAt(EntityPacketCapture capture, int id) {
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
+        spawn.writeVarInt(id);
+        spawn.writeUniqueId(new UUID(1, id));
+        spawn.writeByte(mobType(EntityZombie.class));
+        spawn.writeDouble(0.5);
+        spawn.writeDouble(64.0);
+        spawn.writeDouble(0.5);
+        spawn.writeByte(0);
+        spawn.writeByte(0);
+        spawn.writeByte(0);
+        spawn.writeShort(0);
+        spawn.writeShort(0);
+        spawn.writeShort(0);
+        // A decoded spawn without synced values throws when they are read; the game's spawn always carries them.
+        try {
+            EntityDataManager.writeEntries(ImmutableList.of(new EntityDataManager.DataEntry<>(
+                    new DataParameter<>(MOB_DATA_IDS.customName, DataSerializers.STRING), "")), spawn);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        capture.accept(decoded(new SPacketSpawnMob(), spawn), IntSets.EMPTY_SET);
+    }
+
     private static void hold(EntityPacketCapture capture, int id, int objectType) {
         UUID uuid = new UUID(1, id);
         capture.spawn(id, uuid, ChunkPos.asLong(0, 0), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
@@ -747,7 +961,7 @@ class ConnectionTeeTest {
 
     private static EntityStreamEvent removal(EntityPacketCapture capture, int id) {
         return Objects.requireNonNull(capture.noteRemoved(id, EntityStreamEvent.HEALTH_UNKNOWN, () -> true, 0.0, 0.0,
-                0));
+                0, MOB_DATA_IDS));
     }
 
     private static SPacketChat chat() {
