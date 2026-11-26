@@ -89,8 +89,9 @@ class LiveCaptureSessionFailSoftTest {
         return new LiveCaptureSession(new VersionAdapterImpl(), bridge,
                 config, null, DimensionType.field_18954, DimensionType.field_18954,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
-                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {}, null, new PlayerEntityIds());
+                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
+                () -> true,
+                poll -> poll.player(0, 64, 0), () -> {}, null, new PlayerEntityIds());
     }
 
     @Test
