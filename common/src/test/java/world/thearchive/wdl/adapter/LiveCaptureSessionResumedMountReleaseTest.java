@@ -491,8 +491,9 @@ class LiveCaptureSessionResumedMountReleaseTest {
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(adapter, new HeadlessPlatformBridge(configDirectory), config, null,
                 finishedIn, finishedIn, registries, new DownloadTarget("headless", null, mode), new SavedChunkIndex(),
-                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {}, null, new PlayerEntityIds());
+                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
+                () -> true,
+                poll -> poll.player(0, 64, 0), () -> {}, null, new PlayerEntityIds());
     }
 
     private static LiveCaptureSession resumingSession(VersionAdapter adapter, Path configDirectory,
