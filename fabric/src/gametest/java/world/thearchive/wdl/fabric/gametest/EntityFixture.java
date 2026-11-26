@@ -4,8 +4,10 @@
 package world.thearchive.wdl.fabric.gametest;
 
 import java.util.List;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 
@@ -17,6 +19,16 @@ final class EntityFixture {
         server.runCommand("summon minecraft:cow " + x + " " + y + " " + z + " {NoAI:1b,CustomName:\"" + name + "\"}");
     }
 
+    static void summonCreeper(TestServerContext server, double x, int y, double z, UUID uuid, String extraTags) {
+        server.runCommand("summon minecraft:creeper " + x + " " + y + " " + z + " {NoAI:1b,Silent:1b," + uuidTag(uuid)
+                + (extraTags.isEmpty() ? "" : "," + extraTags) + "}");
+    }
+
+    static String uuidTag(UUID uuid) {
+        int[] parts = UUIDUtil.uuidToIntArray(uuid);
+        return "UUID:[I;" + parts[0] + "," + parts[1] + "," + parts[2] + "," + parts[3] + "]";
+    }
+
     static boolean holdsNamed(Minecraft client, String name) {
         for (Entity entity : client.level.entitiesForRendering()) {
             if (name.equals(entity.getName().getString())) {
@@ -26,7 +38,21 @@ final class EntityFixture {
         return false;
     }
 
+    static boolean holds(Minecraft client, UUID uuid) {
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (uuid.equals(entity.getUUID())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static long namedCount(List<CompoundTag> entities, String name) {
         return entities.stream().filter(entity -> name.equals(entity.getString("CustomName").orElse(""))).count();
+    }
+
+    static long uuidCount(List<CompoundTag> entities, UUID uuid) {
+        return entities.stream().filter(entity -> CaptureReadback.entityUuid(entity).filter(uuid::equals).isPresent())
+                .count();
     }
 }
