@@ -17,13 +17,21 @@ import it.unimi.dsi.fastutil.ints.IntSets;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
@@ -47,11 +55,13 @@ import net.minecraft.network.play.server.SPacketSpawnObject;
 import net.minecraft.network.play.server.SPacketTimeUpdate;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.DimensionType;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CoveredChunkIndex;
@@ -60,11 +70,16 @@ import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.PlayerEntityIds;
+import world.thearchive.wdl.core.RemovalPoll;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.core.report.DownloadCountsBuilder;
+import world.thearchive.wdl.core.report.DownloadIdentity;
+import world.thearchive.wdl.core.report.DownloadReportLog;
+import world.thearchive.wdl.core.report.DownloadSession;
+import world.thearchive.wdl.core.report.ReportEnvironment;
 import world.thearchive.wdl.platform.PlatformBridge;
 import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
 import world.thearchive.wdl.testsupport.LogCapture;
@@ -82,8 +97,11 @@ class LiveCaptureSessionRemovalTest {
     // Not the game's own health data id, so production code that hard-coded that id would find no health here.
     private static final int HEALTH = 40;
     private static final int ITEM_DATA = 41;
+    private static final MobDataIds MOB_DATA_IDS = new MobDataIds(50, 51);
     private static final byte END_EVENT = 3;
     private static final byte BURST_EVENT = 17;
+    private static final int SETTLE_RUNS = 20;
+    private static final Consumer<RemovalPoll> ON_THE_SPOT = poll -> poll.player(0, 64, 0);
 
     @BeforeAll
     static void bootstrapVanilla() {
@@ -229,7 +247,8 @@ class LiveCaptureSessionRemovalTest {
                             new HeadlessPlatformBridge(temporary), config, null, DimensionType.OVERWORLD,
                             DimensionType.OVERWORLD, new DownloadTarget("headless", null, DownloadMode.NEW),
                             new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                            BobbyChunkFilter.INACTIVE, () -> {}, null, new PlayerEntityIds()));
+                            BobbyChunkFilter.INACTIVE, true, () -> true, ON_THE_SPOT, () -> {}, null,
+                            new PlayerEntityIds()));
 
             assertNull(EntityPacketCapture.active(),
                     "a session that was never built must leave no handler filling its queue");
@@ -246,7 +265,7 @@ class LiveCaptureSessionRemovalTest {
         kill(capture, 2, SECOND);
         spawn(capture, 3, THIRD, 76);
         capture.onEntityEvent(3, BURST_EVENT);
-        capture.append(capture.onRemoval(new SPacketDestroyEntities(3), HEALTH, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(3), HEALTH, MOB_DATA_IDS, null));
         session.pollRemovals();
 
         try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
@@ -289,7 +308,7 @@ class LiveCaptureSessionRemovalTest {
         EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
         capture.accept(experienceOrb(7), IntSets.EMPTY_SET);
         capture.accept(new SPacketCollectItem(7, DOWNLOADER, 1), IntSets.EMPTY_SET);
-        capture.append(capture.onRemoval(new SPacketDestroyEntities(7), HEALTH, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(7), HEALTH, MOB_DATA_IDS, null));
 
         session.pollRemovals();
 
@@ -341,7 +360,7 @@ class LiveCaptureSessionRemovalTest {
         EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
         dropItem(capture, 1, FIRST, 5);
         dropItem(capture, 2, SECOND, 10);
-        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, null));
         sendCount(capture, 2, 15);
 
         session.pollRemovals();
@@ -352,7 +371,7 @@ class LiveCaptureSessionRemovalTest {
             session.reportEntityReconciliation();
 
             String entityLine = line(captured, "entity capture:");
-            assertTrue(entityLine.contains("+ 1 merged into a stack;"), entityLine);
+            assertTrue(entityLine.contains("+ 1 merged into a stack +"), entityLine);
             assertTrue(entityLine.contains("; 1 not written as a root"),
                     "the merged item is accounted for, and only the stack still held is churn: " + entityLine);
         }
@@ -366,7 +385,7 @@ class LiveCaptureSessionRemovalTest {
         sendStack(capture, 1, new ItemStack(Blocks.WOOL, 5, EnumDyeColor.WHITE.getMetadata()));
         spawn(capture, 2, SECOND, 2);
         sendStack(capture, 2, new ItemStack(Blocks.WOOL, 10, EnumDyeColor.RED.getMetadata()));
-        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, null));
         sendStack(capture, 2, new ItemStack(Blocks.WOOL, 15, EnumDyeColor.RED.getMetadata()));
 
         session.pollRemovals();
@@ -381,7 +400,7 @@ class LiveCaptureSessionRemovalTest {
         LiveCaptureSession session = session(temporary);
         EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
         dropItem(capture, 1, FIRST, 5);
-        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, null));
 
         session.settleEndedEntities();
 
@@ -392,7 +411,7 @@ class LiveCaptureSessionRemovalTest {
             session.reportEntityReconciliation();
 
             String entityLine = line(captured, "entity capture:");
-            assertTrue(entityLine.contains("+ 0 merged into a stack;"), entityLine);
+            assertTrue(entityLine.contains("+ 0 merged into a stack +"), entityLine);
         }
     }
 
@@ -426,7 +445,7 @@ class LiveCaptureSessionRemovalTest {
         capture.reposition(5, chunk, new EntityPos(0.4, 64.0, 0.5, 0f, 0f));
         capture.spawn(1, FIRST, chunk, new EntityPos(1.5, 64.0, 0.5, 0f, 0f), objectSpawn(1, FIRST, 2, 0));
         capture.publishView(DimensionType.OVERWORLD.getName(), 1.5, 0.5, 128);
-        List<EntityStreamEvent> events = capture.onRemoval(new SPacketDestroyEntities(1), HEALTH,
+        List<EntityStreamEvent> events = capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS,
                 () -> true);
         events.get(0).answerHopper(false);
         capture.append(events);
@@ -494,6 +513,7 @@ class LiveCaptureSessionRemovalTest {
 
     private static EntityStreamEvent removedAwaitingMarker(EntityPacketCapture capture, int id) {
         List<EntityStreamEvent> events = capture.onRemoval(new SPacketDestroyEntities(id), HEALTH,
+                MOB_DATA_IDS,
                 () -> true);
         assertEquals(1, events.size(), "precondition: the removal names one held record");
         EntityStreamEvent removal = events.get(0);
@@ -526,7 +546,8 @@ class LiveCaptureSessionRemovalTest {
     @Test
     void aPickupDuringReplayPlaybackIsKept(@TempDir Path temporary) throws Exception {
         try {
-            LiveCaptureSession playback = entitySession(new ReplayPlaybackBridge(temporary, true), downloaderOnly());
+            LiveCaptureSession playback = entitySession(new ReplayPlaybackBridge(temporary, true), downloaderOnly(),
+                    true);
             EntityPacketCapture playbackCapture = state(playback, "packetCapture");
             pickUp(playbackCapture, 1, FIRST, DOWNLOADER);
             playback.pollRemovals();
@@ -537,7 +558,7 @@ class LiveCaptureSessionRemovalTest {
             assertTrue(playbackLine.contains("+ 0 picked up +"), playbackLine);
             deactivateWhateverIsActive();
 
-            LiveCaptureSession live = entitySession(new ReplayPlaybackBridge(temporary, false), downloaderOnly());
+            LiveCaptureSession live = entitySession(new ReplayPlaybackBridge(temporary, false), downloaderOnly(), true);
             EntityPacketCapture liveCapture = state(live, "packetCapture");
             pickUp(liveCapture, 1, FIRST, DOWNLOADER);
             live.pollRemovals();
@@ -554,13 +575,14 @@ class LiveCaptureSessionRemovalTest {
     @Test
     void aRemovalDuringReplayPlaybackWaitsOnNoRunningCart(@TempDir Path temporary) throws Exception {
         try {
-            LiveCaptureSession playback = entitySession(new ReplayPlaybackBridge(temporary, true), downloaderOnly());
+            LiveCaptureSession playback = entitySession(new ReplayPlaybackBridge(temporary, true), downloaderOnly(),
+                    true);
 
             assertEquals(EntityStreamEvent.HOPPER_NONE, removalNextToRunningCart(state(playback, "packetCapture")),
                     "during playback the marker's no hopper answers the removal, the running cart opening no wait");
             deactivateWhateverIsActive();
 
-            LiveCaptureSession live = entitySession(new ReplayPlaybackBridge(temporary, false), downloaderOnly());
+            LiveCaptureSession live = entitySession(new ReplayPlaybackBridge(temporary, false), downloaderOnly(), true);
 
             assertEquals(EntityStreamEvent.HOPPER_PENDING, removalNextToRunningCart(state(live, "packetCapture")),
                     "outside playback the same removal waits on the running cart's next position");
@@ -574,7 +596,7 @@ class LiveCaptureSessionRemovalTest {
         PlayerEntityIds players = downloaderOnly();
         players.add(OTHER_PLAYER);
         try {
-            LiveCaptureSession session = entitySession(new HeadlessPlatformBridge(temporary), players);
+            LiveCaptureSession session = entitySession(new HeadlessPlatformBridge(temporary), players, true);
             EntityPacketCapture capture = state(session, "packetCapture");
             pickUp(capture, 1, FIRST, OTHER_PLAYER);
 
@@ -587,6 +609,321 @@ class LiveCaptureSessionRemovalTest {
         }
     }
 
+    @Test
+    void aDespawnedMobIsLeftOutAfterStay(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary, true, () -> true, ON_THE_SPOT);
+        EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
+        spawnMob(capture, 1, FIRST, EntityZombie.class);
+        long last = stay(session, capture);
+
+        leaves(capture, 1);
+        holdEnds(session, capture, last);
+        ticks(session, SETTLE_RUNS);
+
+        assertTrue(session.isDropped(FIRST), "the zombie that despawned out of view during the stay is left out");
+        String entityLine = finishLine(session);
+        assertTrue(entityLine.contains("+ 1 despawning mobs out of view during a stay;"), entityLine);
+        assertTrue(entityLine.contains("; 0 not written as a root"),
+                "the zombie the rule dropped is accounted for, not churn: " + entityLine);
+    }
+
+    @Test
+    void withTheSettingOffItIsWritten(@TempDir Path temporary) throws Exception {
+        for (boolean on : new boolean[] { false, true }) {
+            LiveCaptureSession session = session(temporary, true, () -> on, ON_THE_SPOT);
+            EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
+            spawnMob(capture, 1, FIRST, EntityZombie.class);
+            long last = stay(session, capture);
+
+            leaves(capture, 1);
+            holdEnds(session, capture, last);
+            ticks(session, SETTLE_RUNS);
+
+            assertEquals(on, session.isDropped(FIRST), "setting " + on);
+            String entityLine = finishLine(session);
+            assertTrue(entityLine.contains("+ " + (on ? 1 : 0) + " despawning mobs out of view during a stay;"),
+                    "setting " + on + ": " + entityLine);
+            session.settleEndedEntities();
+            assertEquals(on ? ImmutableList.of() : ImmutableList.of(FIRST), uuidsOf(finishDrain(capture)),
+                    "setting " + on + ": the zombie is written once, or not at all");
+        }
+    }
+
+    @Test
+    void aSwitchOffDuringTheStayKeepsThePendingMob(@TempDir Path temporary) throws Exception {
+        for (boolean switchedOff : new boolean[] { false, true }) {
+            AtomicBoolean on = new AtomicBoolean(true);
+            LiveCaptureSession session = session(temporary, true, on::get, ON_THE_SPOT);
+            EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
+            spawnMob(capture, 1, FIRST, EntityZombie.class);
+            long last = stay(session, capture);
+            leaves(capture, 1);
+            session.pollRemovals();
+
+            if (switchedOff) {
+                on.set(false);
+            }
+            holdEnds(session, capture, last);
+            ticks(session, SETTLE_RUNS);
+
+            assertEquals(!switchedOff, session.isDropped(FIRST), "switched off " + switchedOff);
+            session.settleEndedEntities();
+            assertEquals(switchedOff ? ImmutableList.of(FIRST) : ImmutableList.of(), uuidsOf(finishDrain(capture)),
+                    "switched off " + switchedOff + ": the zombie marked before the switch is written");
+        }
+    }
+
+    @Test
+    void aSwitchOffInTheTickOfTheDropKeepsTheMob(@TempDir Path temporary) throws Exception {
+        for (boolean switchedOff : new boolean[] { false, true }) {
+            AtomicBoolean on = new AtomicBoolean(true);
+            LiveCaptureSession session = session(temporary, true, on::get, ON_THE_SPOT);
+            EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
+            spawnMob(capture, 1, FIRST, EntityZombie.class);
+            long last = stay(session, capture);
+            leaves(capture, 1);
+            holdEnds(session, capture, last);
+            ticks(session, SETTLE_RUNS - 1);
+
+            if (switchedOff) {
+                on.set(false);
+            }
+            session.pollRemovals();
+
+            assertEquals(!switchedOff, session.isDropped(FIRST), "switched off " + switchedOff);
+            session.settleEndedEntities();
+            assertEquals(switchedOff ? ImmutableList.of(FIRST) : ImmutableList.of(), uuidsOf(finishDrain(capture)),
+                    "switched off " + switchedOff + ": the setting is taken before the read carries out the drop");
+        }
+    }
+
+    @Test
+    void theFinishKeepsPendingMob(@TempDir Path temporary) throws Exception {
+        for (int settleTicks : new int[] { 5, SETTLE_RUNS }) {
+            LiveCaptureSession session = session(temporary, true, () -> true, ON_THE_SPOT);
+            EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
+            spawnMob(capture, 1, FIRST, EntityZombie.class);
+            long last = stay(session, capture);
+            leaves(capture, 1);
+            holdEnds(session, capture, last);
+            ticks(session, settleTicks);
+
+            session.settleEndedEntities();
+
+            boolean inside = settleTicks < SETTLE_RUNS;
+            assertEquals(!inside, session.isDropped(FIRST), settleTicks + " ticks after the hold");
+            assertEquals(inside ? ImmutableList.of(FIRST) : ImmutableList.of(), uuidsOf(finishDrain(capture)),
+                    settleTicks + " ticks after the hold: a stop inside the settle runs writes the zombie");
+        }
+    }
+
+    @Test
+    void aReadThatThrowsKeepsTheMobAndWarnsOnce(@TempDir Path temporary) throws Exception {
+        for (boolean throwing : new boolean[] { false, true }) {
+            AtomicInteger throwsLeft = new AtomicInteger();
+            Consumer<RemovalPoll> read = poll -> {
+                if (throwsLeft.get() > 0) {
+                    throwsLeft.decrementAndGet();
+                    throw new LinkageError("the player could not be read");
+                }
+                poll.player(0, 64, 0);
+            };
+            LiveCaptureSession session = session(temporary, true, () -> true, read);
+            EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
+            spawnMob(capture, 1, FIRST, EntityZombie.class);
+            long last = stay(session, capture);
+            leaves(capture, 1);
+
+            try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
+                session.pollRemovals();
+                throwsLeft.set(throwing ? 3 : 0);
+                for (int tick = 0; tick < 3; tick++) {
+                    assertDoesNotThrow(session::pollRemovals, "throwing " + throwing + ": the tick returns");
+                }
+                holdEnds(session, capture, last);
+                ticks(session, SETTLE_RUNS);
+
+                assertEquals(throwing ? 1 : 0, captured.count(), "throwing " + throwing + ": one warning");
+                if (throwing) {
+                    assertEquals("WARN", captured.level(0));
+                }
+            }
+            assertEquals(!throwing, session.isDropped(FIRST), "throwing " + throwing);
+            session.settleEndedEntities();
+            assertEquals(throwing ? ImmutableList.of(FIRST) : ImmutableList.of(), uuidsOf(finishDrain(capture)),
+                    "throwing " + throwing + ": a read that fails is no player to follow, so the zombie is written");
+        }
+    }
+
+    @Test
+    void theReadComesBeforeTheTicksEvents(@TempDir Path temporary) throws Exception {
+        for (int further : new int[] { SETTLE_RUNS - 1, SETTLE_RUNS }) {
+            LiveCaptureSession session = session(temporary, true, () -> true, ON_THE_SPOT);
+            EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
+            spawnMob(capture, 1, FIRST, EntityZombie.class);
+            long last = stay(session, capture);
+            leaves(capture, 1);
+            holdEnds(session, capture, last);
+            ticks(session, further);
+
+            session.settleEndedEntities();
+
+            boolean written = further < SETTLE_RUNS;
+            assertEquals(!written, session.isDropped(FIRST), further + " ticks after the tick the hold ended in");
+            assertEquals(written ? ImmutableList.of(FIRST) : ImmutableList.of(), uuidsOf(finishDrain(capture)),
+                    further + " ticks after the tick the hold ended in");
+        }
+    }
+
+    @Test
+    void theReportNamesTheLastValueAndThatItChanged(@TempDir Path temporary) throws Exception {
+        assertReportedCleanUp("false (changed during the download)", temporary.resolve("off"), true, true, false);
+        assertReportedCleanUp("true (changed during the download)", temporary.resolve("back"), true, false, true);
+        assertReportedCleanUp(null, temporary.resolve("on"), true, true, true);
+        assertReportedCleanUp("false", temporary.resolve("held off"), false, false, false);
+        assertReportedCleanUp("false", temporary.resolve("no tick"), false);
+    }
+
+    @Test
+    void withNoSourceIdentityNothingIsCleaned(@TempDir Path temporary) throws Exception {
+        try {
+            for (boolean sourceKnown : new boolean[] { false, true }) {
+                LiveCaptureSession session;
+                try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
+                    session = entitySession(new HeadlessPlatformBridge(temporary), downloaderOnly(), sourceKnown);
+
+                    assertEquals(sourceKnown ? 0 : 1, linesWith(captured, "stay-put cleanup is off"),
+                            "source known " + sourceKnown + ": the session says once that the cleanup is off");
+                }
+
+                assertEquals(sourceKnown, droppedAfterStay(session, state(session, "packetCapture")),
+                        "source known " + sourceKnown + ": the zombie that left after the stay");
+                deactivateWhateverIsActive();
+            }
+        } finally {
+            deactivateWhateverIsActive();
+        }
+    }
+
+    @Test
+    void inFlashbackPlaybackNothingIsCleaned(@TempDir Path temporary) throws Exception {
+        try {
+            for (boolean playback : new boolean[] { true, false }) {
+                LiveCaptureSession session;
+                try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
+                    session = entitySession(new ReplayPlaybackBridge(temporary, playback), downloaderOnly(), true);
+
+                    assertEquals(playback ? 1 : 0, linesWith(captured, "stay-put cleanup is off"),
+                            "playback " + playback + ": the session says once that the cleanup is off");
+                }
+
+                assertEquals(!playback, droppedAfterStay(session, state(session, "packetCapture")),
+                        "playback " + playback + ": the zombie that left after the stay");
+                deactivateWhateverIsActive();
+            }
+        } finally {
+            deactivateWhateverIsActive();
+        }
+    }
+
+    private static boolean droppedAfterStay(LiveCaptureSession session, EntityPacketCapture capture) {
+        spawnMob(capture, 1, FIRST, EntityZombie.class);
+        long last = stay(session, capture);
+        leaves(capture, 1);
+        holdEnds(session, capture, last);
+        ticks(session, SETTLE_RUNS);
+        return session.isDropped(FIRST);
+    }
+
+    /**
+     * Builds a session from a config holding {@code configValue}, ticks it once for each of {@code ticks} with the live
+     * value set to it, and asserts {@code expected} for the setting in the report's settings list at the begin and at
+     * the finish.
+     */
+    private static void assertReportedCleanUp(@Nullable String expected, Path saveRoot, boolean configValue,
+            boolean... ticks) throws Exception {
+        Properties properties = new Properties();
+        properties.setProperty("captureEntities", "false");
+        properties.setProperty("captureContainers", "false");
+        properties.setProperty("showChatMessages", "false");
+        properties.setProperty("showToasts", "false");
+        properties.setProperty("cleanUpMobsWhenStill", Boolean.toString(configValue));
+        WdlConfig config = WdlConfig.parse(properties);
+        assertEquals(configValue, config.cleanUpMobsWhenStill(), "precondition: the config holds the value");
+        AtomicBoolean live = new AtomicBoolean(!configValue);
+        LiveCaptureSession session = new LiveCaptureSession(new VersionAdapterImpl(),
+                new HeadlessPlatformBridge(saveRoot), config, null, DimensionType.OVERWORLD,
+                DimensionType.OVERWORLD, new DownloadTarget("headless", null, DownloadMode.NEW),
+                new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
+                BobbyChunkFilter.INACTIVE, true, live::get, ON_THE_SPOT, () -> {}, null, new PlayerEntityIds());
+        for (boolean value : ticks) {
+            live.set(value);
+            session.pollRemovals();
+        }
+        String what = "config " + configValue + ", ticks " + Arrays.toString(ticks);
+
+        session.stampReport(saveRoot, () -> new DownloadIdentity("headless-download", Instant.EPOCH, "downloader",
+                "00000000-0000-0000-0000-000000000000", "", "", "", "loader", "1", "headless", "unidentified"),
+                () -> new ReportEnvironment("", 0, "minecraft:overworld", "26.3", "0"));
+        assertEquals(expected, onlyDownload(saveRoot).settings().get("cleanUpMobsWhenStill"), what + ": at the begin");
+
+        Method prepare = LiveCaptureSession.class.getDeclaredMethod("prepareReportCompletion");
+        prepare.setAccessible(true);
+        prepare.invoke(session);
+        Method report = LiveCaptureSession.class.getDeclaredMethod("report", AsyncSaveWriter.SaveResult.class);
+        report.setAccessible(true);
+        report.invoke(session, new AsyncSaveWriter.SaveResult(0, 0, 0, 0, 0, 0, 0, 0, null, null));
+        DownloadSession completed = onlyDownload(saveRoot);
+        assertTrue(completed.isComplete(), what + ": the finish wrote its record");
+        assertEquals(expected, completed.settings().get("cleanUpMobsWhenStill"), what + ": at the finish");
+    }
+
+    private static DownloadSession onlyDownload(Path saveRoot) throws Exception {
+        List<DownloadSession> downloads = DownloadReportLog.readDownloads(saveRoot);
+        assertEquals(1, downloads.size(), "one download is recorded");
+        return downloads.get(0);
+    }
+
+    /** Adopts an empty start read and stays past the wait; answers the last game time sent. */
+    private static long stay(LiveCaptureSession session, EntityPacketCapture capture) {
+        capture.publishSeeds(ImmutableList.of(), ImmutableList.of());
+        capture.adoptSeeds();
+        long time = 1000L;
+        for (; time <= 2820L; time += 20L) {
+            capture.accept(new SPacketTimeUpdate(time, 0L, true), IntSets.EMPTY_SET);
+            session.pollRemovals();
+        }
+        return time - 20L;
+    }
+
+    private static void leaves(EntityPacketCapture capture, int id) {
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, MOB_DATA_IDS, null));
+    }
+
+    /** Ends the hold of a removal made after the time packet at {@code last}, in the last of these ticks. */
+    private static void holdEnds(LiveCaptureSession session, EntityPacketCapture capture, long last) {
+        for (long time = last + 20L; time <= last + 100L; time += 20L) {
+            capture.accept(new SPacketTimeUpdate(time, 0L, true), IntSets.EMPTY_SET);
+            session.pollRemovals();
+        }
+    }
+
+    private static void ticks(LiveCaptureSession session, int count) {
+        for (int tick = 0; tick < count; tick++) {
+            session.pollRemovals();
+        }
+    }
+
+    private static int linesWith(LogCapture captured, String text) {
+        int lines = 0;
+        for (int i = 0; i < captured.count(); i++) {
+            if (captured.rendered(i).contains(text)) {
+                lines++;
+            }
+        }
+        return lines;
+    }
+
     private static String finishLine(LiveCaptureSession session) {
         try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
             session.reportEntityReconciliation();
@@ -597,7 +934,7 @@ class LiveCaptureSessionRemovalTest {
     private static void pickUp(EntityPacketCapture capture, int id, UUID uuid, int collector) {
         spawn(capture, id, uuid, 2);
         capture.accept(new SPacketCollectItem(id, collector, 1), IntSets.EMPTY_SET);
-        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, MOB_DATA_IDS, null));
     }
 
     private static byte removalNextToRunningCart(EntityPacketCapture capture) {
@@ -606,7 +943,8 @@ class LiveCaptureSessionRemovalTest {
         capture.reposition(5, chunk, new EntityPos(0.4, 64.0, 0.5, 0f, 0f));
         capture.spawn(1, FIRST, chunk, new EntityPos(1.5, 64.0, 0.5, 0f, 0f), objectSpawn(1, FIRST, 2, 0));
         capture.publishView(DimensionType.OVERWORLD.getName(), 1.5, 0.5, 128);
-        EntityStreamEvent removal = capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, () -> true)
+        EntityStreamEvent removal = capture
+                .onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, () -> true)
                 .get(0);
         removal.answerHopper(false);
         return removal.hopper();
@@ -670,7 +1008,7 @@ class LiveCaptureSessionRemovalTest {
         }
         capture.accept(decoded(new SPacketEntityMetadata(), data), IntSets.EMPTY_SET);
         capture.onEntityEvent(id, END_EVENT);
-        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, MOB_DATA_IDS, null));
     }
 
     private static void spawn(EntityPacketCapture capture, int id, UUID uuid, int objectType) {
@@ -695,6 +1033,25 @@ class LiveCaptureSessionRemovalTest {
         return decoded(new SPacketSpawnObject(), spawn);
     }
 
+    private static void spawnMob(EntityPacketCapture capture, int id, UUID uuid, Class<? extends Entity> type) {
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
+        spawn.writeVarInt(id);
+        spawn.writeUniqueId(uuid);
+        spawn.writeVarInt(EntityList.getID(type));
+        spawn.writeDouble(0.0);
+        spawn.writeDouble(64.0);
+        spawn.writeDouble(0.0);
+        spawn.writeByte(0);
+        spawn.writeByte(0);
+        spawn.writeByte(0);
+        spawn.writeShort(0);
+        spawn.writeShort(0);
+        spawn.writeShort(0);
+        spawn.writeByte(255);
+        capture.spawn(id, uuid, ChunkPos.asLong(0, 0), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
+                decoded(new SPacketSpawnMob(), spawn));
+    }
+
     private static <T extends Packet<?>> T decoded(T packet, PacketBuffer buffer) {
         try {
             packet.readPacketData(buffer);
@@ -716,6 +1073,11 @@ class LiveCaptureSessionRemovalTest {
      * activation slots; a test that needs a capture installs one.
      */
     private static LiveCaptureSession session(Path configDirectory) {
+        return session(configDirectory, true, () -> true, ON_THE_SPOT);
+    }
+
+    private static LiveCaptureSession session(Path configDirectory, boolean sourceKnown, BooleanSupplier cleanUpMobs,
+            Consumer<RemovalPoll> playerRead) {
         Properties properties = new Properties();
         properties.setProperty("captureEntities", "false");
         properties.setProperty("captureContainers", "false");
@@ -725,12 +1087,13 @@ class LiveCaptureSessionRemovalTest {
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory), config,
                 null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
-                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, () -> {},
-                null, new PlayerEntityIds());
+                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
+                sourceKnown, cleanUpMobs, playerRead, () -> {}, null, new PlayerEntityIds());
     }
 
     /** Builds a session that publishes its own packet capture as the active one; the caller must switch it off. */
-    private static LiveCaptureSession entitySession(PlatformBridge bridge, PlayerEntityIds players) {
+    private static LiveCaptureSession entitySession(PlatformBridge bridge, PlayerEntityIds players,
+            boolean sourceKnown) {
         Properties properties = new Properties();
         properties.setProperty("captureEntities", "true");
         properties.setProperty("captureContainers", "false");
@@ -740,7 +1103,7 @@ class LiveCaptureSessionRemovalTest {
         return new LiveCaptureSession(new VersionAdapterImpl(), bridge, config, null, DimensionType.OVERWORLD,
                 DimensionType.OVERWORLD, new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                BobbyChunkFilter.INACTIVE, () -> {}, null, players);
+                BobbyChunkFilter.INACTIVE, sourceKnown, () -> true, ON_THE_SPOT, () -> {}, null, players);
     }
 
     private static EntityPacketCapture installPacketCapture(LiveCaptureSession session, PlayerEntityIds players)

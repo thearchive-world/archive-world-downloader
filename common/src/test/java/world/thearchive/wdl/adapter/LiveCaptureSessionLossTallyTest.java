@@ -106,7 +106,8 @@ class LiveCaptureSessionLossTallyTest {
                 DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                BobbyChunkFilter.INACTIVE, () -> {}, null, new PlayerEntityIds());
+                BobbyChunkFilter.INACTIVE, true, () -> true, poll -> poll.player(0, 64, 0), () -> {}, null,
+                new PlayerEntityIds());
     }
 
     private static LiveCaptureSession voidSkippingSession(Path configDirectory) {
@@ -121,8 +122,9 @@ class LiveCaptureSessionLossTallyTest {
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
                 config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
-                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
-                () -> {}, null, new PlayerEntityIds());
+                new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
+                () -> true,
+                poll -> poll.player(0, 64, 0), () -> {}, null, new PlayerEntityIds());
     }
 
     private ChunkSnapshotSource voidChunk() {
