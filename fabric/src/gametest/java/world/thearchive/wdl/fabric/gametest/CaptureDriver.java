@@ -97,7 +97,8 @@ final class CaptureDriver {
                     .findFirst().orElseThrow();
             controller.start(() -> new LiveCaptureSession(adapter, bridge, config, client.level, target,
                     controller.savedChunks(), controller.coveredChunks(), controller.sendRange(), overlayActive,
-                    client.getCameraEntity() != client.player, BobbyChunkFilter.resolve(bridge), poke));
+                    client.getCameraEntity() != client.player, BobbyChunkFilter.resolve(bridge), true,
+                    config::cleanUpMobsWhenStill, poke));
         });
         return new CaptureDriver(context, controller, target, bridge, config, pokeThread);
     }
