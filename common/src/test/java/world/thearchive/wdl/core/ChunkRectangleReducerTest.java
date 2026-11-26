@@ -186,6 +186,13 @@ class ChunkRectangleReducerTest {
     }
 
     @Test
+    void reduceEndsTheRectangleWhereTheNextRowHasNoMatchingRun() {
+        long[] chunks = { at(0, 0), at(1, 0), at(2, 0), at(0, 1) };
+        int[] expected = { 0, 0, 2, 0, 0, 1, 0, 1 };
+        assertArrayEquals(expected, ChunkRectangleReducer.reduce(chunks));
+    }
+
+    @Test
     void coarsenTonesOnEmptySavedReturnsEmptyTones() {
         ChunkRectangleReducer.ToneRectangles tones = ChunkRectangleReducer.coarsenTones(new long[0], new long[0], 4);
         assertNotNull(tones);
