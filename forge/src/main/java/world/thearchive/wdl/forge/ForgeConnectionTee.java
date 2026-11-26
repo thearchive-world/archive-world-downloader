@@ -5,8 +5,10 @@ package world.thearchive.wdl.forge;
 
 import io.netty.channel.Channel;
 import java.lang.reflect.Field;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.monster.EntityEnderman;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.datasync.DataParameter;
@@ -15,6 +17,7 @@ import net.minecraft.network.play.server.SPacketEntityStatus;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 
 final class ForgeConnectionTee extends ConnectionTee {
     private static final Field ENTITY_ID_FIELD =
@@ -28,12 +31,21 @@ final class ForgeConnectionTee extends ConnectionTee {
 
     private static final Field ITEM_FIELD = ReflectionHelper.findField(EntityItem.class, "ITEM", "field_184533_c");
 
+    private static final Field CUSTOM_NAME_FIELD =
+            ReflectionHelper.findField(Entity.class, "CUSTOM_NAME", "field_184242_az");
+
+    private static final Field CARRIED_BLOCK_FIELD =
+            ReflectionHelper.findField(EntityEnderman.class, "CARRIED_BLOCK", "field_184718_bv");
+
     private static final Field DAMAGE_FIELD =
             ReflectionHelper.findField(ItemStack.class, "itemDamage", "field_77991_e");
 
     private final int healthDataId = dataId(HEALTH_FIELD, "health");
 
     private final int itemDataId = dataId(ITEM_FIELD, "item");
+
+    private final MobDataIds mobDataIds = new MobDataIds(dataId(CUSTOM_NAME_FIELD, "custom name"),
+            dataId(CARRIED_BLOCK_FIELD, "carried block"));
 
     private ForgeConnectionTee() {}
 
@@ -89,6 +101,11 @@ final class ForgeConnectionTee extends ConnectionTee {
     @Override
     protected int itemDataId() {
         return itemDataId;
+    }
+
+    @Override
+    protected MobDataIds mobDataIds() {
+        return mobDataIds;
     }
 
     // The field holds the damage the packet carried; getItemDamage and getMetadata ask the stack's Item, which a
