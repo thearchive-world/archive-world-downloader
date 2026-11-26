@@ -660,4 +660,30 @@ class WdlConfigTest {
         properties.setProperty("renderCoverageOverlay", "false");
         assertFalse(WdlConfig.parse(properties).renderCoverageOverlay());
     }
+
+    @Test
+    void cleanUpMobsWhenStillDefaultsToOn() {
+        assertTrue(WdlConfig.DEFAULTS.cleanUpMobsWhenStill(), "the stay-put cleanup is on by default");
+    }
+
+    @Test
+    void cleanUpMobsWhenStillReadsFalse() {
+        Properties properties = new Properties();
+        properties.setProperty("cleanUpMobsWhenStill", "false");
+
+        assertFalse(WdlConfig.parse(properties).cleanUpMobsWhenStill());
+    }
+
+    @Test
+    void anOlderFileWithoutTheKeyGetsTheDefault(@TempDir Path directory) throws IOException {
+        Path file = directory.resolve("wdl.properties");
+        Files.write(file, Arrays.asList("configVersion=1", "forceMobPersistence=true"));
+
+        WdlConfig config = WdlConfig.load(file);
+
+        assertTrue(config.cleanUpMobsWhenStill(), "a file written before the key existed reads it as on");
+        assertTrue(config.forceMobPersistence(), "the file's own setting is kept");
+        assertTrue(ConfigSchema.renderConfigFile(config).contains("\ncleanUpMobsWhenStill=true\n"),
+                "the file's next write gains the key");
+    }
 }
