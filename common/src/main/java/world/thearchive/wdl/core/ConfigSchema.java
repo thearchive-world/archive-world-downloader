@@ -106,6 +106,16 @@ public final class ConfigSchema {
             + "# can overwrite one map with another, so leave this on if you resume downloads on that kind of "
             + "server.\n";
 
+    private static final String CLEAN_UP_MOBS_WHEN_STILL_PREAMBLE = ""
+            + "\n"
+            + "# Stop saving despawning mobs that go out of view after you stay in one place. Staying means 1,800\n"
+            + "# ticks of the server's game time (90 seconds at full speed) within 8 blocks of where the wait began.\n"
+            + "# A mob that only moved out of view is left out too. Named, tamed, and saddled mobs are always kept.\n"
+            + "# These are usually kept too: mobs with gear their kind never spawns with and mobs riding something\n"
+            + "# or on a Lead. So are mobs that went out of view and came back while you stayed.\n"
+            + "# On by default. Set false on a server that hides mobs behind walls, to keep mobs that go out of "
+            + "view.\n";
+
     private static final String FORCE_MOB_PERSISTENCE_PREAMBLE = ""
             + "\n"
             + "# Keep every mob you download from despawning when the world is opened, not just name-tagged ones.\n"
@@ -320,6 +330,8 @@ public final class ConfigSchema {
             ConfigOption.booleanOption("lockDownloadedMaps", "true", config -> config.lockDownloadedMaps(),
                     LOCK_DOWNLOADED_MAPS_PREAMBLE),
             ConfigOption.booleanOption("remapMapIds", "true", config -> config.remapMapIds(), REMAP_MAP_IDS_PREAMBLE),
+            ConfigOption.booleanOption("cleanUpMobsWhenStill", "true", config -> config.cleanUpMobsWhenStill(),
+                    CLEAN_UP_MOBS_WHEN_STILL_PREAMBLE),
             ConfigOption.booleanOption("forceMobPersistence", "false", config -> config.forceMobPersistence(),
                     FORCE_MOB_PERSISTENCE_PREAMBLE),
             ConfigOption.enumOption("worldType", "VOID", name -> WorldType.valueOf(name),
@@ -400,8 +412,9 @@ public final class ConfigSchema {
             "captureEntities", "captureContainers", "captureAdvancements", "captureStatistics",
             "recaptureChunks", "recaptureSeconds", "savePlayerInventory",
             "savePlayerEnderChest", "saveItemCoordinates", "lockDownloadedMaps", "remapMapIds", "encodeBudgetMillis",
-            "forceMobPersistence", "dumpReceivedFrames", "zipOnFinish", "zipOnResume", "appendDateSuffix",
-            "confirmResume", "blockTaintedResume", "showToasts", "checkForUpdates", "showChatMessages");
+            "cleanUpMobsWhenStill", "forceMobPersistence", "dumpReceivedFrames", "zipOnFinish", "zipOnResume",
+            "appendDateSuffix", "confirmResume", "blockTaintedResume", "showToasts", "checkForUpdates",
+            "showChatMessages");
 
     static final List<ConfigOption> WORLD_OUTPUT_REPORT_ORDER = report(
             "overrideGamerules", "overrideWorldDefaults", "openInCreative",
