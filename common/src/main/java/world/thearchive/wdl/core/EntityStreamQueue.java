@@ -7,7 +7,7 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import org.jspecify.annotations.Nullable;
 
-/** An unbounded first-in first-out queue of stream events, written by one thread and polled by another. */
+/** An unbounded first-in first-out queue of stream events, appended to from more than one thread and polled by one. */
 public final class EntityStreamQueue {
     private final Queue<EntityStreamEvent> events = new ConcurrentLinkedQueue<>();
 
