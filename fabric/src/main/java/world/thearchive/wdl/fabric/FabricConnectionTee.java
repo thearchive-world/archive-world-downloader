@@ -7,15 +7,22 @@ import io.netty.channel.Channel;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.AbstractFish;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.EnderMan;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 
 final class FabricConnectionTee extends ConnectionTee {
     private final int healthDataId = LivingEntity.DATA_HEALTH_ID.getId();
 
     private final int itemDataId = ItemEntity.DATA_ITEM.getId();
+
+    private final MobDataIds mobDataIds = new MobDataIds(Entity.DATA_CUSTOM_NAME.getId(),
+            EnderMan.DATA_CARRY_STATE.getId(), AbstractFish.FROM_BUCKET.getId());
 
     private FabricConnectionTee() {}
 
@@ -46,5 +53,10 @@ final class FabricConnectionTee extends ConnectionTee {
     @Override
     protected int itemDataId() {
         return itemDataId;
+    }
+
+    @Override
+    protected MobDataIds mobDataIds() {
+        return mobDataIds;
     }
 }
