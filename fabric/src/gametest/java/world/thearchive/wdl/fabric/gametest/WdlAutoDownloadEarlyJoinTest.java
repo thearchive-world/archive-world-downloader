@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,8 +21,10 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 
 import world.thearchive.wdl.Wdl;
 import world.thearchive.wdl.core.CaptureState;
@@ -34,6 +38,13 @@ public class WdlAutoDownloadEarlyJoinTest implements FabricClientGameTest {
     private static final String LEFT = "Left";
     private static final int AWAY_BLOCKS = 400;
     private static final int WAIT_TICKS = 400;
+    private static final int BESIDE_BLOCKS = 12;
+    private static final int STAY_TICKS = 1900;
+    private static final int HOLD_TICKS = 200;
+    private static final int SETTLE_TICKS = 30;
+    private static final int SPRINT_SLACK_TICKS = 600;
+    private static final UUID UNNAMED_CREEPER = new UUID(0x5374617950757400L, 101);
+    private static final UUID KEPT_CREEPER = new UUID(0x5374617950757400L, 102);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -86,8 +97,36 @@ public class WdlAutoDownloadEarlyJoinTest implements FabricClientGameTest {
             waitUntil(context, client -> !EntityFixture.holdsNamed(client, LEFT),
                     "the client kept holding the item the player left behind");
 
+            boolean peaceful = server.computeOnServer(
+                    minecraftServer -> minecraftServer.overworld().getDifficulty() == Difficulty.PEACEFUL);
+            if (peaceful) {
+                setDifficulty(context, server, Difficulty.EASY);
+            }
+            BlockPos creeperAway = new BlockPos(awayX + AWAY_BLOCKS, groundY, awayZ);
+            server.runCommand("forceload add " + creeperAway.getX() + " " + creeperAway.getZ());
+            server.waitFor(minecraftServer -> minecraftServer.overworld()
+                    .areEntitiesActuallyLoadedAndTicking(ChunkPos.containing(creeperAway)));
+            context.waitTicks(SETTLE_TICKS);
+            BlockPos stand = context.computeOnClient(client -> client.player.blockPosition());
+            EntityFixture.summonCreeper(server, stand.getX() + 0.5 - BESIDE_BLOCKS, stand.getY(), stand.getZ() + 0.5,
+                    UNNAMED_CREEPER, "");
+            EntityFixture.summonCreeper(server, stand.getX() + 0.5 + BESIDE_BLOCKS, stand.getY(), stand.getZ() + 0.5,
+                    KEPT_CREEPER, "CustomName:\"Kept\"");
+            waitUntil(context, client -> EntityFixture.holds(client, UNNAMED_CREEPER)
+                    && EntityFixture.holds(client, KEPT_CREEPER),
+                    "the client never held both creepers summoned beside it");
+            sprint(context, server, STAY_TICKS);
+            server.runCommand("tp " + UNNAMED_CREEPER + " " + (creeperAway.getX() + 0.5) + " " + groundY + " "
+                    + (creeperAway.getZ() + 0.5));
+            waitUntil(context, client -> !EntityFixture.holds(client, UNNAMED_CREEPER),
+                    "the client kept holding the unnamed creeper sent away");
+            sprint(context, server, HOLD_TICKS);
+
             sendCommand(context, "wdl stop");
             waitUntil(context, client -> Wdl.state() == CaptureState.IDLE, "the controller did not return to idle");
+            if (peaceful) {
+                setDifficulty(context, server, Difficulty.PEACEFUL);
+            }
 
             List<CompoundTag> saved = CaptureReadback.overworldEntityChunks(saveRoot).stream()
                     .flatMap(chunk -> CaptureReadback.entities(chunk).stream())
@@ -97,6 +136,10 @@ public class WdlAutoDownloadEarlyJoinTest implements FabricClientGameTest {
                             + "nothing: " + saved);
             Check.that(EntityFixture.namedCount(saved, TAKEN) == 0,
                     "the item picked up during the auto-download was written to the save");
+            Check.that(EntityFixture.uuidCount(saved, KEPT_CREEPER) == 1,
+                    "the named creeper was not written once, so the absence below proves nothing: " + saved);
+            Check.that(EntityFixture.uuidCount(saved, UNNAMED_CREEPER) == 0,
+                    "the unnamed creeper the server stopped showing after the stay was written");
 
             List<String> finishLines = sessionLog.events().stream()
                     .map(event -> event.getMessage().getFormattedMessage())
@@ -116,6 +159,28 @@ public class WdlAutoDownloadEarlyJoinTest implements FabricClientGameTest {
             context.waitTick();
         }
         Check.that(context.computeOnClient(condition::test), failure);
+    }
+
+    private static void setDifficulty(ClientGameTestContext context, TestServerContext server, Difficulty difficulty) {
+        server.runCommand("difficulty " + difficulty.getSerializedName());
+        waitUntil(context, client -> client.level.getDifficulty() == difficulty,
+                "the client never took the difficulty " + difficulty.getSerializedName());
+    }
+
+    private static void sprint(ClientGameTestContext context, TestServerContext server, int ticks) {
+        long until = server.computeOnServer(minecraftServer -> minecraftServer.overworld().getGameTime()) + ticks;
+        server.runCommand("tick sprint " + ticks);
+        BooleanSupplier sprinted = () -> server.computeOnServer(minecraftServer -> !minecraftServer.tickRateManager()
+                .isSprinting() && minecraftServer.overworld().getGameTime() >= until);
+        int bound = ticks + SPRINT_SLACK_TICKS;
+        for (int tick = 0; tick < bound && !sprinted.getAsBoolean(); tick++) {
+            context.waitTick();
+        }
+        Check.that(sprinted.getAsBoolean(), "the server never finished a sprint of " + ticks + " ticks within "
+                + bound + " ticks");
+        waitUntil(context, client -> client.level.getGameTime() >= until,
+                "the client's level time never followed a sprint of " + ticks + " ticks");
+        context.waitTicks(SETTLE_TICKS);
     }
 
     private static boolean carries(Minecraft client, Item item) {
