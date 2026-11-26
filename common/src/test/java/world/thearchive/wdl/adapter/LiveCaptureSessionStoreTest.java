@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 import world.thearchive.wdl.adapter.impl.VersionAdapterImpl;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.ChatCopy;
@@ -59,6 +60,7 @@ class LiveCaptureSessionStoreTest {
 
     // Not the game's own health data id, so production code that hard-coded that id would find no health here.
     private static final int HEALTH = 40;
+    private static final MobDataIds MOB_DATA_IDS = new MobDataIds(50, 51, 52);
     private static final byte END_EVENT = 3;
 
     // One held record weighs this much, so the first new id is recorded and the second is skipped.
@@ -324,7 +326,7 @@ class LiveCaptureSessionStoreTest {
                 new EntityDataAccessor<>(HEALTH, EntityDataSerializers.FLOAT), 0.0f)), data);
         capture.accept(new ClientboundSetEntityDataPacket(data), IntSets.EMPTY_SET);
         capture.onEntityEvent(id, END_EVENT);
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(id), HEALTH, null));
+        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(id), HEALTH, MOB_DATA_IDS, null));
     }
 
     private static String line(LogCapture captured, String prefix) {
@@ -361,7 +363,8 @@ class LiveCaptureSessionStoreTest {
         return new LiveCaptureSession(new VersionAdapterImpl(), bridge, config, null, Level.OVERWORLD,
                 Level.OVERWORLD, TestRegistries.frozen(), new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
-                BobbyChunkFilter.INACTIVE, () -> {}, null, new PlayerEntityIds());
+                BobbyChunkFilter.INACTIVE, true, () -> true, poll -> poll.player(0, 64, 0), () -> {}, null,
+                new PlayerEntityIds());
     }
 
     private static EntityPacketCapture installPacketCapture(LiveCaptureSession session, EntityBudget budget)
