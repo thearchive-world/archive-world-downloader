@@ -9,6 +9,7 @@ import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.ChannelPromise;
+import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.ints.IntSets;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
@@ -27,6 +29,7 @@ import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 import world.thearchive.wdl.core.EntityStreamEvent;
 
 /**
@@ -35,14 +38,17 @@ import world.thearchive.wdl.core.EntityStreamEvent;
  * {@code HopperMarker}'s reads of the client's packet queue and the connection's listener and its queueing of a task on
  * that queue. It feeds what it reads to the active capture on this same thread, and the capture keeps its own state for
  * the main thread to read. An item stack in a data packet is mutable, so its count is read before the packet is handed
- * on, and so before the main thread can change the stack. {@link #healthDataId} and {@link #itemDataId} answer the
- * game's constant data ids, which the loader's tee reads once, when it is built.
+ * on, and so before the main thread can change the stack. {@link #healthDataId}, {@link #itemDataId} and
+ * {@link #mobDataIds} answer the game's constant data ids, which the loader's tee reads once, when it is built. On a
+ * playback channel {@link #write} can run on another thread than the inbound side.
  */
 public abstract class ConnectionTee extends ChannelDuplexHandler {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String NAME = "wdl_connection_tee";
 
     private static volatile boolean transferSignal;
+
+    private static volatile boolean installedOnPlayback;
 
     static void signalTransfer() {
         transferSignal = true;
@@ -75,12 +81,18 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
 
     protected abstract int itemDataId();
 
+    protected abstract MobDataIds mobDataIds();
+
     /**
-     * Insert this tee into {@code connection}'s pipeline before {@code "packet_handler"}, once.
+     * Insert this tee into {@code connection}'s pipeline before {@code "packet_handler"}, once, and record whether the
+     * connection is a playback channel.
      */
     protected final void installInto(Connection connection) {
+        boolean playback = false;
         try {
-            ChannelPipeline pipeline = channel(connection).pipeline();
+            Channel channel = channel(connection);
+            playback = isPlayback(channel);
+            ChannelPipeline pipeline = channel.pipeline();
             if (pipeline.get("packet_handler") == null || pipeline.get(NAME) != null) {
                 return;
             }
@@ -88,7 +100,22 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
             LOGGER.info("connection tee installed on the play connection");
         } catch (RuntimeException e) {
             LOGGER.warn("could not install the connection tee", e);
+        } finally {
+            installedOnPlayback = playback;
         }
+    }
+
+    /**
+     * A replay mod can build its playback connection on an embedded channel; no connection the game builds to a real or
+     * integrated server is one.
+     */
+    static boolean isPlayback(Channel channel) {
+        return channel instanceof EmbeddedChannel;
+    }
+
+    /** Whether the connection of the last install is a playback channel. */
+    public static boolean playbackChannel() {
+        return installedOnPlayback;
     }
 
     @Override
@@ -125,7 +152,21 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
                 && command.getAction() == ServerboundPlayerCommandPacket.Action.OPEN_INVENTORY) {
             OpenClickTracker.signalOpenInventoryRequest();
         }
+        if (message instanceof ServerboundClientInformationPacket) {
+            try {
+                settingsSent();
+            } catch (Throwable e) {
+                LOGGER.warn("connection tee: noting the client's settings packet failed (the packet is still sent)", e);
+            }
+        }
         super.write(context, message, promise);
+    }
+
+    void settingsSent() {
+        EntityPacketCapture capture = EntityPacketCapture.active();
+        if (capture != null) {
+            capture.noteRestart();
+        }
     }
 
     @Nullable
@@ -201,7 +242,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
             List<EntityStreamEvent> events = List.of();
             boolean appending = false;
             try {
-                events = capture.onRemoval(remove, healthDataId(), accepting(context));
+                events = capture.onRemoval(remove, healthDataId(), mobDataIds(), accepting(context));
                 if (anyPending(events)) {
                     queueMarker(context, events, capture);
                 }
