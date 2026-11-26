@@ -35,6 +35,7 @@ public final class WdlConfig {
     private final boolean lockDownloadedMaps;
     private final boolean remapMapIds;
     private final int encodeBudgetMillis;
+    private final boolean cleanUpMobsWhenStill;
     private final boolean forceMobPersistence;
     private final boolean dumpReceivedFrames;
     private final boolean zipOnFinish;
@@ -56,7 +57,8 @@ public final class WdlConfig {
             boolean captureAdvancements, boolean captureStatistics,
             RecaptureMode recaptureChunks, int recaptureSeconds,
             boolean savePlayerInventory, boolean savePlayerEnderChest, boolean saveItemCoordinates,
-            boolean lockDownloadedMaps, boolean remapMapIds, int encodeBudgetMillis, boolean forceMobPersistence,
+            boolean lockDownloadedMaps, boolean remapMapIds, int encodeBudgetMillis, boolean cleanUpMobsWhenStill,
+            boolean forceMobPersistence,
             boolean dumpReceivedFrames, boolean zipOnFinish, boolean zipOnResume, boolean appendDateSuffix,
             boolean confirmResume, boolean blockTaintedResume, boolean showToasts, boolean checkForUpdates,
             boolean showChatMessages,
@@ -74,6 +76,7 @@ public final class WdlConfig {
         this.lockDownloadedMaps = lockDownloadedMaps;
         this.remapMapIds = remapMapIds;
         this.encodeBudgetMillis = encodeBudgetMillis;
+        this.cleanUpMobsWhenStill = cleanUpMobsWhenStill;
         this.forceMobPersistence = forceMobPersistence;
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.zipOnFinish = zipOnFinish;
@@ -138,6 +141,10 @@ public final class WdlConfig {
 
     public int encodeBudgetMillis() {
         return encodeBudgetMillis;
+    }
+
+    public boolean cleanUpMobsWhenStill() {
+        return cleanUpMobsWhenStill;
     }
 
     public boolean forceMobPersistence() {
@@ -250,6 +257,7 @@ public final class WdlConfig {
                 values.booleanValue("lockDownloadedMaps"),
                 values.booleanValue("remapMapIds"),
                 values.integer("encodeBudgetMillis"),
+                values.booleanValue("cleanUpMobsWhenStill"),
                 values.booleanValue("forceMobPersistence"),
                 values.booleanValue("dumpReceivedFrames"),
                 values.booleanValue("zipOnFinish"),
