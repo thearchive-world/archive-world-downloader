@@ -19,7 +19,7 @@ class EntityStreamEventTest {
     private static final BooleanSupplier ACCEPTING = () -> true;
 
     private static EntityStreamEvent itemRemoval() {
-        return EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, FACTS, 6L, ACCEPTING, 3L);
+        return EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, false, FACTS, 6L, ACCEPTING, 3L);
     }
 
     @Test
@@ -36,8 +36,8 @@ class EntityStreamEventTest {
 
     @Test
     void aRemovalCarriesWhatTheStreamShowed() {
-        EntityStreamEvent event = EntityStreamEvent.removed(8, 4L, ID, true, false, 0.0f, false, false, null, 0L, null,
-                0L);
+        EntityStreamEvent event = EntityStreamEvent.removed(8, 4L, ID, true, false, 0.0f, false, false, false, null, 0L,
+                null, 0L);
         assertEquals(EntityStreamEvent.Type.REMOVED, event.type());
         assertEquals(8, event.id());
         assertEquals(4L, event.spawnNumber());
@@ -45,28 +45,29 @@ class EntityStreamEventTest {
         assertTrue(event.endSignal());
         assertFalse(event.burstSignal());
         assertEquals(0.0f, event.health());
-        assertTrue(EntityStreamEvent.removed(8, 4L, ID, false, true, 2.5f, false, false, null, 0L, null, 0L)
+        assertTrue(EntityStreamEvent.removed(8, 4L, ID, false, true, 2.5f, false, false, false, null, 0L, null, 0L)
                 .burstSignal());
         assertEquals(2.5f,
-                EntityStreamEvent.removed(8, 4L, ID, false, true, 2.5f, false, false, null, 0L, null, 0L).health());
+                EntityStreamEvent.removed(8, 4L, ID, false, true, 2.5f, false, false, false, null, 0L, null, 0L)
+                        .health());
     }
 
     @Test
     void aRemovalCarriesItsTakeSigns() {
-        EntityStreamEvent neither = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, null, 0L,
-                null, 0L);
+        EntityStreamEvent neither = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, false, null,
+                0L, null, 0L);
         assertFalse(neither.takenRightBefore());
         assertFalse(neither.takenLate());
-        EntityStreamEvent rightBefore = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, true, false, null, 0L,
-                null, 0L);
+        EntityStreamEvent rightBefore = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, true, false, false,
+                null, 0L, null, 0L);
         assertTrue(rightBefore.takenRightBefore());
         assertFalse(rightBefore.takenLate());
-        EntityStreamEvent late = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, true, null, 0L, null,
-                0L);
+        EntityStreamEvent late = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, true, false, null, 0L,
+                null, 0L);
         assertFalse(late.takenRightBefore());
         assertTrue(late.takenLate());
-        EntityStreamEvent both = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, true, true, null, 0L, null,
-                0L);
+        EntityStreamEvent both = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, true, true, false, null, 0L,
+                null, 0L);
         assertTrue(both.takenRightBefore());
         assertTrue(both.takenLate());
     }
@@ -90,8 +91,8 @@ class EntityStreamEventTest {
 
     @Test
     void aRemovalWithoutFactsIsNoHopper() {
-        EntityStreamEvent event = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, null, 6L,
-                ACCEPTING, 0L);
+        EntityStreamEvent event = EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, false, null,
+                6L, ACCEPTING, 0L);
         assertNull(event.facts());
         assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
         event.answerHopper(true);
@@ -134,10 +135,45 @@ class EntityStreamEventTest {
     }
 
     @Test
-    void aTimedEventCarriesItsCount() {
-        EntityStreamEvent event = EntityStreamEvent.timed(9L);
+    void aTimedEventCarriesItsCountAndItsGameTime() {
+        EntityStreamEvent event = EntityStreamEvent.timed(9L, 24_000L);
         assertEquals(EntityStreamEvent.Type.TIMED, event.type());
         assertEquals(9L, event.timeCount());
+        assertEquals(24_000L, event.gameTime());
+        assertNull(event.facts());
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
+    }
+
+    @Test
+    void aRemovalCarriesItsRidingAnswer() {
+        assertTrue(EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, true, null, 0L, null, 0L)
+                .riding());
+        assertFalse(EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, false, null, 0L, null, 0L)
+                .riding());
+        assertFalse(EntityStreamEvent.spawned(7, 3L, ID).riding());
+    }
+
+    @Test
+    void aRestartEventHasItsOwnType() {
+        EntityStreamEvent event = EntityStreamEvent.restart();
+        assertEquals(EntityStreamEvent.Type.RESTART, event.type());
+        assertNull(event.facts());
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
+    }
+
+    @Test
+    void aStartedEventHasItsOwnType() {
+        EntityStreamEvent event = EntityStreamEvent.started();
+        assertEquals(EntityStreamEvent.Type.STARTED, event.type());
+        assertNull(event.facts());
+        assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
+    }
+
+    @Test
+    void aHiddenEventCarriesItsUuid() {
+        EntityStreamEvent event = EntityStreamEvent.hidden(ID);
+        assertEquals(EntityStreamEvent.Type.HIDDEN, event.type());
+        assertEquals(ID, event.uuid());
         assertNull(event.facts());
         assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper());
     }
@@ -223,8 +259,9 @@ class EntityStreamEventTest {
         EntityStreamEvent closed = itemRemoval();
         closed.giveUp();
         assertFalse(closed.markerPending());
-        assertFalse(EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, null, 6L, ACCEPTING, 0L)
-                .markerPending());
+        assertFalse(
+                EntityStreamEvent.removed(8, 4L, ID, false, false, 1.0f, false, false, false, null, 6L, ACCEPTING, 0L)
+                        .markerPending());
         assertFalse(EntityStreamEvent.spawned(7, 3L, ID).markerPending());
     }
 
