@@ -8,6 +8,9 @@ accessible	field	net/minecraft/network/protocol/game/ClientboundEntityEventPacke
 
 accessible	field	net/minecraft/world/entity/LivingEntity	DATA_HEALTH_ID	Lnet/minecraft/network/syncher/EntityDataAccessor;
 accessible	field	net/minecraft/world/entity/item/ItemEntity	DATA_ITEM	Lnet/minecraft/network/syncher/EntityDataAccessor;
+accessible	field	net/minecraft/world/entity/Entity	DATA_CUSTOM_NAME	Lnet/minecraft/network/syncher/EntityDataAccessor;
+accessible	field	net/minecraft/world/entity/monster/EnderMan	DATA_CARRY_STATE	Lnet/minecraft/network/syncher/EntityDataAccessor;
+accessible	field	net/minecraft/world/entity/animal/AbstractFish	FROM_BUCKET	Lnet/minecraft/network/syncher/EntityDataAccessor;
 
 accessible	field	net/minecraft/world/inventory/HorseInventoryMenu	horse	Lnet/minecraft/world/entity/animal/horse/AbstractHorse;
 

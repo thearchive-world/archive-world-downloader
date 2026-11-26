@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -40,6 +41,8 @@ import world.thearchive.wdl.core.PickupAdjacency;
 import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.RemovalPoll;
 import world.thearchive.wdl.core.RemovalRules;
+import world.thearchive.wdl.core.RidingGraph;
+import world.thearchive.wdl.core.StayPut;
 
 /**
  * A removal alone evicts nothing: it does not tell death from unload, and evicting on it would defeat holding entities
@@ -60,31 +63,44 @@ import world.thearchive.wdl.core.RemovalRules;
  * <p>State is taken one chunk at a time by {@link #dropChunk}: the main thread drains a chunk's entities and store
  * copies and removes them from here as that chunk leaves the keep-hot window, so this stays bounded as the player roams
  * and a drained entity is never re-promoted (the no-double-write property). A rider is positioned client-side at its
- * vehicle, so the server need not move it; {@link #recordPassengers} and {@link #reposition} re-home each rider to its
- * vehicle's chunk so vehicle and riders drain in one batch and the reconstruct can nest them.
+ * vehicle: once it is in view, the server's movement updates for a riding entity carry rotations only, and the first
+ * position it is sent after it stops riding is absolute, so a rider's held position is the base of a relative move only
+ * after a dismount the server did not report, as when the player's own seat on that vehicle changed earlier in the same
+ * tick. {@link #recordPassengers} and {@link #reposition} re-home each rider to its vehicle's chunk, so the stack
+ * drains in one batch and the reconstruct nests it, and to its vehicle's position, so a rider written without its
+ * vehicle is written at its vehicle's place.
  *
  * <p>A hopper cart already in view when the capture starts never passes {@link #spawn}, so it is seeded. The tee opens
  * a seed window at the top of a packet and queues the seed task, which the main thread runs just before that packet and
- * which publishes the carts it read; until the first packet routed after that adopts them ({@link #adoptSeeds}), every
- * step on seeds ({@link #seedStep}) is journalled, then replayed on top, so the seeds land in stream order.
+ * which publishes the carts it read and, as the stay-put rule's start read, the listed mobs in view but bats; until the
+ * first packet routed after that adopts them ({@link #adoptSeeds}), every step on seeds ({@link #seedStep}) is
+ * journalled, then replayed on top, so the seeds land in stream order. A seeded mob that no record holds and that the
+ * server removes is appended as hidden. Adopting a mob list appends the start; a start read that failed publishes no
+ * list, and then no start is ever appended.
  *
  * <p>Threading: the inbound tee writes (every mutator but {@link #remove}, {@link #kept}, {@link #restore},
  * {@link #requestSeeds} and {@link #publishSeeds}) and resolves relative moves ({@link #positionOf}) on the single
  * Netty event-loop thread, while the client main thread reads and drains
  * ({@link #chunks}/{@link #dropChunk}/{@link #holdsUuid}/{@link #heldDimensions} and the counters), runs
- * {@link #removalPoll}, which calls {@link #remove}, {@link #kept} and {@link #restore}, reads {@link #dropped}, asks
- * for seeds and runs the seed task. The map of records in view is concurrent, the mutable per-entity fields are
+ * {@link #removalPoll}, which calls {@link #remove}, {@link #kept}, {@link #restore} and {@link #mobFacts}, reads
+ * {@link #dropped}, asks for seeds and runs the seed task. The inbound steps call {@link #noteRestart}, and it is the
+ * one step that may also run on another thread (the outbound side of a playback channel), which is safe because it only
+ * appends to the concurrent event queue. The map of records in view is concurrent, the mutable per-entity fields are
  * volatile for cross-thread visibility except the end, burst and take marks, the stored item count and the item key,
  * which only the Netty thread reads and writes. The per-entity writes for one id are all on that one Netty thread but
  * {@link #restore}'s, the one main-thread write to a record's synced map: a conditional replace of the value it read,
  * so a newer value the tee put there in between wins. The item data id is a volatile the Netty thread writes with each
  * count and {@link #restore} reads. The index of hopper carts in view is written by both threads; the main thread's
- * drops name the record's spawn number, so one never takes a newer cart of the id. The seed window and its journal are
- * the Netty thread's alone. A spawn adds its cart before it puts the record, so a drain that takes the record at once
- * finds its cart already there to drop. The pickup adjacency, the counted game time and the player ids are the Netty
- * thread's alone, the player ids from the moment the capture is switched on: their creator fills them before that. The
- * main thread removes a record only if the map still holds that same record, so one the Netty thread replaced in
- * between is neither written from its old state nor deleted.
+ * drops name the record's spawn number, so one never takes a newer cart of the id. The seed window, its journal, the
+ * riding graph and the map of seeded mobs are the Netty thread's alone; the one seed step writing the map is the clear
+ * at a login or respawn, so one inside a seed window also forgets the list it adopts. The seed task hands over the
+ * carts and the mobs in one volatile object, so the Netty thread never adopts one without the other. The collector
+ * UUIDs are a concurrent set and the last removal's mob data ids a volatile, both Netty-written and read by
+ * {@link #mobFacts}; the ids are stored before the removal's event exists. A spawn adds its cart before it puts the
+ * record, so a drain that takes the record at once finds its cart already there to drop. The pickup adjacency, the
+ * counted game time and the player ids are the Netty thread's alone, the player ids from the moment the capture is
+ * switched on: their creator fills them before that. The main thread removes a record only if the map still holds that
+ * same record, so one the Netty thread replaced in between is neither written from its old state nor deleted.
  *
  * <p>The count of held records per UUID is changed by both threads, each change on the thread that made the change to
  * the map it pairs with and only when that change happened: {@link #spawn} counts the new record up before it puts it,
@@ -133,6 +149,8 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     private final Predicate<V> emptied;
 
+    private final MobFacts<P, V, E> mobFacts;
+
     private final HopperCarts carts = new HopperCarts();
 
     private volatile int itemDataId = -1;
@@ -149,6 +167,15 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     private final CountedGameTime gameTime = new CountedGameTime();
 
+    private final RidingGraph riding = new RidingGraph();
+
+    private final Map<Integer, UUID> seededMobs = new HashMap<>();
+
+    // By UUID, not on the record: the server keeps a mob that took an item for good, and a new showing does not say so.
+    private final Set<UUID> collectors = ConcurrentHashMap.newKeySet();
+
+    private volatile @Nullable Object mobDataIds;
+
     private volatile String streamDimension;
 
     private volatile long spawnCount;
@@ -159,7 +186,7 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
 
     private @Nullable List<Runnable> seedJournal;
 
-    private volatile @Nullable List<Seed> publishedSeeds;
+    private volatile @Nullable Published published;
 
     private static final class Held<P, V, E> {
         private final UUID uuid;
@@ -201,14 +228,21 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         V value(int dataId, Object stackKey, int count);
     }
 
+    /** The {@link StayPut} facts of a held record. */
+    interface MobFacts<P, V, E> {
+        int of(P spawn, Map<Integer, V> synced, Map<Integer, E> equipment, Object dataIds);
+    }
+
     private record Stored<P, V, E>(String dimension, PacketEntity<P, V, E> entity) {}
 
     record Seed(int id, String dimension, double x, double y, double z) {}
 
+    private record Published(List<Seed> carts, @Nullable List<SeededMob> mobs) {}
+
     EntityPacketAccumulator(String dimension, Function<P, RemovalRules.Kind> kinds, Predicate<P> items,
             Predicate<P> hopperCarts, HopperRule hopperRule, Function<V, Object> innerValue,
-            RestoredItem<V> restoredItem, Predicate<V> emptied, EntityBudget budget, PlayerEntityIds players,
-            boolean pickupRules) {
+            RestoredItem<V> restoredItem, Predicate<V> emptied, MobFacts<P, V, E> mobFacts, EntityBudget budget,
+            PlayerEntityIds players, boolean pickupRules) {
         this.streamDimension = dimension;
         this.kinds = kinds;
         this.items = items;
@@ -217,6 +251,7 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         this.innerValue = innerValue;
         this.restoredItem = restoredItem;
         this.emptied = emptied;
+        this.mobFacts = mobFacts;
         this.budget = budget;
         this.players = players;
         this.removalPoll = new RemovalPoll(events, this, dropped, pickupRules, System::nanoTime);
@@ -285,16 +320,23 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     public @Nullable EntityStreamEvent noteRemoved(int id, float health, @Nullable BooleanSupplier accepting,
-            double viewX, double viewZ, int viewBlocks) {
+            double viewX, double viewZ, int viewBlocks, Object mobDataIds) {
         players.remove(id);
+        boolean rides = riding.riding(id);
+        riding.removed(id);
         Held<P, V, E> held = byId.get(id);
         if (held == null) {
+            UUID seeded = seededMobs.remove(id);
+            if (seeded != null) {
+                events.append(EntityStreamEvent.hidden(seeded));
+            }
             return null;
         }
+        this.mobDataIds = mobDataIds;
         ItemFacts facts = held.item ? facts(held, held.serverCount) : null;
         EntityStreamEvent event = EntityStreamEvent.removed(id, held.spawnNumber, held.uuid, held.endSignal,
                 held.burstSignal, health, adjacency.takenRightBefore(id),
-                held.takenAt != NOT_TAKEN && gameTime.live(held.takenAt), facts, gameTime.count(), accepting,
+                held.takenAt != NOT_TAKEN && gameTime.live(held.takenAt), rides, facts, gameTime.count(), accepting,
                 removalPoll.runs());
         if (facts != null) {
             if (!facts.dimension().equals(streamDimension)) {
@@ -335,6 +377,17 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     void noteTake(int collectedId, int collectorId, int amount) {
         boolean byPlayer = players.contains(collectorId);
         adjacency.take(collectedId, byPlayer);
+        Held<P, V, E> collecting = byId.get(collectorId);
+        if (collecting != null) {
+            collectors.add(collecting.uuid);
+        } else {
+            seedStep(() -> {
+                UUID seeded = seededMobs.get(collectorId);
+                if (seeded != null) {
+                    collectors.add(seeded);
+                }
+            });
+        }
         Held<P, V, E> held = byId.get(collectedId);
         if (held == null) {
             return;
@@ -376,12 +429,17 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     void noteGameTime(long gameTime) {
-        long before = this.gameTime.count();
         this.gameTime.time(gameTime);
-        long now = this.gameTime.count();
-        if (now != before) {
-            events.append(EntityStreamEvent.timed(now));
-        }
+        riding.time(gameTime);
+        events.append(EntityStreamEvent.timed(this.gameTime.count(), gameTime));
+    }
+
+    void notePassengers(int vehicleId, int[] riderIds) {
+        riding.passengers(vehicleId, riderIds);
+    }
+
+    void noteRestart() {
+        events.append(EntityStreamEvent.restart());
     }
 
     void notePlayerSpawn(int id) {
@@ -391,11 +449,15 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     void noteLogin(int downloaderId) {
         players.login(downloaderId);
         seedStep(carts::dropSeeded);
+        seedStep(seededMobs::clear);
+        events.append(EntityStreamEvent.restart());
     }
 
     void noteRespawn() {
         players.respawn();
         seedStep(carts::dropSeeded);
+        seedStep(seededMobs::clear);
+        events.append(EntityStreamEvent.restart());
     }
 
     void requestSeeds() {
@@ -417,32 +479,44 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
         seedsWanted = true;
     }
 
-    void publishSeeds(List<Seed> seeds) {
-        publishedSeeds = List.copyOf(seeds);
+    /** Publishes the start read: the hopper carts in view, and its mobs or null when the mob read failed. */
+    void publishSeeds(List<Seed> seeds, @Nullable List<SeededMob> mobs) {
+        published = new Published(List.copyOf(seeds), mobs != null ? List.copyOf(mobs) : null);
     }
 
     void adoptSeeds() {
-        List<Seed> seeds = publishedSeeds;
-        if (seeds == null) {
+        Published adopted = published;
+        if (adopted == null) {
             return;
         }
-        publishedSeeds = null;
+        published = null;
         List<Runnable> journal = seedJournal;
         seedJournal = null;
-        for (Seed seed : seeds) {
+        for (Seed seed : adopted.carts()) {
             if (!tracks(seed.id())) {
                 carts.seeded(seed.id(), seed.dimension(), seed.x(), seed.y(), seed.z());
             }
         }
-        if (journal == null) {
-            return;
-        }
-        for (Runnable step : journal) {
-            try {
-                step.run();
-            } catch (Throwable e) {
-                LOGGER.warn("replaying a hopper cart step onto the seeds failed (the later steps still run)", e);
+        List<SeededMob> mobs = adopted.mobs();
+        if (mobs != null) {
+            for (SeededMob mob : mobs) {
+                if (!tracks(mob.id())) {
+                    seededMobs.put(mob.id(), mob.uuid());
+                }
             }
+        }
+        if (journal != null) {
+            for (Runnable step : journal) {
+                try {
+                    step.run();
+                } catch (Throwable e) {
+                    LOGGER.warn("replaying a hopper cart or seeded mob step onto the start read failed (the later "
+                            + "steps still run)", e);
+                }
+            }
+        }
+        if (mobs != null) {
+            events.append(EntityStreamEvent.started());
         }
     }
 
@@ -634,6 +708,17 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
     }
 
     @Override
+    public int mobFacts(int id, long spawnNumber) {
+        Held<P, V, E> held = byId.get(id);
+        if (held == null || held.spawnNumber != spawnNumber) {
+            return 0;
+        }
+        int facts = mobFacts.of(held.spawn, held.synced, held.equipment,
+                Objects.requireNonNull(mobDataIds, "a removal stores the data ids before its event is appended"));
+        return held.leashHolderId != 0 || collectors.contains(held.uuid) ? facts | StayPut.KEEP_SIGN : facts;
+    }
+
+    @Override
     public void kept(int id, long spawnNumber) {
         Held<P, V, E> held = byId.get(id);
         if (held == null || held.spawnNumber != spawnNumber || held.passengers.length > 0 || held.rider) {
@@ -768,6 +853,8 @@ class EntityPacketAccumulator<P, V, E> implements RemovalPoll.Records {
             // held for the other dimension.
             if (rider != null && vehicle.dimension.equals(rider.dimension)) {
                 rider.chunkPos = vehicle.chunkPos;
+                rider.pos = new EntityPos(vehicle.pos.x(), vehicle.pos.y(), vehicle.pos.z(), rider.pos.yRot(),
+                        rider.pos.xRot());
                 rider.rider = true;
                 pending.addElements(pending.size(), rider.passengers);
             }
