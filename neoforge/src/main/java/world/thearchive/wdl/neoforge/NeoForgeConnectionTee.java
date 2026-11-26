@@ -7,15 +7,26 @@ import io.netty.channel.Channel;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.cubemob.SulfurCube;
 
 import world.thearchive.wdl.adapter.ConnectionTee;
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 
 final class NeoForgeConnectionTee extends ConnectionTee {
     private final int healthDataId = LivingEntity.DATA_HEALTH_ID.id();
 
     private final int itemDataId = ItemEntity.DATA_ITEM.id();
+
+    private final MobDataIds mobDataIds = new MobDataIds(Entity.DATA_CUSTOM_NAME.id(), Enderman.DATA_CARRY_STATE.id(),
+            AbstractFish.FROM_BUCKET.id(), AbstractHorse.DATA_ID_FLAGS.id(), TamableAnimal.DATA_FLAGS_ID.id(),
+            SulfurCube.FROM_BUCKET.id());
 
     private NeoForgeConnectionTee() {}
 
@@ -46,5 +57,10 @@ final class NeoForgeConnectionTee extends ConnectionTee {
     @Override
     protected int itemDataId() {
         return itemDataId;
+    }
+
+    @Override
+    protected MobDataIds mobDataIds() {
+        return mobDataIds;
     }
 }
