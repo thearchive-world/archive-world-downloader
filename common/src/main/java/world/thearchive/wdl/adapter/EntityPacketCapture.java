@@ -9,10 +9,13 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,12 +24,14 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
+import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityLinkPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
@@ -48,10 +53,13 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import world.thearchive.wdl.adapter.impl.DespawningMobs;
 import world.thearchive.wdl.adapter.impl.EntityKinds;
+import world.thearchive.wdl.adapter.impl.GameReads;
 import world.thearchive.wdl.adapter.impl.HopperGeometry;
 import world.thearchive.wdl.adapter.impl.HopperLookupImpl;
 import world.thearchive.wdl.adapter.impl.ItemKeys;
+import world.thearchive.wdl.adapter.impl.MobDataIds;
 import world.thearchive.wdl.core.EntityBudget;
 import world.thearchive.wdl.core.EntityStreamEvent;
 import world.thearchive.wdl.core.HopperLookup;
@@ -117,7 +125,7 @@ final class EntityPacketCapture
             HopperLookup hopperLookup) {
         super(dimensionId, EntityKinds::of, EntityKinds::isItem, EntityKinds::isHopperMinecart,
                 EntityKinds::cartSpeedSquared, HOPPER_RULE, SynchedEntityData.DataValue::value, ItemKeys::value,
-                ItemKeys::emptied, budget, players, pickupRules);
+                ItemKeys::emptied, EntityPacketCapture::mobFacts, budget, players, pickupRules);
         this.dumpReceivedFrames = dumpReceivedFrames;
         this.sendRange = sendRange;
         this.sampler = sampler;
@@ -126,6 +134,17 @@ final class EntityPacketCapture
     }
 
     private record View(String dimension, double x, double z, int blocks) {}
+
+    private static int mobFacts(Packet<?> spawn, Map<Integer, SynchedEntityData.DataValue<?>> synced,
+            Map<Integer, EquipmentEntry> equipment, Object ids) {
+        return DespawningMobs.facts(spawn, id -> {
+            SynchedEntityData.DataValue<?> value = synced.get(id);
+            return value != null ? value.value() : null;
+        }, slot -> {
+            EquipmentEntry entry = equipment.get(slot.ordinal());
+            return entry != null ? entry.stack() : ItemStack.EMPTY;
+        }, (MobDataIds) ids);
+    }
 
     SendRangeSampler sampler() {
         return sampler;
@@ -178,6 +197,12 @@ final class EntityPacketCapture
             noteTake(take.getItemId(), take.getPlayerId(), take.getAmount());
         } else if (packet instanceof ClientboundSetTimePacket time) {
             noteGameTime(time.getGameTime());
+        } else if (packet instanceof ClientboundGameEventPacket event) {
+            if (event.getEvent() == ClientboundGameEventPacket.WIN_GAME) {
+                noteRestart();
+            }
+        } else if (packet instanceof ClientboundSetChunkCacheRadiusPacket) {
+            noteRestart();
         }
     }
 
@@ -302,23 +327,43 @@ final class EntityPacketCapture
         return null;
     }
 
-    /** The seed task, run on the client thread; it publishes even when the read fails, with the carts read so far. */
+    /** The seed task, run on the client thread. */
     void readSeeds() {
+        readSeeds(EntityPacketCapture::readCarts, () -> GameReads.mobsInView(Minecraft.getInstance()));
+    }
+
+    /**
+     * Reads the carts, which {@code cartsRead} adds to the list it is handed, and then the mobs, and publishes both
+     * even when a read fails: the carts read so far, and no mob list when the mob read failed.
+     */
+    void readSeeds(Consumer<List<Seed>> cartsRead, Supplier<List<SeededMob>> mobsRead) {
         List<Seed> seeds = new ArrayList<>();
+        List<SeededMob> mobs = null;
         try {
-            ClientLevel level = Minecraft.getInstance().level;
-            if (level != null) {
-                String dimension = HopperLookupImpl.dimensionId(level.dimension());
-                for (Entity entity : level.entitiesForRendering()) {
-                    if (EntityKinds.isHopperMinecart(entity) && !entity.isPassenger()) {
-                        seeds.add(seedOf(entity, dimension));
-                    }
+            try {
+                cartsRead.accept(seeds);
+            } catch (Throwable e) {
+                LOGGER.warn("reading the hopper minecarts in view failed (the ones read so far are seeded)", e);
+            }
+            try {
+                mobs = mobsRead.get();
+            } catch (Throwable e) {
+                LOGGER.warn("reading the mobs in view failed (the stay-put cleanup stays off for this download)", e);
+            }
+        } finally {
+            publishSeeds(seeds, mobs);
+        }
+    }
+
+    private static void readCarts(List<Seed> seeds) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) {
+            String dimension = HopperLookupImpl.dimensionId(level.dimension());
+            for (Entity entity : level.entitiesForRendering()) {
+                if (EntityKinds.isHopperMinecart(entity) && !entity.isPassenger()) {
+                    seeds.add(seedOf(entity, dimension));
                 }
             }
-        } catch (Throwable e) {
-            LOGGER.warn("reading the hopper minecarts in view failed (the ones read so far are seeded)", e);
-        } finally {
-            publishSeeds(seeds);
         }
     }
 
@@ -344,7 +389,7 @@ final class EntityPacketCapture
         view = new View(dimension, x, z, viewBlocks);
     }
 
-    List<EntityStreamEvent> onRemoval(ClientboundRemoveEntitiesPacket packet, int healthDataId,
+    List<EntityStreamEvent> onRemoval(ClientboundRemoveEntitiesPacket packet, int healthDataId, MobDataIds mobDataIds,
             @Nullable BooleanSupplier accepting) {
         View published = view;
         int viewBlocks = cartWaits && published.dimension().equals(streamDimension()) ? published.blocks() : 0;
@@ -359,7 +404,7 @@ final class EntityPacketCapture
                             ? value
                             : EntityStreamEvent.HEALTH_UNKNOWN;
                     EntityStreamEvent event = noteRemoved(id, health, accepting, published.x(), published.z(),
-                            viewBlocks);
+                            viewBlocks, mobDataIds);
                     if (event != null) {
                         events.add(event);
                     }
@@ -431,6 +476,7 @@ final class EntityPacketCapture
         if (tracks(packet.getVehicle())) {
             recordPassengers(packet.getVehicle(), packet.getPassengers());
         }
+        notePassengers(packet.getVehicle(), packet.getPassengers());
     }
 
     private void onSetLink(ClientboundSetEntityLinkPacket packet) {
@@ -454,11 +500,6 @@ final class EntityPacketCapture
         }
     }
 
-    /**
-     * Vanilla's tracker sends a rider rotation but never a position, so a rider's held coordinates stay frozen at the
-     * last position the server sent; a chunk home derived from them would revert the re-home onto its vehicle and split
-     * the pair across two drain batches. A rotation-only update therefore leaves the home alone.
-     */
     public void onMove(int id, ClientboundMoveEntityPacket move) {
         sampler.markMovedRelative(id, move.hasPosition()
                 && (move.getXa() != 0 || move.getYa() != 0 || move.getZa() != 0));
