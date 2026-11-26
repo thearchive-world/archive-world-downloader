@@ -309,8 +309,8 @@ class HopperCartsTest {
     // Only a cart wait keeps the removal pending.
     private static EntityStreamEvent removal() {
         EntityStreamEvent event = EntityStreamEvent.removed(9, 1L, new UUID(0L, 9L), false, false,
-                EntityStreamEvent.HEALTH_UNKNOWN, false, false, new ItemFacts(OVERWORLD, 0.0, 0.0, 0.0, "pebble", 1),
-                0L, null, 0L);
+                EntityStreamEvent.HEALTH_UNKNOWN, false, false, false,
+                new ItemFacts(OVERWORLD, 0.0, 0.0, 0.0, "pebble", 1), 0L, null, 0L);
         event.answerHopper(false);
         return event;
     }
