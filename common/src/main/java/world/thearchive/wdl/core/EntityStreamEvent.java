@@ -11,8 +11,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * An event the stream showed: a spawn, a removal, a rise or an emptying of one record, which its spawn number
  * identifies (a number the stream's holder gives each record it creates, never shared by two records for the same id),
- * or a timed event. On a removal the end signal says the server announced that the entity ended and the burst signal
- * that it burst; every other event carries neither and {@link #HEALTH_UNKNOWN}.
+ * a timed event, a restart (the wait of the stay-put rule starts over), a start (the start read is adopted) or a hiding
+ * (an entity that no record holds was removed, named by its UUID). On a removal the end signal says the server
+ * announced that the entity ended and the burst signal that it burst; every other event carries neither and
+ * {@link #HEALTH_UNKNOWN}. A removal also says whether the entity was riding another; no other event does.
  *
  * <p>A removal also carries two take signs. Taken right before says the packet before the removal was a player's take
  * naming the entity, with nothing between but packets that set one slot or every slot of any container, the
@@ -27,11 +29,11 @@ import org.jspecify.annotations.Nullable;
  * come or a wait is open, else {@link #HOPPER_NONE}; {@link #giveUp()} closes the removal and fixes its verdict, never
  * pending. A removal without facts and every other event are {@link #HOPPER_NONE} from the start. A rise carries an
  * item's new stored count in its facts and the stored count before it, an emptying the stored count before the take
- * that emptied it, and a timed event the time count it moved to.
+ * that emptied it, and a timed event the time count and the game time of its time packet.
  */
 public final class EntityStreamEvent {
     enum Type {
-        SPAWNED, REMOVED, ROSE, EMPTIED, TIMED
+        SPAWNED, REMOVED, ROSE, EMPTIED, TIMED, RESTART, STARTED, HIDDEN
     }
 
     public static final float HEALTH_UNKNOWN = Float.NaN;
@@ -57,16 +59,18 @@ public final class EntityStreamEvent {
     private final float health;
     private final boolean takenRightBefore;
     private final boolean takenLate;
+    private final boolean riding;
     private final @Nullable ItemFacts facts;
     private final int previousCount;
     private final long timeCount;
+    private final long gameTime;
     private final @Nullable BooleanSupplier accepting;
     private final long builtAt;
     private volatile int hopper;
 
     private EntityStreamEvent(Type type, int id, long spawnNumber, UUID uuid, boolean endSignal, boolean burstSignal,
-            float health, boolean takenRightBefore, boolean takenLate, @Nullable ItemFacts facts, int previousCount,
-            long timeCount, @Nullable BooleanSupplier accepting, long builtAt) {
+            float health, boolean takenRightBefore, boolean takenLate, boolean riding, @Nullable ItemFacts facts,
+            int previousCount, long timeCount, long gameTime, @Nullable BooleanSupplier accepting, long builtAt) {
         this.type = type;
         this.id = id;
         this.spawnNumber = spawnNumber;
@@ -76,9 +80,11 @@ public final class EntityStreamEvent {
         this.health = health;
         this.takenRightBefore = takenRightBefore;
         this.takenLate = takenLate;
+        this.riding = riding;
         this.facts = facts;
         this.previousCount = previousCount;
         this.timeCount = timeCount;
+        this.gameTime = gameTime;
         this.accepting = accepting;
         this.builtAt = builtAt;
         this.hopper = type == Type.REMOVED && facts != null ? HOPPER_PENDING : HOPPER_NONE;
@@ -86,30 +92,47 @@ public final class EntityStreamEvent {
 
     public static EntityStreamEvent spawned(int id, long spawnNumber, UUID uuid) {
         return new EntityStreamEvent(Type.SPAWNED, id, spawnNumber, uuid, false, false, HEALTH_UNKNOWN, false, false,
-                null, ItemCounts.UNKNOWN, 0L, null, 0L);
+                false, null, ItemCounts.UNKNOWN, 0L, 0L, null, 0L);
     }
 
     public static EntityStreamEvent removed(int id, long spawnNumber, UUID uuid, boolean endSignal,
-            boolean burstSignal, float health, boolean takenRightBefore, boolean takenLate, @Nullable ItemFacts facts,
-            long timeCount, @Nullable BooleanSupplier accepting, long builtAt) {
+            boolean burstSignal, float health, boolean takenRightBefore, boolean takenLate, boolean riding,
+            @Nullable ItemFacts facts, long timeCount, @Nullable BooleanSupplier accepting, long builtAt) {
         return new EntityStreamEvent(Type.REMOVED, id, spawnNumber, uuid, endSignal, burstSignal, health,
-                takenRightBefore, takenLate, facts, ItemCounts.UNKNOWN, timeCount, accepting, builtAt);
+                takenRightBefore, takenLate, riding, facts, ItemCounts.UNKNOWN, timeCount, 0L, accepting, builtAt);
     }
 
     public static EntityStreamEvent rose(int id, long spawnNumber, ItemFacts facts, int previousCount,
             long timeCount) {
         return new EntityStreamEvent(Type.ROSE, id, spawnNumber, NO_UUID, false, false, HEALTH_UNKNOWN, false, false,
-                facts, previousCount, timeCount, null, 0L);
+                false, facts, previousCount, timeCount, 0L, null, 0L);
     }
 
     public static EntityStreamEvent emptied(int id, long spawnNumber, ItemFacts facts, long timeCount) {
         return new EntityStreamEvent(Type.EMPTIED, id, spawnNumber, NO_UUID, false, false, HEALTH_UNKNOWN, false, false,
-                facts, ItemCounts.UNKNOWN, timeCount, null, 0L);
+                false, facts, ItemCounts.UNKNOWN, timeCount, 0L, null, 0L);
     }
 
-    public static EntityStreamEvent timed(long timeCount) {
-        return new EntityStreamEvent(Type.TIMED, 0, 0L, NO_UUID, false, false, HEALTH_UNKNOWN, false, false, null,
-                ItemCounts.UNKNOWN, timeCount, null, 0L);
+    public static EntityStreamEvent timed(long timeCount, long gameTime) {
+        return new EntityStreamEvent(Type.TIMED, 0, 0L, NO_UUID, false, false, HEALTH_UNKNOWN, false, false, false,
+                null, ItemCounts.UNKNOWN, timeCount, gameTime, null, 0L);
+    }
+
+    public static EntityStreamEvent restart() {
+        return ofType(Type.RESTART, NO_UUID);
+    }
+
+    public static EntityStreamEvent started() {
+        return ofType(Type.STARTED, NO_UUID);
+    }
+
+    public static EntityStreamEvent hidden(UUID uuid) {
+        return ofType(Type.HIDDEN, uuid);
+    }
+
+    private static EntityStreamEvent ofType(Type type, UUID uuid) {
+        return new EntityStreamEvent(type, 0, 0L, uuid, false, false, HEALTH_UNKNOWN, false, false, false, null,
+                ItemCounts.UNKNOWN, 0L, 0L, null, 0L);
     }
 
     public @Nullable ItemFacts facts() {
@@ -198,12 +221,20 @@ public final class EntityStreamEvent {
         return takenLate;
     }
 
+    boolean riding() {
+        return riding;
+    }
+
     int previousCount() {
         return previousCount;
     }
 
     long timeCount() {
         return timeCount;
+    }
+
+    long gameTime() {
+        return gameTime;
     }
 
     long builtAt() {

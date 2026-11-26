@@ -49,15 +49,18 @@ class RemovalPollTest {
     private final EntityStreamQueue queue = new EntityStreamQueue();
     private final FakeRecords records = new FakeRecords();
     private final DroppedEntities dropped = new DroppedEntities();
+    private long timeCount;
+    private long gameTime = 1_000L;
 
     private static EntityStreamEvent death(int id, long spawnNumber, UUID uuid) {
-        return EntityStreamEvent.removed(id, spawnNumber, uuid, true, false, 0.0f, false, false, null, 0L, null, 0L);
+        return EntityStreamEvent.removed(id, spawnNumber, uuid, true, false, 0.0f, false, false, false, null, 0L, null,
+                0L);
     }
 
     private static EntityStreamEvent takenRemoval(int id, long spawnNumber, UUID uuid, boolean rightBefore,
             boolean late) {
         return EntityStreamEvent.removed(id, spawnNumber, uuid, false, false, EntityStreamEvent.HEALTH_UNKNOWN,
-                rightBefore, late, null, 0L, null, 0L);
+                rightBefore, late, false, null, 0L, null, 0L);
     }
 
     private static ItemFacts facts(int count) {
@@ -72,7 +75,7 @@ class RemovalPollTest {
     private static EntityStreamEvent itemRemoval(int id, long spawnNumber, UUID uuid, int count, long timeCount,
             @Nullable BooleanSupplier accepting, long builtAt) {
         return EntityStreamEvent.removed(id, spawnNumber, uuid, false, false, EntityStreamEvent.HEALTH_UNKNOWN, false,
-                false, facts(count), timeCount, accepting, builtAt);
+                false, false, facts(count), timeCount, accepting, builtAt);
     }
 
     // Only the open cart wait keeps the removal pending.
@@ -121,7 +124,7 @@ class RemovalPollTest {
     void aProjectileEndIsRemovedCountedAndRemembered() {
         records.hold(6, 2L, Kind.THROWN, B);
         queue.append(EntityStreamEvent.removed(6, 2L, B, true, false, EntityStreamEvent.HEALTH_UNKNOWN, false, false,
-                null, 0L, null, 0L));
+                false, null, 0L, null, 0L));
         RemovalPoll poll = poll();
         poll.run();
         assertEquals(1, poll.projectileDrops());
@@ -132,7 +135,7 @@ class RemovalPollTest {
     @Test
     void aKeptRemovalTouchesNothing() {
         records.hold(5, 1L, Kind.LIVING, A);
-        queue.append(EntityStreamEvent.removed(5, 1L, A, false, false, 0.0f, false, false, null, 0L, null, 0L));
+        queue.append(EntityStreamEvent.removed(5, 1L, A, false, false, 0.0f, false, false, false, null, 0L, null, 0L));
         RemovalPoll poll = poll();
         poll.run();
         assertFalse(records.calls.contains("remove 5/1"));
@@ -145,7 +148,7 @@ class RemovalPollTest {
     @Test
     void aKeepIsReportedOnceWithItsIdAndSpawnNumber() {
         records.hold(7, 3L, Kind.LIVING, A);
-        queue.append(EntityStreamEvent.removed(7, 3L, A, true, false, 5.0f, false, false, null, 0L, null, 0L));
+        queue.append(EntityStreamEvent.removed(7, 3L, A, true, false, 5.0f, false, false, false, null, 0L, null, 0L));
         poll().run();
         assertEquals(Collections.singletonList("7/3"), records.keeps);
         assertFalse(records.calls.contains("remove 7/3"));
@@ -464,8 +467,8 @@ class RemovalPollTest {
         assertEquals(1, poll.hopperDrops());
         assertEquals(0, poll.mergeDrops());
         assertTrue(records.holds(6));
-        queue.append(EntityStreamEvent.timed(2L));
-        queue.append(EntityStreamEvent.timed(3L));
+        queue.append(EntityStreamEvent.timed(2L, 0L));
+        queue.append(EntityStreamEvent.timed(3L, 0L));
         poll.run();
         assertEquals(Collections.singletonList("6/1"), records.keeps);
     }
@@ -611,10 +614,10 @@ class RemovalPollTest {
         poll.run();
         assertTrue(records.keeps.isEmpty());
         assertTrue(records.holds(5));
-        queue.append(EntityStreamEvent.timed(2L));
+        queue.append(EntityStreamEvent.timed(2L, 0L));
         poll.run();
         assertTrue(records.keeps.isEmpty());
-        queue.append(EntityStreamEvent.timed(3L));
+        queue.append(EntityStreamEvent.timed(3L, 0L));
         poll.run();
         assertEquals(Collections.singletonList("5/1"), records.keeps);
     }
@@ -657,8 +660,8 @@ class RemovalPollTest {
         queue.append(EntityStreamEvent.emptied(5, 1L, facts(30), 1L));
         queue.append(EntityStreamEvent.emptied(6, 1L, facts(20), 1L));
         queue.append(EntityStreamEvent.emptied(7, 1L, facts(10), 1L));
-        queue.append(EntityStreamEvent.timed(2L));
-        queue.append(EntityStreamEvent.timed(3L));
+        queue.append(EntityStreamEvent.timed(2L, 0L));
+        queue.append(EntityStreamEvent.timed(3L, 0L));
         RemovalPoll poll = poll();
         poll.run();
         assertEquals(Arrays.asList("5/1 pebble 30", "6/1 pebble 20", "7/1 pebble 10"), records.restores);
@@ -723,9 +726,9 @@ class RemovalPollTest {
     void anUnusedCandidateIsKeptExactlyOnce() {
         records.hold(5, 1L, Kind.ITEM, A);
         queue.append(answeredRemoval(5, 1L, A, 4, 1L, false));
-        queue.append(EntityStreamEvent.timed(2L));
-        queue.append(EntityStreamEvent.timed(3L));
-        queue.append(EntityStreamEvent.timed(4L));
+        queue.append(EntityStreamEvent.timed(2L, 0L));
+        queue.append(EntityStreamEvent.timed(3L, 0L));
+        queue.append(EntityStreamEvent.timed(4L, 0L));
         RemovalPoll poll = poll();
         poll.run();
         poll.runToEnd();
@@ -749,8 +752,8 @@ class RemovalPollTest {
         records.hold(5, 1L, Kind.ITEM, A);
         queue.append(answeredRemoval(5, 1L, A, 4, 1L, false));
         queue.append(EntityStreamEvent.spawned(5, 2L, A));
-        queue.append(EntityStreamEvent.timed(2L));
-        queue.append(EntityStreamEvent.timed(3L));
+        queue.append(EntityStreamEvent.timed(2L, 0L));
+        queue.append(EntityStreamEvent.timed(3L, 0L));
         RemovalPoll poll = poll();
         poll.run();
         poll.runToEnd();
@@ -764,8 +767,8 @@ class RemovalPollTest {
         RemovalPoll poll = poll();
         poll.run();
         poll.drained(5, 1L);
-        queue.append(EntityStreamEvent.timed(2L));
-        queue.append(EntityStreamEvent.timed(3L));
+        queue.append(EntityStreamEvent.timed(2L, 0L));
+        queue.append(EntityStreamEvent.timed(3L, 0L));
         poll.run();
         poll.runToEnd();
         assertTrue(records.keeps.isEmpty());
@@ -779,11 +782,11 @@ class RemovalPollTest {
         queue.append(EntityStreamEvent.emptied(6, 1L, facts(30), 1L));
         queue.append(answeredRemoval(5, 1L, A, ItemCounts.UNKNOWN, 1L, true));
         EntityStreamEvent pickup = EntityStreamEvent.removed(6, 1L, B, false, false, EntityStreamEvent.HEALTH_UNKNOWN,
-                true, false, facts(ItemCounts.UNKNOWN), 1L, ACCEPTING, 0L);
+                true, false, false, facts(ItemCounts.UNKNOWN), 1L, ACCEPTING, 0L);
         pickup.answerHopper(false);
         queue.append(pickup);
-        queue.append(EntityStreamEvent.timed(2L));
-        queue.append(EntityStreamEvent.timed(3L));
+        queue.append(EntityStreamEvent.timed(2L, 0L));
+        queue.append(EntityStreamEvent.timed(3L, 0L));
         RemovalPoll poll = poll();
         poll.run();
         poll.runToEnd();
@@ -966,6 +969,334 @@ class RemovalPollTest {
         assertSame(removeThrown, warnings.drain(FAILURE).getThrown());
     }
 
+    private static EntityStreamEvent mobRemoval(int id, long spawnNumber, UUID uuid) {
+        return EntityStreamEvent.removed(id, spawnNumber, uuid, false, false, EntityStreamEvent.HEALTH_UNKNOWN, false,
+                false, false, null, 0L, null, 0L);
+    }
+
+    private static void listedMob(FakeRecords held, int id, UUID uuid) {
+        held.hold(id, 1L, Kind.LIVING, uuid);
+        held.answerMobFacts(id, StayPut.LISTED);
+    }
+
+    private void appendTime() {
+        timeCount++;
+        queue.append(EntityStreamEvent.timed(timeCount, gameTime));
+        gameTime += 20L;
+    }
+
+    private static void run(RemovalPoll poll) {
+        poll.setting(true);
+        poll.player(0.0, 64.0, 0.0);
+        poll.run();
+    }
+
+    private void stay(RemovalPoll poll) {
+        queue.append(EntityStreamEvent.started());
+        for (long passed = 0L; passed <= 1_800L; passed += 20L) {
+            appendTime();
+            run(poll);
+        }
+    }
+
+    // Five packets 20 apart: the fifth is 100 past the last before the removal, so the mark falls due in its run.
+    private void hold(RemovalPoll poll) {
+        for (int run = 0; run < 5; run++) {
+            appendTime();
+            run(poll);
+        }
+    }
+
+    private static void settle(RemovalPoll poll) {
+        for (int run = 0; run < StayPut.SETTLE_RUNS; run++) {
+            run(poll);
+        }
+    }
+
+    @Test
+    void aStayPutDropIsCountedAndRemembered() {
+        listedMob(records, 5, A);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        assertTrue(records.holds(5));
+        hold(poll);
+        settle(poll);
+        assertEquals(1, poll.stayPutDrops());
+        assertEquals(0, poll.deathDrops());
+        assertTrue(dropped.contains(A));
+        assertFalse(records.holds(5));
+        assertTrue(records.keeps.isEmpty());
+        assertEquals(0, poll.failed());
+    }
+
+    @Test
+    void aStayPutDropWhoseRemoveFailsIsNotCounted() {
+        listedMob(records, 5, A);
+        records.refuseRemove(5);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        hold(poll);
+        settle(poll);
+        assertEquals(1, Collections.frequency(records.calls, "remove 5/1"));
+        assertEquals(0, poll.stayPutDrops());
+        assertFalse(dropped.contains(A));
+        assertFalse(records.calls.contains("holds " + A));
+        assertTrue(records.keeps.isEmpty());
+    }
+
+    @Test
+    void aStayPutOutcomeThatThrowsIsCountedAndTheRunGoesOn() {
+        listedMob(records, 5, A);
+        listedMob(records, 6, B);
+        records.throwOnKept(5, new IllegalStateException("kept 5"));
+        records.throwOnKept(6, new IllegalStateException("kept 6"));
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        queue.append(mobRemoval(6, 1L, B));
+        run(poll);
+        assertEquals(0, poll.failed());
+        poll.setting(false);
+        assertEquals(2, poll.failed());
+
+        FakeRecords throwingRemoves = new FakeRecords();
+        listedMob(throwingRemoves, 7, B);
+        listedMob(throwingRemoves, 8, C);
+        throwingRemoves.throwOnRemove(7, new IllegalStateException("remove 7"));
+        throwingRemoves.throwOnRemove(8, new IllegalStateException("remove 8"));
+        RemovalPoll second = new RemovalPoll(queue, throwingRemoves, dropped, true, () -> 0L);
+        stay(second);
+        queue.append(mobRemoval(7, 1L, B));
+        queue.append(mobRemoval(8, 1L, C));
+        run(second);
+        hold(second);
+        for (int run = 1; run < StayPut.SETTLE_RUNS; run++) {
+            run(second);
+        }
+        assertEquals(0, second.failed());
+        throwingRemoves.hold(9, 1L, Kind.LIVING, A);
+        queue.append(death(9, 1L, A));
+        second.setting(true);
+        second.player(0.0, 64.0, 0.0);
+        assertEquals(2, second.failed());
+        second.run();
+        assertEquals(1, second.deathDrops());
+        assertEquals(2, second.failed());
+        assertEquals(2, warnings.drainAll(FAILURE).size());
+    }
+
+    @Test
+    void aMarkedMobIsNotKeptUntilItsMarkEnds() {
+        listedMob(records, 5, A);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        run(poll);
+        assertTrue(records.keeps.isEmpty());
+        queue.append(EntityStreamEvent.restart());
+        run(poll);
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+        hold(poll);
+        settle(poll);
+        poll.runToEnd();
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+        assertEquals(0, poll.stayPutDrops());
+    }
+
+    @Test
+    void aRestartEventReachesTheRule() {
+        listedMob(records, 5, A);
+        listedMob(records, 6, B);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        assertTrue(records.keeps.isEmpty());
+        queue.append(EntityStreamEvent.restart());
+        queue.append(mobRemoval(6, 1L, B));
+        run(poll);
+        assertEquals(Arrays.asList("5/1", "6/1"), records.keeps);
+        hold(poll);
+        settle(poll);
+        assertEquals(0, poll.stayPutDrops());
+    }
+
+    @Test
+    void aProofWinsOverTheStayPutRule() {
+        listedMob(records, 5, A);
+        listedMob(records, 6, B);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(death(5, 1L, A));
+        queue.append(mobRemoval(6, 1L, B));
+        run(poll);
+        assertEquals(1, poll.deathDrops());
+        assertEquals(0, poll.stayPutDrops());
+        hold(poll);
+        settle(poll);
+        assertEquals(1, Collections.frequency(records.calls, "remove 5/1"));
+        assertEquals(1, poll.stayPutDrops());
+        assertFalse(records.holds(6));
+        assertTrue(records.keeps.isEmpty());
+    }
+
+    @Test
+    void onlyLivingKindsAreOffered() {
+        records.hold(5, 1L, Kind.ITEM, A);
+        records.answerMobFacts(5, StayPut.LISTED);
+        listedMob(records, 6, B);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(takenRemoval(5, 1L, A, false, false));
+        queue.append(mobRemoval(6, 1L, B));
+        run(poll);
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+        hold(poll);
+        settle(poll);
+        assertEquals(1, poll.stayPutDrops());
+        assertTrue(records.holds(5));
+        assertFalse(records.holds(6));
+    }
+
+    @Test
+    void theSettingIsTakenBeforeTheRunsEvents() {
+        listedMob(records, 5, A);
+        listedMob(records, 6, B);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        assertTrue(records.keeps.isEmpty());
+        poll.setting(false);
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+        poll.player(0.0, 64.0, 0.0);
+        queue.append(mobRemoval(6, 1L, B));
+        poll.run();
+        assertEquals(Arrays.asList("5/1", "6/1"), records.keeps);
+    }
+
+    @Test
+    void theReadIsTakenBeforeTheRunsEvents() {
+        listedMob(records, 5, A);
+        listedMob(records, 6, B);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        assertTrue(records.keeps.isEmpty());
+        poll.setting(true);
+        poll.noPlayer();
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+        queue.append(mobRemoval(6, 1L, B));
+        poll.run();
+        assertEquals(Arrays.asList("5/1", "6/1"), records.keeps);
+    }
+
+    @Test
+    void runToEndDropsNothingByThisRule() {
+        listedMob(records, 5, A);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        assertTrue(records.keeps.isEmpty());
+        for (int packet = 0; packet < 40; packet++) {
+            appendTime();
+        }
+        poll.runToEnd();
+        assertEquals(0, poll.stayPutDrops());
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+        assertTrue(records.holds(5));
+    }
+
+    @Test
+    void aDrainForgetsTheStayPutMark() {
+        listedMob(records, 5, A);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        assertTrue(records.keeps.isEmpty());
+        poll.drained(5, 1L);
+        queue.append(EntityStreamEvent.restart());
+        run(poll);
+        poll.runToEnd();
+        assertTrue(records.keeps.isEmpty());
+        assertEquals(0, poll.stayPutDrops());
+    }
+
+    @Test
+    void aSpawnEventReachesTheRule() {
+        listedMob(records, 5, A);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(mobRemoval(5, 1L, A));
+        run(poll);
+        assertTrue(records.keeps.isEmpty());
+        queue.append(EntityStreamEvent.spawned(5, 2L, A));
+        run(poll);
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+        hold(poll);
+        settle(poll);
+        assertEquals(0, poll.stayPutDrops());
+    }
+
+    @Test
+    void aHiddenEventReachesTheRule() {
+        listedMob(records, 5, A);
+        listedMob(records, 6, B);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(EntityStreamEvent.hidden(A));
+        queue.append(EntityStreamEvent.spawned(5, 1L, A));
+        queue.append(mobRemoval(5, 1L, A));
+        queue.append(mobRemoval(6, 1L, B));
+        run(poll);
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+    }
+
+    @Test
+    void theRidingAnswerReachesTheRule() {
+        listedMob(records, 5, A);
+        listedMob(records, 6, B);
+        RemovalPoll poll = poll();
+        stay(poll);
+        queue.append(EntityStreamEvent.removed(5, 1L, A, false, false, EntityStreamEvent.HEALTH_UNKNOWN, false, false,
+                true, null, 0L, null, 0L));
+        queue.append(mobRemoval(6, 1L, B));
+        run(poll);
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+    }
+
+    @Test
+    void aTimedEventFeedsBothClocks() {
+        records.hold(5, 1L, Kind.ITEM, A);
+        listedMob(records, 6, B);
+        RemovalPoll poll = poll();
+        stay(poll);
+        long last = gameTime - 20L;
+        queue.append(answeredRemoval(5, 1L, A, 4, timeCount, false));
+        queue.append(mobRemoval(6, 1L, B));
+        run(poll);
+        assertTrue(records.keeps.isEmpty());
+        queue.append(EntityStreamEvent.timed(timeCount + 1L, last + 50L));
+        queue.append(EntityStreamEvent.timed(timeCount + 2L, last + 100L));
+        run(poll);
+        assertEquals(Collections.singletonList("5/1"), records.keeps);
+        for (int run = 1; run < StayPut.SETTLE_RUNS; run++) {
+            run(poll);
+        }
+        assertEquals(0, poll.stayPutDrops());
+        run(poll);
+        assertEquals(1, poll.stayPutDrops());
+        assertFalse(records.holds(6));
+    }
+
     private static final class FakeRecords implements RemovalPoll.Records {
         private final Map<Integer, Long> spawnNumbers = new HashMap<>();
         private final Map<Integer, Kind> kinds = new HashMap<>();
@@ -976,6 +1307,7 @@ class RemovalPollTest {
         private final Map<Integer, Throwable> keptThrows = new HashMap<>();
         private final Set<Integer> refusedRemoves = new HashSet<>();
         private final Deque<Boolean> restoreAnswers = new ArrayDeque<>();
+        private final Map<Integer, Integer> mobFacts = new HashMap<>();
         final List<String> calls = new ArrayList<>();
         final List<String> keeps = new ArrayList<>();
         final List<String> restores = new ArrayList<>();
@@ -1015,10 +1347,20 @@ class RemovalPollTest {
             restoreThrows.put(id, thrown);
         }
 
+        void answerMobFacts(int id, int facts) {
+            mobFacts.put(id, facts);
+        }
+
         void answerRestores(boolean... answers) {
             for (boolean answer : answers) {
                 restoreAnswers.add(answer);
             }
+        }
+
+        @Override
+        public int mobFacts(int id, long spawnNumber) {
+            Integer facts = mobFacts.get(id);
+            return facts != null && holds(id, spawnNumber) ? facts : 0;
         }
 
         @Override
