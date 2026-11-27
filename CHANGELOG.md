@@ -6,7 +6,11 @@ The release pipeline ships the section whose heading matches the release version
 `<version>` is the mod_version core) as the notes on Modrinth, CurseForge, and the GitHub release. Write each
 version's notes here before tagging; a release with no matching section fails rather than shipping empty notes.
 
-## 1.3.1
+## 1.4.0
+
+### Added
+
+- New setting Clean Up Mobs When Standing Still, on by default: after you stay within 8 blocks of one place for 90 seconds, despawning mobs that go out of view are no longer saved, so a long stay at a farm no longer fills the save with despawned mobs. A mob that only moved out of view is left out too. Named mobs are always kept. Turn it off on a server that hides mobs behind walls.
 
 ### Fixed
 
@@ -35,6 +39,7 @@ version's notes here before tagging; a release with no matching section fails ra
 - A download opened in singleplayer on Minecraft 26.3 is now marked "Singleplayer" and blocked from resuming by default, whatever its area holds, on whichever version it is resumed. Before, one opened where no bed, workstation or similar block had been saved was missed, and a resume mixed generated chunks into it. A download opened on Minecraft 26.1 or later before this version now shows the mark too, and can be restored from a zip made before it was opened.
 - Minecraft 1.21.10 and later: a parrot on your shoulder when a download finishes is now saved on your shoulder. Before, it was missing from the save, or left where the download first saw it. A parrot that was already on your shoulder when the download started comes back without its name.
 - A double chest made by placing a chest beside a saved one now stays outlined as unsaved until you open it, also on later resumes and when another player placed the chest. Before, it showed as saved, though the new chest's items were not in the save. A chest you opened and found empty now shows as saved when you resume the download. In a world downloaded with an earlier version of the mod, a double chest with items in only one of its two chests shows as unsaved until you open it once.
+- Entities the server removed during a download are no longer saved where they were last seen: mobs that died, snowballs and eggs that hit something (on servers newer than 1.10), fireworks that went off, items a hopper collected, items that merged into another stack, items and arrows that a player picked up and, on servers running Minecraft 1.17 or later, experience orbs that a player picked up. An entity that only went out of view is still saved, with two exceptions: an item lying at a hopper, and the mobs that the setting Clean Up Mobs When Standing Still leaves out.
 
 ## 1.3.0
 
