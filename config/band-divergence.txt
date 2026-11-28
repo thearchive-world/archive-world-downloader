@@ -414,3 +414,14 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHeldEntityStore
 # 1.21.11 builds with Java 21 (java_version=21), so the game-test mixin config sets compatibilityLevel JAVA_21;
 # 26.1.2 and later build with Java 25 and set JAVA_25.
 fabric/src/gametest/resources/wdl-gametest.mixins.json
+
+# 1.21.11's ChunkPos is a class with no containing, so the waits name a block's chunk as new ChunkPos(pos); 26.1
+# made it a record with ChunkPos.containing. Its fabric-api 0.141.6 client gametest API has no
+# TestServerContext.waitFor, so the test polls the server through its own awaitOnServer; fabric-api 0.160.0 for 26.2
+# has waitFor.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlAutoDownloadEarlyJoinTest.java
+# 1.21.11's ChunkPos is a class with no containing, so the waits name a block's chunk as new ChunkPos(pos); 26.1
+# made it a record with ChunkPos.containing. Its fabric-api 0.141.6 client gametest API has no
+# TestServerContext.waitFor, so the test polls the server through its own awaitOnServer, and it dismisses the screen
+# through Minecraft.setScreen; fabric-api 0.160.0 for 26.2 has waitFor, and 26.2 moved setScreen into Minecraft.gui.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlStayPutRemovalTest.java
