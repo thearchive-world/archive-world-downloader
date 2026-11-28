@@ -99,7 +99,8 @@ neoforge/src/main/java/world/thearchive/wdl/neoforge/WdlNeoForge.java
 # 26.2 names the enderman's class EnderMan, whose carried-block key the tee reads; 26.3 renamed it Enderman.
 neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgeConnectionTee.java
 # 26.2's SerializableChunkData constructor carries the long-array carving mask in its descriptor; 26.3 dropped that
-# component.
+# component. 26.2 names the enderman's class EnderMan, whose carried-block key the transformer opens; 26.3 renamed it
+# Enderman.
 neoforge/src/main/resources/META-INF/accesstransformer.cfg
 
 # Deleted on 26.2: vanilla has no blocks_motion_in_heightmap tags before 26.3, so the heightmap predicates are
