@@ -785,3 +785,24 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHopperMergeRemo
 # as 1.21.10 does, so the client's acceptance of a teleport can arrive after a hop of the camera and send the player
 # back to its old place every tick after; before each hop the test waits until no teleport awaits its acceptance.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHopperCartRemovalTest.java
+
+# 1.21.4 lists 30 kinds: it has no parched and no nautilus, and its zombie horse does not despawn, so it has no tame
+# sign and no horse or tamable flags; its EquipmentSlot has no SADDLE, which 1.21.5 added, so it has no saddle sign,
+# and a zombie shows the body sign; 1.21.11 lists 33. And below 1.21.11 ResourceKey exposes its id as location();
+# 1.21.11 renamed it identifier().
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
+# 1.21.4 lists no zombie horse and no nautilus, so the tee opens no horse or tamable flags key; below 1.21.11
+# AbstractFish sits in animal, and 1.21.11 moved it to animal.fish.
+fabric/src/main/java/world/thearchive/wdl/fabric/FabricConnectionTee.java
+# 1.21.4 lists no zombie horse and no nautilus, so the tee opens no horse or tamable flags key; below 1.21.11
+# AbstractFish sits in animal, and 1.21.11 moved it to animal.fish.
+neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgeConnectionTee.java
+# Below 1.21.5 ServerLevel has no areEntitiesActuallyLoadedAndTicking, which 1.21.5 added, so the test waits until
+# the chunk's entities are loaded and its position is entity-ticking.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlAutoDownloadEarlyJoinTest.java
+# Below 1.21.5 ServerLevel has no areEntitiesActuallyLoadedAndTicking, so the waits ask that the chunk's entities are
+# loaded and its position is entity-ticking, and CompoundTag.getList takes the element type and ListTag.getDouble
+# takes no default, where 1.21.5 added getListOrEmpty and getDoubleOr. Below 1.21.11 there is no graphics preset, and
+# a change of the render distance changes no other option, so the options leg restores the render distance alone;
+# 1.21.11 added GraphicsPreset, which that change sets to custom.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlStayPutRemovalTest.java
