@@ -64,8 +64,9 @@ neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgeOutlineRegistrar.ja
 common/src/test/java/world/thearchive/wdl/adapter/ChunkMergeTest.java
 # 26.1.2 keeps the block entity type constants on BlockEntityType; 26.2 moved them to BlockEntityTypes.
 common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelity.java
-# 26.1.2 keeps the entity type constants on EntityType and builds its login packet without onlineMode; 26.2 moved
-# the constants to EntityTypes and added onlineMode.
+# 26.1.2 keeps the entity type constants on EntityType, builds its login packet without onlineMode and has no
+# sulfur cube, so the mob data ids are five; 26.2 moved the constants to EntityTypes, added onlineMode and added
+# the sulfur cube's id.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/test/java/world/thearchive/wdl/adapter/ItemLocationScrubTest.java
@@ -199,11 +200,14 @@ common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDri
 # this build script keeps the paragraph over the clientGameTest vmArg that 26.2 and dev drop.
 fabric/build.gradle.kts
 
-# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+# 26.1.2 keeps the entity type constants on EntityType and has no sulfur cube, so the mob data ids are five; 26.2
+# moved the constants to EntityTypes and added the sulfur cube's id.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
-# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+# 26.1.2 keeps the entity type constants on EntityType and has no sulfur cube, so the mob data ids are five; 26.2
+# moved the constants to EntityTypes and added the sulfur cube's id.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
-# 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
+# 26.1.2 keeps the entity type constants on EntityType and has no sulfur cube, so the mob data ids are five; 26.2
+# moved the constants to EntityTypes and added the sulfur cube's id.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
