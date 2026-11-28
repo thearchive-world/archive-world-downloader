@@ -224,3 +224,20 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMountReleaseTest.java
+
+# 1.21.10 lists no zombie horse and no nautilus, so it reads no horse or tamable flags and the mob data ids are
+# three; 1.21.11 lists both and reads five.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+# 1.21.10 lists 30 kinds: it has no parched and no nautilus, and its zombie horse does not despawn, so it has no
+# tame sign and no horse or tamable flags, and a zombie shows the saddle and body signs; 1.21.11 lists 33. And below
+# 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
+# 1.21.10 lists no zombie horse and no nautilus, so the tee opens no horse or tamable flags key; below 1.21.11
+# AbstractFish sits in animal, and 1.21.11 moved it to animal.fish.
+fabric/src/main/java/world/thearchive/wdl/fabric/FabricConnectionTee.java
+# 1.21.10 lists no zombie horse and no nautilus, so the tee opens no horse or tamable flags key; below 1.21.11
+# AbstractFish sits in animal, and 1.21.11 moved it to animal.fish.
+neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgeConnectionTee.java
+# 1.21.10 has no graphics preset, and a change of the render distance changes no other option there, so the
+# options leg restores the render distance alone; 1.21.11 added GraphicsPreset, which that change sets to custom.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlStayPutRemovalTest.java
