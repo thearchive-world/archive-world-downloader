@@ -28,6 +28,10 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # VecDelta decoded through VecDeltaCodec, split the sync into a PositionPath and two rotation fields, and renamed
 # the removal accessor entityIds.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
+# 26.2's server does not send a vehicle's passenger list to a player whose own seat on it changed in the same change,
+# so the class comment says when a rider's held position can be the base of a relative move; 26.3 sends the list to
+# every tracking player.
+common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 # 26.2 checks Enter against the GLFW key codes and opens folders and links through Util.getPlatform(); 26.3 replaced
 # GLFW with SDL, so the check is KeyEvent.isConfirmation() and the opens go through Blaze3D.openPath and openUri.
 common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
@@ -82,12 +86,18 @@ fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 # 26.2 registers the peek key with InputConstants.Type.KEYSYM and a GLFW key code; 26.3 replaced GLFW with SDL, so
 # the mapping takes InputConstants.KEY_LALT as a keyboard key.
 fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricClient.java
+# 26.2 names the enderman's class EnderMan, whose carried-block key the tee reads; 26.3 renamed it Enderman.
+fabric/src/main/java/world/thearchive/wdl/fabric/FabricConnectionTee.java
+# 26.2 names the enderman's class EnderMan, whose carried-block key the widener opens; 26.3 renamed it Enderman.
+fabric/src/main/resources/wdl.accesswidener
 # 26.2 registers the keybind with InputConstants.Type.KEYSYM and a GLFW key code; 26.3 replaced GLFW with SDL, so
 # the mapping takes InputConstants.UNKNOWN's value as a keyboard key.
 neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgePlatformBridge.java
 # 26.2 registers the peek key with InputConstants.Type.KEYSYM and a GLFW key code; 26.3 replaced GLFW with SDL, so
 # the mapping takes InputConstants.KEY_LALT as a keyboard key.
 neoforge/src/main/java/world/thearchive/wdl/neoforge/WdlNeoForge.java
+# 26.2 names the enderman's class EnderMan, whose carried-block key the tee reads; 26.3 renamed it Enderman.
+neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgeConnectionTee.java
 # 26.2's SerializableChunkData constructor carries the long-array carving mask in its descriptor; 26.3 dropped that
 # component.
 neoforge/src/main/resources/META-INF/accesstransformer.cfg
