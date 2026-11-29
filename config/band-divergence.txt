@@ -106,6 +106,10 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # explicit fields and accessors rather than the record the bands from 1.17.1 up carry.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPos.java
 
+# Java 8 form: no records (Java 16), so the start read's mob, its entity id and UUID, is a final class with
+# explicit fields and accessors.
+common/src/main/java/world/thearchive/wdl/adapter/SeededMob.java
+
 # Java 8 form: no records, so the packet-derived entity frame is a final class with explicit fields and accessors.
 common/src/main/java/world/thearchive/wdl/adapter/PacketEntity.java
 
@@ -1214,6 +1218,9 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob, painting and orb spawn packets
 # empty and fills them through read.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# Below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob spawn packet empty and fills it
+# through read. 1.16.5 has no glow squid, so the list holds 28 kinds. Java 8 form: no Set.of or Map.of.
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
 
 # Below 1.17 there is no slf4j, so the marker's logger is log4j2's. Java 8 form: a type test cannot bind a pattern
 # variable (Java 16), so the listener read tests and casts the pipeline's packet handler.
