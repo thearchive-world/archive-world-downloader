@@ -73,20 +73,22 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # teleport plus ClientboundEntityPositionSyncPacket and PositionMoveRotation, the byte-encoded packet rotations are
 # decoded in the capture, and the single BOAT type replaces the per-wood split (the chest boat is a 1.19 addition).
 # Below 1.19 there is no VecDeltaCodec, and Entity has no getPacketCoordinates below 1.16.5, so the packet-visible base
-# position is the entity's position(). Below 1.20.2 the respawn and login packets carry no CommonPlayerSpawnInfo, so
-# the entered dimension is read directly through the two packets' getDimension, which below 1.16 returns a
-# DimensionType named through DimensionType.getName (no ResourceKey). Below 1.17 there is no GLOW_ITEM_FRAME type,
+# position is the entity's position(). Below 1.20.2 the respawn and login packets carry no CommonPlayerSpawnInfo, so the
+# entered dimension is read directly through the two packets' getDimension, which below 1.16 returns a DimensionType
+# named through DimensionType.getName (no ResourceKey). Below 1.17 there is no GLOW_ITEM_FRAME type,
 # ClientboundRemoveEntitiesPacket.getEntityIds returns an int array rather than an IntList, and Entity has no
 # recreateFromPacket (an item frame and a leash knot are rebuilt from the add packet's position and data by hand); the
 # relative move takes the three short deltas the loader tee reads off the packet's widened protected fields. Below 1.16
 # the equipment packet is ClientboundSetEquippedItemPacket carrying one slot and stack (ClientboundSetEquipmentPacket's
 # slot list is a 1.16 addition), EntityType.chunkRange is the tracking range (renamed clientTrackingRange at 1.16),
-# there is no STRIDER type, and the send-range sample names the dimension through Level.getDimension().getType().
-# Below 1.15 the client level is MultiPlayerLevel (renamed ClientLevel at 1.15), the player position is the public x
-# and z fields (Entity.getX and getZ are 1.15 accessors), ClientboundAddMobPacket still carries the synched data inline
-# (getUnpackedData; 1.15 moved it to a following SetEntityData), so the mob spawn seeds those values, and
-# ClientboundMoveEntityPacket has no hasPosition, so a positioned move is recognized as its Pos or PosRot subclass.
-# Java 8 form: every instanceof over the spawn, move and remove packets is unbound, and there is no Set.of.
+# there is no STRIDER type, the send-range sample and the cart seeds name the dimension through
+# Level.getDimension().getType(), and ClientboundGameEventPacket carries its event as a plain int (1.16.5 names its
+# events as ClientboundGameEventPacket.Type constants), so the end credits are read as event 4. Below 1.15 the client
+# level is MultiPlayerLevel (renamed ClientLevel at 1.15), the player position is the public x and z fields (Entity.getX
+# and getZ are 1.15 accessors), ClientboundAddMobPacket still carries the synched data inline (getUnpackedData; 1.15
+# moved it to a following SetEntityData), so the mob spawn seeds those values, and ClientboundMoveEntityPacket has no
+# hasPosition, so a positioned move is recognized as its Pos or PosRot subclass. Java 8 form: every instanceof over the
+# spawn, move and remove packets is unbound, and there is no Set.of.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Java 8 form (java_version 8): no records (Java 16), so this MC-free packet-position carrier is a final class with
@@ -797,9 +799,11 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # Below 1.19 the ClientboundAddEntityPacket constructor takes ten arguments ending at the packet-visible Vec3 velocity,
 # without the trailing double the 1.19 constructor added, so the synthetic add-entity packets are built with the
 # ten-argument form. The relative move hands the capture its three short deltas alongside the packet, the seam the
-# loader tees feed below 1.17; below 1.16 TestRegistries only runs the bootstrap. Below 1.15 ClientboundAddMobPacket and
-# ClientboundAddPlayerPacket carry the synched data inline, so a zombie's spawn packet ends with its synched values and
-# a player's with the empty list's end byte, and one test drops a mob whose zero health only its spawn packet carried.
+# loader tees feed below 1.17; below 1.16 TestRegistries only runs the bootstrap, the equipment packet is
+# ClientboundSetEquippedItemPacket with one slot and stack, and ClientboundGameEventPacket takes its event as a plain
+# int, so the tests build both in those forms. Below 1.15 ClientboundAddMobPacket and ClientboundAddPlayerPacket carry
+# the synched data inline, so a zombie's spawn packet ends with its synched values and the other mob spawns and a
+# player's with the empty list's end byte, and one test drops a mob whose zero health only its spawn packet carried.
 # Below 1.15 the login and respawn packets carry no hashed seed, and the login packet no death-screen flag, so the test
 # builds them with 1.14.4's eight- and three-argument constructors. Java 8 form: no Set.of.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
@@ -847,8 +851,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkMerge.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging), and below 1.17 there is
 # no slf4j either, so the per-class logger is acquired through log4j2 LogManager directly. Java 8 form: no records or
-# List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies through Guava
-# ImmutableList.copyOf.
+# List.copyOf, so the stored copy and the published start read are final classes with two final fields, and the snapshot
+# and the start read copy through Guava ImmutableList.copyOf. The seed is a final class too, and since the removal
+# packet's ids arrive as an int array, noteCartsRemoved takes int[].
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
