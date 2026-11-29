@@ -195,6 +195,12 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/MountArmorCaptureTest.jav
 # constructor instead.
 common/src/test/java/world/thearchive/wdl/adapter/impl/SaddleCaptureTest.java
 
+# Below 1.19 a mob arrives in ClientboundAddMobPacket, whose type is the kind's numeric registry id, so the test builds
+# each spawn from a FriendlyByteBuf, and there is no Component.literal factory, so the custom name is a TextComponent;
+# below 1.19.3 the kinds resolve through Registry.ENTITY_TYPE, not BuiltInRegistries. Below 1.20.5 there is no bogged
+# and EquipmentSlot has no BODY, both added at 1.20.5, so the test lists 29 kinds and has no body sign.
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
+
 # Below the 1.21 update the HUD render callback carries a float partial-tick rather than a DeltaTracker, so the
 # shared overlay's render entry point takes a float.
 common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
