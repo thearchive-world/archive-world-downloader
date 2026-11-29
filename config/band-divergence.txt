@@ -944,6 +944,17 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # A hopper minecart is object 10 with data 5 (data 1, a chest minecart, is not one), the spawn's velocity is in whole
 # 1/8000 units, and the client cart's velocity is set in motionX to motionZ of a headless EntityMinecartHopper.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# 1.12.2 is classic MCP with no EntityType class, so the despawning mobs test names each kind by its EntityList key,
+# reads its registration as the round trip of its class through EntityList.getID and getClassFromID, builds the mob
+# spawn as an SPacketSpawnMob filled by readPacketData from a PacketBuffer ending in an empty data-entry list, and
+# lists 19 kinds: no drowned, phantom or fish. The custom name is a string there and the carried block a Guava
+# Optional, and with no fish key the test of a value under another key's id stores it under the carried block's.
+# Java 8 form: no Set.of or Map.of.
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
+# Absent from dev: 1.12.2's client level has no entitiesForRendering, and its loadedEntityList, which the mobs' start
+# read walks, holds an entity set dead until the next World.updateEntities, so the test pins that the read skips a
+# removed mob and keeps a dying one, over a headless WorldClient and a Minecraft allocated without its constructor.
+common/src/test/java/world/thearchive/wdl/adapter/impl/GameReadsTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.12.2 (doVinesSpread, doWardenSpawning,
 # doTraderSpawning and doPatrolSpawning are later additions), so the runtime filter surfaces six and the layout skips
