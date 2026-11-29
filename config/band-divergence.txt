@@ -55,7 +55,9 @@ common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # range-10 exclusion list is dropped; Entity has no position(), so the base is read off the x, y and z fields; and the
 # Pos and PosRot move packets are unnamed in the bridge mapping (class_2028, class_2029). The hopper minecart seeds read
 # the level's loaded-entity list (field_4541; no entitiesForRendering), where a removed entity stays until the next
-# level tick, so a seed skips an entity that is no longer alive.
+# level tick, so a seed skips an entity that is no longer alive. 1.13.2 has no ClientboundSetChunkCacheRadiusPacket,
+# so no chunk radius restarts the wait, and its ClientboundSetEntityLinkPacket names no holder as -1, so the lead is
+# stored as the 0 every reader of the holder takes for none.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # The Java 8 floor has no records, so this MC-free packet-position carrier, a record from 1.17.1 up, is a
@@ -665,14 +667,17 @@ forge/gradle.properties
 forge/gradle/gradle-daemon-jvm.properties
 
 # Absent from dev: the island's access transformer in the classic SRG member scheme with 1.13.2's SRG class names
-# (NetworkManager, SPacketEntity, SPacketEntityStatus, EntityLivingBase, ContainerHorseInventory), widening the
-# Connection channel, the move and entity-event packets' entity ids, the living entity's health data id and
-# HorseInventoryMenu.horse; the move deltas are int fields with public getXa/getYa/getZa (1.14.4 widens its shorts).
+# (NetworkManager, SPacketEntity, SPacketEntityStatus, EntityLivingBase, EntityItem, Entity, EntityEnderman,
+# AbstractFish, ContainerHorseInventory), widening the Connection channel, the move and entity-event packets' entity
+# ids, the data ids of the living entity's health, the item entity's item, the custom name, the enderman's carried
+# block and the fish's from-bucket flag, and HorseInventoryMenu.horse; the move deltas are int fields with public
+# getXa/getYa/getZa (1.14.4 widens its shorts).
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
-# The Forge connection tee names four members the Forge access transformer widens (net.minecraft.network.Connection
-# channel, the ClientboundMoveEntityPacket and ClientboundEntityEventPacket entity ids and LivingEntity.DATA_HEALTH_ID,
-# all non-public at 1.13.2) and narrows the packet's int move-deltas to the shared ConnectionTee contract's short: at
+# The Forge connection tee names eight members the Forge access transformer widens (net.minecraft.network.Connection
+# channel, the ClientboundMoveEntityPacket and ClientboundEntityEventPacket entity ids, LivingEntity.DATA_HEALTH_ID,
+# ItemEntity.DATA_ITEM, Entity.DATA_CUSTOM_NAME, EnderMan.DATA_CARRY_STATE and AbstractFish.FROM_BUCKET, all
+# non-public at 1.13.2) and narrows the packet's int move-deltas to the shared ConnectionTee contract's short: at
 # 1.13.2 the deltas are int with public getters and are read as a sign-extended short off the wire, so the narrowing
 # is exact. Absent from dev.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
@@ -775,8 +780,9 @@ common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 
 # Below 1.14 a general spawn packet names its entity by object number, so the test builds the held item's spawn from a
-# buffer with object 2 (1.14.4's is built from its EntityType); and 1.13.2's Items lists no block item, so the test's
-# stacks are diamonds, not stone.
+# buffer with object 2 (1.14.4's is built from its EntityType); 1.13.2's Items lists no block item, so the test's
+# stacks are diamonds, not stone; and the position subclass of ServerboundMovePlayerPacket is unnamed in the bridge
+# mapping (class_696).
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 
 # Below 1.19 the spawn is split by packet, so the synthetic add-entity packets are 1.13.2's: ClientboundAddEntityPacket
@@ -787,7 +793,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # placeholder's field_3255 to field_3257; a seeded cart's packet position is written straight into its xp, yp and zp.
 # 1.13.2's login and respawn packets take a Difficulty, and its login packet no chunk radius, so the test builds both
 # with those constructors on the bridge's field_18954 overworld; and 1.13.2's Items lists no block item, so the test's
-# stack is a diamond, not stone.
+# stack is a diamond, not stone. 1.13.2 has no chunk radius packet, so no test restarts on one, and its lead packet
+# names no holder as -1, so a test of its own sends that value through the capture.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.13.2 (doTraderSpawning and doPatrolSpawning
@@ -850,8 +857,9 @@ common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging), and below 1.17 there is
 # no slf4j either, so the per-class logger is acquired through log4j2 LogManager directly. Java 8 form: no records or
-# List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies through Guava
-# ImmutableList.copyOf.
+# List.copyOf, so the stored copy and the published start read are final classes with two final fields, and the snapshot
+# and the start read copy through Guava ImmutableList.copyOf. The seed is a final class too, and since the removal
+# packet's ids arrive as an int array, noteCartsRemoved takes int[].
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
@@ -1141,7 +1149,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTes
 # Below 1.14 a general spawn packet names its entity by object number, so the test builds the firework rocket's spawn
 # from a buffer with object 76, the picked-up item from one with object 2 and the hopper minecart from one with object
 # 10 and data 5; 1.13.2's Items lists no block item, so the stacks are diamonds, not stone; and the overworld
-# DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture names that constant.
+# DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture and the report check
+# name that constant.
 # 1.13.2's ExperienceOrb and ItemEntity have no EntityType constructor, so the test builds the client's orb and item
 # with the level alone.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.java
