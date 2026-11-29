@@ -1159,6 +1159,18 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # with data 5 (data 1, a chest minecart, is not one), the spawn's velocity is in whole 1/8000 units, and the client
 # cart's velocity is set in field_3255 to field_3257 of a headless MinecartHopper.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# Below 1.16 there is no RegistryAccess and no ResourceKey, so the test bootstraps the registries through
+# TestRegistries.bootstrap() and reads each kind's registration as its key's round trip through Registry.ENTITY_TYPE,
+# by getOptional, since below 1.14 that registry has no default value and its get throws; below 1.17 a packet has no
+# FriendlyByteBuf constructor, so the test builds the mob spawn packet empty and fills it through read, and below 1.15
+# ClientboundAddMobPacket carries the synched data inline, so the hand-written mob spawn buffer ends with an empty
+# synched-value list. 1.13.2 has no hoglin, piglin or pillager and names the zombified piglin ZOMBIE_PIGMAN, so the
+# list holds 25 kinds. Java 8 form: no Set.of or Map.of.
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
+# Absent from dev: 1.13.2's client level has no entitiesForRendering, and its loaded-entity list (field_4541), which the
+# mobs' start read walks, holds a removed entity until the next level tick, so the test pins that the read skips a
+# removed mob and keeps a dying one, over a headless MultiPlayerLevel and a Minecraft allocated without its constructor.
+common/src/test/java/world/thearchive/wdl/adapter/impl/GameReadsTest.java
 # 1.13.2's client queue is the 1.13 form of addScheduledTask (method_6635), which runs the task at once on the client
 # thread and queues it otherwise, so the marker tests the play listener first and keeps no inline arm of its own.
 common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
