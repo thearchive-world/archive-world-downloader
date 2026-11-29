@@ -1262,6 +1262,12 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.java
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap().
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# Below 1.16 there is no RegistryAccess and no ResourceKey, so the test bootstraps the registries through
+# TestRegistries.bootstrap() and reads each kind's registration as its key's round trip through Registry.ENTITY_TYPE;
+# below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob spawn packet empty and fills it
+# through read. 1.15.2 has no hoglin or piglin and names the zombified piglin ZOMBIE_PIGMAN, so the list holds 26
+# kinds. Java 8 form: no Set.of or Map.of.
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the registries through TestRegistries.bootstrap(), and
 # 1.15.2 has no EntityDimensions.makeBoundingBox, so the cart's box comes from EntityType.getAABB.
 common/src/test/java/world/thearchive/wdl/adapter/impl/HopperGeometryTest.java
