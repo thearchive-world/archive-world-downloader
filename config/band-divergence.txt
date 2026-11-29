@@ -64,8 +64,10 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # item frame's facing decoded with EnumFacing.getHorizontal, the 32-1.11 name of 1.12.2's byHorizontalIndex), a mob's
 # synched data arrives inline via SPacketSpawnMob.getDataManagerEntries, the entered dimension is DimensionType.getById
 # on the SPacketRespawn and SPacketJoinGame ids, the lightning SPacketSpawnGlobalEntity is left unread, the removal is
-# SPacketDestroyEntities with its ids read through getEntityIDs, and the data and math types are
-# EntityDataManager.DataEntry, MathHelper and Vec3d.
+# SPacketDestroyEntities with its ids read through getEntityIDs, the end credits are SPacketChangeGameState state 4,
+# and the data and math types are EntityDataManager.DataEntry, MathHelper and Vec3d. 1.11.2 has no view-distance
+# packet, so no chunk radius restarts the wait, and its SPacketEntityAttach names no holder as -1, so the lead is
+# stored as the 0 every reader of the holder takes for none.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # The Java 8 floor has no records, so this MC-free packet-position carrier, a record from 1.17.1 up, is a final class
@@ -713,9 +715,9 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # Below 1.20.2 there is no configuration phase, so the tee never observes a start-configuration packet and the
 # backend-transfer signal (signalTransfer, consumeTransferSignal) stays wired but is never raised. At 1.11.2 the packet
 # types are classic MCP: the connection is NetworkManager, the relative-move packet is SPacketEntity, whose int deltas
-# the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the
-# entity-event packet is SPacketEntityStatus with its event number read through getOpCode, and the removal packet is
-# SPacketDestroyEntities.
+# the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the client's
+# settings packet that restarts the stay-put wait is CPacketClientSettings, the entity-event packet is
+# SPacketEntityStatus with its event number read through getOpCode, and the removal packet is SPacketDestroyEntities.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # At 1.11.2 the shared mount-menu read names the classic net.minecraft.entity.Entity and
@@ -736,9 +738,11 @@ forge/src/main/resources/mcmod.info
 
 # Absent from dev: the island's access transformer in the classic SRG field_NNNNN_ scheme (TSRGv2 f_NNNNN_ from 1.17
 # up), widening the SPacketEntity entity id and the ContainerHorseInventory horse alone. Against 1.13.2's it drops the
-# NetworkManager channel widening, 1.11.2's NetworkManager exposing a public channel() getter, and the entity-event
-# packet's entity id and EntityLivingBase.HEALTH widenings, which the Forge tee reads by reflection; legacy FML does not
-# discover the file by its META-INF path, so the shipped jar's manifest names it in an FMLAT attribute.
+# NetworkManager channel widening, 1.11.2's NetworkManager exposing a public channel() getter, the entity-event
+# packet's entity id and the EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and
+# EntityEnderman.CARRIED_BLOCK widenings, which the Forge tee reads by reflection, and the fish's from-bucket
+# widening, 1.11.2 having no fish; legacy FML does not discover the file by its META-INF path, so the shipped jar's
+# manifest names it in an FMLAT attribute.
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
 # Absent from dev: the Forge tee reads the connection's pipeline through 1.11.2's public NetworkManager.channel()
@@ -746,8 +750,10 @@ forge/src/main/resources/META-INF/accesstransformer.cfg
 # the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no compile-time
 # widening), and narrows the packet's int move deltas (public getX, getY and getZ) to the shared ConnectionTee
 # contract's short, exact since the deltas are read as a sign-extended short off the wire. It reads
-# SPacketEntityStatus's entity id, EntityLivingBase.HEALTH and EntityItem.ITEM the same way, with the searge
-# field_149164_a, field_184632_c and field_184533_c, where 1.13.2's tee reads all three as widened fields.
+# SPacketEntityStatus's entity id, EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and
+# EntityEnderman.CARRIED_BLOCK the same way, with the searge field_149164_a, field_184632_c, field_184533_c,
+# field_184242_az and field_184718_bv, where 1.13.2's tee reads all five as widened fields; 1.11.2 has no fish, so its
+# tee reads no from-bucket key.
 # It reads ItemStack's package-private itemDamage the same way, with the searge field_77991_e, for the raw damage the
 # item key holds.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
@@ -873,7 +879,8 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # 1.11.2 has no ChatType (1.12.2's SPacketChat takes one), so the tee test's chat packet is built from its component
 # alone, a system message; its NonNullList has no from, so the whole-container packet's list is built with withSize and
 # set; and the item stack goes under DataSerializers.OPTIONAL_ITEM_STACK, 1.11.2's serializer for EntityItem.ITEM
-# (1.12.2's is ITEM_STACK).
+# (1.12.2's is ITEM_STACK). 1.11.2's Netty 4.0.23 refuses an EmbeddedChannel built with no handler, so the playback
+# tests give each one a ChannelInboundHandlerAdapter.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 
 # 1.11.2 has no EntityType: the spawn packet is an SPacketSpawnObject built from a positioned source entity with an
@@ -883,7 +890,11 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # are classic MCP NBTTagCompound. The removal tests spawn the projectiles that way with the object numbers 61
 # (snowball), 62 (egg), 76 (firework rocket) and 60 (arrow), and read the zombie's SPacketSpawnMob from a buffer. The
 # pickup tests send the item stack under DataSerializers.OPTIONAL_ITEM_STACK, 1.11.2's serializer for EntityItem.ITEM
-# (1.12.2's is ITEM_STACK).
+# (1.12.2's is ITEM_STACK). The stay-put tests send the game events as SPacketChangeGameState built from their state,
+# the passengers as SPacketSetPassengers and the lead as SPacketEntityAttach, each read from a buffer, and a mob's name
+# and gear as an SPacketEntityMetadata under DataSerializers.STRING and an SPacketEntityEquipment. 1.11.2 has no
+# view-distance packet, so there is no chunk radius test, and its lead packet names no holder as -1, so a test of its
+# own sends that value.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Four of the ten band-neutral curated game-rule specs have no rule at 1.11.2 (doVinesSpread, doWardenSpawning,
@@ -942,8 +953,9 @@ common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging) and slf4j enters the
 # library set at 1.17, so at 1.11.2 the per-class logger is acquired through log4j2's LogManager directly. Java 8
-# form: no records or List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies
-# through Guava ImmutableList.copyOf.
+# form: no records or List.copyOf, so the stored copy and the published start read are final classes with two final
+# fields, and the snapshot and the start read copy through Guava ImmutableList.copyOf. The seed is a final class too,
+# and since the removal packet's ids arrive as an int array, noteCartsRemoved takes int[].
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j enters the library set at 1.17, so at 1.11.2 the per-class
