@@ -595,6 +595,10 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # registry; 1.18.2's takes a Holder<DimensionType>.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
+# 1.17.1's ServerboundClientInformationPacket is a class whose public constructor takes seven arguments, without the
+# allowsListing flag of 1.18.2's record, so the test builds its settings packet with seven.
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+
 # Two of the ten band-neutral curated game-rule specs have no rule at 1.17.1 (doWardenSpawning arrived at 1.19 and
 # doVinesSpread by 1.19.4), so the runtime filter surfaces eight and the layout skips their order slots. Below 1.21.11
 # the fire-spread row binds the boolean doFireTick rather than the integer fire_spread_radius_around_player, so the
