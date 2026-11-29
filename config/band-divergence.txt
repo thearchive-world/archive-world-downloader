@@ -520,6 +520,12 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # stays for the controller wiring but is never raised below 1.20.2.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
+# Below 1.20.2 the client's settings packet is ServerboundClientInformationPacket in
+# net.minecraft.network.protocol.game, a record built from its eight values with no ClientInformation, so the tee
+# test imports it from there and builds its settings packet from those values; 1.20.2 has it in
+# net.minecraft.network.protocol.common, built from ClientInformation.createDefault().
+common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
+
 # Below 1.20.2 there is no AdvancementRequirements, so the fixture drives the two-argument
 # AdvancementProgress.update(Map<String, Criterion>, String[][]) with a no-argument Criterion (update reads only
 # the map keys).
