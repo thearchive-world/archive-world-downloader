@@ -1112,6 +1112,13 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionStoreTest.ja
 # below 1.15 ClientboundAddMobPacket carries the synched data inline, so a hand-written mob spawn buffer ends with an
 # empty synched-value list.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# Below 1.16 there is no RegistryAccess and no ResourceKey, so the test bootstraps the registries through
+# TestRegistries.bootstrap() and reads each kind's registration as its key's round trip through Registry.ENTITY_TYPE;
+# below 1.17 a packet has no FriendlyByteBuf constructor, so the test builds the mob spawn packet empty and fills it
+# through read, and below 1.15 ClientboundAddMobPacket carries the synched data inline, so the hand-written mob spawn
+# buffer ends with an empty synched-value list. 1.14.4 has no hoglin or piglin and names the zombified piglin
+# ZOMBIE_PIGMAN, so the list holds 26 kinds. Java 8 form: no Set.of or Map.of.
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
 # 1.14.4's ItemEntity has no areMergable (its merge test is the private merge(ItemEntity)), so the test asks the game's
 # own merge by reflection on two headless item entities.
 common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
