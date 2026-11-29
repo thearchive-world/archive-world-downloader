@@ -474,7 +474,9 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 
 # Below 1.20.2 there is no configuration phase, so the connection tee does not observe
 # ClientboundStartConfigurationPacket; the backend-transfer stop machinery (signalTransfer / consumeTransferSignal)
-# stays for the controller wiring but is never raised below 1.20.2.
+# stays for the controller wiring but is never raised below 1.20.2. And below 1.20.2 the client's settings packet,
+# which write notices, is ServerboundClientInformationPacket in net.minecraft.network.protocol.game; 1.20.2 has it
+# in net.minecraft.network.protocol.common.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # Below 1.20.2 there is no AdvancementRequirements, so the fixture drives the two-argument
