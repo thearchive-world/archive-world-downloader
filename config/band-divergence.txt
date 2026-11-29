@@ -521,6 +521,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # as a ResourceKey; 1.20.6 has the field and takes a Holder. Below 1.20.5 the teleport packet is built from a
 # FriendlyByteBuf through its own constructor; 1.20.5 moved packets to a STREAM_CODEC.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
+# Below 1.20.5 there is no bogged and EquipmentSlot has no BODY, both added at 1.20.5, so the test lists 29 kinds and
+# has no body sign.
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
 # Below 1.20.5 a packet is built from a FriendlyByteBuf through its own constructor; 1.20.5 moved packets to a
 # STREAM_CODEC.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
