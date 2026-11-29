@@ -136,8 +136,10 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # relative move takes the three short deltas the loader tee reads off the packet's widened protected fields. Below 1.16
 # the equipment packet is ClientboundSetEquippedItemPacket carrying one slot and stack (ClientboundSetEquipmentPacket's
 # slot list is a 1.16 addition), EntityType.chunkRange is the tracking range (renamed clientTrackingRange at 1.16),
-# there is no STRIDER type, and the send-range sample and the cart seeds name the dimension through
-# Level.getDimension().getType(). Java 8 form: every pattern instanceof is unbound, and there is no Set.of.
+# there is no STRIDER type, the send-range sample and the cart seeds name the dimension through
+# Level.getDimension().getType(), and ClientboundGameEventPacket carries its event as a plain int (1.16.5 names its
+# events as ClientboundGameEventPacket.Type constants), so the end credits are read as event 4. Java 8 form: every
+# pattern instanceof is unbound, and there is no Set.of.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Java 8 form (java_version 8): no records (Java 16), so this MC-free packet-position carrier is a final class with
@@ -927,7 +929,9 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 # loader tees feed below 1.17; below 1.16 TestRegistries only runs the bootstrap. 1.15.2's login and respawn packets
 # take a DimensionType and a LevelType and no dimension key (1.16.5's take a ResourceKey<Level>, its login packet a
 # registry access too), so the test builds both on DimensionType.OVERWORLD. 1.15.2 shows a dropped item 64 blocks out
-# (1.16.5 96), so the published-view test's limit is 32. Java 8 form: no Set.of.
+# (1.16.5 96), so the published-view test's limit is 32. Below 1.16 the equipment packet is
+# ClientboundSetEquippedItemPacket with one slot and stack, and ClientboundGameEventPacket takes its event as a plain
+# int, so the tests build both in those forms. Java 8 form: no Set.of.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # Below 1.16 TestRegistries only runs the bootstrap (no RegistryAccess). Java 8 form: no Set.of or List.of (Java 9),
@@ -988,8 +992,9 @@ common/src/main/java/world/thearchive/wdl/adapter/RecoveredScan.java
 
 # com.mojang.logging.LogUtils is absent through 1.17.1 (1.18.2 ships it in com.mojang:logging), and below 1.17 there is
 # no slf4j either, so the per-class logger is acquired through log4j2 LogManager directly. Java 8 form: no records or
-# List.copyOf, so the stored copy is a final class with two final fields and the snapshot copies through Guava
-# ImmutableList.copyOf.
+# List.copyOf, so the stored copy and the published start read are final classes with two final fields, and the snapshot
+# and the start read copy through Guava ImmutableList.copyOf. The seed is a final class too, and since the removal
+# packet's ids arrive as an int array, noteCartsRemoved takes int[].
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
