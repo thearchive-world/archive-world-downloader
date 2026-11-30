@@ -22,6 +22,9 @@ Each Minecraft version lives on its own branch and needs the JDK that version ta
 bands build on Java 8, and the newest bands (Minecraft 26.x) on Java 25. Read `java_version` for the
 branch you are building.
 
+A branch whose `java_version` is below 21 also needs a Temurin 21, which runs Checkstyle and, on
+most of those branches, Gradle itself.
+
 The Gradle toolchain pins only the major version and the vendor (Adoptium), not the patch. For a
 byte-identical rebuild of a published jar, install the exact patch that release was built with,
 recorded in that release's GitHub notes.
