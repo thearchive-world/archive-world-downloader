@@ -1349,10 +1349,9 @@ common/src/test/java/world/thearchive/wdl/testsupport/LogCapture.java
 # dev's readers know the constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
-# Below Java 11 Checkstyle 10 cannot run on a Java 8 band's own toolchain, so this points the Checkstyle tasks at a
-# modern Java 17 launcher, and PITest at the Java 8 toolchain where mcp_mappings_version marks a classic-MCP band
-# (legacy FML cannot static-initialize past Java 8) or at the modern launcher otherwise; dev, a Java 25 band, carries no
-# launcher block.
+# Below Java 11 this file points the pitest task at the Java 8 toolchain where mcp_mappings_version marks a classic-MCP
+# band (legacy FML cannot static-initialize past Java 8) and at a Java 17 launcher otherwise; dev, a Java 25 band,
+# carries no PITest launcher block.
 build-logic/src/main/kotlin/wdl.java-conventions.gradle.kts
 
 # The root includes only common, 1.11.2 being Forge-only with its jar built by the island under forge/, where dev
