@@ -36,19 +36,31 @@ if (javaToolchain != javaTarget) {
 }
 
 checkstyle {
-    toolVersion = "10.20.2"
+    toolVersion = "14.5.0"
     configFile = rootProject.file("config/checkstyle/checkstyle.xml")
     maxWarnings = 0
 }
 
-// Checkstyle 10.x requires Java 11+ to run, which the deep Java-8 bands cannot host on their own toolchain. PITest
-// forks the suite rather than only reading class files, so unlike Checkstyle its launcher has to be one the tests
-// themselves can run on. On the Loom Java-8 bands that is still the modern launcher. On a classic-MCP band it is not:
-// legacy FML reaches sun.reflect.ReflectionFactory.newFieldAccessor, which exists only on Java 8, so every test that
-// bootstraps the vanilla registries dies on a newer JVM. Those bands therefore run PITest on their own Java-8
-// toolchain, against a Java-8 PITest release pinned in common/build.gradle.kts. mcp_mappings_version is the
-// discriminator: only a classic-MCP band sets it. The pitest task is selected by name off JavaExec (its actual
-// supertype), not by the PitestTask type, since the pitest plugin is never on build-logic's classpath.
+// The pinned Checkstyle needs Java 21 to run. It reads source text rather than bytecode, so below a Java 21
+// toolchain its tasks run on a Java 21 launcher and the language level the sources compile at is unchanged.
+if (javaToolchain < 21) {
+    val checkstyleLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+        vendor = JvmVendorSpec.ADOPTIUM
+    }
+    tasks.withType<Checkstyle>().configureEach {
+        javaLauncher = checkstyleLauncher
+    }
+}
+
+// PITest forks the suite rather than only reading class files, so its launcher has to be one the tests themselves can
+// run on. On the Loom Java-8 bands that is a Java 17 launcher, since the PITest release they pin is not Java 8
+// bytecode. A classic-MCP band cannot use that launcher: legacy FML reaches
+// sun.reflect.ReflectionFactory.newFieldAccessor, which exists only on Java 8, so every test that bootstraps the
+// vanilla registries dies on a newer JVM. Those bands therefore run PITest on their own Java-8 toolchain, against a
+// Java-8 PITest release pinned in common/build.gradle.kts. mcp_mappings_version is the discriminator: only a
+// classic-MCP band sets it. The pitest task is selected by name off JavaExec (its actual supertype), not by the
+// PitestTask type, since the pitest plugin is never on build-logic's classpath.
 val bandJavaVersion = providers.gradleProperty("java_version").get().toInt()
 if (bandJavaVersion < 11) {
     val modernLauncher = javaToolchains.launcherFor {
@@ -62,9 +74,6 @@ if (bandJavaVersion < 11) {
         }
     } else {
         modernLauncher
-    }
-    tasks.withType<Checkstyle>().configureEach {
-        javaLauncher = modernLauncher
     }
     tasks.withType<JavaExec>().matching { it.name == "pitest" }.configureEach {
         javaLauncher = pitestLauncher
@@ -90,8 +99,8 @@ tasks.withType<Test>().configureEach {
     }
 }
 
-// Javadoc is the one tool in this build that resolves a {@link}, {@linkplain}, @see or @throws target, since
-// Checkstyle's JavadocStyle checks structure only, so a reference to a symbol the band lacks otherwise ships green.
+// Javadoc is the one tool in this build that resolves a {@link}, {@linkplain}, @see or @throws target: Checkstyle
+// reads one file at a time and resolves none, so a reference to a symbol the band lacks otherwise ships green.
 // PRIVATE member level because doclint checks only what javadoc documents, and at the default -protected every private
 // member and package-private type goes unchecked.
 tasks.withType<Javadoc>().configureEach {
