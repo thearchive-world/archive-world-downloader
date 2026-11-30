@@ -1,3 +1,4 @@
+import org.gradle.api.plugins.quality.Checkstyle
 import wdl.buildlogic.registerCheckLicenseHeader
 
 // Spotless is applied per-subproject, not here: loaded from an included build its Eclipse JDT formatter fails
@@ -35,9 +36,21 @@ if (javaToolchain != javaTarget) {
 }
 
 checkstyle {
-    toolVersion = "10.20.2"
+    toolVersion = "14.5.0"
     configFile = rootProject.file("config/checkstyle/checkstyle.xml")
     maxWarnings = 0
+}
+
+// The pinned Checkstyle needs Java 21 to run. It reads source text rather than bytecode, so below a Java 21
+// toolchain its tasks run on a Java 21 launcher and the language level the sources compile at is unchanged.
+if (javaToolchain < 21) {
+    val checkstyleLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+        vendor = JvmVendorSpec.ADOPTIUM
+    }
+    tasks.withType<Checkstyle>().configureEach {
+        javaLauncher = checkstyleLauncher
+    }
 }
 
 // The BOM coordinate lives in the version catalog (Dependabot currency); read via VersionCatalogsExtension since the
@@ -59,8 +72,8 @@ tasks.withType<Test>().configureEach {
     }
 }
 
-// Javadoc is the one tool in this build that resolves a {@link}, {@linkplain}, @see or @throws target, since
-// Checkstyle's JavadocStyle checks structure only, so a reference to a symbol the band lacks otherwise ships green.
+// Javadoc is the one tool in this build that resolves a {@link}, {@linkplain}, @see or @throws target: Checkstyle
+// reads one file at a time and resolves none, so a reference to a symbol the band lacks otherwise ships green.
 // PRIVATE member level because doclint checks only what javadoc documents, and at the default -protected every private
 // member and package-private type goes unchecked.
 tasks.withType<Javadoc>().configureEach {
