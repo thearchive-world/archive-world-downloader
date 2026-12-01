@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.channel.local.LocalChannel;
 import it.unimi.dsi.fastutil.ints.IntSets;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -52,6 +54,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -73,7 +76,9 @@ import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.RemovalPoll;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
+import world.thearchive.wdl.testsupport.Accepts;
 import world.thearchive.wdl.testsupport.LogCapture;
+import world.thearchive.wdl.testsupport.MenuFixtures;
 import world.thearchive.wdl.testsupport.TestRegistries;
 
 class ConnectionTeeTest {
@@ -709,6 +714,130 @@ class ConnectionTeeTest {
         assertFalse(ConnectionTee.playbackChannel(), "an install that never had its channel records none");
     }
 
+    @Test
+    void aContentsPacketIsDeliveredBeforeItsMarkerRuns() {
+        ContentsClient client = new ContentsClient();
+        ContentsSignal signal = new ContentsSignal(client.reads);
+        ContentsTee tee = new ContentsTee(client.queue, new Accepts(true));
+        EmbeddedChannel channel = new EmbeddedChannel(tee, client);
+        ClientboundContainerSetContentPacket contents = contents(7);
+
+        ContentsSignalTest.whileActive(signal, () -> {
+            channel.writeInbound(contents);
+            client.drain();
+        });
+
+        assertSame(contents, channel.readInbound(), "the contents packet is handed on");
+        assertTrue(signal.isFilled(client.lastSet()), "its marker ran after the handler that filled the menu");
+    }
+
+    @Test
+    void noMarkerIsQueuedWithTheSignalOff() {
+        ContentsClient client = new ContentsClient();
+        ContentsSignal signal = new ContentsSignal(client.reads);
+        ContentsTee tee = new ContentsTee(client.queue, new Accepts(true));
+        EmbeddedChannel channel = new EmbeddedChannel(tee, client);
+        ContentsSignal.activate(signal);
+        try {
+            channel.writeInbound(contents(7));
+            client.drain();
+            assertTrue(signal.isFilled(client.lastSet()), "precondition: with the signal on the marker records");
+            channel.readInbound();
+        } finally {
+            ContentsSignal.deactivate(signal);
+        }
+        tee.acceptingCalls = 0;
+        tee.scheduleCalls = 0;
+        ClientboundContainerSetContentPacket contents = contents(7);
+
+        try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
+            channel.writeInbound(contents);
+
+            assertEquals(1, client.queue.size(), "only the handler's stand-in was queued");
+            client.drain();
+            assertEquals(0, tee.scheduleCalls, "no marker was handed to the queue");
+            assertEquals(0, tee.acceptingCalls, "and the connection's listener was not read");
+            assertEquals(0, log.count(), "a game with no download logs nothing for a contents packet");
+        }
+        assertSame(contents, channel.readInbound(), "the contents packet is handed on");
+    }
+
+    @Test
+    void noMarkerIsQueuedWithoutPlayListener() {
+        ContentsClient client = new ContentsClient();
+        ContentsSignal signal = new ContentsSignal(client.reads);
+        ContentsTee tee = new ContentsTee(client.queue, null);
+        EmbeddedChannel channel = new EmbeddedChannel(tee, client);
+        ClientboundContainerSetContentPacket contents = contents(7);
+
+        ContentsSignalTest.whileActive(signal, () -> channel.writeInbound(contents));
+
+        assertEquals(0, tee.scheduleCalls, "with no play listener nothing is queued");
+        assertSame(contents, channel.readInbound(), "the contents packet is handed on");
+    }
+
+    @Test
+    void aMarkerOnClosedConnectionRecordsNothing() {
+        ContentsClient client = new ContentsClient();
+        ContentsSignal signal = new ContentsSignal(client.reads);
+        Accepts accepts = new Accepts(false);
+        EmbeddedChannel channel = new EmbeddedChannel(new ContentsTee(client.queue, accepts), client);
+
+        ContentsSignalTest.whileActive(signal, () -> {
+            channel.writeInbound(contents(7));
+            client.drain();
+        });
+
+        assertFalse(signal.isFilled(client.lastSet()), "a closed connection's marker records nothing");
+        assertEquals(1, accepts.calls(), "the marker asked the connection once");
+    }
+
+    @Test
+    void aFailingQueueEscapesNothing() {
+        assertQueueFailureEscapesNothing(() -> {
+            throw new RejectedExecutionException("the client's queue is closed");
+        });
+    }
+
+    @Test
+    void anErrorFromTheQueueEscapesNothing() {
+        assertQueueFailureEscapesNothing(() -> {
+            throw new LinkageError("a queue step of the tee's own that fails");
+        });
+    }
+
+    private static void assertQueueFailureEscapesNothing(Runnable scheduleFailure) {
+        ContentsClient client = new ContentsClient();
+        ContentsSignal signal = new ContentsSignal(client.reads);
+        ContentsTee tee = new ContentsTee(client.queue, new Accepts(true));
+        tee.scheduleFailure = scheduleFailure;
+        EmbeddedChannel channel = new EmbeddedChannel(tee, client);
+        ClientboundContainerSetContentPacket contents = contents(7);
+
+        ContentsSignalTest.whileActive(signal, () -> assertDoesNotThrow(() -> channel.writeInbound(contents),
+                "a marker that cannot be queued leaves the channel read"));
+
+        assertSame(contents, channel.readInbound(), "the contents packet is handed on");
+    }
+
+    @Test
+    void aBundledContentsPacketQueuesItsMarkerAfterTheBundle() {
+        ContentsClient client = new ContentsClient();
+        ContentsSignal signal = new ContentsSignal(client.reads);
+        EmbeddedChannel channel = new EmbeddedChannel(
+                new ContentsTee(client.queue, new Accepts(true)), client);
+        ClientboundBundlePacket bundle = new ClientboundBundlePacket(
+                List.<Packet<? super ClientGamePacketListener>>of(chat(), contents(7)));
+
+        ContentsSignalTest.whileActive(signal, () -> {
+            channel.writeInbound(bundle);
+            client.drain();
+        });
+
+        assertSame(bundle, channel.readInbound(), "the bundle is handed on");
+        assertTrue(signal.isFilled(client.lastSet()), "the bundled contents' marker ran after the bundle's handler");
+    }
+
     private static boolean keptAfterWriting(Object message) {
         EntityPacketCapture capture = capture();
         holdZombieAt(capture, 7);
@@ -864,6 +993,80 @@ class ConnectionTeeTest {
         }
     }
 
+    private static final class ContentsTee extends TestTee {
+        private final List<Runnable> queue;
+        private final @Nullable BooleanSupplier accepts;
+        private @Nullable Runnable scheduleFailure;
+        private int acceptingCalls;
+        private int scheduleCalls;
+
+        ContentsTee(List<Runnable> queue, @Nullable BooleanSupplier accepts) {
+            this.queue = queue;
+            this.accepts = accepts;
+        }
+
+        @Override
+        @Nullable
+        BooleanSupplier accepting(ChannelHandlerContext context) {
+            acceptingCalls++;
+            return accepts;
+        }
+
+        @Override
+        boolean scheduleContentsMarker(ChannelHandlerContext context, Runnable marker) {
+            scheduleCalls++;
+            if (scheduleFailure != null) {
+                scheduleFailure.run();
+            }
+            queue.add(marker);
+            return true;
+        }
+    }
+
+    /**
+     * Stands where the client's packet handler sits: for each contents packet it queues a stand-in for the client's
+     * handler, which opens a menu with the packet's id, on the queue the tee's markers join.
+     */
+    private static final class ContentsClient extends ChannelInboundHandlerAdapter {
+        private final List<Runnable> queue = new ArrayList<>();
+        private final ContentsSignalTest.OpenMenu reads = new ContentsSignalTest.OpenMenu();
+        private final List<AbstractContainerMenu> set = new ArrayList<>();
+
+        @Override
+        public void channelRead(ChannelHandlerContext context, Object message) {
+            if (message instanceof ClientboundContainerSetContentPacket contents) {
+                queueHandler(contents);
+            } else if (message instanceof ClientboundBundlePacket bundle) {
+                for (Packet<?> sub : bundle.subPackets()) {
+                    if (sub instanceof ClientboundContainerSetContentPacket contents) {
+                        queueHandler(contents);
+                    }
+                }
+            }
+            context.fireChannelRead(message);
+        }
+
+        private void queueHandler(ClientboundContainerSetContentPacket contents) {
+            queue.add(() -> {
+                AbstractContainerMenu menu = MenuFixtures.menu(contents.containerId());
+                reads.menu = menu;
+                set.add(menu);
+            });
+        }
+
+        void drain() {
+            for (int i = 0; i < queue.size(); i++) {
+                queue.get(i).run();
+            }
+            queue.clear();
+        }
+
+        AbstractContainerMenu lastSet() {
+            assertFalse(set.isEmpty(), "precondition: the client's handler ran and opened a menu");
+            return set.get(set.size() - 1);
+        }
+    }
+
     private static final class OneOpenHopper implements HopperLookup {
         @Override
         public Block at(int x, int y, int z) {
@@ -891,6 +1094,11 @@ class ConnectionTeeTest {
         } finally {
             EntityPacketCapture.deactivate(capture);
         }
+    }
+
+    private static ClientboundContainerSetContentPacket contents(int containerId) {
+        return new ClientboundContainerSetContentPacket(containerId, 1, List.of(new ItemStack(Items.STONE)),
+                ItemStack.EMPTY);
     }
 
     private static void holdZombie(EntityPacketCapture capture, int id, float health) {
