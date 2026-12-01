@@ -19,6 +19,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
@@ -139,6 +140,14 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
             }
         }
         context.fireChannelRead(message);
+        // Only after the packet has gone on: the client has then run its handler or queued it, so the marker queued
+        // here runs after the handler.
+        try {
+            queueContentsMarkers(context, message);
+        } catch (Throwable e) {
+            LOGGER.warn("connection tee: queueing a contents marker failed (the packet is still delivered, and its "
+                    + "open does not count as filled)", e);
+        }
     }
 
     /**
@@ -180,6 +189,33 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
 
     boolean scheduleSeeds(ChannelHandlerContext context, EntityPacketCapture capture) {
         return ClientQueue.schedule(context, capture::readSeeds);
+    }
+
+    boolean scheduleContentsMarker(ChannelHandlerContext context, Runnable marker) {
+        return ClientQueue.schedule(context, marker);
+    }
+
+    private void queueContentsMarkers(ChannelHandlerContext context, Object message) {
+        ContentsSignal signal = ContentsSignal.active();
+        if (signal == null) {
+            return;
+        }
+        if (message instanceof ClientboundContainerSetContentPacket contents) {
+            queueContentsMarker(context, signal, contents.getContainerId());
+        } else if (message instanceof ClientboundBundlePacket bundle) {
+            for (Packet<?> sub : bundle.subPackets()) {
+                if (sub instanceof ClientboundContainerSetContentPacket contents) {
+                    queueContentsMarker(context, signal, contents.getContainerId());
+                }
+            }
+        }
+    }
+
+    private void queueContentsMarker(ChannelHandlerContext context, ContentsSignal signal, int containerId) {
+        BooleanSupplier accepts = accepting(context);
+        if (accepts != null) {
+            scheduleContentsMarker(context, new ContentsMarker(signal, accepts, containerId));
+        }
     }
 
     private void route(ChannelHandlerContext context, Packet<?> packet, EntityPacketCapture capture) {
