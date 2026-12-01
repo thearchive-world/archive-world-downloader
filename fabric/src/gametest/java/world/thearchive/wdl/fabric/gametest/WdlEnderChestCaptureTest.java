@@ -43,6 +43,7 @@ public class WdlEnderChestCaptureTest implements FabricClientGameTest {
             CaptureDriver run = CaptureDriver.start(context,
                     new DownloadTarget("wdl-ender-chest", "wdl-ender-chest", DownloadMode.NEW), WdlConfig.DEFAULTS);
             run.tick(5);
+            int countBefore = run.containerCount();
             context.runOnClient(client -> {
                 client.gameRenderer.pick(1.0f);
                 Check.that(ContainerDriver.isLookingAt(client, enderChest),
@@ -51,6 +52,9 @@ public class WdlEnderChestCaptureTest implements FabricClientGameTest {
             });
             ContainerDriver.awaitMenuSlotItem(context, run, Items.DIAMOND);
             run.tick(5);
+            int countAfter = run.containerCount();
+            Check.that(countAfter == countBefore + 1, "opening the ender chest did not count it once: "
+                    + countBefore + " containers before the open, " + countAfter + " after");
 
             Check.that(run.isCaptured(captured -> captured.enderCaptured()),
                     "opening the ender chest did not set the captured-set ender flag");
