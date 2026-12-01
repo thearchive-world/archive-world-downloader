@@ -343,6 +343,13 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlSpectatorContai
 # MultiPlayerGameMode.interact and the player in level.dat's Player slot; 26.2 moved the constants to EntityTypes and
 # setScreen into Minecraft.gui; 26.1 made pick private, gave interact an EntityHitResult, put the player in players/.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlEntityContainerCaptureTest.java
+# 1.21.11 has no ChunkPos.containing and builds a block's chunk position through the ChunkPos(BlockPos) constructor.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldBlockTest.java
+# 1.21.11 interacts through the three-argument MultiPlayerGameMode.interact(player, entity, hand); 26.1 added
+# interact's EntityHitResult.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldEntityTest.java
+# 1.21.11 has no ChunkPos.containing and builds a block's chunk position through the ChunkPos(BlockPos) constructor.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldResumeTest.java
 
 # 1.21.11's ChunkPos is a class, so the test keys a chunk with ChunkPos.asLong(x, z) and reads the x and z fields;
 # 26.1 made it a record keyed with pack() and read through x() and z().
