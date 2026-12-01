@@ -5,12 +5,7 @@ package world.thearchive.wdl.adapter;
 
 import io.netty.channel.ChannelHandlerContext;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,41 +19,15 @@ final class HopperMarker {
 
     private HopperMarker() {}
 
-    static @Nullable BooleanSupplier accepting(ChannelHandlerContext context) {
-        Connection connection = playConnection(context);
-        return connection == null ? null : connection::isConnected;
-    }
-
     static void queue(ChannelHandlerContext context, List<EntityStreamEvent> events, HopperRule rule,
             HopperLookup lookup) {
         queue(events, rule, lookup, task -> {
-            if (!schedule(context, task)) {
+            if (!ClientQueue.schedule(context, task)) {
                 for (EntityStreamEvent event : events) {
                     event.answerHopper(false);
                 }
             }
         });
-    }
-
-    /**
-     * Runs {@code task} at once on the client thread; elsewhere queues it on the client's task queue behind every
-     * packet queued so far, or returns false, with nothing run or queued, when the connection has no play listener.
-     */
-    static boolean schedule(ChannelHandlerContext context, Runnable task) {
-        // Sanctioned off-thread read: the client singleton, set before any connection.
-        Minecraft minecraft = Minecraft.getInstance();
-        // Sanctioned off-thread read: compares this thread with the client's own thread, set at startup.
-        if (minecraft.isSameThread()) {
-            task.run();
-            return true;
-        }
-        if (playConnection(context) == null) {
-            return false;
-        }
-        // Sanctioned off-thread call: the game queues each packet bound for the client thread the same way, from this
-        // thread.
-        minecraft.execute(task);
-        return true;
     }
 
     static void queue(List<EntityStreamEvent> events, HopperRule rule, HopperLookup lookup,
@@ -82,11 +51,5 @@ final class HopperMarker {
                 event.answerHopper(false);
             }
         }
-    }
-
-    private static @Nullable Connection playConnection(ChannelHandlerContext context) {
-        // Sanctioned off-thread read: the connection's listener, which the game sets and reads on this thread.
-        return context.pipeline().get("packet_handler") instanceof Connection connection
-                && connection.getPacketListener() instanceof ClientGamePacketListener ? connection : null;
     }
 }
