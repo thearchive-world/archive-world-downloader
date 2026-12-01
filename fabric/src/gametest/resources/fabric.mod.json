@@ -70,7 +70,8 @@
       "world.thearchive.wdl.fabric.gametest.WdlCustomLevelKeyRoutingTest",
       "world.thearchive.wdl.fabric.gametest.WdlDimensionRebindEntityCaptureTest",
       "world.thearchive.wdl.fabric.gametest.WdlReconfigureKeepsRecordingTest",
-      "world.thearchive.wdl.fabric.gametest.WdlSingleplayerOpenMarkTest"
+      "world.thearchive.wdl.fabric.gametest.WdlSingleplayerOpenMarkTest",
+      "world.thearchive.wdl.fabric.gametest.WdlContentsHeldResumeTest"
     ]
   },
   "depends": {
