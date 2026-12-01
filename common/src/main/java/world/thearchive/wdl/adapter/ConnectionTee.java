@@ -34,10 +34,10 @@ import world.thearchive.wdl.core.EntityStreamEvent;
 /**
  * Runs on the Netty event-loop thread (the world state is applied later, on the main thread), so it treats each packet
  * as the source of truth at tee time and reads only the fully-materialized packet value objects, apart from
- * {@code HopperMarker}'s reads of the client's task queue and the connection's listener and its queueing of a task on
- * that queue. It feeds what it reads to the active capture on this same thread, and the capture keeps its own state for
- * the main thread to read. An item stack in a data packet is mutable, so its count is read before the packet is handed
- * on, and so before the main thread can change the stack. {@link #healthDataId}, {@link #itemDataId} and
+ * {@code ClientQueue}'s reads of the client's queue and the connection's listener and its queueing of a task on that
+ * queue. It feeds what it reads to the active capture on this same thread, and the capture keeps its own state for the
+ * main thread to read. An item stack in a data packet is mutable, so its count is read before the packet is handed on,
+ * and so before the main thread can change the stack. {@link #healthDataId}, {@link #itemDataId} and
  * {@link #mobDataIds} answer the game's constant data ids, which the loader's tee reads once, when it is built. On a
  * playback channel {@link #write} can run on another thread than the inbound side.
  */
@@ -160,7 +160,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
 
     @Nullable
     BooleanSupplier accepting(ChannelHandlerContext context) {
-        return HopperMarker.accepting(context);
+        return ClientQueue.accepting(context);
     }
 
     void queueMarker(ChannelHandlerContext context, List<EntityStreamEvent> events, EntityPacketCapture capture) {
@@ -168,7 +168,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
     }
 
     boolean scheduleSeeds(ChannelHandlerContext context, EntityPacketCapture capture) {
-        return HopperMarker.schedule(context, capture::readSeeds);
+        return ClientQueue.schedule(context, capture::readSeeds);
     }
 
     private void route(ChannelHandlerContext context, Packet<?> packet, EntityPacketCapture capture) {
