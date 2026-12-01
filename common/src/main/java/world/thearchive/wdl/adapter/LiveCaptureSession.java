@@ -312,6 +312,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private final @Nullable OpenClickTracker openClickTracker;
 
+    private final @Nullable ContentsSignal contentsSignal;
+
     private final ContainerCapture containerCapture;
 
     enum EntitySource {
@@ -613,6 +615,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
         this.openClickTracker = config.captureContainers() ? new OpenClickTracker() : null;
         if (this.openClickTracker != null) {
             OpenClickTracker.activate(this.openClickTracker);
+        }
+        this.contentsSignal = config.captureContainers() ? new ContentsSignal(ContentsMarker.CLIENT_READS) : null;
+        if (this.contentsSignal != null) {
+            ContentsSignal.activate(this.contentsSignal);
         }
         this.containerCapture = new ContainerCapture(adapter, bridge, registries, openClickTracker);
         if (this.packetCapture != null) {
@@ -1434,7 +1440,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
         if (menu.containerId != openContainerId) {
             openContainerId = menu.containerId;
-            stashChangeTracker.reset(); // the new menu must stash at least once, whatever its slots hold
+            stashChangeTracker.reset();
             // Bind to the target the open resolved to, not the live crosshair: the crosshair keeps tracking the view
             // during the click-to-open round trip (no screen is open yet, so the camera is not frozen), so a nudge
             // while the container opens would otherwise bind the wrong block or drop the open.
@@ -1465,10 +1471,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 if (config.savePlayerEnderChest()) {
                     bindOpenedEnderChest(menu, player, block);
                 } else {
-                    // The finish strips EnderItems under this toggle, so binding would count a container the download
-                    // never writes. Every bind arm decides the binding through an association leg, which clears it on
-                    // refusal; skipping the leg would leave the prior menu's binding live and stash these ender slots
-                    // onto that container's position.
+                    // The finish strips EnderItems under this toggle, so binding would stash and count a container the
+                    // download never writes. Close rather than skip: a binding still live from the prior menu would
+                    // stash these ender slots onto that container's position.
                     association.close();
                 }
             } else if (containerCapture.isDoubleChestOpen(level(), menu, block)) {
@@ -1492,6 +1497,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 // re-stash every tick on its own path: a switch case behind the gate would drop a mid-open offers
                 // change and lose a whole villager whose offers packet lands after the open.
                 stashMerchantOffers(merchant);
+                return;
+            }
+            ContentsSignal signal = this.contentsSignal;
+            // Before the change tracker: an open whose contents have not arrived would spend the tracker's forced
+            // first change, so a truly empty container could then go unstashed.
+            if (signal == null || !signal.isFilled(menu)) {
                 return;
             }
             int page = menu instanceof LecternMenu lectern ? lectern.getPage() : 0;
@@ -1598,9 +1609,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
         OptionalLong bound = association.openEnderChest(atBlock, posKey, menu instanceof ChestMenu,
                 blockIsEnderChest, menuSlotCount, player.getEnderChestInventory().getContainerSize());
         if (bound.isPresent()) {
-            // One shared inventory per session: a single fixed id rides the Set dedup, so re-opening the ender
-            // chest never bumps the count past one.
-            reportCounts.addContainer("e:");
             LOGGER.debug("bound open ender chest to {}", BlockPos.of(bound.getAsLong()));
         }
     }
@@ -1651,7 +1659,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (association.openEntityContainer(atEntity, entityIsVehicle, menuSlotCount, entityContainerSize)
                 && uuid != null) {
             boundEntityUuid = uuid;
-            reportCounts.addContainer("v:" + uuid);
             LOGGER.debug("bound open entity container to {}", uuid);
         }
     }
@@ -1663,7 +1670,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (association.openChestedAnimal(true, true, menuChestSlotCount, entityChestSize)) {
             UUID uuid = animal.getUUID();
             boundEntityUuid = uuid;
-            reportCounts.addContainer("a:" + uuid);
             LOGGER.debug("bound open chested animal to {}", uuid);
         }
     }
@@ -1800,6 +1806,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         CompoundTag holder = containerCapture.captureBlockSlots(menu, player);
         if (holder != null) {
             enderChestStash = holder;
+            // One shared inventory, so one fixed id: the set counts it once however often it is stashed.
+            reportCounts.addContainer("e:");
             enderChestPrepared = false;
         }
     }
@@ -1812,6 +1820,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         CompoundTag holder = containerCapture.captureBlockSlots(menu, player);
         if (holder != null) {
             entityContainerStash.put(uuid, holder);
+            reportCounts.addContainer("v:" + uuid);
             capturedEntityIds.add(uuid);
         }
     }
@@ -1824,6 +1833,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         CompoundTag holder = containerCapture.captureChestSlots(menu, player);
         if (holder != null) {
             entityContainerStash.put(uuid, holder);
+            reportCounts.addContainer("a:" + uuid);
             capturedEntityIds.add(uuid);
         }
     }
@@ -2138,6 +2148,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                     + "with whatever already reached the writer and reports partial", e);
         } finally {
             deactivatePacketCapture();
+            deactivateContentsSignal();
             AsyncSaveWriter activeWriter = writer;
             if (activeWriter != null) {
                 CompletionMarshal.scheduleCompletionPoke(activeWriter.finish(), mainThread, saveCompletePoke);
@@ -2221,6 +2232,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
         OpenClickTracker tracker = this.openClickTracker;
         if (tracker != null) {
             OpenClickTracker.deactivate(tracker);
+        }
+    }
+
+    private void deactivateContentsSignal() {
+        ContentsSignal signal = this.contentsSignal;
+        if (signal != null) {
+            ContentsSignal.deactivate(signal);
         }
     }
 
