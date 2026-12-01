@@ -177,6 +177,9 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPreexistingEnti
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlEntityContainerCaptureTest.java
 # 26.1.2 keeps the entity type constants on EntityType and dismisses the screen through Minecraft.setScreen; 26.2
 # moved the constants to EntityTypes and setScreen into Minecraft.gui.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldEntityTest.java
+# 26.1.2 keeps the entity type constants on EntityType and dismisses the screen through Minecraft.setScreen; 26.2
+# moved the constants to EntityTypes and setScreen into Minecraft.gui.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlIncapableEntityClickCascadeTest.java
 # 26.1.2 keeps the entity type constants on EntityType and dismisses the screen through Minecraft.setScreen; 26.2
 # moved the constants to EntityTypes and setScreen into Minecraft.gui.
