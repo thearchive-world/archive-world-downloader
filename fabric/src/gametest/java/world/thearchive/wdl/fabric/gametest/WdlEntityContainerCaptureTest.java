@@ -57,6 +57,7 @@ public class WdlEntityContainerCaptureTest implements FabricClientGameTest {
                     new DownloadTarget("wdl-entity-container", "wdl-entity-container", DownloadMode.NEW),
                     WdlConfig.DEFAULTS);
             run.tick(5);
+            int countBefore = run.containerCount();
 
             // The use key, not a direct gameMode.interact: an entity interact reaches the loader's client-side use hook
             // only through MC's own use-key handling, and that hook is what latches the clicked entity the bind
@@ -72,6 +73,9 @@ public class WdlEntityContainerCaptureTest implements FabricClientGameTest {
             ContainerDriver.awaitMenuSlotItem(context, run, Items.DIAMOND);
             context.getInput().releaseKey(options -> options.keyUse);
             run.tick(5);
+            int countAfter = run.containerCount();
+            Check.that(countAfter == countBefore + 1, "opening the chest minecart did not count it once: "
+                    + countBefore + " containers before the open, " + countAfter + " after");
 
             Check.that(run.isCaptured(captured -> captured.containsEntity(cartId)),
                     "opening the chest minecart did not enter its UUID into the captured-set: " + cartId);

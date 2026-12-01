@@ -63,6 +63,7 @@ public class WdlChestedAnimalCaptureTest implements FabricClientGameTest {
                     new DownloadTarget("wdl-chested-animal", "wdl-chested-animal", DownloadMode.NEW),
                     WdlConfig.DEFAULTS);
             run.tick(5);
+            int countBefore = run.containerCount();
             context.runOnClient(client -> {
                 client.hitResult = client.player.raycastHitResult(1.0f, client.getCameraEntity());
                 Check.that(isLookingAtAnimal(client),
@@ -76,6 +77,9 @@ public class WdlChestedAnimalCaptureTest implements FabricClientGameTest {
                     "chested animal chest");
             context.getInput().releaseKey(options -> options.keyShift);
             run.tick(5);
+            int countAfter = run.containerCount();
+            Check.that(countAfter == countBefore + 1, "opening the chested donkey did not count it once: "
+                    + countBefore + " containers before the open, " + countAfter + " after");
             Path saveRoot = run.stopAndAwaitSave();
 
             CompoundTag entityChunk = CaptureReadback.readEntityChunk(saveRoot, animalChunk)
