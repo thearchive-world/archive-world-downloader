@@ -101,6 +101,7 @@ pitest {
         "world.thearchive.wdl.adapter.ChunkFlushPlan",
         "world.thearchive.wdl.adapter.ChunkMerge",
         "world.thearchive.wdl.adapter.ContainerMerge",
+        "world.thearchive.wdl.adapter.ContentsSignal",
         "world.thearchive.wdl.adapter.EntityMerge",
         "world.thearchive.wdl.adapter.EntityContainerMerge",
         "world.thearchive.wdl.adapter.EntityTreeWalk",
