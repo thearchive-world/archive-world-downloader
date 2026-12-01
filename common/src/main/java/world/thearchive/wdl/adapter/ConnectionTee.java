@@ -23,6 +23,7 @@ import net.minecraft.network.play.server.SPacketDestroyEntities;
 import net.minecraft.network.play.server.SPacketEntity;
 import net.minecraft.network.play.server.SPacketEntityMetadata;
 import net.minecraft.network.play.server.SPacketEntityStatus;
+import net.minecraft.network.play.server.SPacketWindowItems;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -136,6 +137,14 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
             }
         }
         context.fireChannelRead(message);
+        // Only after the packet has gone on: the client has then run its handler or queued it, so the marker queued
+        // here runs after the handler.
+        try {
+            queueContentsMarkers(context, message);
+        } catch (Throwable e) {
+            LOGGER.warn("connection tee: queueing a contents marker failed (the packet is still delivered, and its "
+                    + "open does not count as filled)", e);
+        }
     }
 
     /**
@@ -178,6 +187,27 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
 
     boolean scheduleSeeds(ChannelHandlerContext context, EntityPacketCapture capture) {
         return ClientQueue.schedule(context, capture::readSeeds);
+    }
+
+    boolean scheduleContentsMarker(ChannelHandlerContext context, Runnable marker) {
+        return ClientQueue.schedule(context, marker);
+    }
+
+    private void queueContentsMarkers(ChannelHandlerContext context, Object message) {
+        ContentsSignal signal = ContentsSignal.active();
+        if (signal == null) {
+            return;
+        }
+        if (message instanceof SPacketWindowItems) {
+            queueContentsMarker(context, signal, ((SPacketWindowItems) message).getWindowId());
+        }
+    }
+
+    private void queueContentsMarker(ChannelHandlerContext context, ContentsSignal signal, int containerId) {
+        BooleanSupplier accepts = accepting(context);
+        if (accepts != null) {
+            scheduleContentsMarker(context, new ContentsMarker(signal, accepts, containerId));
+        }
     }
 
     private void route(ChannelHandlerContext context, Packet<?> packet, EntityPacketCapture capture) {
