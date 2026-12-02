@@ -469,12 +469,12 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityBuffer.java
 # shoulder watch and the accumulator has no dropUuid and keeps no index of stored copies by UUID.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 # Below 1.21.9 the client has no packet queue: its packets reach the client thread as tasks in the queue
-# Minecraft.execute adds to, so the hopper marker is queued as a task there; from 1.21.9 packets have their own queue,
-# drained before the tasks, and the marker is a queued packet.
-common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
-# Below 1.21.9 the class Javadoc names the client's task queue, where the hopper marker is queued; from 1.21.9 it
-# is the packet queue.
-common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
+# Minecraft.execute adds to, so a task is queued there behind them; from 1.21.9 packets have their own queue, drained
+# before the tasks, and a task is queued as a packet.
+common/src/main/java/world/thearchive/wdl/adapter/ClientQueue.java
+# Below 1.21.9 the contents marker runs as a client task, whose loop catches only Exception; from 1.21.9 it runs as a
+# queued packet, where an Exception disconnects the player.
+common/src/main/java/world/thearchive/wdl/adapter/ContentsMarker.java
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
 # shoulder watch and the sink has no encodeShoulderParrot.
 common/src/main/java/world/thearchive/wdl/adapter/EntitySink.java
