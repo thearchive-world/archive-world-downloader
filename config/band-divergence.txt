@@ -95,7 +95,10 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # public field rather than the level() accessor, so the camera-anchor level guard reads camera.level directly. Below
 # 1.18 there is no server simulation distance, so the report environment carries the render distance in its place.
 # 1.17.1's Options has no getEffectiveRenderDistance (1.18.2 caps the client's setting by the server's), so the session
-# reads options.renderDistance, the client's own setting.
+# reads options.renderDistance, the client's own setting. 1.17.1 has no LogUtils (1.18.2 ships it in
+# com.mojang:logging), so the logger is acquired through slf4j LoggerFactory. Below 1.18 DimensionType has no
+# WAY_BELOW_MIN_Y or WAY_ABOVE_MAX_Y, so the entity-scan bounds are MIN_Y << 4 and MAX_Y << 4, and LevelChunkSection
+# has no hasOnlyAir, so the non-air test is isEmpty.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # 1.17.1's User has only the four-string constructor (name, uuid, access token, type), so the singleplayer id
@@ -198,7 +201,10 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/SaddleCaptureTest.java
 common/src/test/java/world/thearchive/wdl/adapter/impl/VanillaWorldgenRegistriesTest.java
 
 # Below the 1.21 update the HUD render callback carries a float partial-tick rather than a DeltaTracker, so the
-# shared overlay's render entry point takes a float.
+# shared overlay's render entry point takes a float. Below 1.19 there is no Component.translatable or
+# Component.empty, so the labels are built with TranslatableComponent and the empty stage label with TextComponent.
+# 1.17.1 has no LogUtils (1.18.2 ships it in com.mojang:logging), so the logger is acquired through slf4j
+# LoggerFactory.
 common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 
 # Below 1.20 there is no FaviconTexture (added by the 1.20 GUI overhaul), so the client draw seam's blitFavicon names
@@ -277,7 +283,9 @@ common/src/test/java/world/thearchive/wdl/adapter/InteractionMergeRoundTripTest.
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo, so the region storage this writer drains against
 # is the vanilla IOWorker, one per dimension from the caller's opener: load, synchronize and close directly, store
 # through RegionChunkWriter.writeMerging and rewriteExisting; load is IOWorker's public synchronous read below 1.19
-# (loadAsync is its public read at 1.19 and above).
+# (loadAsync is its public read at 1.19 and above). 1.17.1's java_version is 16, where sealed interfaces are only a
+# preview feature, so the writer's Task is a plain interface. 1.17.1 has no LogUtils (1.18.2 ships it in
+# com.mojang:logging), so the logger is acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/adapter/AsyncSaveWriter.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the merge-write reads and writes through the vanilla IOWorker's load
@@ -293,7 +301,9 @@ common/src/main/java/world/thearchive/wdl/adapter/WorldPaths.java
 # subclass reaches its protected constructor) rather than constructing one via RegionStorageInfo/DataFixers. Below
 # 1.20.5 ContainerHelper.loadAllItems takes no registries argument. Below 1.18 the chunk codec writes the palette
 # through the block registry's getKey, which answers a name the loader's rebuild cleared with air rather than failing
-# the encode, so the encode-pause test keeps its note that such an encode writes air.
+# the encode, so the encode-pause test keeps its note that such an encode writes air. Below 1.18 the test registries
+# are plain RegistryAccess via builtin(), not RegistryAccess.Frozen; IOWorker's constructor takes a File (1.18.2's
+# takes a Path); and a chunk's sections sit under Level.Sections rather than the root sections list.
 common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 
 # Deleted: the whole test exercises chiseled-bookshelf occupancy flush, and ChiseledBookShelfBlock does not exist
@@ -474,9 +484,10 @@ common/src/test/java/world/thearchive/wdl/testsupport/MapHolderFixtures.java
 # is a public field rather than the level() accessor, so the spectator-reach guard reads player.level directly.
 common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so the compressed write takes a File
-# (NbtIo.writeCompressed(CompoundTag, File)) and the read a File with no accounter; the OutputStream write
-# overload the id-counts staging uses is unchanged.
+# Below 1.20.3 NbtIo.readCompressed takes a File or an InputStream, with no Path form and no NbtAccounter argument,
+# so the id-counts read takes a File; the writeCompressed OutputStream overload both staged writes use is unchanged.
+# 1.17.1's NbtUtils has no addCurrentDataVersion (1.19.4 has it), so the envelope takes its DataVersion from
+# SharedConstants.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
 # Below 1.20.3 NbtIo.readCompressed takes an InputStream with no NbtAccounter argument.
