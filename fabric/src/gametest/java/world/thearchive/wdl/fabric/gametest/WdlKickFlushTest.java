@@ -30,7 +30,7 @@ public class WdlKickFlushTest implements FabricClientGameTest {
             fixture.server().runCommand("kick @a");
             fixture.closeAfterKick(context);
             Path saveRoot = run.awaitSaveAfterDisconnect();
-            WdlDisconnectFlushTest.completionRecord(saveRoot);
+            CaptureReadback.completionRecord(saveRoot);
 
             String clientThread = context.computeOnClient(client -> Thread.currentThread().getName());
             Check.that(clientThread.equals(run.firstDisconnectThread()),
@@ -40,7 +40,7 @@ public class WdlKickFlushTest implements FabricClientGameTest {
                     "the kick's stop ran after the client cleared its world or player (level set: "
                             + run.firstDisconnectHadLevel() + ", player set: " + run.firstDisconnectHadPlayer()
                             + "), so the finish could not read the player");
-            Check.that(WdlDisconnectFlushTest.hasPlayerRecord(saveRoot), "the download flushed at the kick kept no "
+            Check.that(CaptureReadback.hasPlayerRecord(saveRoot), "the download flushed at the kick kept no "
                     + "player record, so the save opens at its default spawn with none of the player state");
             Check.that(run.disconnectRuns() == 1, "one kick ran the disconnect hook " + run.disconnectRuns()
                     + " times, so the writer hold was taken more than once");
