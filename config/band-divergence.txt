@@ -492,6 +492,12 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTes
 # getCompoundOrEmpty, getIntOr and getStringOr defaults). The oversized-file test is absent because
 # NbtAccounter.uncompressedQuota and UNCOMPRESSED_NBT_QUOTA arrive at 1.21.11.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
+# NbtAccounter.uncompressedQuota arrives at 1.21.11; below it the compressed read takes unlimitedHeap. Below 1.21.5
+# CompoundTag.getCompound returns the value itself (Optional at 1.21.5, with the getCompoundOrEmpty default).
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
+# Below 1.21.5 CompoundTag.getList, getCompound and getInt return the value itself (Optional at 1.21.5, with the
+# getListOrEmpty, getCompoundOrEmpty and getIntOr defaults).
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
 # Below 1.21.5 MapItemSavedData is read through load(CompoundTag, provider) and its save puts the live colors array
 # into the tag; 1.21.5 replaced both with MapItemSavedData.CODEC, so the test decodes through load and adds an
 # aliasing check on the serialized colors.
@@ -798,6 +804,10 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldBlo
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldEntityTest.java
 # LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldResumeTest.java
+# LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
+# Below 1.21.5 CompoundTag.getList, getCompound and getInt return the value itself (Optional at 1.21.5, with the
+# getListOrEmpty default) and ListTag has no compoundStream, so the chest's map number is read through typed contains.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapCounterRecoverTest.java
 # Below 1.21.11 NewMinecartBehavior sits in the vehicle package; 1.21.11 moved it to vehicle.minecart.
 # And 1.21.4 lists no zombie horse and no nautilus, so it reads no horse or tamable flags and the mob data ids are
 # three; 1.21.11 lists both and reads five.
