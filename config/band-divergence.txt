@@ -81,8 +81,8 @@ common/src/main/java/world/thearchive/wdl/adapter/LevelDataWriter.java
 # player's UUID. Below 26.1.2 the helper takes its data version from the caller, the one shape every band from 1.10.2
 # shares (the oldest pass a literal), where 26.x's stamps the current version itself.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
-# 1.21.11 keys the map index SavedData idcounts (data/idcounts.dat) and a map map_<id>; 26.1 renamed them maps/last_id
-# and maps/<id>, resolved under the namespaced data/minecraft/.
+# 1.21.11 keys the map index SavedData idcounts (data/idcounts.dat); 26.1 renamed it maps/last_id, resolved under the
+# namespaced data/minecraft/.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 # 1.21.11 writes advancements/ and stats/ at the save root (LevelResource PLAYER_ADVANCEMENTS_DIR and
 # PLAYER_STATS_DIR); 26.1 moved both under players/.
