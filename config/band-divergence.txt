@@ -145,6 +145,9 @@ common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 # overrides that form too; there is no SimpleRegionStorage, so the writer and the read-back open the vanilla IOWorker
 # through WorldPaths; and there is no ItemCost, so a merchant offer's buy cost is a plain ItemStack.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
+# Below 1.20.5 there is no SimpleRegionStorage, so the test reads chunks back through the vanilla IOWorker that
+# WorldPaths opens, and a filled map carries its number in the item's tag.map rather than a map_id component.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
 
 # The headless mob double overrides hurt(DamageSource, float) (hurtServer with a ServerLevel is 1.21.2 and above) and
 # is built against the HeadlessLevel, since below 1.21.2 the Mob constructor needs a non-null level.
