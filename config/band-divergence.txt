@@ -228,6 +228,8 @@ common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.jav
 # maps/<id> and maps/last_id under the namespaced data/minecraft/.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 # 1.21.11's map key is map_<id>, so a lost-map log line names it that way; 26.1 renamed it maps/<id>.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishOrderTest.java
+# 1.21.11's map key is map_<id>, so a lost-map log line names it that way; 26.1 renamed it maps/<id>.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossLogWiringTest.java
 # 1.21.11 stores the overworld at the save root, so its region/ sits there; 26.1 put every dimension under
 # dimensions/<namespace>/<path>.
@@ -258,6 +260,11 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapSchemeSignal
 # for 26.2 put the wait on the connection and the fixture exposes it directly. And through 1.21.11 a map is
 # data/map_<id>.dat; 26.1 moved it to data/minecraft/maps/<id>.dat.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapStreamCrashStateTest.java
+# 1.21.11's ChunkPos is a class, so the test builds a chunk with new ChunkPos(BlockPos); 26.1 made it a record with
+# ChunkPos.containing.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapCounterRecoverTest.java
+# 1.21.11 stores the overworld region at the save root's region/; 26.1 moved it under dimensions/minecraft/overworld.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapFinishOrderTest.java
 # Through 1.21.11 a map is data/map_<id>.dat; 26.1 moved it to data/minecraft/maps/<id>.dat.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlOffModeMapIdCaptureTest.java
 # Through 1.21.11 a map is data/map_<id>.dat; 26.1 moved it to data/minecraft/maps/<id>.dat.
