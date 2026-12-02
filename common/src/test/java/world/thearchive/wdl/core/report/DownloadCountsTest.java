@@ -13,7 +13,7 @@ class DownloadCountsTest {
     private static final UUID UUID_B = UUID.fromString("00000000-0000-0000-0000-0000000000bb");
 
     @Test
-    void entitiesDedupByUuid() {
+    void entitiesDeduplicateByUuid() {
         DownloadCountsBuilder builder = new DownloadCountsBuilder();
         builder.addEntity(UUID_A);
         builder.addEntity(UUID_A);
@@ -33,7 +33,7 @@ class DownloadCountsTest {
     }
 
     @Test
-    void liveAccessorsReadTheDedupCorrectRunningCount() {
+    void liveAccessorsReadTheDeduplicatedRunningCount() {
         DownloadCountsBuilder builder = new DownloadCountsBuilder();
         builder.addContainer("double:10,64,10");
         builder.addContainer("double:10,64,10");
@@ -42,8 +42,8 @@ class DownloadCountsTest {
         builder.addEntity(UUID_A);
         builder.addEntity(UUID_B);
 
-        assertEquals(2, builder.containerCount(), "live container count is dedup-correct, no snapshot needed");
-        assertEquals(2, builder.entityCount(), "live entity count is dedup-correct, no snapshot needed");
+        assertEquals(2, builder.containerCount(), "live container count is deduplicated, no snapshot needed");
+        assertEquals(2, builder.entityCount(), "live entity count is deduplicated, no snapshot needed");
     }
 
     @Test
