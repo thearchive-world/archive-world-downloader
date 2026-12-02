@@ -74,6 +74,22 @@ class LiveCaptureSessionFinishOrderTest {
                 new SaveProgress());
     }
 
+    private static AsyncSaveWriter counterReadingWriter(WorldPaths paths, AtomicInteger counterAtLevelData) {
+        return new AsyncSaveWriter(
+                dimension -> {
+                    throw new AssertionError("a finish with nothing captured must not open a region storage");
+                },
+                dimension -> {
+                    throw new AssertionError("a finish with nothing captured must not open an entities storage");
+                },
+                () -> {},
+                () -> counterAtLevelData.set(MapDataWriter.readIdCounts(paths.dataDirectory())),
+                (chunksFailed, entityChunksFailed) -> {},
+                () -> null,
+                () -> {},
+                new SaveProgress());
+    }
+
     private static MapArchive stubArchive() {
         return new MapArchive(MapManifest.empty(), id -> null, (archiveId, dataTag) -> {});
     }
@@ -112,5 +128,44 @@ class LiveCaptureSessionFinishOrderTest {
                     "a lost map is a per-item capture loss, and field reports read those at INFO");
             assertTrue(captured.rendered(0).contains("map_7"), "the line names the map that never reached the save");
         }
+    }
+
+    @Test
+    void theCounterIsOnDiskBeforeTheLevelDataWrite(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
+        MapArchive archive = stubArchive();
+        int id = archive.archiveIdFor(42);
+        AtomicInteger counterAtLevelData = new AtomicInteger(Integer.MIN_VALUE);
+        AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
+                () -> counterReadingWriter(paths, counterAtLevelData));
+
+        session.completeThroughWriter(Runnable::run, () -> {});
+        AsyncSaveWriter.SaveResult result = writer.result().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
+        assertEquals(id, counterAtLevelData.get(),
+                "the counter covering every map number must be on disk before level.dat makes the folder a world");
+    }
+
+    @Test
+    void aFinishThatThrowsStillWritesTheCounterBeforeTheLevelDataWrite(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
+        MapArchive archive = stubArchive();
+        int id = archive.archiveIdFor(42);
+        AtomicInteger counterAtLevelData = new AtomicInteger(Integer.MIN_VALUE);
+        AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
+                () -> counterReadingWriter(paths, counterAtLevelData));
+
+        session.completeThroughWriter(Runnable::run, () -> {
+            throw new IllegalStateException("the finish work failed");
+        });
+        AsyncSaveWriter.SaveResult result = writer.result().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
+        assertEquals(id, counterAtLevelData.get(),
+                "a finish whose own work threw still reaches level.dat, so the counter must be on disk before it "
+                        + "there too");
     }
 }
