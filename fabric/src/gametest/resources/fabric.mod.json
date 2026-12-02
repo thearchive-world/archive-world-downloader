@@ -73,7 +73,9 @@
       "world.thearchive.wdl.fabric.gametest.WdlSingleplayerOpenMarkTest",
       "world.thearchive.wdl.fabric.gametest.WdlContentsHeldResumeTest",
       "world.thearchive.wdl.fabric.gametest.WdlContentsHeldBlockTest",
-      "world.thearchive.wdl.fabric.gametest.WdlContentsHeldEntityTest"
+      "world.thearchive.wdl.fabric.gametest.WdlContentsHeldEntityTest",
+      "world.thearchive.wdl.fabric.gametest.WdlMapFinishOrderTest",
+      "world.thearchive.wdl.fabric.gametest.WdlMapCounterRecoverTest"
     ]
   },
   "depends": {
