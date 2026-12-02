@@ -1301,6 +1301,9 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionCompletionRe
 # NBTTagCompound and BlockPos.ORIGIN, so the fail-soft test builds its captured player from those. The packet capture
 # the finish test installs takes the dimension as DimensionType.OVERWORLD.getName().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
+# At 1.12.2 the session takes the classic DimensionType.OVERWORLD in net.minecraft.world (field_18954 in
+# net.minecraft.world.level.dimension at 1.13.2).
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionContentsSignalTest.java
 
 # At 1.12.2 DimensionType is the classic three-constant net.minecraft.world enum, so the finish-loss-line test feeds
 # DimensionType.OVERWORLD.
@@ -1487,9 +1490,19 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTes
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
 
 # 1.12.2's client queue is the classic Minecraft.addScheduledTask, which runs the task at once on the client thread
-# and queues it otherwise, so the marker tests the play listener (NetworkManager.getNetHandler) first and keeps no
-# inline arm of its own; the connection's state is read through isChannelOpen.
-common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+# and queues it otherwise, so the client queue tests the play listener (NetworkManager.getNetHandler) first and keeps
+# no inline arm of its own; the connection's state is read through isChannelOpen.
+common/src/main/java/world/thearchive/wdl/adapter/ClientQueue.java
+# 1.12.2's client player is EntityPlayerSP, its open menu is openContainer, and the client is read through
+# Minecraft.getMinecraft().
+common/src/main/java/world/thearchive/wdl/adapter/ContentsMarker.java
+# 1.12.2's menu type is Container, whose id is the windowId field (AbstractContainerMenu and containerId at 1.13).
+common/src/main/java/world/thearchive/wdl/adapter/ContentsSignal.java
+# 1.12.2's menu type is Container (AbstractContainerMenu at 1.13).
+common/src/test/java/world/thearchive/wdl/adapter/ContentsSignalTest.java
+# 1.12.2's menu type is Container, whose abstract test is canInteractWith(EntityPlayer) and whose id is the public
+# windowId field (AbstractContainerMenu, stillValid and containerId at 1.13).
+common/src/test/java/world/thearchive/wdl/testsupport/MenuFixtures.java
 
 # 1.12.2's TileEntityHopper.getCaptureItems builds its box inline, so the test asserts its one box by number, and the
 # cart's box is read from a headless EntityMinecartHopper after setPosition through getEntityBoundingBox.
