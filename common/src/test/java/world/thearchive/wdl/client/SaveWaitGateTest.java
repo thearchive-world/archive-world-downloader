@@ -33,7 +33,6 @@ class SaveWaitGateTest {
     void holdsAfterLeavingWhileSaving() {
         SaveWaitGate<String> gate = armed();
         assertTrue(gate.holds(CaptureState.SAVING, SaveStage.WRITING_CHUNKS), "chunk writing holds");
-        assertTrue(gate.holds(CaptureState.SAVING, SaveStage.WRITING_MAPS), "map writing holds");
     }
 
     @Test
@@ -118,9 +117,9 @@ class SaveWaitGateTest {
         assertFalse(gate.skipOffered(SaveStage.WRITING_CHUNKS, 0.6f, T0 + 10_001), "a change restarts the clock");
         assertFalse(gate.skipOffered(SaveStage.WRITING_CHUNKS, 0.6f, T0 + 20_000), "just short again");
         assertTrue(gate.skipOffered(SaveStage.WRITING_CHUNKS, 0.6f, T0 + 20_001), "stalled again");
-        assertFalse(gate.skipOffered(SaveStage.WRITING_MAPS, 0.6f, T0 + 20_002), "a stage change alone restarts it");
-        assertFalse(gate.skipOffered(SaveStage.WRITING_MAPS, 0.6f, T0 + 30_001), "just short of the new stall");
-        assertTrue(gate.skipOffered(SaveStage.WRITING_MAPS, 0.6f, T0 + 30_002), "stalled on the new stage");
+        assertFalse(gate.skipOffered(SaveStage.COMPRESSING, 0.6f, T0 + 20_002), "a stage change alone restarts it");
+        assertFalse(gate.skipOffered(SaveStage.COMPRESSING, 0.6f, T0 + 30_001), "just short of the new stall");
+        assertTrue(gate.skipOffered(SaveStage.COMPRESSING, 0.6f, T0 + 30_002), "stalled on the new stage");
     }
 
     @Test
