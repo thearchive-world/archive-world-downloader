@@ -670,6 +670,10 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 
 # Below 1.18 the test registries are plain RegistryAccess via builtin(), not RegistryAccess.Frozen.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
+# Below 1.18 the test registries are plain RegistryAccess via builtin(), not RegistryAccess.Frozen.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishOrderTest.java
+# Below 1.18 the test registries are plain RegistryAccess via builtin(), not RegistryAccess.Frozen.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
 
 # Below 1.18 the test registries are plain RegistryAccess via builtin(), not RegistryAccess.Frozen.
 common/src/test/java/world/thearchive/wdl/adapter/RiddenMountContentsFoldTest.java
