@@ -6,8 +6,8 @@ package world.thearchive.wdl.adapter;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
-public final class CompletionMarshal {
-    private CompletionMarshal() {}
+public final class CompletionPoke {
+    private CompletionPoke() {}
 
     /**
      * Submit {@code poke} to {@code mainThread} when {@code future} completes, normally or exceptionally. The body only
@@ -15,11 +15,11 @@ public final class CompletionMarshal {
      *
      * <p>Two caveats follow from {@code mainThread} being an arbitrary {@link Executor}. One that runs a submission
      * inline, as the Minecraft client can when the caller is already on the game thread, runs the poke on the
-     * completing stack rather than off the tick, so attach the marshal before anything can complete {@code future}. And
-     * a rejected submission drops the poke with nothing logged, since the failure lands in a future no caller observes;
+     * completing stack rather than off the tick, so attach the poke before anything can complete {@code future}. And a
+     * rejected submission drops the poke with nothing logged, since the failure lands in a future no caller observes;
      * the Minecraft client never rejects, its queue being unbounded with no shutdown state.
      */
-    public static void scheduleCompletionPoke(CompletableFuture<?> future, Executor mainThread, Runnable poke) {
+    public static void attach(CompletableFuture<?> future, Executor mainThread, Runnable poke) {
         future.whenComplete((result, error) -> mainThread.execute(poke));
     }
 }
