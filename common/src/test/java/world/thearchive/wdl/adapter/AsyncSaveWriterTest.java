@@ -272,12 +272,16 @@ class AsyncSaveWriterTest {
     }
 
     @Test
-    void reportsTheMapWritePhaseOverTheBatchAfterTheChunkDrain(@TempDir Path save) throws Exception {
+    void aMapWriteAdvancesTheChunkTallyAndLeavesTheStageAtChunks(@TempDir Path save) throws Exception {
         RegistryAccess registries = TestRegistries.frozen();
         Path region = Files.createDirectories(save.resolve("region"));
         SaveProgress progress = new SaveProgress();
-        List<String> order = new ArrayList<>();
-        AtomicReference<SaveStage> stageAtFirstWrite = new AtomicReference<>();
+        List<Float> fractions = new ArrayList<>();
+        List<SaveStage> stages = new ArrayList<>();
+        Runnable readTheBar = () -> {
+            fractions.add(progress.fraction());
+            stages.add(progress.stage());
+        };
 
         AsyncSaveWriter writer = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
@@ -286,35 +290,32 @@ class AsyncSaveWriterTest {
                 },
                 () -> {},
                 () -> {},
-                (chunksFailed, entityChunksFailed) -> order.add("finalize"),
+                (chunksFailed, entityChunksFailed) -> {},
                 () -> null,
                 () -> {},
                 progress);
 
-        writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0), () -> {
-            order.add("chunk");
-            return codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD);
-        }, ChunkMerge::merge);
-        writer.submitMapBatch(List.of(
-                () -> {
-                    stageAtFirstWrite.set(progress.stage());
-                    order.add("map");
-                },
-                () -> order.add("map"),
-                () -> order.add("map")));
+        writer.pauseEncoding();
+        writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
+                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
+                ChunkMerge::merge);
+        writer.submitMapWrite(readTheBar);
+        writer.submitMapWrite(readTheBar);
+        writer.resumeEncoding();
         writer.finish().get(30, TimeUnit.SECONDS);
 
-        assertEquals(List.of("chunk", "map", "map", "map", "finalize"), order,
-                "the batch drains after every chunk write and before the finalize");
-        assertEquals(SaveStage.WRITING_MAPS, stageAtFirstWrite.get(), "the phase is relabeled before the first write");
-        assertEquals(SaveStage.WRITING_MAPS, progress.stage(), "the drain ends in the maps phase");
-        assertEquals(1.0f, progress.fraction(), 1.0e-6f, "every batched write reported, so the phase reads complete");
+        assertEquals(2, fractions.size(), "both map writes ran");
+        assertEquals(2.0f / 3.0f, fractions.get(0), 1.0e-6f,
+                "the first map write is the second of three counted steps in the one tally");
+        assertEquals(1.0f, fractions.get(1), 1.0e-6f, "the last map write completes the tally");
+        assertEquals(List.of(SaveStage.WRITING_CHUNKS, SaveStage.WRITING_CHUNKS), stages,
+                "a map write publishes no stage of its own");
+        assertEquals(SaveStage.WRITING_CHUNKS, progress.stage(), "the drain ends in the chunks stage");
     }
 
     @Test
-    void isolatesOneFailingMapWriteFromTheRestOfTheBatch(@TempDir Path save) throws Exception {
-        SaveProgress progress = new SaveProgress();
-        AtomicInteger attempted = new AtomicInteger();
+    void aMapWriteThatThrowsDoesNotStopTheDrain(@TempDir Path save) throws Exception {
+        AtomicBoolean secondRan = new AtomicBoolean();
 
         AsyncSaveWriter writer = new AsyncSaveWriter(
                 dimension -> {
@@ -328,46 +329,16 @@ class AsyncSaveWriterTest {
                 (chunksFailed, entityChunksFailed) -> {},
                 () -> null,
                 () -> {},
-                progress);
+                new SaveProgress());
 
-        writer.submitMapBatch(List.of(
-                () -> {
-                    attempted.incrementAndGet();
-                    throw new IllegalStateException("this map's write failed");
-                },
-                attempted::incrementAndGet));
+        writer.submitMapWrite(() -> {
+            throw new IllegalStateException("this map's write failed");
+        });
+        writer.submitMapWrite(() -> secondRan.set(true));
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
+        assertTrue(secondRan.get(), "the drain goes on past a map write that throws");
         assertFalse(result.failed(), "one map's write failure never fails the save");
-        assertEquals(2, attempted.get(), "the batch continues past a failing write");
-        assertEquals(1.0f, progress.fraction(), 1.0e-6f, "the failed write still advances the phase");
-    }
-
-    @Test
-    void skipsTheMapPhaseWhenNothingWasBatched(@TempDir Path save) throws Exception {
-        RegistryAccess registries = TestRegistries.frozen();
-        Path region = Files.createDirectories(save.resolve("region"));
-        SaveProgress progress = new SaveProgress();
-
-        AsyncSaveWriter writer = new AsyncSaveWriter(
-                dimension -> storage(region, "chunk"),
-                dimension -> {
-                    throw new AssertionError("no entities were submitted, so the entities storage must not open");
-                },
-                () -> {},
-                () -> {},
-                (chunksFailed, entityChunksFailed) -> {},
-                () -> null,
-                () -> {},
-                progress);
-
-        writer.submitChunk(Level.OVERWORLD, new ChunkPos(0, 0),
-                () -> codec.encode(SyntheticChunks.full(registries, true), registries, false, Level.OVERWORLD),
-                ChunkMerge::merge);
-        writer.submitMapBatch(List.of());
-        writer.finish().get(30, TimeUnit.SECONDS);
-
-        assertEquals(SaveStage.WRITING_CHUNKS, progress.stage(), "an empty batch publishes no maps phase");
     }
 
     @Test

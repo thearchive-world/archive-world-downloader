@@ -6,7 +6,6 @@ package world.thearchive.wdl.adapter;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
@@ -95,7 +94,7 @@ final class AsyncSaveWriter {
 
     private record RunTask(Runnable action) implements Task {}
 
-    private record MapBatchTask(List<Runnable> writes) implements Task {}
+    private record MapWriteTask(Runnable write) implements Task {}
 
     private record FinalizeTask() implements Task {
         static final FinalizeTask INSTANCE = new FinalizeTask();
@@ -171,16 +170,12 @@ final class AsyncSaveWriter {
     }
 
     /**
-     * The writer runs them in order, reporting one step per write through {@link SaveProgress#maps}, so the bar
-     * advances over a known total rather than freezing mid-chunk-phase the way a pile of uncounted {@link #submit}
-     * tasks would. Submit after the last chunk and entity write so the phases advance in turn. A no-op for an empty
-     * list, which leaves the map phase unpublished.
+     * The write counts as one step of the chunk tally, as a chunk write does. A {@link RuntimeException} it throws is
+     * logged and never stops the drain.
      */
-    public void submitMapBatch(List<Runnable> writes) {
-        if (writes.isEmpty()) {
-            return;
-        }
-        queue.add(new MapBatchTask(List.copyOf(writes)));
+    public void submitMapWrite(Runnable write) {
+        submitted++;
+        queue.add(new MapWriteTask(write));
     }
 
     public void submitChunk(ResourceKey<Level> dimension, ChunkPos pos, Supplier<CompoundTag> encode,
@@ -203,7 +198,7 @@ final class AsyncSaveWriter {
     }
 
     /**
-     * Call after the last submit: any {@link #submitChunk}/{@link #submitEntity} after this marker is silently dropped.
+     * Call after the last submit: any task submitted after this marker is silently dropped.
      */
     public CompletableFuture<SaveResult> finish() {
         queue.add(FinalizeTask.INSTANCE);
@@ -348,8 +343,13 @@ final class AsyncSaveWriter {
                     }
                     continue;
                 }
-                if (next instanceof MapBatchTask maps) {
-                    writeMapBatch(maps.writes());
+                if (next instanceof MapWriteTask map) {
+                    progress.chunks(++drained, submitted);
+                    try {
+                        map.write().run();
+                    } catch (RuntimeException e) {
+                        LOGGER.warn("a map data write failed; the save is unaffected", e);
+                    }
                     continue;
                 }
                 if (next instanceof RewriteTask rewrite) {
@@ -464,25 +464,6 @@ final class AsyncSaveWriter {
         result.complete(new SaveResult(chunksNew, chunksRecaptured, mergedContainers, chunksFailed + guardLapses(),
                 entityChunksWritten, entityChunksFailed, entitiesCarriedForward, entitiesRecovered, zipFileName,
                 error));
-    }
-
-    /**
-     * Each write is isolated the way the {@link RunTask} branch isolates a single task, so one map's throw cannot
-     * escape the drain loop and abort the save before the level.dat finalize. A write owning a soft-failure tally
-     * counts its own failures, which is why this catch only logs.
-     */
-    private void writeMapBatch(List<Runnable> writes) {
-        int total = writes.size();
-        progress.maps(0, total);
-        int written = 0;
-        for (Runnable write : writes) {
-            try {
-                write.run();
-            } catch (RuntimeException e) {
-                LOGGER.warn("a batched map data write failed; the save is unaffected", e);
-            }
-            progress.maps(++written, total);
-        }
     }
 
     /**
