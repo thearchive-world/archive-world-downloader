@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -229,15 +230,44 @@ final class CaptureDriver {
     }
 
     private Object entityCapture() throws ReflectiveOperationException {
+        Field captureField = LiveCaptureSession.class.getDeclaredField("packetCapture");
+        captureField.setAccessible(true);
+        Object capture = captureField.get(session());
+        Check.that(capture != null, "the recording session captures no entities");
+        return capture;
+    }
+
+    private Object session() throws ReflectiveOperationException {
         Field sessionField = CaptureController.class.getDeclaredField("session");
         sessionField.setAccessible(true);
         Object session = sessionField.get(controller);
         Check.that(session instanceof LiveCaptureSession, "no live capture session is recording");
-        Field captureField = LiveCaptureSession.class.getDeclaredField("packetCapture");
-        captureField.setAccessible(true);
-        Object capture = captureField.get(session);
-        Check.that(capture != null, "the recording session captures no entities");
-        return capture;
+        return session;
+    }
+
+    /**
+     * The writer runs its queue in order on one thread, so the latch task runs only after every task queued before it;
+     * the wait never ticks the controller, whose tick can queue more writes.
+     */
+    void awaitWriterDrained() {
+        CountDownLatch drained = new CountDownLatch(1);
+        context.runOnClient(client -> {
+            try {
+                Field writerField = LiveCaptureSession.class.getDeclaredField("writer");
+                writerField.setAccessible(true);
+                Object writer = writerField.get(session());
+                Check.that(writer != null, "the recording session has opened no save writer");
+                Method submit = writer.getClass().getDeclaredMethod("submit", Runnable.class);
+                submit.setAccessible(true);
+                submit.invoke(writer, (Runnable) drained::countDown);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not reach the recording session's save writer", e);
+            }
+        });
+        for (int tick = 0; tick < WAIT_TICKS && drained.getCount() > 0; tick++) {
+            context.waitTick();
+        }
+        Check.that(drained.getCount() == 0, "the save writer did not drain within " + WAIT_TICKS + " ticks");
     }
 
     CaptureDriver tick(int ticks) {
@@ -332,6 +362,16 @@ final class CaptureDriver {
 
     Path stopAndAwaitSaveWithoutTick() {
         return stopAndAwaitSave(false, "did not reach IDLE via the completion poke");
+    }
+
+    /**
+     * The hold lasts until this driver's next tick, or until the writer has waited ten seconds and lets itself go.
+     */
+    void stopWithWriterHeld() {
+        context.runOnClient(client -> {
+            controller.onServerJoin();
+            controller.stop();
+        });
     }
 
     private Path stopAndAwaitSave(boolean tickController, String timeoutReason) {
