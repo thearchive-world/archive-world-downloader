@@ -105,18 +105,18 @@ class MapArchiveTest {
     }
 
     @Test
-    void anImagedMapDedupsByContentAndStreamsOnce() {
+    void anImagedMapDeduplicatesByContentAndStreamsOnce() {
         boolean[] hasColors = { true };
         CollectingSink stream = new CollectingSink();
         MapArchive archive = new MapArchive(MapManifest.empty(), id -> hasColors[0] ? picture(1) : null, stream);
         int first = archive.archiveIdFor(100);
         int again = archive.archiveIdFor(200); // a different session id, same picture content
-        assertEquals(first, again, "identical content dedups to one archive id");
+        assertEquals(first, again, "identical content deduplicates to one archive id");
         assertEquals(1, stream.fires, "one content, one streamed write: the add-gate guard");
         assertTrue(stream.streamed.containsKey(first), "streamed under the archive id");
         hasColors[0] = false;
         assertEquals(first, archive.archiveIdFor(200),
-                "the dedup hit still memoizes the session id: a later imageless sighting keeps the archive id");
+                "the deduplication hit still memoizes the session id: a later imageless sighting keeps the archive id");
     }
 
     @Test
@@ -207,13 +207,13 @@ class MapArchiveTest {
     }
 
     @Test
-    void offModeKeepsOriginalIdsAndSkipsDedup() {
+    void offModeKeepsOriginalIdsAndSkipsDeduplication() {
         CollectingSink stream = new CollectingSink();
         MapArchive archive = new MapArchive(MapManifest.empty(), id -> picture(1), stream, false, -1);
         assertEquals(700, archive.archiveIdFor(700), "off-mode returns the original id unchanged");
         assertEquals(900, archive.archiveIdFor(900), "a second identical picture keeps its own original id");
         assertTrue(stream.streamed.containsKey(700), "streamed keyed by the original id");
-        assertTrue(stream.streamed.containsKey(900), "no content dedup in off-mode: both ids stream");
+        assertTrue(stream.streamed.containsKey(900), "no content deduplication in off-mode: both ids stream");
         assertEquals(MapDataWriter.serializeIdCounts(900), archive.idCountsTag(),
                 "idcounts floors at the highest referenced original id");
     }
