@@ -7,14 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.DataInputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
@@ -37,6 +40,8 @@ import world.thearchive.wdl.testsupport.HeadlessPlatformBridge;
 import world.thearchive.wdl.testsupport.TestRegistries;
 
 class LiveCaptureSessionMapTallyTest {
+    private static final String TEST_MARKER = "wdl_test_marker";
+
     @BeforeAll
     static void bootstrapVanilla() {
         TestRegistries.bootstrap();
@@ -130,14 +135,14 @@ class LiveCaptureSessionMapTallyTest {
         AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
                 LiveCaptureSessionMapTallyTest::mapOnlyWriter);
 
-        session.writeIdCounts(paths);
+        session.queueFinalIdCounts(writer);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
         assertEquals(500, MapDataWriter.readIdCounts(paths.dataDirectory()),
-                "the finalize write failed at its staged file, so the floor already on disk is untouched");
+                "the counter write failed at its staged file, so the floor already on disk is untouched");
         assertTrue(session.isPartialSave(0, 0),
-                "the failed idcounts write still reaches the partial verdict through its own counter");
+                "the failed idcounts write still reaches the partial verdict through its own flag");
         assertEquals(0, mapsFailed(session),
                 "no captured map was lost, so the failure never inflates the count of lost maps");
     }
@@ -149,18 +154,18 @@ class LiveCaptureSessionMapTallyTest {
         Path save = unwritableDataRoot(temporary.resolve("save"));
         WorldPaths paths = new VersionAdapterImpl().worldPaths(save);
         MapArchive archive = stubArchive();
-        archive.archiveIdFor(42); // an id referenced this session is what gives idCountsTag a value to write
+        archive.archiveIdFor(42); // an id referenced this session raises the high-water to 0, so a counter is written
         assertFalse(session.isPartialSave(0, 0), "nothing has been written, so the finish reads clean");
         AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
                 LiveCaptureSessionMapTallyTest::mapOnlyWriter);
 
-        session.writeIdCounts(paths);
+        session.queueFinalIdCounts(writer);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
         assertTrue(session.isPartialSave(0, 0),
-                "the finalize-time idcounts write failed, so it reaches the partial verdict through its own "
-                        + "counter rather than inflating the count of lost maps");
+                "the idcounts write failed, so it reaches the partial verdict through its own flag rather than "
+                        + "inflating the count of lost maps");
         assertEquals(0, mapsFailed(session),
                 "no captured map was lost, so the map count stays zero and never sends a reader hunting the log "
                         + "for a per-item line that was never written");
@@ -345,17 +350,195 @@ class LiveCaptureSessionMapTallyTest {
         LiveCaptureSession session = session(temporary);
         WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
         MapArchive archive = stubArchive();
-        archive.archiveIdFor(42); // an id referenced this session is what gives idCountsTag a value to write
+        archive.archiveIdFor(42); // an id referenced this session raises the high-water to 0, so a counter is written
         Supplier<AsyncSaveWriter> counted = () -> {
-            session.writeIdCounts(paths);
-            return mapOnlyWriter();
+            AsyncSaveWriter built = mapOnlyWriter();
+            session.queueFinalIdCounts(built);
+            return built;
         };
 
         AsyncSaveWriter writer = session.bindWorldOpen(paths, archive, counted);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
+        assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
         assertTrue(Files.exists(paths.dataDirectory().resolve("idcounts.dat")),
                 "the archive was bound before the factory ran, so the write it drove found one");
+    }
+
+    @Test
+    void aFailedCounterWriteFollowedBySuccessReportsNoIdCountsLoss(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
+        Path staged = blockCounterStagedFile(paths);
+        MapArchive archive = stubArchive();
+        AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
+                LiveCaptureSessionMapTallyTest::mapOnlyWriter);
+
+        archive.archiveIdFor(42);
+        session.queueIdCountsIfRaised(writer);
+        AtomicBoolean staleAfterTheBlockedWrite = unblockOnTheWriter(session, writer, staged);
+        int second = archive.archiveIdFor(43);
+        session.queueIdCountsIfRaised(writer);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+
         assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
+        assertTrue(staleAfterTheBlockedWrite.get(), "guard: the first counter write failed at its staged file");
+        assertEquals(second, MapDataWriter.readIdCounts(paths.dataDirectory()),
+                "the second write put the newer number on disk");
+        assertFalse(session.isPartialSave(0, 0),
+                "the counter on disk is current at the end, so the failed write before it cost nothing");
+    }
+
+    @Test
+    void aFailedMidDownloadCounterWriteIsRepairedByTheFinalWrite(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
+        Path staged = blockCounterStagedFile(paths);
+        MapArchive archive = stubArchive();
+        AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
+                LiveCaptureSessionMapTallyTest::mapOnlyWriter);
+
+        int id = archive.archiveIdFor(42);
+        session.queueIdCountsIfRaised(writer);
+        AtomicBoolean staleAfterTheBlockedWrite = unblockOnTheWriter(session, writer, staged);
+        session.queueFinalIdCounts(writer);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
+        assertTrue(staleAfterTheBlockedWrite.get(), "guard: the mid-download counter write failed at its staged file");
+        assertEquals(id, MapDataWriter.readIdCounts(paths.dataDirectory()),
+                "no new number followed the failed write, so only the final write can have put it on disk");
+        assertFalse(session.isPartialSave(0, 0), "the counter on disk is current at the end, so nothing is lost");
+    }
+
+    @Test
+    void aSecondCallWithNoNewNumberQueuesNoCounterWrite(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
+        MapArchive archive = stubArchive();
+        AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
+                LiveCaptureSessionMapTallyTest::mapOnlyWriter);
+
+        int id = archive.archiveIdFor(42);
+        session.queueIdCountsIfRaised(writer);
+        AtomicBoolean firstWriteOnDisk = new AtomicBoolean();
+        writer.submit(() -> {
+            try {
+                firstWriteOnDisk.set(MapDataWriter.readIdCounts(paths.dataDirectory()) == id);
+                NBTTagCompound marked = MapDataWriter.serializeIdCounts(id);
+                marked.setInteger(TEST_MARKER, 1);
+                MapDataWriter.writeIdCounts(paths.dataDirectory(), marked);
+            } catch (Exception e) {
+                throw new IllegalStateException("could not mark the counter file", e);
+            }
+        });
+        session.queueIdCountsIfRaised(writer);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
+        assertTrue(firstWriteOnDisk.get(), "guard: the first counter write put the number on disk");
+        assertTrue(counterOnDisk(paths).hasKey(TEST_MARKER),
+                "no number was assigned since the last counter write, so none is queued");
+    }
+
+    @Test
+    void aDownloadWithNoMapWritesNoCounterFile(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
+        AsyncSaveWriter writer = session.bindWorldOpen(paths, stubArchive(),
+                LiveCaptureSessionMapTallyTest::mapOnlyWriter);
+
+        session.queueIdCountsIfRaised(writer);
+        session.queueFinalIdCounts(writer);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
+        assertFalse(Files.exists(paths.dataDirectory().resolve("idcounts.dat")),
+                "no map number was used, so there is no counter to write");
+        assertFalse(session.isPartialSave(0, 0), "and the finish reads clean");
+    }
+
+    @Test
+    void anOffModeCounterTakesTheHighestServerNumberSeen(@TempDir Path temporary) throws Exception {
+        assertEquals(900, offModeCounterOnDisk(temporary, 10, 900),
+                "with the remap off the holders carry the server's numbers, so the counter must cover the highest");
+    }
+
+    @Test
+    void anOffModeCounterKeepsTheFolderFloorAboveTheServerNumbers(@TempDir Path temporary) throws Exception {
+        assertEquals(1000, offModeCounterOnDisk(temporary, 1000, 900),
+                "the folder's own floor is above every server number seen, so the counter keeps it");
+    }
+
+    @Test
+    void aResumedDownloadNeverLowersTheCounterOnDisk(@TempDir Path temporary) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
+        NBTTagCompound prior = MapDataWriter.serializeIdCounts(500);
+        prior.setInteger(TEST_MARKER, 1);
+        MapDataWriter.writeIdCounts(paths.dataDirectory(), prior);
+        MapManifest manifest = session.loadManifest(temporary.resolve("absent-map-ids"), paths.dataDirectory());
+        AsyncSaveWriter writer = session.bindWorldOpen(paths,
+                new MapArchive(manifest, id -> null, (archiveId, dataTag) -> {}),
+                LiveCaptureSessionMapTallyTest::mapOnlyWriter);
+
+        session.queueIdCountsIfRaised(writer);
+        session.queueFinalIdCounts(writer);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
+        assertEquals(500, MapDataWriter.readIdCounts(paths.dataDirectory()),
+                "the resume took no new number, so the counter stays at the one the folder already held");
+        assertFalse(counterOnDisk(paths).hasKey(TEST_MARKER),
+                "guard: the counter file was rewritten, so the value above is the resume's own write");
+    }
+
+    private static int offModeCounterOnDisk(Path temporary, int folderFloor, int serverMapId) throws Exception {
+        LiveCaptureSession session = session(temporary);
+        WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
+        MapArchive archive = new MapArchive(MapManifest.empty(), id -> null, (archiveId, dataTag) -> {}, false,
+                folderFloor);
+        AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
+                LiveCaptureSessionMapTallyTest::mapOnlyWriter);
+
+        archive.archiveIdFor(serverMapId);
+        session.queueFinalIdCounts(writer);
+        AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
+
+        assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
+        return MapDataWriter.readIdCounts(paths.dataDirectory());
+    }
+
+    /**
+     * A directory where the staged sibling belongs fails the write before its move.
+     */
+    private static Path blockCounterStagedFile(WorldPaths paths) throws Exception {
+        return Files.createDirectories(paths.dataDirectory().resolve("idcounts.dat.tmp"));
+    }
+
+    private static AtomicBoolean unblockOnTheWriter(LiveCaptureSession session, AsyncSaveWriter writer, Path staged) {
+        AtomicBoolean staleAfterTheBlockedWrite = new AtomicBoolean();
+        writer.submit(() -> {
+            try {
+                staleAfterTheBlockedWrite.set(idCountsStale(session));
+                Files.delete(staged);
+            } catch (Exception e) {
+                throw new IllegalStateException("could not unblock the counter's staged file", e);
+            }
+        });
+        return staleAfterTheBlockedWrite;
+    }
+
+    private static boolean idCountsStale(LiveCaptureSession session) throws Exception {
+        Field flag = LiveCaptureSession.class.getDeclaredField("idCountsStale");
+        flag.setAccessible(true);
+        return flag.getBoolean(session);
+    }
+
+    private static NBTTagCompound counterOnDisk(WorldPaths paths) throws Exception {
+        Path file = paths.dataDirectory().resolve("idcounts.dat");
+        try (DataInputStream in = new DataInputStream(Files.newInputStream(file))) {
+            return CompressedStreamTools.read(in);
+        }
     }
 }

@@ -36,10 +36,9 @@ class LiveCaptureSessionFinishLossLineTest {
      * One distinct value per counter, so any two of the fifteen exchanged renders a line that differs from this one;
      * equal values would let the swap they are meant to catch pass.
      */
-    private static final int CHUNKS = 1;
+    private static final int CHUNKS = 4;
     private static final int MAPS = 2;
     private static final int MAP_REMAPS = 3;
-    private static final int ID_COUNTS = 4;
     private static final int MAP_MANIFEST = 5;
     private static final int BLOCK_CONTAINERS = 6;
     private static final int ENTITY_CONTAINERS = 7;
@@ -113,7 +112,7 @@ class LiveCaptureSessionFinishLossLineTest {
 
             assertEquals(2, captured.count(),
                     "the finish says what landed and then what was lost, so the loss line is the second");
-            assertEquals("counted capture losses for headless: 1 chunk captures, 2 maps, 3 map remaps, 4 idcounts, "
+            assertEquals("counted capture losses for headless: 4 chunk captures, 2 maps, 3 map remaps, 1 idcounts, "
                     + "5 map manifest, 6 block containers, 7 entity containers, 8 container vehicles, "
                     + "13 villager trades, 9 predicted interactions, 10 structural entities, 15 skipped entities, "
                     + "11 resumed mounts, 14 player records, 12 finish steps",
@@ -127,7 +126,7 @@ class LiveCaptureSessionFinishLossLineTest {
         setCount(session, "chunksCaptureFailed", CHUNKS);
         counter(session, "mapsFailed").set(MAPS);
         setCount(session, "mapsRemapFailed", MAP_REMAPS);
-        setCount(session, "idCountsFailed", ID_COUNTS);
+        setFlag(session, "idCountsStale");
         // The manifest term renders a read tally plus the stale-write flag; the flag stays down here so the
         // rendered value is this constant and not this constant plus one.
         setCount(session, "mapManifestReadFailed", MAP_MANIFEST);
@@ -154,6 +153,14 @@ class LiveCaptureSessionFinishLossLineTest {
     private static void setCount(LiveCaptureSession session, String name, int value) {
         try {
             field(name).setInt(session, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("could not record a loss in " + name, e);
+        }
+    }
+
+    private static void setFlag(LiveCaptureSession session, String name) {
+        try {
+            field(name).setBoolean(session, true);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("could not record a loss in " + name, e);
         }
