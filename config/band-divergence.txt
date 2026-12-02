@@ -479,6 +479,16 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest
 # form: no Files.writeString (Java 11), so the blocking file is written through Files.write.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossLogWiringTest.java
 
+# Below 1.17 (era E3) the writer takes the region opener alone, so the entities-opener argument is dropped.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishOrderTest.java
+
+# Below 1.17 (era E3) entities live inside the region/ chunk under Level.Entities, so the writer takes the region
+# opener alone, the frame's fold lands in a host chunk the test seeds, the counter is read at the region open, and
+# the frame is read back from Level.Entities. Below 1.17 there is no Tag.TAG_COMPOUND or TAG_ANY_NUMERIC, so the
+# reads pass the raw type ids 10 and 99. 1.16.5's IOWorker.synchronize takes no argument (1.17.1's takes a flush
+# flag). Java 8 form: no List.of (Java 9), so the block-entity list is Guava ImmutableList.of.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
+
 # Java 8 form: no Map.of (Java 9), so the expected loss breakdowns are Collections.singletonMap and emptyMap.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionCompletionRecordTest.java
 
