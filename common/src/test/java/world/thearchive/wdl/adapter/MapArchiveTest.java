@@ -83,10 +83,10 @@ class MapArchiveTest {
                 throw new RuntimeException(e);
             }
         });
-        Tag idCounts = archive.idCountsTag();
-        if (idCounts != null) {
+        int highWater = archive.idCountsHighWater();
+        if (highWater >= 0) {
             try {
-                MapDataWriter.writeIdCounts(dataDirectory, idCounts);
+                MapDataWriter.writeIdCounts(dataDirectory, MapDataWriter.serializeIdCounts(highWater));
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
@@ -140,7 +140,7 @@ class MapArchiveTest {
         int imageless = archive.archiveIdFor(500);
         assertEquals(0, imageless);
         assertEquals(0, stream.fires, "no colors, no streamed write");
-        assertEquals(MapDataWriter.serializeIdCounts(0), archive.idCountsTag(),
+        assertEquals(0, archive.idCountsHighWater(),
                 "idcounts still floors above the imageless id");
     }
 
@@ -234,7 +234,7 @@ class MapArchiveTest {
         assertEquals(900, archive.archiveIdFor(900), "a second identical picture keeps its own original id");
         assertTrue(stream.streamed.containsKey(700), "streamed keyed by the original id");
         assertTrue(stream.streamed.containsKey(900), "no content deduplication in off-mode: both ids stream");
-        assertEquals(MapDataWriter.serializeIdCounts(900), archive.idCountsTag(),
+        assertEquals(900, archive.idCountsHighWater(),
                 "idcounts floors at the highest referenced original id");
     }
 
@@ -244,7 +244,7 @@ class MapArchiveTest {
         MapArchive archive = new MapArchive(MapManifest.empty(), id -> null, stream, false, -1);
         assertEquals(900, archive.archiveIdFor(900), "an imageless map keeps its original id");
         assertEquals(0, stream.fires, "imageless streams no data file");
-        assertEquals(MapDataWriter.serializeIdCounts(900), archive.idCountsTag(),
+        assertEquals(900, archive.idCountsHighWater(),
                 "the imageless id still raises the floor so it is never reused");
     }
 
@@ -253,7 +253,7 @@ class MapArchiveTest {
         CollectingSink stream = new CollectingSink();
         MapArchive archive = new MapArchive(MapManifest.empty(), id -> picture(1), stream, false, 50);
         archive.archiveIdFor(5);
-        assertEquals(MapDataWriter.serializeIdCounts(50), archive.idCountsTag(),
+        assertEquals(50, archive.idCountsHighWater(),
                 "the seeded floor keeps idcounts above a prior session's higher id");
     }
 
