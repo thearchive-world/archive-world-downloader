@@ -68,7 +68,7 @@ class LiveCaptureSessionDimensionRebindTest {
     }
 
     @Test
-    void oneDimensionsCapturesDoNotDedupAnothersAtTheSamePosition(@TempDir Path temporary) throws Exception {
+    void oneDimensionsCapturesDoNotDeduplicateAnothersAtTheSamePosition(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         ChunkPos shared = new ChunkPos(0, 0);
         capture(session, shared);

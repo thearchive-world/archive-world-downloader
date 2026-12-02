@@ -47,7 +47,7 @@ class MapManifestTest {
     }
 
     @Test
-    void lookupOrInsertAssignsSequentialIdsAndDedups() {
+    void lookupOrInsertAssignsSequentialIdsAndDeduplicates() {
         MapManifest manifest = MapManifest.empty();
         assertEquals(0, manifest.lookupOrInsert(HASH_P));
         assertEquals(1, manifest.lookupOrInsert(HASH_Q));

@@ -85,7 +85,7 @@ class CoveredChunkIndexTest {
     }
 
     @Test
-    void overlappingDiscsUnionAndDedup() {
+    void overlappingDiscsUnionAndDeduplicate() {
         CoveredChunkIndex index = new CoveredChunkIndex();
         index.addDisc("minecraft:overworld", 0, 0, 1);
         index.addDisc("minecraft:overworld", 1, 0, 1);
@@ -105,7 +105,7 @@ class CoveredChunkIndexTest {
     }
 
     @Test
-    void addAllSeedsUnderTheLiveKeyAndUnionsDeduped() {
+    void addAllSeedsUnderTheLiveKeyAndUnionsDeduplicated() {
         CoveredChunkIndex index = new CoveredChunkIndex();
         index.addAll("minecraft:overworld", new long[] { 5L, 9L, 5L });
         index.addAll("minecraft:overworld", new long[] { 12L, 9L });
