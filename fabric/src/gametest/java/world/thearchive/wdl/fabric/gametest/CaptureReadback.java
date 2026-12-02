@@ -64,17 +64,25 @@ final class CaptureReadback {
      * caller that polls this has a read failure to retry as well as an empty result.
      */
     static Optional<CompoundTag> readEntityChunkWhileRecording(Path saveRoot, ChunkPos pos) {
-        Path regionFile = overworldEntitiesDirectory(saveRoot)
-                .resolve("r." + pos.getRegionX() + "." + pos.getRegionZ() + ".mca");
+        return readCopy(overworldEntitiesDirectory(saveRoot), pos, DataFixTypes.ENTITY_CHUNK);
+    }
+
+    /** The region-chunk counterpart of {@link #readEntityChunkWhileRecording}. */
+    static Optional<CompoundTag> readChunkWhileRecording(Path saveRoot, ChunkPos pos) {
+        return readCopy(saveRoot.resolve("region"), pos, DataFixTypes.CHUNK);
+    }
+
+    private static Optional<CompoundTag> readCopy(Path regionDirectory, ChunkPos pos, DataFixTypes type) {
+        Path regionFile = regionDirectory.resolve("r." + pos.getRegionX() + "." + pos.getRegionZ() + ".mca");
         if (!Files.isRegularFile(regionFile)) {
             return Optional.empty();
         }
         try {
-            Path copyDirectory = Files.createTempDirectory("wdl-entities");
+            Path copyDirectory = Files.createTempDirectory("wdl-region");
             Path copy = copyDirectory.resolve(regionFile.getFileName());
             try {
                 Files.copy(regionFile, copy);
-                return readTag(copyDirectory, pos, DataFixTypes.ENTITY_CHUNK);
+                return readTag(copyDirectory, pos, type);
             } finally {
                 Files.deleteIfExists(copy);
                 Files.delete(copyDirectory);
