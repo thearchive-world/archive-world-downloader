@@ -74,6 +74,26 @@ class MapDataWriterRoundTripTest {
     }
 
     @Test
+    void aRewriteBlockedAtItsStagedFileThrowsAndKeepsTheFirstPicture(@TempDir Path directory) throws IOException {
+        Path dataDirectory = directory.resolve("data");
+        NBTTagCompound first = new NBTTagCompound();
+        first.setString("picture", "first");
+        MapDataWriter.write(dataDirectory, "map_7", first);
+        Files.createDirectory(dataDirectory.resolve("map_7.dat.tmp"));
+        NBTTagCompound second = new NBTTagCompound();
+        second.setString("picture", "second");
+
+        assertThrows(IOException.class, () -> MapDataWriter.write(dataDirectory, "map_7", second));
+
+        NBTTagCompound envelope;
+        try (InputStream in = Files.newInputStream(dataDirectory.resolve("map_7.dat"))) {
+            envelope = CompressedStreamTools.readCompressed(in);
+        }
+        assertEquals("first", envelope.getCompoundTag("data").getString("picture"),
+                "a rewrite that failed at the staged file never touched the picture already on disk");
+    }
+
+    @Test
     void readIdCountsReturnsTheWrittenMaxIdOrMinusOneWhenAbsent(@TempDir Path directory) throws IOException {
         Path dataDirectory = directory.resolve("data");
         assertEquals(-1, MapDataWriter.readIdCounts(dataDirectory), "absent idcounts reads as -1");
