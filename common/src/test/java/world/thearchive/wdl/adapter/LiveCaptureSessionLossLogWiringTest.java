@@ -229,13 +229,13 @@ class LiveCaptureSessionLossLogWiringTest {
     }
 
     @Test
-    void aMapImagedAfterTheFinishBatchClosedStaysAtInfo(@TempDir Path temporary) throws Exception {
+    void aMapImagedAfterTheEndOfStreamStaysAtInfo(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
         try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
             AsyncSaveWriter writer = session.bindWorldOpen(paths, stubArchive(),
                     LiveCaptureSessionLossLogWiringTest::mapOnlyWriter);
-            closeTheFinishBatch(session);
+            markEndOfStream(session);
 
             session.streamMapData(7, mapData());
             AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
@@ -271,13 +271,13 @@ class LiveCaptureSessionLossLogWiringTest {
         }
     }
 
-    private static void closeTheFinishBatch(LiveCaptureSession session) {
+    private static void markEndOfStream(LiveCaptureSession session) {
         try {
-            Field closed = LiveCaptureSession.class.getDeclaredField("finishBatchClosed");
-            closed.setAccessible(true);
-            closed.setBoolean(session, true);
+            Field queued = LiveCaptureSession.class.getDeclaredField("endOfStreamQueued");
+            queued.setAccessible(true);
+            queued.setBoolean(session, true);
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("could not close the finish batch", e);
+            throw new IllegalStateException("could not mark the end of stream", e);
         }
     }
 
