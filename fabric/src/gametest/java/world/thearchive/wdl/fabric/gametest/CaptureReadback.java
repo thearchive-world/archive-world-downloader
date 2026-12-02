@@ -44,6 +44,9 @@ import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
 import net.minecraft.world.level.gamerules.GameRules;
 
+import world.thearchive.wdl.core.report.DownloadReportLog;
+import world.thearchive.wdl.core.report.DownloadSession;
+
 final class CaptureReadback {
     private static final Pattern REGION_FILE = Pattern.compile("r\\.(-?\\d+)\\.(-?\\d+)\\.mca");
 
@@ -189,6 +192,33 @@ final class CaptureReadback {
         } catch (IOException e) {
             throw new RuntimeException("failed reading level.dat under " + saveRoot, e);
         }
+    }
+
+    static boolean hasPlayerRecord(Path saveRoot) {
+        Path dataDirectory = saveRoot.resolve("players").resolve("data");
+        if (!Files.isDirectory(dataDirectory)) {
+            return false;
+        }
+        try (Stream<Path> files = Files.list(dataDirectory)) {
+            return files.anyMatch(file -> file.getFileName().toString().endsWith(".dat"));
+        } catch (IOException e) {
+            throw new RuntimeException("failed reading players/data under " + saveRoot, e);
+        }
+    }
+
+    static DownloadSession completionRecord(Path saveRoot) {
+        List<DownloadSession> downloads;
+        try {
+            downloads = DownloadReportLog.readDownloads(saveRoot);
+        } catch (IOException e) {
+            throw new RuntimeException("failed reading the download record under " + saveRoot, e);
+        }
+        Check.that(!downloads.isEmpty(), "the disconnect flush wrote no download record at all under " + saveRoot);
+        DownloadSession recorded = downloads.get(downloads.size() - 1);
+        Check.that(recorded.isComplete(),
+                "the disconnect flush left its record interrupted rather than completed, so the save reached no "
+                        + "terminal state");
+        return recorded;
     }
 
     /**
