@@ -15,8 +15,8 @@ import world.thearchive.wdl.adapter.impl.RenderSurfaceImpl;
 import world.thearchive.wdl.core.BrandColors;
 
 /**
- * Refusals dedupe and job-done notifications do not: a refusal arriving while another refusal is live is dropped, so a
- * repeated click cannot queue a parade. Every job-done event surfaces its own toast.
+ * Refusals are deduplicated and job-done notifications are not: a refusal arriving while another refusal is live is
+ * dropped, so a repeated click cannot queue a parade. Every job-done event surfaces its own toast.
  */
 public final class WdlToastOverlay {
     private static final int WIDTH = 160;
