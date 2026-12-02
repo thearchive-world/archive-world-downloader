@@ -29,6 +29,7 @@ import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.MapManifest;
 import world.thearchive.wdl.core.PlayerEntityIds;
 import world.thearchive.wdl.core.SaveProgress;
+import world.thearchive.wdl.core.SaveStage;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.WdlConfig;
@@ -65,6 +66,10 @@ class LiveCaptureSessionMapTallyTest {
     }
 
     private static AsyncSaveWriter mapOnlyWriter() {
+        return mapOnlyWriter(new SaveProgress());
+    }
+
+    private static AsyncSaveWriter mapOnlyWriter(SaveProgress progress) {
         return new AsyncSaveWriter(
                 dimension -> {
                     throw new AssertionError("a map write must not open a region storage");
@@ -77,7 +82,7 @@ class LiveCaptureSessionMapTallyTest {
                 (chunksFailed, entityChunksFailed) -> {},
                 () -> null,
                 () -> {},
-                new SaveProgress());
+                progress);
     }
 
     private static Path unwritableDataRoot(Path save) throws Exception {
@@ -172,12 +177,12 @@ class LiveCaptureSessionMapTallyTest {
     }
 
     @Test
-    void aMapImagedAfterTheFinishBatchClosedLandsInTheSessionsOwnTally(@TempDir Path temporary) throws Exception {
+    void aMapImagedAfterTheEndOfStreamLandsInTheSessionsOwnTally(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
         AsyncSaveWriter writer = session.bindWorldOpen(paths, stubArchive(),
                 LiveCaptureSessionMapTallyTest::mapOnlyWriter);
-        closeTheFinishBatch(session);
+        markEndOfStream(session);
         assertFalse(session.isPartialSave(0, 0), "nothing has been streamed, so the finish reads clean");
 
         session.streamMapData(7, mapData());
@@ -185,7 +190,7 @@ class LiveCaptureSessionMapTallyTest {
 
         assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
         assertEquals(1, mapsFailed(session),
-                "the batch it would have joined is gone, so the map is counted lost rather than dropped quietly");
+                "the save's last write was already queued, so the map is counted lost rather than dropped quietly");
         assertTrue(session.isPartialSave(0, 0), "and one lost map is enough to make the finish partial");
     }
 
@@ -193,8 +198,8 @@ class LiveCaptureSessionMapTallyTest {
     void aStreamedMapWriteReachesDiskThroughTheBoundWriter(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
-        AsyncSaveWriter writer = session.bindWorldOpen(paths, stubArchive(),
-                LiveCaptureSessionMapTallyTest::mapOnlyWriter);
+        SaveProgress progress = new SaveProgress();
+        AsyncSaveWriter writer = session.bindWorldOpen(paths, stubArchive(), () -> mapOnlyWriter(progress));
 
         session.streamMapData(7, mapData());
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
@@ -203,12 +208,16 @@ class LiveCaptureSessionMapTallyTest {
         assertTrue(Files.exists(paths.dataDirectory().resolve("maps").resolve("7.dat")),
                 "the bind published the writer, so the streamed map was written rather than counted lost");
         assertFalse(session.isPartialSave(0, 0), "a map that reached disk is no loss, so the finish reads clean");
+        assertEquals(SaveStage.WRITING_CHUNKS, progress.stage(),
+                "the picture counted in the save bar's chunk tally, so the bar shows the chunks stage");
+        assertEquals(1.0f, progress.fraction(),
+                "the picture counted in the save bar's chunk tally, so its one step reads complete");
     }
 
-    private static void closeTheFinishBatch(LiveCaptureSession session) throws Exception {
-        Field closed = LiveCaptureSession.class.getDeclaredField("finishBatchClosed");
-        closed.setAccessible(true);
-        closed.setBoolean(session, true);
+    private static void markEndOfStream(LiveCaptureSession session) throws Exception {
+        Field queued = LiveCaptureSession.class.getDeclaredField("endOfStreamQueued");
+        queued.setAccessible(true);
+        queued.setBoolean(session, true);
     }
 
     @Test
