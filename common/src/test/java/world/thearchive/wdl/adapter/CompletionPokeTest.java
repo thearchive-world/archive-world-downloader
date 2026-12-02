@@ -9,14 +9,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import org.junit.jupiter.api.Test;
 
-class CompletionMarshalTest {
+class CompletionPokeTest {
     private static final Executor inline = Runnable::run;
 
     @Test
     void runsThePokeOnNormalCompletion() {
         CompletableFuture<String> future = new CompletableFuture<>();
         int[] ran = { 0 };
-        CompletionMarshal.scheduleCompletionPoke(future, inline, () -> ran[0]++);
+        CompletionPoke.attach(future, inline, () -> ran[0]++);
         assertEquals(0, ran[0]);
         future.complete("done");
         assertEquals(1, ran[0]);
@@ -26,7 +26,7 @@ class CompletionMarshalTest {
     void runsThePokeOnExceptionalCompletion() {
         CompletableFuture<String> future = new CompletableFuture<>();
         int[] ran = { 0 };
-        CompletionMarshal.scheduleCompletionPoke(future, inline, () -> ran[0]++);
+        CompletionPoke.attach(future, inline, () -> ran[0]++);
         future.completeExceptionally(new IllegalStateException("boom"));
         assertEquals(1, ran[0]);
     }
@@ -35,7 +35,7 @@ class CompletionMarshalTest {
     void runsThePokeWhenTheFutureIsAlreadyComplete() {
         CompletableFuture<String> future = CompletableFuture.completedFuture("done");
         int[] ran = { 0 };
-        CompletionMarshal.scheduleCompletionPoke(future, inline, () -> ran[0]++);
+        CompletionPoke.attach(future, inline, () -> ran[0]++);
         assertEquals(1, ran[0]);
     }
 
@@ -48,7 +48,7 @@ class CompletionMarshalTest {
             task.run();
         };
         int[] ran = { 0 };
-        CompletionMarshal.scheduleCompletionPoke(future, recording, () -> ran[0]++);
+        CompletionPoke.attach(future, recording, () -> ran[0]++);
         future.complete("done");
         assertEquals(1, scheduled[0]);
         assertEquals(1, ran[0]);
