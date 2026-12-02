@@ -17,18 +17,11 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.core.HopperLookup.Block;
+import world.thearchive.wdl.testsupport.HopperFixtures;
 
 class HopperRuleTest {
-    static final double[][] ONE_BOX = { { 0.0, 0.6875, 0.0, 1.0, 2.0, 1.0 } };
     static final double[][] TWO_BOXES = { { 0.125, 0.6875, 0.125, 0.875, 1.0, 0.875 },
             { 0.0, 1.0, 0.0, 1.0, 2.0, 1.0 } };
-    static final double[] CART_OFFSET = { -0.5, 0.0, -0.5 };
-    static final double[] CART_BOX = { -0.49, 0.0, -0.49, 0.49, 0.7, 0.49 };
-    static final double LOOKAHEAD = 2.0;
-    static final double ITEM_VIEW_RANGE = 96.0;
-    static final double VIEW_MARGIN = 16.0;
-    static final HopperArea AREA = new HopperArea(ONE_BOX, CART_OFFSET, CART_BOX, LOOKAHEAD, ITEM_VIEW_RANGE,
-            VIEW_MARGIN);
 
     private static final int HOPPER_X = -3;
     private static final int HOPPER_Y = 64;
@@ -38,7 +31,7 @@ class HopperRuleTest {
     private static final double CART_Z = -6.5;
 
     private final FakeLookup lookup = new FakeLookup();
-    private final HopperRule rule = new HopperRule(AREA);
+    private final HopperRule rule = new HopperRule(HopperFixtures.AREA);
 
     @Test
     void anItemInsideThePickupAreaIsAtTheHopper() {
@@ -197,8 +190,9 @@ class HopperRuleTest {
 
     @Test
     void theCartOffsetPlacesTheHopperBoxes() {
-        HopperRule raised = new HopperRule(new HopperArea(ONE_BOX, new double[] { -0.5, 1.0, -0.5 }, CART_BOX,
-                LOOKAHEAD, ITEM_VIEW_RANGE, VIEW_MARGIN));
+        HopperRule raised = new HopperRule(new HopperArea(HopperFixtures.ONE_BOX, new double[] { -0.5, 1.0, -0.5 },
+                HopperFixtures.CART_BOX, HopperFixtures.LOOKAHEAD, HopperFixtures.ITEM_VIEW_RANGE,
+                HopperFixtures.VIEW_MARGIN));
         assertTrue(raised.inCartReach(CART_X, CART_Y + 2.5, CART_Z, CART_X, CART_Y, CART_Z));
         assertFalse(raised.inCartReach(CART_X, CART_Y + 1.0, CART_Z, CART_X, CART_Y, CART_Z));
         assertTrue(raised.inCartSweep(CART_X, CART_Y + 2.5, CART_Z, CART_X, CART_Y, CART_Z, CART_X, CART_Y, CART_Z));
@@ -215,8 +209,9 @@ class HopperRuleTest {
 
     @Test
     void theTwoBoxAreaCountsTheBowlAndTheBlockAbove() {
-        HopperRule twoBoxes = new HopperRule(new HopperArea(TWO_BOXES, CART_OFFSET, CART_BOX, LOOKAHEAD,
-                ITEM_VIEW_RANGE, VIEW_MARGIN));
+        HopperRule twoBoxes = new HopperRule(new HopperArea(TWO_BOXES, HopperFixtures.CART_OFFSET,
+                HopperFixtures.CART_BOX, HopperFixtures.LOOKAHEAD, HopperFixtures.ITEM_VIEW_RANGE,
+                HopperFixtures.VIEW_MARGIN));
         coveredHopper();
         assertTrue(twoBoxes.atHopper(HOPPER_X + 0.5, HOPPER_Y + 0.75, HOPPER_Z + 0.5, lookup));
         assertTrue(twoBoxes.atHopper(HOPPER_X + 0.5, HOPPER_Y + 1.0625, HOPPER_Z + 0.5, lookup));
@@ -286,8 +281,9 @@ class HopperRuleTest {
         assertTrue(inCartLookahead(2.8, 0.1, 0.0));
         assertTrue(inCartLookahead(0.0, 0.1, -2.8));
         assertTrue(inCartLookahead(0.0, -2.125, 0.0));
-        HopperRule raised = new HopperRule(new HopperArea(ONE_BOX, new double[] { -0.5, 5.0, -0.5 }, CART_BOX,
-                LOOKAHEAD, ITEM_VIEW_RANGE, VIEW_MARGIN));
+        HopperRule raised = new HopperRule(new HopperArea(HopperFixtures.ONE_BOX, new double[] { -0.5, 5.0, -0.5 },
+                HopperFixtures.CART_BOX, HopperFixtures.LOOKAHEAD, HopperFixtures.ITEM_VIEW_RANGE,
+                HopperFixtures.VIEW_MARGIN));
         assertTrue(raised.inCartLookahead(CART_X, CART_Y + 3.5, CART_Z, CART_X, CART_Y, CART_Z));
         assertFalse(raised.inCartLookahead(CART_X, CART_Y + 3.375, CART_Z, CART_X, CART_Y, CART_Z));
     }
