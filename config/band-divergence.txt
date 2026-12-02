@@ -119,6 +119,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.ja
 # NbtAccounter.UNCOMPRESSED_NBT_QUOTA arrives at 1.21.11, so the oversized idcounts.dat read test that names it is
 # absent below it.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
+# NbtAccounter.uncompressedQuota arrives at 1.21.11; below it the compressed read takes unlimitedHeap.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 # Below 1.21.11 a dimension key is created over a ResourceLocation; 1.21.11 renamed the type Identifier.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionDimensionRebindTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
@@ -184,6 +186,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldBlo
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldEntityTest.java
 # LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldResumeTest.java
+# LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapCounterRecoverTest.java
 # LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHalfEmptyDoubleChestResumeTest.java
 # Below 26.2 the camera is read through GameRenderer.getMainCamera; 26.2 renamed the accessor mainCamera.
