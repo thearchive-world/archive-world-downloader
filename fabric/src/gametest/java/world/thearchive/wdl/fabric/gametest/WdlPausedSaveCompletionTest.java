@@ -69,6 +69,6 @@ public class WdlPausedSaveCompletionTest implements FabricClientGameTest {
      */
     private void assertPokeRanOnTheClientThread(ClientGameTestContext context, CaptureDriver driver, String what) {
         Check.that(context.computeOnClient(client -> driver.completionPokeThread() == Thread.currentThread()),
-                what + " must be marshaled onto the client thread, saw " + driver.completionPokeThread());
+                what + " must run on the client thread, got " + driver.completionPokeThread());
     }
 }
