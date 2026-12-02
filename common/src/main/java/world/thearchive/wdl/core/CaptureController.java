@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Threading: the client main thread drives {@link #tick()}, and the controller holds no locks. Apart from its
  * volatile fields and the three overlay stores, which are safe from any thread, it is written for that one thread and
- * marshals nothing itself: {@link #onDisconnect} is delivered on the client main thread, so the stop, the finish and
- * any re-poll the finish makes inline run there with it.
+ * submits no work to any thread itself: {@link #onDisconnect} is delivered on the client main thread, so the stop, the
+ * finish and any re-poll the finish makes inline run there with it.
  *
  * <p>The save is asynchronous: {@link Session#finish()} returns without waiting for the background write, and the
  * controller stays {@link CaptureState#SAVING} until the write reports done, then returns to {@link CaptureState#IDLE}.
@@ -48,7 +48,7 @@ public final class CaptureController {
          * the rest of the client keeps running, which would strand the save in {@link CaptureState#SAVING} forever.
          * That re-poll may run synchronously inside this call (a finish with nothing to write does exactly that), so it
          * must be idempotent against the polls that follow. A re-poll for a write that completes off the client main
-         * thread must be marshaled to it (see the threading note above).
+         * thread must be submitted to it (see the threading note above).
          */
         void finish();
 
