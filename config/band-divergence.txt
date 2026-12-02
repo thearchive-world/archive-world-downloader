@@ -269,9 +269,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlResumeCaptureTe
 # ChunkPos.toLong; fabric-api 0.156.0 for 26.2 put the wait on the connection, and 26.1 made ChunkPos a record keyed
 # with pack().
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlCoverageOverlayResumeTest.java
-# 1.21.11 waits for chunks through the fixture's clientWorld, fabric-api's TestClientWorldContext, and reads the
-# captured player back from level.dat's Player slot; fabric-api 0.156.0 for 26.2 put the wait on the connection, and
-# 26.1 moved the player to players/data/<uuid>.dat.
+# 1.21.11 waits for chunks through the fixture's clientWorld, fabric-api's TestClientWorldContext; fabric-api 0.156.0
+# for 26.2 put the wait on the connection and the fixture exposes it directly.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlDisconnectFlushTest.java
 
 # 1.21.11 reads the current screen from Minecraft.screen; 26.2 moved it to Gui.screen under Minecraft.gui.
