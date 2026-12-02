@@ -341,6 +341,9 @@ common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.jav
 # IOWorker's public synchronous read below 1.19 (loadAsync is its public read at 1.19 and above). 1.18.2 has no chiseled
 # bookshelf (1.19.4 does), so the bookshelf merge test and its fixture are absent.
 common/src/test/java/world/thearchive/wdl/adapter/RegionIntegrationTest.java
+# Below 1.19 IOWorker's public read is the synchronous load (loadAsync is protected), so the holder read-backs use
+# load through WorldPaths' IOWorker.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so this drives the vanilla IOWorker directly (a test-local
 # subclass reaches its protected constructor) rather than the newer wrapper.
