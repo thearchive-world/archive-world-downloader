@@ -198,7 +198,7 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
             return;
         }
         if (toast.refusal()) {
-            // The vanilla SystemToast keeps the getToast dedup above.
+            // The vanilla SystemToast keeps the getToast deduplication above.
             mc.getToasts().addToast(new SystemToast(id, new TranslatableComponent(toast.titleKey()), body));
             return;
         }
