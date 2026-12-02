@@ -8,7 +8,6 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.nbt.CompressedStreamTools;
@@ -36,22 +35,20 @@ final class MapDataWriter {
     }
 
     /**
-     * Wrap {@code dataTag} as {@code {data}} and gzip it to {@code dataDirectory/<key>.dat}, creating the target's
-     * parent first since opening the file does not make its parents.
+     * Wrap {@code dataTag} as {@code {data}} and gzip it to {@code dataDirectory/<key>.dat} through
+     * {@link AtomicFileWrite}, so a rewrite leaves the old file or the new one.
      */
     public static void write(Path dataDirectory, String key, NBTBase dataTag) throws IOException {
-        Path file = dataDirectory.resolve(key + ".dat");
-        Files.createDirectories(file.getParent());
         NBTTagCompound envelope = new NBTTagCompound();
         envelope.setTag("data", dataTag);
-        try (OutputStream out = Files.newOutputStream(file)) {
-            CompressedStreamTools.writeCompressed(envelope, out);
-        }
+        ByteArrayOutputStream staged = new ByteArrayOutputStream();
+        CompressedStreamTools.writeCompressed(envelope, staged);
+        AtomicFileWrite.write(dataDirectory.resolve(key + ".dat"), staged.toByteArray());
     }
 
     /**
-     * Losing this file restarts the reopened world's allocator at id 0, which overwrites archived map data, so it is
-     * staged whole and atomically moved rather than truncating the destination at open.
+     * Write {@code dataTag} to {@code dataDirectory/idcounts.dat}. Losing this file restarts the reopened world's map
+     * allocator at id 0, which overwrites archived map data.
      */
     public static void writeIdCounts(Path dataDirectory, NBTBase dataTag) throws IOException {
         ByteArrayOutputStream staged = new ByteArrayOutputStream();
