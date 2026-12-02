@@ -1366,10 +1366,10 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedProgress.java
 
 # Added at 1.11.2, absent from dev and 1.12.2: below 1.12 there is no vanilla toast host
 # (net.minecraft.client.gui.toasts arrives at 1.12), so this tray draws both notification streams itself through
-# FontRenderer and the RenderSurface seam: three top-right slots, the refusal dedup a vanilla toast id gives from 1.12
-# up (the SystemToast.Type enum at 1.12.2, SystemToastIds from 1.13 through 1.20.2 and the SystemToastId class at 1.20.4
-# and dev), drawn by the HUD pass or screen. Below 1.11 the font renderer is Minecraft.fontRendererObj rather than
-# fontRenderer.
+# FontRenderer and the RenderSurface seam: three top-right slots, the refusal deduplication a vanilla toast id gives
+# from 1.12 up (the SystemToast.Type enum at 1.12.2, SystemToastIds from 1.13 through 1.20.2 and the SystemToastId class
+# at 1.20.4 and dev), drawn by the HUD pass or screen. Below 1.11 the font renderer is Minecraft.fontRendererObj rather
+# than fontRenderer.
 common/src/main/java/world/thearchive/wdl/client/WdlToastOverlay.java
 
 # Below 1.12 the pitest allowlist has no AdvancementSnapshot entry, that class being absent with the advancements it
