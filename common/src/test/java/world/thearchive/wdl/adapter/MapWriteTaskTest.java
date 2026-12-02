@@ -110,4 +110,29 @@ class MapWriteTaskTest {
             }
         }
     }
+
+    @Test
+    void aRewriteBlockedAtItsStagedFileIsCountedAndKeepsTheEarlierPicture(@TempDir Path save) throws Exception {
+        Path dataDirectory = save.resolve("data");
+        AtomicInteger failures = new AtomicInteger();
+        CompoundTag later = mapData();
+        later.putString("dimension", "minecraft:the_nether");
+        try (LogCapture captured = LogCapture.attach(MapWriteTaskTest.class.getName())) {
+            CaptureLossLog loss = lossLog();
+            LiveCaptureSession.mapWriteTask(dataDirectory, "map_7", mapData(), failures, loss).run();
+            Files.createDirectory(dataDirectory.resolve("map_7.dat.tmp"));
+
+            LiveCaptureSession.mapWriteTask(dataDirectory, "map_7", later, failures, loss).run();
+
+            assertEquals(1, failures.get(), "the blocked rewrite is counted as a lost map");
+            assertEquals(1, captured.count(), "the loss log takes one line for the blocked rewrite");
+            assertTrue(captured.rendered(0).contains("map_7"), "the line names the map the rewrite lost");
+        }
+        CompoundTag envelope;
+        try (InputStream in = Files.newInputStream(dataDirectory.resolve("map_7.dat"))) {
+            envelope = NbtIo.readCompressed(in);
+        }
+        assertEquals("minecraft:overworld", envelope.getCompound("data").getString("dimension"),
+                "the blocked rewrite left the earlier picture on disk");
+    }
 }
