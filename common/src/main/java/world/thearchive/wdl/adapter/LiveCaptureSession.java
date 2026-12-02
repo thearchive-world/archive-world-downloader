@@ -2210,7 +2210,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             deactivateContentsSignal();
             AsyncSaveWriter activeWriter = writer;
             if (activeWriter != null) {
-                CompletionMarshal.scheduleCompletionPoke(activeWriter.finish(), mainThread, saveCompletePoke);
+                CompletionPoke.attach(activeWriter.finish(), mainThread, saveCompletePoke);
             } else if (failure != null) {
                 // No writer means nothing was written and no lock is held, but it also means no future for the
                 // controller to poll, so this finish has to end itself or the download never leaves saving.
