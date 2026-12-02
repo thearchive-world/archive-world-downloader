@@ -9,19 +9,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
+import world.thearchive.wdl.testsupport.HopperFixtures;
+
 class HopperAreaTest {
     @Test
     void aBoxNeedsSixNumbers() {
         assertThrows(IllegalArgumentException.class, () -> area(new double[][] { { 0.0, 0.6875, 0.0, 1.0, 2.0 } },
-                HopperRuleTest.CART_OFFSET, HopperRuleTest.CART_BOX));
-        assertThrows(IllegalArgumentException.class, () -> area(HopperRuleTest.ONE_BOX, HopperRuleTest.CART_OFFSET,
+                HopperFixtures.CART_OFFSET, HopperFixtures.CART_BOX));
+        assertThrows(IllegalArgumentException.class, () -> area(HopperFixtures.ONE_BOX, HopperFixtures.CART_OFFSET,
                 new double[] { -0.49, 0.0, -0.49, 0.49, 0.7, 0.49, 1.0 }));
     }
 
     @Test
     void anOffsetNeedsThreeNumbers() {
         assertThrows(IllegalArgumentException.class,
-                () -> area(HopperRuleTest.ONE_BOX, new double[] { -0.5, 0.0 }, HopperRuleTest.CART_BOX));
+                () -> area(HopperFixtures.ONE_BOX, new double[] { -0.5, 0.0 }, HopperFixtures.CART_BOX));
     }
 
     @Test
@@ -39,7 +41,7 @@ class HopperAreaTest {
     }
 
     private static HopperArea area(double[][] hopperBoxes, double[] cartHopperOffset, double[] cartBox) {
-        return new HopperArea(hopperBoxes, cartHopperOffset, cartBox, HopperRuleTest.LOOKAHEAD,
-                HopperRuleTest.ITEM_VIEW_RANGE, HopperRuleTest.VIEW_MARGIN);
+        return new HopperArea(hopperBoxes, cartHopperOffset, cartBox, HopperFixtures.LOOKAHEAD,
+                HopperFixtures.ITEM_VIEW_RANGE, HopperFixtures.VIEW_MARGIN);
     }
 }
