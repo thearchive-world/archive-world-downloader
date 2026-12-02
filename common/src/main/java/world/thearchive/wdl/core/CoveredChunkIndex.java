@@ -56,10 +56,10 @@ public final class CoveredChunkIndex {
     }
 
     /**
-     * Append a visited path center to the dimension's trail, deduped, with the view-distance cap in force when it was
-     * walked. A re-cross of an already-recorded center does not re-append; instead the stored cap is replaced with the
-     * greater of the stored and the new cap, so a stretch later re-walked at a higher view distance can paint wider,
-     * but a dip after a high-cap walk cannot shrink what was already recorded.
+     * Append a visited path center to the dimension's trail, deduplicated, with the view-distance cap in force when it
+     * was walked. A re-cross of an already-recorded center does not re-append; instead the stored cap is replaced with
+     * the greater of the stored and the new cap, so a stretch later re-walked at a higher view distance can paint
+     * wider, but a dip after a high-cap walk cannot shrink what was already recorded.
      */
     public synchronized void recordTrail(String dimensionId, int centerX, int centerZ, int capChunks) {
         long key = RegionMath.chunkAsLong(centerX, centerZ);

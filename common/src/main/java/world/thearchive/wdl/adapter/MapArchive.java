@@ -18,8 +18,8 @@ import world.thearchive.wdl.core.MapManifest;
 
 /**
  * In remap mode the resolution is imaged-sticky and imageless-upgradeable: an id first seen without colors takes a
- * fresh counter id, but if the same id is later seen with colors it upgrades to the content-dedup archive id, so a
- * carried map renders.
+ * fresh counter id, but if the same id is later seen with colors it upgrades to the content-deduplicated archive id, so
+ * a carried map renders.
  */
 final class MapArchive {
     @FunctionalInterface
