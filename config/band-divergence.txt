@@ -48,7 +48,7 @@ common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 common/src/main/java/world/thearchive/wdl/adapter/VanillaDimensions.java
 # Below 1.21.11 a packet type's id is a ResourceLocation; 1.21.11 renamed it Identifier.
-common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+common/src/main/java/world/thearchive/wdl/adapter/ClientQueue.java
 # NbtAccounter.uncompressedQuota arrives at 1.21.11; below it the compressed read takes unlimitedHeap.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
@@ -177,6 +177,13 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMerchantCapture
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlIncapableEntityClickCascadeTest.java
 # LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPlacedContainerOutlineTest.java
+# LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldBlockTest.java
+# Below 1.21.11 the chested horse sits in animal.horse (animal.equine at 1.21.11) and LocalPlayer.raycastHitResult is
+# absent (added at 1.21.11), so the crosshair is refreshed through GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldEntityTest.java
+# LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldResumeTest.java
 # LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHalfEmptyDoubleChestResumeTest.java
 # Below 26.2 the camera is read through GameRenderer.getMainCamera; 26.2 renamed the accessor mainCamera.
