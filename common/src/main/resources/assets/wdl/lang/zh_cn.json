@@ -7,7 +7,6 @@
   "key.wdl.peek_hud": "查看详细HUD",
   "wdl.pause.settings.tooltip": "设置",
   "wdl.hud.phase.chunks": "区块",
-  "wdl.hud.phase.maps": "地图",
   "wdl.hud.phase.compressing": "压缩中",
   "wdl.screen.save_wait.title": "正在完成下载",
   "wdl.screen.save_wait.skip": "不等待，直接继续",
