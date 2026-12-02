@@ -32,7 +32,8 @@ final class ToastReadback {
     }
 
     /**
-     * Empty the queued and visible toast lists, so a following refusal is neither deduped nor mistaken for a prior one.
+     * Empty the queued and visible toast lists, so a following refusal is neither deduplicated nor mistaken for a prior
+     * one.
      */
     static void clear(Minecraft minecraft) {
         ToastManager manager = minecraft.getToastManager();
