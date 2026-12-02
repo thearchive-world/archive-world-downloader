@@ -26,19 +26,18 @@ final class MapDataWriter {
     }
 
     /**
-     * Wrap {@code dataTag} as {@code {data, DataVersion}} and gzip it to {@code dataDirectory/<key>.dat}, creating the
-     * target's parent first since opening the file does not make its parents.
+     * Wrap {@code dataTag} as {@code {data, DataVersion}} and gzip it to {@code dataDirectory/<key>.dat} through
+     * {@link AtomicFileWrite}, so a rewrite leaves the old file or the new one.
      */
     public static void write(Path dataDirectory, String key, Tag dataTag) throws IOException {
-        Path file = dataDirectory.resolve(key + ".dat");
-        Files.createDirectories(file.getParent());
-        NbtIo.writeCompressed(envelope(dataTag), file.toFile());
+        ByteArrayOutputStream staged = new ByteArrayOutputStream();
+        NbtIo.writeCompressed(envelope(dataTag), staged);
+        AtomicFileWrite.write(dataDirectory.resolve(key + ".dat"), staged.toByteArray());
     }
 
     /**
-     * Write {@code dataTag} to {@code dataDirectory/idcounts.dat} through {@link AtomicFileWrite} rather than
-     * {@link #write}: losing this file restarts the reopened world's map allocator at id 0, which overwrites archived
-     * map data, and that method truncates the file when it opens it.
+     * Write {@code dataTag} to {@code dataDirectory/idcounts.dat}. Losing this file restarts the reopened world's map
+     * allocator at id 0, which overwrites archived map data.
      */
     public static void writeIdCounts(Path dataDirectory, Tag dataTag) throws IOException {
         ByteArrayOutputStream staged = new ByteArrayOutputStream();
