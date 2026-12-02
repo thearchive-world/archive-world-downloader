@@ -12,13 +12,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+import world.thearchive.wdl.testsupport.HopperFixtures;
+
 class HopperCartsTest {
     private static final String OVERWORLD = "minecraft:overworld";
     private static final String NETHER = "minecraft:the_nether";
     private static final double WIRE_STEP = 1.0 / 4096.0;
 
     private final HopperCarts carts = new HopperCarts();
-    private final HopperRule rule = new HopperRule(HopperRuleTest.AREA);
+    private final HopperRule rule = new HopperRule(HopperFixtures.AREA);
 
     @Test
     void aSpawnedCartReachesAnItemInItsArea() {
