@@ -140,6 +140,9 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapSchemeSignal
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapStreamCrashStateTest.java
 # 26.1.2 waits for chunks through the fixture's clientWorld, fabric-api's TestClientLevelContext; at 26.2 fabric-api
 # 0.156.0 put the wait on the connection and the fixture exposes it directly.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlMapCounterRecoverTest.java
+# 26.1.2 waits for chunks through the fixture's clientWorld, fabric-api's TestClientLevelContext; at 26.2 fabric-api
+# 0.156.0 put the wait on the connection and the fixture exposes it directly.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlReconfigureKeepsRecordingTest.java
 # 26.1.2 waits for chunks through the fixture's clientWorld, fabric-api's TestClientLevelContext; at 26.2 fabric-api
 # 0.156.0 put the wait on the connection and the fixture exposes it directly.
