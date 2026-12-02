@@ -630,9 +630,6 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlDerivedMobPersi
 # Below 1.21.5 CompoundTag.getString returns the value itself; 1.21.5 made it Optional. Below 1.21.11 ResourceKey
 # exposes its id as location(); 1.21.11 renamed it identifier().
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlDimensionRebindEntityCaptureTest.java
-# Below 1.21.5 CompoundTag.getCompound returns the value itself (Optional at 1.21.5, with the getCompoundOrEmpty
-# default).
-fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlDisconnectFlushTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and getCompound and getString return the value itself (Optional at
 # 1.21.5, with the getListOrEmpty and getCompoundOrEmpty defaults). ListTag.compoundStream arrives at 1.21.5.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlEnderChestCaptureTest.java
