@@ -84,7 +84,7 @@ final class CaptureDriver {
         AtomicReference<@Nullable Thread> pokeThread = new AtomicReference<>();
         // Record where the completion poke lands, not just that it landed. The state a poke produces is
         // thread-blind, so without this an executor that runs the poke on the writer's background thread
-        // would leave every state assertion green and the marshal seam unpinned at its call site.
+        // would leave every state assertion green with nothing checking the thread the poke runs on.
         Runnable poke = () -> {
             pokeThread.set(Thread.currentThread());
             controller.tick();
