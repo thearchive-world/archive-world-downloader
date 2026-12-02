@@ -459,10 +459,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private final AtomicInteger mapsFailed = new AtomicInteger();
 
     /**
-     * The finalize-time idcounts write, counted apart from {@link #mapsFailed} because it loses no captured map.
-     * Folding it in would let the map-loss count exceed the per-item lines that explain it.
+     * The counter file's end state, held apart from {@link #mapsFailed} for the reason {@link #mapManifestStale} is.
+     * Each counter write sets it from its own outcome, so a failed write that a later one repairs reports nothing.
      */
-    private int idCountsFailed;
+    private boolean idCountsStale;
+
+    private int lastQueuedIdCounts = -1;
 
     /**
      * These voices are instance fields on purpose: each bounds its stacks over one download, so hoisting any of them to
@@ -509,8 +511,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private int mapManifestReadFailed;
 
     /**
-     * Held apart from {@link #mapsFailed} for the reason {@link #idCountsFailed} is: no captured map is lost here, and
-     * folding it in would let the map-loss count exceed the per-item lines that explain it.
+     * Held apart from {@link #mapsFailed}: no captured map is lost here, and folding it in would let the map-loss count
+     * exceed the per-item lines that explain it.
      */
     private boolean mapManifestStale;
 
@@ -2169,8 +2171,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * download whose captured positions were all dropped as void reaches with a writer already open behind it.
      *
      * <p>It signals the one end of stream, the finalizing one, on every path. Skipping the finalize instead leaves a
-     * folder that wrote chunks with no level.dat at all, which vanilla's world list does not show, and leaves the
-     * map-id floor unpersisted so a new map in the reopened save can overwrite an archived one. Deciding between the
+     * folder that wrote chunks with no level.dat at all, which vanilla's world list does not show. Deciding between the
      * two per download needs a predicate for "did this write anything", and the obvious one, whether any captured
      * position is still retained, is not that: the void skip drops positions that were already written.
      *
@@ -2199,6 +2200,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             AsyncSaveWriter activeWriter = writer;
             if (activeWriter != null) {
                 endOfStreamQueued = true;
+                queueFinalIdCounts(activeWriter);
                 CompletionPoke.attach(activeWriter.finish(), mainThread, saveCompletePoke);
             } else if (failure != null) {
                 // No writer means nothing was written and no lock is held, but it also means no future for the
@@ -3167,8 +3169,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     /**
      * Its own -1 fallback keeps a fault in this source from discarding the data-file floor read independently above. It
      * can exceed the data-file source, which is why both are read: an imageless id writes no data file, so a prior
-     * download whose highest id was imageless is recorded here and in no data file. It only reaches disk at finalize,
-     * so a prior download that crashed leaves this source empty and the data-file scan carrying the floor alone.
+     * download whose highest id was imageless is recorded here and in no data file.
      */
     private static int idCountsFloor(Path dataDirectory) {
         try {
@@ -3222,21 +3223,50 @@ public final class LiveCaptureSession implements CaptureController.Session {
         activeWriter.submitMapWrite(write);
     }
 
-    void writeIdCounts(WorldPaths paths) {
+    /**
+     * A holder submit that can follow a map remap must be preceded by this call, or a crash can leave that holder on
+     * disk with a number the counter file does not cover, for a later new map to reuse.
+     */
+    void queueIdCountsIfRaised(AsyncSaveWriter activeWriter) {
         MapArchive archive = this.mapArchive;
-        if (archive == null) {
+        WorldPaths paths = this.worldPaths;
+        if (archive == null || paths == null) {
             return;
         }
-        Tag idCounts = archive.idCountsTag();
-        if (idCounts == null) {
+        int highWater = archive.idCountsHighWater();
+        if (highWater > lastQueuedIdCounts) {
+            lastQueuedIdCounts = highWater;
+            submitIdCounts(activeWriter, paths.dataDirectory(), highWater);
+        }
+    }
+
+    /**
+     * Queues a counter write whether or not the high-water rose, so a failed earlier one is retried; a download that
+     * used no map number queues none. Must not throw: it runs in {@link #completeThroughWriter}'s {@code finally} just
+     * before the end-of-stream signal, which a throw would skip.
+     */
+    void queueFinalIdCounts(AsyncSaveWriter activeWriter) {
+        MapArchive archive = this.mapArchive;
+        WorldPaths paths = this.worldPaths;
+        if (archive == null || paths == null) {
             return;
         }
-        try {
-            MapDataWriter.writeIdCounts(paths.dataDirectory(), idCounts);
-        } catch (IOException | RuntimeException e) {
-            idCountsFailed++;
-            LOGGER.warn("failed to write idcounts; the reopened world may reissue captured map ids", e);
+        submitIdCounts(activeWriter, paths.dataDirectory(), archive.idCountsHighWater());
+    }
+
+    private void submitIdCounts(AsyncSaveWriter activeWriter, Path dataDirectory, int highWater) {
+        if (highWater < 0) {
+            return;
         }
+        activeWriter.submit(() -> {
+            try {
+                MapDataWriter.writeIdCounts(dataDirectory, MapDataWriter.serializeIdCounts(highWater));
+                idCountsStale = false;
+            } catch (IOException | RuntimeException e) {
+                idCountsStale = true;
+                LOGGER.warn("failed to write idcounts; the reopened world may reissue captured map ids", e);
+            }
+        });
     }
 
     /**
@@ -3370,7 +3400,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
                     () -> levelDataWriter.save(access, levelData, capturedPlayer),
                     (chunksFailed, entityChunksFailed) -> {
                         PlayerProgressWriter.write(saveRoot, capturedProgress);
-                        writeIdCounts(paths);
                         saveMapManifest(); // after the data/ files, so a torn write never precedes them
                         writeReportCompletion(chunksFailed, entityChunksFailed);
                     },
@@ -3512,6 +3541,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (config.captureContainers() && !config.recaptureChunks().overwritesRevisitedChunks()) {
                 ChunkFlushPlan.recordWrittenBlockEntities(snapshot, writtenBlockEntityTypes, canonicalTypeIds);
             }
+            queueIdCountsIfRaised(activeWriter);
             activeWriter.submitChunk(targetDimension, pos,
                     () -> {
                         CompoundTag tag = codec.encode(snapshot, registries, synthesizeBlending, writeDimension);
@@ -3598,6 +3628,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             Map<BlockPos, CompoundTag> containers = drainChunkHolders(containerStash, pos);
             Map<BlockPos, CompoundTag> lecterns = drainChunkHolders(lecternStash, pos);
             prepareDrainedItems(containers);
+            queueIdCountsIfRaised(activeWriter);
             activeWriter.submitChunkRewrite(dimension, pos, onDisk -> {
                 MergeTally tally = ChunkFlushPlan.foldResidualHolders(onDisk, pos, containerSink,
                         lecternSink, containers, lecterns);
@@ -3685,6 +3716,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (archive != null) {
                 remapEntityItems(envelope, archive);
             }
+            queueIdCountsIfRaised(activeWriter);
             activeWriter.submitEntity(targetDimension, pos, envelope);
             countEntitiesSubmitted(tags);
         } catch (RuntimeException e) {
@@ -4080,7 +4112,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 + "{} map manifest, {} block containers, {} entity containers, {} container vehicles, "
                 + "{} villager trades, {} predicted interactions, {} structural entities, {} skipped entities, "
                 + "{} resumed mounts, {} shoulder parrots, {} player records, {} finish steps",
-                saveName, chunksCaptureFailed, mapsFailed.get(), mapsRemapFailed, idCountsFailed,
+                saveName, chunksCaptureFailed, mapsFailed.get(), mapsRemapFailed, idCountsStale ? 1 : 0,
                 mapManifestLosses(), blockContainersFailed, entityContainersFailed, containerVehiclesLost,
                 villagerTradesLost, interactionCapturesLost, structuralEntitiesLost, skippedEntitiesLost,
                 resumedMountsLost, shoulderParrotsLost, playerRecordsLost, finishStepsFailed);
@@ -4295,7 +4327,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         putLoss(losses, "chunk_captures", chunksCaptureFailed);
         putLoss(losses, "maps", mapsFailed.get());
         putLoss(losses, "map_remaps", mapsRemapFailed);
-        putLoss(losses, "idcounts", idCountsFailed);
+        putLoss(losses, "idcounts", idCountsStale ? 1 : 0);
         putLoss(losses, "map_manifest", mapManifestLosses());
         putLoss(losses, "block_containers", blockContainersFailed);
         putLoss(losses, "entity_containers", entityContainersFailed);
