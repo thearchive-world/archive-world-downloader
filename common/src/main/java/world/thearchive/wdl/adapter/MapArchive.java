@@ -114,9 +114,8 @@ final class MapArchive {
         MapIdRemap.remapItem(item, this::archiveIdFor);
     }
 
-    public @Nullable Tag idCountsTag() {
-        int highWater = remap ? manifest.highestAssignedId() : identityHighWater;
-        return highWater >= 0 ? MapDataWriter.serializeIdCounts(highWater) : null;
+    public int idCountsHighWater() {
+        return remap ? manifest.highestAssignedId() : identityHighWater;
     }
 
     static String hashOf(Tag dataTag) {
