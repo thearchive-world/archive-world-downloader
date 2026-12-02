@@ -699,9 +699,10 @@ common/src/test/java/world/thearchive/wdl/testsupport/MapHolderFixtures.java
 # walks count their own index. Java 8 form: no records or pattern instanceof.
 common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so the id-counts read takes a File with no accounter;
-# the OutputStream write overload both staged writes use is unchanged. 1.16.5's NbtUtils has no addCurrentDataVersion
-# (1.19.4 has it), so the envelope takes its DataVersion from SharedConstants.
+# Below 1.20.3 NbtIo's compressed read and write take a File, not a Path, and readCompressed takes no NbtAccounter, so
+# the id-counts read takes a File with no accounter; the OutputStream write overload both staged writes use is
+# unchanged. 1.16.5's NbtUtils has no addCurrentDataVersion (1.19.4 has it), so the envelope takes its DataVersion from
+# SharedConstants.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
 # Below 1.20.3 NbtIo.readCompressed takes an InputStream with no NbtAccounter argument.
@@ -728,12 +729,13 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 # Below 1.20.3 NbtIo.readCompressed takes a File with no NbtAccounter argument.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so this round trip reads through the File forms.
+# Below 1.20.3 NbtIo's compressed read and write take a File, not a Path, and readCompressed takes no NbtAccounter, so
+# this round trip reads through the File forms.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so this write-task test uses the File forms. Below 1.17
-# there is no slf4j, so the loss log's logger is log4j2's. Java 8 form: no Files.writeString (Java 11), so the
-# blocking files are written through Files.write.
+# Below 1.20.3 NbtIo's compressed read and write take a File, not a Path, and readCompressed takes no NbtAccounter, so
+# this write-task test uses the File forms. Below 1.17 there is no slf4j, so the loss log's logger is log4j2's. Java 8
+# form: no Files.writeString (Java 11), so the blocking files are written through Files.write.
 common/src/test/java/world/thearchive/wdl/adapter/MapWriteTaskTest.java
 
 # ModMenu 1.16.x, the 1.16.5 line, ships no update-checker API (UpdateChecker/UpdateInfo/UpdateChannel arrived in a
