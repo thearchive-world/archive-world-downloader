@@ -254,20 +254,20 @@ class LiveCaptureSessionLossLogWiringTest {
         Path save = unwritableDataRoot(temporary.resolve("save"));
         WorldPaths paths = new VersionAdapterImpl().worldPaths(save);
         MapArchive archive = stubArchive();
-        archive.archiveIdFor(42); // an id referenced this session is what gives idCountsTag a value to write
+        archive.archiveIdFor(42); // an id referenced this session raises the high-water to 0, so a counter is written
         try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
             AsyncSaveWriter writer = session.bindWorldOpen(paths, archive,
                     LiveCaptureSessionLossLogWiringTest::mapOnlyWriter);
 
-            session.writeIdCounts(paths);
+            session.queueFinalIdCounts(writer);
             AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
             assertFalse(result.failed(), "the drain reached no region storage, so no opener guard fired");
-            assertEquals(1, captured.count(), "the one shared file fails once, so it says so once");
+            assertEquals(1, captured.count(), "one counter write failed, so it says so once");
             assertEquals("WARN", captured.level(0),
-                    "the shared idcounts file is a once-per-download fault, not a per-item loss, so it outranks "
+                    "the shared idcounts file is a fault of the whole save, not a per-item loss, so it outranks "
                             + "the loss lines rather than joining them");
-            assertNotNull(captured.thrown(0), "a fault that can only happen once carries its stack every time");
+            assertNotNull(captured.thrown(0), "a fault in the one shared file carries its stack");
         }
     }
 
