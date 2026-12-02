@@ -36,7 +36,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
-import world.thearchive.wdl.adapter.CompletionMarshal;
+import world.thearchive.wdl.adapter.CompletionPoke;
 import world.thearchive.wdl.adapter.ConnectionTee;
 import world.thearchive.wdl.adapter.LiveCaptureSession;
 import world.thearchive.wdl.adapter.OutlineDrawSet;
@@ -449,9 +449,9 @@ public final class Wdl {
         }, "wdl-restore");
         worker.setDaemon(true);
         restoreWorker = worker;
-        // Attach the marshal before starting the worker: attached afterwards it could meet an already-finished worker
+        // Attach the poke before starting the worker: attached afterwards it could meet an already-finished worker
         // and run the poke inline on the dispatching stack.
-        CompletionMarshal.scheduleCompletionPoke(result, Minecraft.getInstance(), Wdl::restoreTick);
+        CompletionPoke.attach(result, Minecraft.getInstance(), Wdl::restoreTick);
         try {
             worker.start();
         } catch (Throwable e) {
@@ -483,7 +483,7 @@ public final class Wdl {
             }
         }, "wdl-restore-sweep");
         worker.setDaemon(true);
-        CompletionMarshal.scheduleCompletionPoke(result, Minecraft.getInstance(), Wdl::restoreTick);
+        CompletionPoke.attach(result, Minecraft.getInstance(), Wdl::restoreTick);
         try {
             worker.start();
         } catch (Throwable e) {
