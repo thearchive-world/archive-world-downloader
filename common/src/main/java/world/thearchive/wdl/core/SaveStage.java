@@ -6,6 +6,5 @@ package world.thearchive.wdl.core;
 public enum SaveStage {
     NONE,
     WRITING_CHUNKS,
-    WRITING_MAPS,
     COMPRESSING
 }
