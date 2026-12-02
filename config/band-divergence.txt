@@ -446,6 +446,8 @@ common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.jav
 
 # Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so this write-task test uses the File forms.
 common/src/test/java/world/thearchive/wdl/adapter/MapWriteTaskTest.java
+# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so the counter read uses the File form.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 
 # The ModMenu 8.x API at 1.20.2 ships no update-checker API (UpdateChecker/UpdateInfo/
 # UpdateChannel arrived in a later ModMenu), so this entrypoint implements only the config-screen factory and does
