@@ -12,7 +12,7 @@ public final class DownloadCountsBuilder {
     private final Set<UUID> entities = new HashSet<>();
     private final Set<String> containers = new LinkedHashSet<>();
 
-    /** Observe one captured entity, deduped by UUID. */
+    /** Observe one captured entity, deduplicated by UUID. */
     public void addEntity(UUID uuid) {
         entities.add(uuid);
     }
@@ -29,7 +29,7 @@ public final class DownloadCountsBuilder {
         return containers.size();
     }
 
-    /** The live dedup-correct entity count. */
+    /** The live deduplicated entity count. */
     public int entityCount() {
         return entities.size();
     }
