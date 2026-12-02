@@ -49,13 +49,6 @@ class SaveProgressTest {
         progress.chunks(10, 10);
         assertEquals(1.0f, progress.fraction(), DELTA);
 
-        progress.maps(0, 5);
-        assertEquals(SaveStage.WRITING_MAPS, progress.stage(), "relabels to maps");
-        assertEquals(0.0f, progress.fraction(), DELTA, "the bar resets to zero at the boundary");
-
-        progress.maps(5, 5);
-        assertEquals(1.0f, progress.fraction(), DELTA);
-
         progress.compressing(0, 2048);
         assertEquals(SaveStage.COMPRESSING, progress.stage(), "relabels to compressing");
         assertEquals(0.0f, progress.fraction(), DELTA, "the bar resets to zero at the boundary");

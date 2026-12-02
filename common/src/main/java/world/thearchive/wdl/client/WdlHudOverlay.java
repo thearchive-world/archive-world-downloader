@@ -334,8 +334,6 @@ public final class WdlHudOverlay {
         switch (stage) {
             case WRITING_CHUNKS:
                 return new TextComponentTranslation("wdl.hud.phase.chunks");
-            case WRITING_MAPS:
-                return new TextComponentTranslation("wdl.hud.phase.maps");
             case COMPRESSING:
                 return new TextComponentTranslation("wdl.hud.phase.compressing");
             case NONE:
