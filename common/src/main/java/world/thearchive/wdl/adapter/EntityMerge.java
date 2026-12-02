@@ -54,7 +54,7 @@ final class EntityMerge {
         }
         // Union: an on-disk entity the fresh capture does not have is carried forward, so a partial re-flush adds to
         // rather than overwrites the prior on-disk set. A keyed one is carried only when the fresh set lacks it,
-        // matched against the whole fresh tree so an entity that moved into a vehicle is deduped, not duplicated.
+        // matched against the whole fresh tree so an entity that moved into a vehicle is deduplicated, not duplicated.
         for (NBTBase element : NbtElements.of(diskEntities)) {
             if (!(element instanceof NBTTagCompound)) {
                 continue;
