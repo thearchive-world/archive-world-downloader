@@ -771,8 +771,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/EntityFixture.java
 # 1.21.4's ServerLevel has no areEntitiesActuallyLoadedAndTicking, so the test waits until the far chunk's entities are
 # loaded and its position is entity-ticking.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHeldEntityStoreTest.java
-# Below 1.21.5 the whole-container packet's constructor takes a NonNullList, so the test builds its items with
-# NonNullList.of; 1.21.5 made the packet a record over a List.
+# Below 1.21.5 the whole-container packet's constructor takes a NonNullList and its id is read through
+# getContainerId, so the test builds its items with NonNullList.of; 1.21.5 made the packet a record over a List.
 # And 1.21.4 lists no zombie horse and no nautilus, so it reads no horse or tamable flags and the mob data ids are
 # three; 1.21.11 lists both and reads five.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
@@ -780,12 +780,27 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # an entity's id without unwrapping an Optional; 1.21.5 made both Optional.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPickupRemovalTest.java
 # Below 1.21.9 the client has no packet queue: its packets reach the client thread as tasks in the queue
-# Minecraft.execute adds to, so the hopper marker is queued as a task there; from 1.21.9 packets have their own queue,
-# drained before the tasks, and the marker is a queued packet.
-common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
-# Below 1.21.9 the class Javadoc names the client's task queue, where the hopper marker is queued; from 1.21.9 it
-# is the packet queue.
+# Minecraft.execute adds to, so a task is queued there behind them; from 1.21.9 packets have their own queue, drained
+# before the tasks, and a task is queued as a packet.
+common/src/main/java/world/thearchive/wdl/adapter/ClientQueue.java
+# Below 1.21.5 the whole-container packet's id is read through getContainerId; 1.21.5 made the packet a record with
+# containerId().
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
+# Below 1.21.9 the contents marker runs as a client task, whose loop catches only Exception; from 1.21.9 it runs as a
+# queued packet, where an Exception disconnects the player.
+common/src/main/java/world/thearchive/wdl/adapter/ContentsMarker.java
+# Below 1.21.5 the whole-container packet's id is read through getContainerId; 1.21.5 made the packet a record with
+# containerId().
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/ContentsHold.java
+# LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
+# Below 1.21.5 CompoundTag.getCompound and getString return the value itself (Optional at 1.21.5, with the
+# getCompoundOrEmpty and getStringOr defaults).
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldBlockTest.java
+# Below 1.21.11 the chested horse sits in animal.horse (animal.equine at 1.21.11) and LocalPlayer.raycastHitResult is
+# absent (added at 1.21.11), so the crosshair is refreshed through GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldEntityTest.java
+# LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContentsHeldResumeTest.java
 # Below 1.21.11 NewMinecartBehavior sits in the vehicle package; 1.21.11 moved it to vehicle.minecart.
 # And 1.21.4 lists no zombie horse and no nautilus, so it reads no horse or tamable flags and the mob data ids are
 # three; 1.21.11 lists both and reads five.
