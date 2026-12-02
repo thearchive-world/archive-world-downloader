@@ -238,8 +238,8 @@ class EntityMergeTest {
 
     @Test
     void aNullUuidOnDiskEntityIsCarriedForwardNotDropped() {
-        // An on-disk entity whose "UUID" is absent or malformed cannot be UUID-deduped, but dropping it would silently
-        // lose the user's existing world data.
+        // An on-disk entity whose "UUID" is absent or malformed cannot be deduplicated by UUID, but dropping it would
+        // silently lose the user's existing world data.
         CompoundTag noUuid = EntityFixtures.entityWithoutUuid("minecraft:chest_minecart");
         CompoundTag onDisk = entities(noUuid);
         CompoundTag fresh = entities(vehicle(UUID_A));
