@@ -466,8 +466,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     /**
      * One root cause fails every chunk of a kind alike, and the square retries a failing position every tick it stays
-     * loaded, so this voice's stack budget rides on top of the per-position dedup in {@link #recordChunkCaptureLoss}
-     * rather than instead of it.
+     * loaded, so this voice's stack budget rides on top of the per-position deduplication in
+     * {@link #recordChunkCaptureLoss} rather than instead of it.
      */
     private final CaptureLossLog chunkCaptureLoss = new CaptureLossLog(LOGGER,
             "failed to capture chunk {}", "the reopened world has none of that chunk's terrain");
@@ -1121,8 +1121,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * Record one chunk whose terrain snapshot threw: count it once for that position, however many ticks it re-throws
      * for, and name it once on the loss voice. Neither membership guard above the snapshot call holds for such a
      * position, since it enters neither the keep-hot buffer nor the captured set, so the square retries it every tick
-     * it stays loaded and in range and an undeduped tally would inflate without bound. The dedup is held per dimension
-     * because the position space is dimension-local.
+     * it stays loaded and in range and a tally that is not deduplicated would inflate without bound. The deduplication
+     * is held per dimension because the position space is dimension-local.
      */
     void recordChunkCaptureLoss(ChunkPos pos, Throwable cause) {
         LongOpenHashSet counted = captureFailedByDimension.computeIfAbsent(targetDimension,
@@ -3790,8 +3790,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
         writeReportCompletion(result.chunksFailed(), result.entityChunksFailed());
         int failed = failedWriteCount(result.chunksFailed(), result.entityChunksFailed());
         boolean partial = failed > 0;
-        // The chat figures are the dedup'd counts the HUD shows: the distinct captured-chunk total, not the writer's
-        // new-plus-re-captured write tally, which double-counts a chunk written once then re-flushed on a revisit.
+        // The chat figures are the deduplicated counts the HUD shows: the distinct captured-chunk total, not the
+        // writer's new-plus-re-captured write tally, which double-counts a chunk written once then re-flushed on a
+        // revisit.
         int distinctChunks = totalCapturedChunks();
         int containers = mergedContainers + mergedEntityContainers + result.mergedContainers();
         if (config.showChatMessages()) {
