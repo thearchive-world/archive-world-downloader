@@ -547,6 +547,9 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMount
 # registries, the captured player carries a DimensionType, the packet capture names its dimension through
 # DimensionType.getName, and the writer takes no session-lock argument.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
+# Below 1.16 the session is built with DimensionType keys and no registries, and the test bootstraps the game rather
+# than freezing registries it does not take.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionContentsSignalTest.java
 
 # Below 1.17 (era E3) the writer takes the region opener alone, so the entities-opener argument is dropped. Below 1.16
 # the session and the holder fixtures take no registries, the session keys are DimensionType values, and the writer
