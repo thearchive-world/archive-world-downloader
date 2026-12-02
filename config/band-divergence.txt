@@ -156,11 +156,12 @@ common/src/main/java/world/thearchive/wdl/adapter/LevelDataWriter.java
 # id would otherwise misplace the export zip). Below 1.20.2 ClientPacketListener has no serverBrand, so the
 # report environment reads the server brand through LocalPlayer.getServerBrand(). Below 1.20 Entity.level is a
 # public field rather than the level() accessor, so the camera-anchor level guard reads camera.level directly.
-# Below 1.17 Entity has no chunkPosition, getYRot/getXRot or shouldBeSaved (the chunk key is built from
-# blockPosition, the rotation read from the public yRot/xRot fields, and a local shouldSaveEntity stands in),
-# DimensionType has no MIN_Y/MAX_Y, Tag has no TAG_DOUBLE, and MapItemSavedData has no locked() snapshot, so the
-# archived lock is set on the serialized tag. Below 1.17 there is no slf4j, so the logger is log4j2's. Java 8 form:
-# no records, switch expressions, pattern instanceof or List.of/Map.of.
+# Below 1.17 Entity has no chunkPosition, getYRot/getXRot, shouldBeSaved or hasExactlyOnePlayerPassenger (the chunk
+# key is built from blockPosition, the rotation read from the public yRot/xRot fields, a local shouldSaveEntity
+# stands in, and it and the seated-mount check call hasOnePlayerPassenger), DimensionType has no MIN_Y/MAX_Y, Tag has no
+# TAG_DOUBLE or TAG_COMPOUND (the reads pass the raw type ids 6 and 10), and MapItemSavedData has no locked()
+# snapshot, so the archived lock is set on the serialized tag. Below 1.17 there is no slf4j, so the logger is
+# log4j2's. Java 8 form: no records, switch arrows, pattern instanceof, List.of/Map.of or OptionalLong.isEmpty.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # Added at 1.16.5 and carried by every band below 1.17 (1.10.2 through 1.16.5) and by none from 1.17 up, where
@@ -283,8 +284,9 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/SaddleCaptureTest.java
 common/src/test/java/world/thearchive/wdl/adapter/impl/WorldPathsImplTest.java
 
 # Below the 1.21 update the HUD render callback carries a float partial-tick rather than a DeltaTracker, so the
-# shared overlay's render entry point takes a float. Java 8 form: no records (Java 16) or switch expressions (Java
-# 14), so the Frame is a final class and the phase, glyph, color and anchor switches are statements.
+# shared overlay's render entry point takes a float. Below 1.17 there is no slf4j, so the logger is log4j2's. Java 8
+# form: no records (Java 16), switch expressions (Java 14) or OptionalLong.isEmpty (Java 11), so the Frame is a final
+# class, the phase, glyph, color and anchor switches are statements, and the done check reads isPresent.
 common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 
 # Added at 1.16.5 and carried by every band below 1.17 (1.10.2 through 1.16.5) and by none from 1.17 up: below 1.17
@@ -410,11 +412,14 @@ common/src/test/java/world/thearchive/wdl/adapter/InteractionMergeRoundTripTest.
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo, so the region storage this writer
 # drains against is the vanilla IOWorker (store/load/synchronize/close), opened per dimension through
-# WorldPaths. Below 1.17 (era E3) entities live inside the region/ chunk under Level.Entities, not in a separate
-# entities/ region, so the ENTITIES write task folds into the host region chunk through
-# RegionChunkWriter.foldEntitiesIntoRegion rather than draining a second entities/ storage: the entities opener
-# and Storages are dropped, the resume scan reads the same region/ chunk, and a fold with no host chunk is a
-# counted loss.
+# WorldPaths; 1.16.5's IOWorker.synchronize takes no argument (1.17.1's takes a flush flag). Below 1.17 (era E3)
+# entities live inside the region/ chunk under Level.Entities, not in a separate entities/ region, so the ENTITIES
+# write task folds into the host region chunk through RegionChunkWriter.foldEntitiesIntoRegion rather than draining
+# a second entities/ storage: the entities opener and its Storages are dropped, the resume scan reads the same
+# region/ chunk, and a fold with no host chunk is a counted loss. Below 1.17 there is no slf4j, so the logger is
+# log4j2's. Java 8 form: no records (Java 16), pattern instanceof (Java 16) or switch arrows (Java 14), so the save
+# result and the task types are final classes with accessors, the drain casts after an unbound instanceof, and the
+# outcome switches are statements.
 common/src/main/java/world/thearchive/wdl/adapter/AsyncSaveWriter.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the merge-write reads and writes through the vanilla
@@ -439,7 +444,15 @@ common/src/main/java/world/thearchive/wdl/adapter/WorldPaths.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the drain is proven against the vanilla IOWorker (a
 # test-local subclass reaches its protected constructor) rather than constructing one via
-# RegionStorageInfo/DataFixers. Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
+# RegionStorageInfo/DataFixers. Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument. 1.16.5's
+# IOWorker has no loadAsync and its synchronize takes no argument (1.17.1's takes a flush flag), so the faulty
+# storage fails a read by overriding load and overrides the no-argument synchronize. Below 1.17 (era E3) entities
+# live inside the region/ chunk under Level.Entities, so the writer takes the region opener alone, an entity fold
+# lands in a host chunk the test writes or seeds first, the read-backs look under Level.Entities, and one more test
+# pins that a terrain re-write keeps a prior fold. Below 1.17 there is no Tag.TAG_COMPOUND, so the list reads pass
+# the raw type id 10. Java 8 form: no List.of (Java 9), CompletableFuture.failedFuture (Java 9) or no-argument
+# Optional.orElseThrow (Java 10), so the lists are Guava ImmutableList.of, the faulty storage completes its failed
+# future by hand, and the read-backs unwrap with get.
 common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 
 # Deleted: the whole test exercises chiseled-bookshelf occupancy flush, and ChiseledBookShelfBlock does not exist
@@ -686,9 +699,9 @@ common/src/test/java/world/thearchive/wdl/testsupport/MapHolderFixtures.java
 # walks count their own index. Java 8 form: no records or pattern instanceof.
 common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so the compressed write takes a File
-# (NbtIo.writeCompressed(CompoundTag, File)) and the read a File with no accounter; the OutputStream write
-# overload the id-counts staging uses is unchanged.
+# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so the id-counts read takes a File with no accounter;
+# the OutputStream write overload both staged writes use is unchanged. 1.16.5's NbtUtils has no addCurrentDataVersion
+# (1.19.4 has it), so the envelope takes its DataVersion from SharedConstants.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
 # Below 1.20.3 NbtIo.readCompressed takes an InputStream with no NbtAccounter argument.
@@ -718,7 +731,9 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.ja
 # Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so this round trip reads through the File forms.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so this write-task test uses the File forms.
+# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so this write-task test uses the File forms. Below 1.17
+# there is no slf4j, so the loss log's logger is log4j2's. Java 8 form: no Files.writeString (Java 11), so the
+# blocking files are written through Files.write.
 common/src/test/java/world/thearchive/wdl/adapter/MapWriteTaskTest.java
 
 # ModMenu 1.16.x, the 1.16.5 line, ships no update-checker API (UpdateChecker/UpdateInfo/UpdateChannel arrived in a
@@ -977,7 +992,9 @@ common/src/test/java/world/thearchive/wdl/update/ReleaseIndexTest.java
 # Java 8 form: no List.of.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 
-# Below 1.18 the test registries are plain RegistryAccess via builtin(), not RegistryAccess.Frozen.
+# Below 1.18 the test registries are plain RegistryAccess via builtin(), not RegistryAccess.Frozen. Below 1.17
+# (era E3) the writer takes the region opener alone, so the entities-opener argument is dropped. Java 8 form: no
+# Files.writeString (Java 11), so the blocking files are written through Files.write.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 
 # Below 1.18 the test registries are plain RegistryAccess via builtin(), not RegistryAccess.Frozen. The class Javadoc
