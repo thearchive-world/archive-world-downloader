@@ -446,17 +446,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
             "failed to capture chunk {}", "the reopened world has none of that chunk's terrain");
 
     /**
-     * Null while capturing, when each map streams on sight and no bar is drawn anyway, and null again once the writer
-     * owns the batch, so the batched map tags are released rather than held through the rest of the finalize.
+     * Set as the end of stream is queued. The writer drops whatever is submitted after it, so {@link #streamMapData}
+     * counts a picture imaged that late as lost instead of queueing it.
      */
-    private @Nullable List<Runnable> finishMapWrites;
-
-    /**
-     * Set once the finish batch has been handed to the writer, which is what tells a null {@link #finishMapWrites}
-     * after the handover apart from the same null before the drain began. A map imaged past that point has no batch
-     * left to join and the writer drops post-finish work, so it is a loss to count.
-     */
-    private boolean finishBatchClosed;
+    private boolean endOfStreamQueued;
 
     /**
      * Its consequence lands in this download, which then re-images every map the folder already holds under fresh ids,
@@ -1942,8 +1935,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private void drainToWriter(AsyncSaveWriter activeWriter, Minecraft minecraft, @Nullable EntityPlayerSP player,
             long finishStartNanos) {
-        List<Runnable> mapWrites = new ArrayList<>();
-        this.finishMapWrites = mapWrites;
         // Stop the inbound tee before the finish drain so no spawn arrives mid-drain to be left unwritten and
         // uncounted; the drain and the reconciliation then see a settled accumulator.
         settleEndedEntities();
@@ -1978,10 +1969,6 @@ public final class LiveCaptureSession implements CaptureController.Session {
         long drainDoneNanos = System.nanoTime();
         releaseResumedDismountedMount(activeWriter);
         prepareReportCompletion();
-        // After every remap site above, so the batch is complete and queues behind the last chunk and entity write.
-        activeWriter.submitMapBatch(mapWrites);
-        this.finishMapWrites = null;
-        this.finishBatchClosed = true;
         // INFO because a field report of a missing player record is undiagnosable without it, and never has debug.log.
         LOGGER.info("finish: the live client state was read {} ms in, the entity drain and flush finished {} ms in",
                 (liveStateNanos - finishStartNanos) / 1_000_000L, (drainDoneNanos - finishStartNanos) / 1_000_000L);
@@ -2032,10 +2019,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * position is still retained, is not that: the void skip drops positions that were already written.
      *
      * <p>A throw counts as a degraded finish step, so the download does not report clean although its remaining finish
-     * work (the map batch, the frozen report counts, the assembled player) never reached the writer at all. A
-     * {@link Throwable} is caught rather than a {@link RuntimeException} for the reason the writer's own drain catches
-     * one, that reaching the terminal state matters more than which class of failure got in the way, and the signal is
-     * enqueued from a {@code finally} so that a throw from the counting arm itself cannot reopen the hole this closes.
+     * work (the frozen report counts, the assembled player) never reached the writer at all. A {@link Throwable} is
+     * caught rather than a {@link RuntimeException} for the reason the writer's own drain catches one, that reaching
+     * the terminal state matters more than which class of failure got in the way, and the signal is enqueued from a
+     * {@code finally} so that a throw from the counting arm itself cannot reopen the hole this closes.
      *
      * <p>The counter is incremented before the marker is enqueued, so the writer-thread finalize reads it across the
      * queue's own happens-before edge.
@@ -2055,6 +2042,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             deactivateContentsSignal();
             AsyncSaveWriter activeWriter = writer;
             if (activeWriter != null) {
+                endOfStreamQueued = true;
                 CompletionPoke.attach(activeWriter.finish(), mainThread, saveCompletePoke);
             } else if (failure != null) {
                 // No writer means nothing was written and no lock is held, but it also means no future for the
@@ -2841,6 +2829,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * It absorbs its own {@link IOException}, which a {@link Runnable} could not throw anyway, and its own
      * {@link RuntimeException}, which it must absorb because the shared task catches would log a runtime throw without
      * counting it, and an uncounted loss lets the finish report a download that lost maps as clean.
+     *
+     * <p>The writer thread owns {@code dataTag} once the task is handed to it; the caller must not touch it again.
      */
     static Runnable mapWriteTask(Path dataDirectory, String key, NBTBase dataTag, AtomicInteger failures,
             CaptureLossLog loss) {
@@ -2854,6 +2844,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
         };
     }
 
+    /**
+     * The caller must not touch {@code dataTag} after this call, since the writer thread may be serializing it.
+     */
     void streamMapData(int archiveId, NBTBase dataTag) {
         AsyncSaveWriter activeWriter = this.writer;
         WorldPaths paths = this.worldPaths;
@@ -2865,18 +2858,14 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
         Path dataDirectory = paths.dataDirectory();
         String key = ("map_" + archiveId);
-        if (finishBatchClosed) {
+        if (endOfStreamQueued) {
             mapsFailed.incrementAndGet();
-            LOGGER.info("map data {} was imaged after the finish batch closed; it is missing from the save", key);
+            LOGGER.info("map data {} was imaged after the save's last write was queued; it is missing from the save",
+                    key);
             return;
         }
         Runnable write = mapWriteTask(dataDirectory, key, dataTag, mapsFailed, mapWriteLoss);
-        List<Runnable> batch = this.finishMapWrites;
-        if (batch != null) {
-            batch.add(write);
-            return;
-        }
-        activeWriter.submit(write);
+        activeWriter.submitMapWrite(write);
     }
 
     void writeIdCounts(WorldPaths paths) {
