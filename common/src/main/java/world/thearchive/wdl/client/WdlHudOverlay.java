@@ -294,7 +294,6 @@ public final class WdlHudOverlay {
     static MutableComponent phaseLabel(SaveStage stage) {
         return switch (stage) {
             case WRITING_CHUNKS -> new TranslatableComponent("wdl.hud.phase.chunks");
-            case WRITING_MAPS -> new TranslatableComponent("wdl.hud.phase.maps");
             case COMPRESSING -> new TranslatableComponent("wdl.hud.phase.compressing");
             case NONE -> new TextComponent("");
         };
