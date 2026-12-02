@@ -12,10 +12,6 @@ public final class SaveProgress {
         publish(SaveStage.WRITING_CHUNKS, drained, submitted);
     }
 
-    public void maps(long written, long mapCount) {
-        publish(SaveStage.WRITING_MAPS, written, mapCount);
-    }
-
     public void compressing(long bytesZipped, long byteTotal) {
         publish(SaveStage.COMPRESSING, bytesZipped, byteTotal);
     }
