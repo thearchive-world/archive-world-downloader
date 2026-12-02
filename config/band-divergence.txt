@@ -191,6 +191,9 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionCompletionRe
 # The overworld DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture and
 # the captured-player fixture name that constant.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
+# The overworld DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture names
+# that constant.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionContentsSignalTest.java
 
 # The overworld DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture names
 # that constant.
@@ -1180,8 +1183,14 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
 # removed mob and keeps a dying one, over a headless MultiPlayerLevel and a Minecraft allocated without its constructor.
 common/src/test/java/world/thearchive/wdl/adapter/impl/GameReadsTest.java
 # 1.13.2's client queue is the 1.13 form of addScheduledTask (method_6635), which runs the task at once on the client
-# thread and queues it otherwise, so the marker tests the play listener first and keeps no inline arm of its own.
-common/src/main/java/world/thearchive/wdl/adapter/HopperMarker.java
+# thread and queues it otherwise, so the client queue tests the play listener first and keeps no inline arm of its own.
+common/src/main/java/world/thearchive/wdl/adapter/ClientQueue.java
+# 1.13.2's client queue wraps each queued task and logs any throw, so the contents marker's catch says only that a
+# marker must never fail the client's packet handling; 1.14.4's task loop catches only Exception.
+common/src/main/java/world/thearchive/wdl/adapter/ContentsMarker.java
+# 1.13.2's AbstractContainerMenu has no (MenuType, int) constructor, so the test menu is built with the no-argument
+# constructor and its public containerId is set.
+common/src/test/java/world/thearchive/wdl/testsupport/MenuFixtures.java
 # 1.13.2's EntityType has no getAABB (the size is set on the entity), so the cart's box is read from a headless
 # MinecartHopper after setPos.
 common/src/test/java/world/thearchive/wdl/adapter/impl/HopperGeometryTest.java
