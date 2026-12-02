@@ -3,7 +3,6 @@
 
 package world.thearchive.wdl.fabric.gametest;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -13,8 +12,6 @@ import org.apache.logging.log4j.Level;
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.DownloadTarget;
 import world.thearchive.wdl.core.WdlConfig;
-import world.thearchive.wdl.core.report.DownloadReportLog;
-import world.thearchive.wdl.core.report.DownloadSession;
 
 /**
  * Disconnect axis: a download still recording when the player leaves must save with the player record. The leave-time
@@ -44,7 +41,7 @@ public class WdlDisconnectFlushTest implements FabricClientGameTest {
                 run.tick(20);
             }
             Path saveRoot = run.awaitSaveAfterDisconnect();
-            completionRecord(saveRoot);
+            CaptureReadback.completionRecord(saveRoot);
 
             String clientThread = context.computeOnClient(client -> Thread.currentThread().getName());
             Check.that(clientThread.equals(run.firstDisconnectThread()),
@@ -54,8 +51,8 @@ public class WdlDisconnectFlushTest implements FabricClientGameTest {
                     "the leave-time stop ran after the client cleared its world or player (level set: "
                             + run.firstDisconnectHadLevel() + ", player set: " + run.firstDisconnectHadPlayer()
                             + "), so the finish could not read the player");
-            Check.that(hasPlayerRecord(saveRoot), "the download flushed at disconnect kept no player record, so the "
-                    + "save opens at its default spawn with none of the player state");
+            Check.that(CaptureReadback.hasPlayerRecord(saveRoot), "the download flushed at disconnect kept no player "
+                    + "record, so the save opens at its default spawn with none of the player state");
             Check.that(run.disconnectRuns() == 1, "one leave ran the disconnect hook " + run.disconnectRuns()
                     + " times, so the writer hold was taken more than once");
             List<String> caughtLate = bridgeLog.events().stream()
@@ -66,24 +63,5 @@ public class WdlDisconnectFlushTest implements FabricClientGameTest {
             Check.that(caughtLate.isEmpty(), "the leave was caught late at a tick end rather than inside the client's "
                     + "teardown: " + caughtLate);
         }
-    }
-
-    static boolean hasPlayerRecord(Path saveRoot) {
-        return !CaptureReadback.levelData(saveRoot).getCompoundOrEmpty("Player").isEmpty();
-    }
-
-    static DownloadSession completionRecord(Path saveRoot) {
-        List<DownloadSession> downloads;
-        try {
-            downloads = DownloadReportLog.readDownloads(saveRoot);
-        } catch (IOException e) {
-            throw new RuntimeException("failed reading the download record under " + saveRoot, e);
-        }
-        Check.that(!downloads.isEmpty(), "the disconnect flush wrote no download record at all under " + saveRoot);
-        DownloadSession recorded = downloads.get(downloads.size() - 1);
-        Check.that(recorded.isComplete(),
-                "the disconnect flush left its record interrupted rather than completed, so the save reached no "
-                        + "terminal state");
-        return recorded;
     }
 }
