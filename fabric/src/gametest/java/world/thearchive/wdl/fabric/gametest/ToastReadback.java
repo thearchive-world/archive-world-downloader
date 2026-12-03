@@ -4,6 +4,7 @@
 package world.thearchive.wdl.fabric.gametest;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -98,7 +99,9 @@ final class ToastReadback {
 
     private static Toast toastOfInstance(Object instance) {
         try {
-            return (Toast) instance.getClass().getMethod("getToast").invoke(instance);
+            Method getToast = instance.getClass().getMethod("getToast");
+            getToast.setAccessible(true);
+            return (Toast) getToast.invoke(instance);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("toast instance did not expose getToast()", e);
         }
