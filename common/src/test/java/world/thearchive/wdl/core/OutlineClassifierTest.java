@@ -4,6 +4,7 @@
 package world.thearchive.wdl.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -392,9 +393,34 @@ class OutlineClassifierTest {
 
     @Test
     void hueForMapsRecoveredToTheRecoveredHueAndTheRestToUnsaved() {
-        OutlineConfig config = new OutlineConfig(true, 96, MarkerHue.RED, MarkerHue.VIOLET, 1.0f, false);
+        OutlineConfig config = new OutlineConfig(true, 96, MarkerHue.RED, MarkerHue.VIOLET, MarkerHue.YELLOW, 1.0f,
+                false);
         assertEquals(MarkerHue.VIOLET, OutlineClassifier.hueFor(OutlineClass.RECOVERED, config));
         assertEquals(MarkerHue.RED, OutlineClassifier.hueFor(OutlineClass.UNSAVED, config));
         assertEquals(MarkerHue.RED, OutlineClassifier.hueFor(OutlineClass.CAPTURED, config));
+    }
+
+    @Test
+    void aReadyMarkOnAnUnsavedOrRecoveredRimGivesTheSkippedColor() {
+        OutlineConfig config = new OutlineConfig(true, 96, MarkerHue.RED, MarkerHue.VIOLET, MarkerHue.WHITE, 1.0f,
+                false);
+        assertEquals(MarkerHue.WHITE, OutlineClassifier.rimHue(OutlineClass.UNSAVED, config, true));
+        assertEquals(MarkerHue.WHITE, OutlineClassifier.rimHue(OutlineClass.RECOVERED, config, true));
+    }
+
+    @Test
+    void aWaitingMarkGivesTodaysColor() {
+        OutlineConfig config = new OutlineConfig(true, 96, MarkerHue.RED, MarkerHue.VIOLET, MarkerHue.WHITE, 1.0f,
+                false);
+        assertEquals(MarkerHue.RED, OutlineClassifier.rimHue(OutlineClass.UNSAVED, config, false));
+        assertEquals(MarkerHue.VIOLET, OutlineClassifier.rimHue(OutlineClass.RECOVERED, config, false));
+    }
+
+    @Test
+    void aCapturedContainerGetsNoRim() {
+        OutlineConfig config = new OutlineConfig(true, 96, MarkerHue.RED, MarkerHue.VIOLET, MarkerHue.WHITE, 1.0f,
+                false);
+        assertNull(OutlineClassifier.rimHue(OutlineClass.CAPTURED, config, true));
+        assertNull(OutlineClassifier.rimHue(OutlineClass.CAPTURED, config, false));
     }
 }
