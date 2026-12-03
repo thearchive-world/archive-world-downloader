@@ -204,6 +204,14 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishLossLi
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossLogWiringTest.java
 
 # The overworld DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture names
+# that constant.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishOrderTest.java
+
+# The overworld DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture, the
+# region directory and the region storage name that constant.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
+
+# The overworld DimensionType is unnamed in the bridge mapping at 1.13.2 (field_18954), so the session fixture names
 # that constant; LevelStorageSource is an interface at 1.13.2, its class the unnamed class_99, and the writer is
 # opened with the saves directory passed in (1.13.2's LevelStorageSource has no getBaseDir).
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionReportStampFailSoftTest.java
