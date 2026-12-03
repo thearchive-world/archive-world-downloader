@@ -473,7 +473,7 @@ common/src/test/java/world/thearchive/wdl/adapter/InteractionMergeRoundTripTest.
 # WorldPaths. Below 1.17 (era E3) entities live inside the region/ chunk under Level.Entities, not in a separate
 # entities/ region, so the ENTITIES write task folds into the host region chunk through
 # RegionChunkWriter.foldEntitiesIntoRegion rather than draining a second entities/ storage: the entities opener
-# and Storages are dropped, the resume scan reads the same region/ chunk, and a fold with no host chunk is a
+# and its Storages are dropped, the resume scan reads the same region/ chunk, and a fold with no host chunk is a
 # counted loss. Below 1.16 there is no ResourceKey, so the tasks and observers are keyed by DimensionType (named
 # through DimensionType.getName), and no DirectoryLock: LevelStorage holds no OS lock, so the writer takes no
 # AutoCloseable session access to close after the drain.
@@ -655,9 +655,10 @@ common/src/test/java/world/thearchive/wdl/adapter/MapIdCollectorTest.java
 # remap table are Guava ImmutableSet.of and ImmutableMap.of.
 common/src/test/java/world/thearchive/wdl/adapter/MapIdRemapTest.java
 
-# Below 1.16 there is no com.mojang.serialization (DataFixerUpper 2.0.24 carries no Codec or NbtOps), so the map
-# content hash reads colors, scale and dimension off the data tag with the plain NBT getters; the dimension is the
-# int id 1.15.2's MapItemSavedData writes (1.16 stores a ResourceKey string), hashed by its string form.
+# Below 1.16 there is no com.mojang.serialization (DataFixerUpper 2.0.24 carries no Codec, and 1.15.2's NbtOps is
+# a DynamicOps with no Codec to parse through), so the map content hash reads colors, scale and dimension off the
+# data tag with the plain NBT getters; the dimension is the int id 1.15.2's MapItemSavedData writes (1.16 stores a
+# ResourceKey string), hashed by its string form.
 common/src/main/java/world/thearchive/wdl/adapter/MapArchive.java
 
 # Below 1.16 the map dimension is the int DimensionType id (MapItemSavedData.dimension is a DimensionType), so the
@@ -803,9 +804,9 @@ common/src/test/java/world/thearchive/wdl/testsupport/MapHolderFixtures.java
 # takes none. Java 8 form: no records or pattern instanceof.
 common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 
-# 1.15.2's NbtIo.readCompressed and writeCompressed take only a stream (the File overloads present at 1.16.5 are
-# absent at 1.16 as well), so the compressed write and read go through Files.newOutputStream and newInputStream; the
-# OutputStream write overload the id-counts staging uses is unchanged.
+# 1.15.2's NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as
+# well), so the id-counts read goes through Files.newInputStream; the OutputStream write overload both staged
+# writes use is unchanged.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
 # Below 1.20.3 NbtIo.readCompressed takes an InputStream with no NbtAccounter argument. Below 1.16 every loader
@@ -836,7 +837,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
 # 1.15.2's NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as
-# well), so this round trip reads the written files through Files.newInputStream.
+# well), so this round trip reads the written files through Files.newInputStream; TestRegistries only runs the
+# bootstrap.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
 
 # 1.15.2's NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as
@@ -1038,8 +1040,10 @@ common/src/main/java/world/thearchive/wdl/update/HttpTransport.java
 # and the fixtures take no registries and the encode no registries or target dimension.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 
-# Below 1.16 there is no RegistryAccess (RegistryAccess.Frozen is 1.18.2's), so the session is built with DimensionType
-# keys and no registries, and the writer takes no session-lock argument.
+# Below 1.16 there is no ResourceKey, RegistryAccess or DirectoryLock, so the session is built with DimensionType
+# keys and no registries (TestRegistries only runs the bootstrap), and the writer takes no session-lock argument.
+# 1.15.2's NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as
+# well), so the counter file is read back through Files.newInputStream.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 
 # Below 1.16 there is no RegistryAccess (RegistryAccess.Frozen is 1.18.2's), so the session is built with DimensionType
