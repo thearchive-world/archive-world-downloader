@@ -11,6 +11,7 @@ version's notes here before tagging; a release with no matching section fails ra
 ### Added
 
 - New setting Clean Up Mobs When Standing Still, on by default: after you stay within 8 blocks of one place for 90 seconds, despawning mobs that go out of view are no longer saved, so a long stay at a farm no longer fills the save with despawned mobs. A mob that only moved out of view is left out too. Named mobs are always kept. Turn it off on a server that hides mobs behind walls.
+- When the mod skips a container you open, because it cannot tell which of your clicks the container's window belongs to, a toast now says the container was not saved and asks you to stop opening containers and menus for 20 seconds. After that, the skipped containers are outlined in the new Skipped Container Color, yellow by default, and the last one blinks for five seconds, so you know which ones to open again. On Fabric for Minecraft 1.14.4 and 1.15.2, which draw no outline, the toast is shown alone.
 
 ### Fixed
 
@@ -42,6 +43,7 @@ version's notes here before tagging; a release with no matching section fails ra
 - Entities the server removed during a download are no longer saved where they were last seen: mobs that died, snowballs and eggs that hit something (on servers newer than 1.10), fireworks that went off, items a hopper collected, items that merged into another stack, items and arrows that a player picked up and, on servers running Minecraft 1.17 or later, experience orbs that a player picked up. An entity that only went out of view is still saved, with two exceptions: an item lying at a hopper, and the mobs that the setting Clean Up Mobs When Standing Still leaves out.
 - A container you close before its contents arrive is no longer saved empty. Before, it could be saved empty, even over what was already saved, and shown as saved. That open now saves nothing, so what was saved before is kept. A container not saved before stays outlined as unsaved until you open it again.
 - A crash, or quitting while a download saves, is now far less likely to leave maps blank or half-written: each map's picture is saved before the chest, item frame or other holder that shows it, and a map file is replaced whole, never rewritten in place. The save progress no longer shows a separate maps stage.
+- Minecraft 1.12.2 to 1.15.2: the text of a toast that refuses a download, a resume or a restore now wraps inside the toast instead of running past its edge.
 
 ## 1.3.0
 
