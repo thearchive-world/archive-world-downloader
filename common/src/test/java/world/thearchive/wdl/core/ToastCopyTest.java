@@ -13,6 +13,7 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -306,6 +307,32 @@ class ToastCopyTest {
         assertEquals("1.21.11", toast.arguments().get(0).text());
         assertEquals(OptionalInt.of(BrandColors.AMBER), toast.arguments().get(0).color());
         assertTrue(toast.refusal());
+    }
+
+    @Test
+    void containerSkippedIsRustRefusal() {
+        ToastCopy toast = ToastCopy.containerSkipped();
+
+        assertEquals("wdl.toast.container_skipped.title", toast.titleKey());
+        assertEquals("wdl.toast.container_skipped.body", toast.bodyKey());
+        assertEquals("Container not saved", requireKey(toast.titleKey()));
+        assertEquals("Stop opening containers and menus for 20 seconds, then open it again.", resolve(toast));
+        assertEquals(OptionalInt.of(BrandColors.RUST), toast.bodyColor());
+        assertTrue(toast.arguments().isEmpty(), "the body takes no argument");
+        assertTrue(toast.refusal());
+    }
+
+    @Test
+    void containerSkippedTakesNoShowToastsArgument() {
+        List<Method> factories = new ArrayList<>();
+        for (Method method : ToastCopy.class.getDeclaredMethods()) {
+            if (method.getName().equals("containerSkipped")) {
+                factories.add(method);
+            }
+        }
+
+        assertEquals(1, factories.size(), "one factory, with no gated overload beside it");
+        assertEquals(0, factories.get(0).getParameterCount(), "the toast is not gated by showToasts");
     }
 
     @Test
