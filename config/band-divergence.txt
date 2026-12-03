@@ -359,9 +359,9 @@ common/src/test/java/world/thearchive/wdl/adapter/InteractionMergeRoundTripTest.
 # storage because RegionFileStorage's region-file cache is unsynchronized. Below 1.17 (era E3) entities live inside the
 # region/ chunk under Level.Entities, not in a separate entities/ region, so the ENTITIES write task folds into the host
 # region chunk through RegionChunkWriter.foldEntitiesIntoRegion rather than draining a second entities/ storage: the
-# entities opener and Storages are dropped, the resume scan reads the same region/ chunk, and a fold with no host chunk
-# is a counted loss. Below 1.16 there is no ResourceKey, so the tasks and observers are keyed by DimensionType (named
-# through DimensionType.getName), and no DirectoryLock: LevelStorage holds no OS lock, so the writer takes no
+# entities opener and its Storages are dropped, the resume scan reads the same region/ chunk, and a fold with no host
+# chunk is a counted loss. Below 1.16 there is no ResourceKey, so the tasks and observers are keyed by DimensionType
+# (named through DimensionType.getName), and no DirectoryLock: LevelStorage holds no OS lock, so the writer takes no
 # AutoCloseable session access to close after the drain. The pauseEncoding Javadoc names the registry rebuilds 1.14.4
 # has, the server's ids written in on the way into a server on both loaders and Fabric's registry-sync unmap when the
 # level closes, Forge 28 reverting nothing at close.
@@ -670,9 +670,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 # registries.
 common/src/test/java/world/thearchive/wdl/adapter/MountChestSlotsTest.java
 
-# Below 1.16.5 NbtIo.readCompressed and writeCompressed take only a stream (the File overloads present at 1.16.5 are
-# absent at 1.16 as well), so the compressed write and read go through Files.newOutputStream and newInputStream; the
-# OutputStream write overload the id-counts staging uses is unchanged.
+# 1.14.4's NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as well), so
+# the id-counts read goes through Files.newInputStream; the OutputStream write overload both staged writes use is
+# unchanged.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
 # Below 1.20.3 NbtIo.readCompressed takes an InputStream with no NbtAccounter argument.
@@ -693,8 +693,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 # NbtIo.readCompressed takes only a stream (the File overload is 1.16.5's).
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
-# Below 1.16.5 NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as
-# well), so this round trip reads the written files through Files.newInputStream.
+# 1.14.4's NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as well), so
+# this round trip reads the written files through Files.newInputStream; TestRegistries only runs the bootstrap.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
 
 # Below 1.16.5 NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as
@@ -896,8 +896,10 @@ common/src/main/java/world/thearchive/wdl/update/HttpTransport.java
 # and the fixtures and the encode take no registries.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 
-# Below 1.16 there is no RegistryAccess (RegistryAccess.Frozen is 1.18.2's), so the session is built with DimensionType
-# keys and no registries, and the writer takes no session-lock argument.
+# Below 1.16 there is no ResourceKey, RegistryAccess or DirectoryLock, so the session is built with DimensionType keys
+# and no registries (TestRegistries only runs the bootstrap), and the writer takes no session-lock argument. 1.14.4's
+# NbtIo.readCompressed takes only a stream (the File overload present at 1.16.5 is absent at 1.16 as well), so the
+# counter file is read back through Files.newInputStream.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 
 # 1.14.4 has no IOWorker (1.15.2 has one), so the region storage is the WdlRegionStorage subclass of RegionFileStorage
