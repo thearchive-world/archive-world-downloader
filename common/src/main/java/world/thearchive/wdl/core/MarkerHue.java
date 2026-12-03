@@ -37,20 +37,24 @@ public enum MarkerHue {
     }
 
     /**
-     * The preset cycle a marker row steps: the brand default passed in first, then the {@code SHARED} hues, then the
-     * other surface's two brand defaults. Deliberately not {@link #values()}, which would step the other brand default
-     * on the same surface.
+     * The preset cycle a marker row steps: the brand default passed in first, then the other {@code SHARED} hues, then
+     * the other surface's two brand defaults, or {@link #TEAL} alone after a {@code SHARED} default. Deliberately not
+     * {@link #values()}, which would also step the brand defaults of the row's own surface.
      *
-     * <p>A cycle offering {@link #AMBER} drops {@link #YELLOW}. Pass {@link #RED}, {@link #VIOLET}, {@link #TEAL} or
-     * {@link #AMBER}.
+     * <p>A cycle offering {@link #AMBER} drops {@link #YELLOW}. Pass {@link #RED}, {@link #VIOLET}, {@link #TEAL},
+     * {@link #AMBER} or {@link #YELLOW}.
      */
     public static List<MarkerHue> presetCycle(MarkerHue brandDefault) {
         List<MarkerHue> cycle = new ArrayList<>();
         cycle.add(brandDefault);
         for (MarkerHue hue : values()) {
-            if (hue.surface == Surface.SHARED) {
+            if (hue.surface == Surface.SHARED && hue != brandDefault) {
                 cycle.add(hue);
             }
+        }
+        if (brandDefault.surface == Surface.SHARED) {
+            cycle.add(TEAL);
+            return Collections.unmodifiableList(cycle);
         }
         for (MarkerHue hue : values()) {
             if (hue.surface != Surface.SHARED && hue.surface != brandDefault.surface) {

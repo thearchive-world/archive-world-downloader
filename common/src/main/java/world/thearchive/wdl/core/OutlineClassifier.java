@@ -61,6 +61,17 @@ public final class OutlineClassifier {
         return classification == OutlineClass.RECOVERED ? config.recoveredColor() : config.unscannedColor();
     }
 
+    /**
+     * The hue a rim is drawn in: none for {@link OutlineClass#CAPTURED}, the skipped hue for a container whose skip
+     * mark is ready, else {@link #hueFor}.
+     */
+    public static @Nullable MarkerHue rimHue(OutlineClass classification, OutlineConfig config, boolean skippedReady) {
+        if (classification == OutlineClass.CAPTURED) {
+            return null;
+        }
+        return skippedReady ? config.skippedColor() : hueFor(classification, config);
+    }
+
     private static boolean everyCellCaptured(long[] blockKeys, @Nullable String liveTypeId,
             CapturedContainers captured) {
         if (blockKeys.length == 0) {

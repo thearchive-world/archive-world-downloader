@@ -739,6 +739,7 @@ public final class Wdl {
         }
         Entity camera = minecraft.getRenderViewEntity();
         Vec3d cameraPos = (camera != null ? camera : player).getPositionEyes(1.0F);
+        outlineTracker.useSkippedContainers(controller.skippedContainers());
         outlineTracker.tick(level, cameraPos, currentConfig.outline(),
                 controller.aidToggles(currentConfig), controller.capturedContainers(),
                 controller.recoveredCoverage());

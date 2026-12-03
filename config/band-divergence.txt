@@ -437,7 +437,8 @@ common/src/test/java/world/thearchive/wdl/testsupport/RegionRoundTrip.java
 # base plate); the block-entity id is TileEntity.getKey(getClass()); and the double-chest partner is the capture side's
 # pairing, ContainerCapture.doubleChestPartner, so the outline reflects what an open would capture. The client level is
 # WorldClient with a ChunkProviderClient (getLoadedChunk), the container base is TileEntityLockable, and the seal test
-# is IBlockState.isFullBlock.
+# is IBlockState.isFullBlock. With no MenuAccess (1.14), the blink waits while Minecraft.currentScreen is a
+# GuiContainer, the MCP base every 1.12.2 menu screen extends.
 common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 
 # Minecraft 1.12.2 bundles fastutil 7.1.0, which has no static Long2ObjectMaps.fastIterator (the 8.2.1 that 1.13.2
@@ -1039,6 +1040,13 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 # com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j a 1.17 one, so at 1.12.2 the per-class logger is acquired
 # through log4j2's LogManager directly.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerProgressWriter.java
+
+# com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j a 1.17 one, so at 1.12.2 the per-class logger is acquired
+# through log4j2's LogManager directly. The client API is classic MCP: the level is WorldClient (getTileEntity), the
+# player EntityPlayerSP (getRidingEntity), an entity's id and UUID are getEntityId and getUniqueID, a block entity is a
+# TileEntity and the ender chest a TileEntityEnderChest, the merchant is an EntityVillager (no AbstractVillager before
+# 1.14), and a packed position is unpacked with BlockPos.fromLong.
+common/src/main/java/world/thearchive/wdl/adapter/ContainerSkipHint.java
 
 # LogUtils is a 1.18.2 addition and slf4j a 1.17 one, so the logger is log4j2's LogManager. At 1.12.2 the line pass uses
 # the classic fixed-function render forms: the shared Tessellator and BufferBuilder begun on

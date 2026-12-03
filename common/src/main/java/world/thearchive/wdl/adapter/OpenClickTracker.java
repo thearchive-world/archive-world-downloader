@@ -182,20 +182,45 @@ public final class OpenClickTracker {
         return intent.resolve(currentTick);
     }
 
-    /** The clicked block pos, meaningful only immediately after {@link #resolve} returned BLOCK. */
+    /**
+     * The clicked block pos, meaningful while {@link #pendingTarget} names {@code BLOCK} and right after
+     * {@link #resolve} returned {@code BLOCK}.
+     */
     long resolvedBlockPosKey() {
         return intent.blockPosKey();
     }
 
-    /** The clicked entity, meaningful only immediately after {@link #resolve} returned ENTITY. */
+    /**
+     * The clicked entity, meaningful while {@link #pendingTarget} names {@code ENTITY} and right after {@link #resolve}
+     * returned {@code ENTITY}.
+     */
     @Nullable
     Entity clickedEntity() {
         return clickedEntity;
     }
 
-    /** The vehicle the latched open-inventory request named, meaningful only right after resolve returned VEHICLE. */
+    /**
+     * The vehicle the latched open-inventory request named, meaningful while {@link #pendingTarget} names
+     * {@code VEHICLE} and right after {@link #resolve} returned {@code VEHICLE}.
+     */
     int resolvedVehicleId() {
         return intent.vehicleId();
+    }
+
+    static long freshWindowTicks() {
+        return FRESH_WINDOW_TICKS;
+    }
+
+    long currentTick() {
+        return currentTick;
+    }
+
+    OpenClickIntent.Target pendingTarget() {
+        return intent.pendingTarget();
+    }
+
+    long lastClickTick() {
+        return intent.lastClickTick();
     }
 
     /**

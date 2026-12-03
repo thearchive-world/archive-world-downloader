@@ -227,6 +227,12 @@ public final class ToastCopy {
                 OptionalInt.of(BrandColors.RUST), new ArrayList<>(), true);
     }
 
+    /** Not gated by {@code showToasts}: it tells the player that a container he opened was not saved. */
+    public static ToastCopy containerSkipped() {
+        return new ToastCopy("wdl.toast.container_skipped.title", "wdl.toast.container_skipped.body",
+                OptionalInt.of(BrandColors.RUST), new ArrayList<>(), true);
+    }
+
     private static ToastCopy restoreRefusal(String bodyKey, List<Argument> arguments) {
         return new ToastCopy("wdl.toast.restore_refused.title", bodyKey, OptionalInt.of(BrandColors.RUST),
                 arguments, true);
