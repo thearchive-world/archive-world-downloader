@@ -88,6 +88,7 @@ class PitestAllowlistEnrollmentTest {
             "world.thearchive.wdl.adapter.ConnectionTee",
             "world.thearchive.wdl.adapter.ContainerCapture",
             "world.thearchive.wdl.adapter.ContainerSink",
+            "world.thearchive.wdl.adapter.ContainerSkipHint",
             "world.thearchive.wdl.adapter.ContentsMarker",
             "world.thearchive.wdl.adapter.EntityBuffer",
             "world.thearchive.wdl.adapter.EntityPacketCapture",
