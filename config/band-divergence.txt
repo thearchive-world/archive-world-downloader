@@ -378,7 +378,10 @@ common/src/main/java/world/thearchive/wdl/adapter/WorldPaths.java
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the drain is proven against a test-local
 # subclass of the mod's own WdlRegionStorage rather than one built from RegionStorageInfo and DataFixers; item lists are
 # read with ItemStackHelper.loadAllItems (no registries argument below 1.20.5), and the tags are classic MCP
-# NBTTagCompound.
+# NBTTagCompound. Below 1.13 DimensionType is the classic three-constant net.minecraft.world enum, so the test feeds
+# DimensionType.OVERWORLD and NETHER. Below 1.17 entities live inside the region chunk under Level.Entities, so the
+# entity tests seed a host chunk and read the fold back from region/ rather than from an entities/ storage. Below 1.14
+# there is no lectern, so an ender chest carries the lectern fold.
 common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 
 # Deleted: the whole test exercises chiseled-bookshelf occupancy flush, and ChiseledBookShelfBlock does not exist at
