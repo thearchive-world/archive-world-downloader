@@ -660,6 +660,7 @@ public final class Wdl {
             outlineTracker.clear();
             return;
         }
+        outlineTracker.useSkippedContainers(controller.skippedContainers());
         outlineTracker.tick(level, minecraft.gameRenderer.getMainCamera().getPosition(), currentConfig.outline(),
                 controller.aidToggles(currentConfig), controller.capturedContainers(),
                 controller.recoveredCoverage());
