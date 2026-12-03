@@ -346,6 +346,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlEnderChestCaptu
 # MultiPlayerGameMode.interact(player, entity, hand) and reads the player from level.dat; 26.2 moved setScreen into
 # Minecraft.gui; 26.1 made pick private, added interact's EntityHitResult and moved the player under players/.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlSpectatorContainerCaptureTest.java
+# 1.21.11 dismisses the screen through Minecraft.setScreen; 26.2 moved it to Gui.setScreen under Minecraft.gui.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContainerSkipHintTest.java
 # 1.21.11 keeps EntityType constants, Minecraft.setScreen, the public GameRenderer.pick, the three-argument
 # MultiPlayerGameMode.interact and the player in level.dat's Player slot; 26.2 moved the constants to EntityTypes and
 # setScreen into Minecraft.gui; 26.1 made pick private, gave interact an EntityHitResult, put the player in players/.
