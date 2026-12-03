@@ -10,6 +10,9 @@ import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.MultiPlayerLevel;
 import net.minecraft.core.BlockPos;
@@ -39,12 +42,14 @@ import org.jspecify.annotations.Nullable;
 import world.thearchive.wdl.compat.bobby.BobbyChunkFilter;
 import world.thearchive.wdl.core.CaptureToggles;
 import world.thearchive.wdl.core.CapturedContainers;
+import world.thearchive.wdl.core.MarkerHue;
 import world.thearchive.wdl.core.OutlineClamp;
 import world.thearchive.wdl.core.OutlineClass;
 import world.thearchive.wdl.core.OutlineClassifier;
 import world.thearchive.wdl.core.OutlineConfig;
 import world.thearchive.wdl.core.RecoveredCoverage;
 import world.thearchive.wdl.core.RimFace;
+import world.thearchive.wdl.core.SkippedContainers;
 import world.thearchive.wdl.core.TimingWindow;
 
 public final class OutlineTracker {
@@ -71,6 +76,7 @@ public final class OutlineTracker {
     private final TimingWindow tickTiming = new TimingWindow(TIMING_WINDOW_TICKS);
     private boolean errorLogged;
     private BobbyChunkFilter bobbyFilter = BobbyChunkFilter.INACTIVE;
+    private SkippedContainers skippedContainers = new SkippedContainers(0L);
 
     private static final class CachedContainer {
         final OutlineRim rim;
@@ -117,6 +123,10 @@ public final class OutlineTracker {
         this.bobbyFilter = filter;
     }
 
+    public void useSkippedContainers(SkippedContainers marks) {
+        this.skippedContainers = marks;
+    }
+
     /**
      * Rebuild the draw-set for the current camera position. Clears it first, so an off toggle leaves an empty query (no
      * rim drawn). Runs on the client tick, the same thread the render reads on.
@@ -131,6 +141,7 @@ public final class OutlineTracker {
                 clear();
                 return;
             }
+            skippedContainers.outlineTick(Minecraft.getInstance().screen instanceof AbstractContainerScreen);
             drawSet.clear();
             if (level != lastLevel) {
                 chunkCache.clear(); // a dimension change must not replay the prior dimension's cached geometry
@@ -225,34 +236,17 @@ public final class OutlineTracker {
 
     private void cacheContainer(MultiPlayerLevel level, BlockPos pos, BlockEntity blockEntity, OutlineConfig config,
             ChunkContainers entry) {
-        long[] cells;
-        AABB box;
-        boolean ender = false;
-        // Invariant, kept in sync by hand: every type outlined here (and in isContainerEntity and isTradeableMerchant)
-        // must have an enabled capture path, or its rim is a to-do the player can never clear.
-        if (blockEntity instanceof ChestBlockEntity) {
-            BlockState state = level.getBlockState(pos);
-            BlockPos partner = doubleChestPartner(level, pos, state);
-            if (partner != null) {
-                if (pos.asLong() > partner.asLong()) {
-                    return;
-                }
-                cells = new long[] { pos.asLong(), partner.asLong() };
-                box = boxOf(level, pos).minmax(boxOf(level, partner));
-            } else {
-                cells = new long[] { pos.asLong() };
-                box = boxOf(level, pos);
-            }
-        } else if (blockEntity instanceof EnderChestBlockEntity) {
-            cells = new long[] { pos.asLong() };
-            box = boxOf(level, pos);
-            ender = true;
-        } else if (blockEntity instanceof BaseContainerBlockEntity) {
-            cells = new long[] { pos.asLong() };
-            box = boxOf(level, pos);
-        } else {
+        // Invariant, kept in sync by hand: every type outlined here and in rimCells (and in isContainerEntity and
+        // isTradeableMerchant) must have an enabled capture path, or its rim is a to-do the player can never clear.
+        long[] cells = rimCells(level, pos, blockEntity);
+        if (cells == null || pos.asLong() > cells[0]) {
             return;
         }
+        AABB box = boxOf(level, pos);
+        if (cells.length > 1) {
+            box = box.minmax(boxOf(level, BlockPos.method_10488(cells[1])));
+        }
+        boolean ender = blockEntity instanceof EnderChestBlockEntity;
         OutlineRim rim = new OutlineRim(config.unscannedColor(), box, cells);
         long sectionKey = SectionKey.blockToSection(cells[0]);
         long secondSectionKey = cells.length > 1 ? SectionKey.blockToSection(cells[1]) : sectionKey;
@@ -261,8 +255,33 @@ public final class OutlineTracker {
                 (box.minZ + box.maxZ) * 0.5));
     }
 
+    /**
+     * The cells of the rim the outline draws for the container at {@code pos}: both halves of a double chest, lower key
+     * first, from either half; one cell otherwise. Null for a block the outline does not rim.
+     */
+    static long @Nullable [] rimCells(MultiPlayerLevel level, BlockPos pos) {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        return blockEntity == null ? null : rimCells(level, pos, blockEntity);
+    }
+
+    private static long @Nullable [] rimCells(MultiPlayerLevel level, BlockPos pos, BlockEntity blockEntity) {
+        if (blockEntity instanceof ChestBlockEntity) {
+            BlockPos partner = doubleChestPartner(level, pos, level.getBlockState(pos));
+            if (partner == null) {
+                return new long[] { pos.asLong() };
+            }
+            long own = pos.asLong();
+            long other = partner.asLong();
+            return own < other ? new long[] { own, other } : new long[] { other, own };
+        }
+        if (blockEntity instanceof EnderChestBlockEntity || blockEntity instanceof BaseContainerBlockEntity) {
+            return new long[] { pos.asLong() };
+        }
+        return null;
+    }
+
     @SuppressWarnings("NullAway") // getKey is non-null for a live block entity's registered type
-    private static String blockEntityTypeId(BlockEntity blockEntity) {
+    static String blockEntityTypeId(BlockEntity blockEntity) {
         return Registry.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString();
     }
 
@@ -279,10 +298,15 @@ public final class OutlineTracker {
             }
             OutlineClass classification = OutlineClassifier.classify(container.rim.cells(), container.liveTypeId, null,
                     container.ender, captured, recovered);
-            if (classification == OutlineClass.CAPTURED) {
+            boolean ready = skippedContainers.readyBlock(container.rim.cells());
+            MarkerHue hue = OutlineClassifier.rimHue(classification, config, ready);
+            if (hue == null) {
                 continue;
             }
-            container.rim.hue(OutlineClassifier.hueFor(classification, config));
+            if (ready && skippedContainers.hiddenBlock(container.rim.cells())) {
+                continue;
+            }
+            container.rim.hue(hue);
             container.rim.face(faceOf(level, container.rim.cells()));
             drawSet.add(container.sectionKey, container.rim);
             if (container.secondSectionKey != container.sectionKey) {
@@ -304,15 +328,19 @@ public final class OutlineTracker {
             if (!OutlineClamp.isWithin(cameraPos.x, cameraPos.y, cameraPos.z, center.x, center.y, center.z, clamp)) {
                 continue;
             }
-            OutlineClass classification = OutlineClassifier.classify(NO_CELLS, null, entity.getUUID(), false,
-                    captured, recovered);
-            if (classification == OutlineClass.CAPTURED) {
+            UUID uuid = entity.getUUID();
+            OutlineClass classification = OutlineClassifier.classify(NO_CELLS, null, uuid, false, captured, recovered);
+            boolean ready = skippedContainers.readyEntity(uuid);
+            MarkerHue hue = OutlineClassifier.rimHue(classification, config, ready);
+            if (hue == null) {
+                continue;
+            }
+            if (ready && skippedContainers.hiddenEntity(uuid)) {
                 continue;
             }
             long sectionKey = SectionKey.asLong(Mth.floor(center.x) >> 4, Mth.floor(center.y) >> 4,
                     Mth.floor(center.z) >> 4);
-            OutlineRim rim = new OutlineRim(OutlineClassifier.hueFor(classification, config), rimBox(entity),
-                    NO_CELLS);
+            OutlineRim rim = new OutlineRim(hue, rimBox(entity), NO_CELLS);
             rim.face(RimFace.TOP);
             drawSet.add(sectionKey, rim);
         }
@@ -346,7 +374,7 @@ public final class OutlineTracker {
         return new AABB(box.minX, box.minY, box.minZ, box.maxX, top, box.maxZ);
     }
 
-    private static boolean isContainerEntity(Entity entity) {
+    static boolean isContainerEntity(Entity entity) {
         // Below 1.21 getInventoryColumns is nonzero without a chest, so it cannot substitute for hasChest.
         return entity instanceof AbstractMinecartContainer
                 || (entity instanceof AbstractChestedHorse && ((AbstractChestedHorse) entity).hasChest());

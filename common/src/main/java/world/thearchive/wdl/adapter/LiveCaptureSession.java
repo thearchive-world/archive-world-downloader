@@ -129,6 +129,7 @@ import world.thearchive.wdl.core.SaveStage;
 import world.thearchive.wdl.core.SavedChunkIndex;
 import world.thearchive.wdl.core.SendRangeEstimator;
 import world.thearchive.wdl.core.SendRangeSampler;
+import world.thearchive.wdl.core.SkippedContainers;
 import world.thearchive.wdl.core.ToastCopy;
 import world.thearchive.wdl.core.VoidChunkPolicy;
 import world.thearchive.wdl.core.WdlConfig;
@@ -291,6 +292,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private final @Nullable InteractionCapture interactionCapture;
 
     private final @Nullable OpenClickTracker openClickTracker;
+
+    private final @Nullable ContainerSkipHint skipHint;
 
     private final @Nullable ContentsSignal contentsSignal;
 
@@ -589,6 +592,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (this.openClickTracker != null) {
             OpenClickTracker.activate(this.openClickTracker);
         }
+        this.skipHint = this.openClickTracker != null
+                ? new ContainerSkipHint(this.openClickTracker, bridge,
+                        new SkippedContainers(OpenClickTracker.freshWindowTicks()))
+                : null;
         this.contentsSignal = config.captureContainers() ? new ContentsSignal(ContentsMarker.CLIENT_READS) : null;
         if (this.contentsSignal != null) {
             ContentsSignal.activate(this.contentsSignal);
@@ -771,6 +778,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 // the death-site pos.
                 openClickTracker.reset();
             }
+            if (skipHint != null) {
+                skipHint.clear();
+            }
         }
         @Nullable
         ChunkPos hotCenter = null;
@@ -848,6 +858,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 recaptureHotChunks(hotCenter);
             }
             if (config.captureContainers()) {
+                if (skipHint != null) {
+                    skipHint.beforeOpen(player);
+                }
                 captureOpenContainer(minecraft, player);
                 compactClosedStashHolders();
             }
@@ -955,6 +968,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
         dimensionRebind.registerClear(() -> {
             if (openClickTracker != null) {
                 openClickTracker.reset(); // an old-dimension click must not seed a same-coordinate open here
+            }
+            if (skipHint != null) {
+                skipHint.clear();
             }
         });
     }
@@ -1370,6 +1386,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     @Override
+    public SkippedContainers skippedContainers() {
+        return skipHint != null ? skipHint.marks() : new SkippedContainers(0L);
+    }
+
+    @Override
     public CaptureToggles latchedToggles() {
         return CaptureToggles.latchedBy(config, target.mode() == DownloadMode.RESUME);
     }
@@ -1464,6 +1485,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 bindOpenedEntityContainer(menu, player, entity);
             } else {
                 bindOpenedContainer(menu, player, block);
+            }
+            if (skipHint != null) {
+                skipHint.afterDispatch(level(), player, target, association, boundEntityUuid, capturedContainers(),
+                        recoveredCoverage(), config.captureEntities(), config.savePlayerEnderChest());
             }
         }
         // Dispatch the stash by the remembered bind KIND, not the menu type: an ender chest, a chest minecart,

@@ -398,7 +398,9 @@ common/src/test/java/world/thearchive/wdl/testsupport/RegionRoundTrip.java
 # Below 1.20.5 ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update.
 # 1.13.2 has no SectionPos (1.14.4), so the section keys go through the mod's own SectionKey and the camera chunk is
 # a shift by four; no lectern (1.14), so the lectern candidate arm is dropped; no Entity.position(), so a center is
-# built from the x, y and z fields; and the chunk lookup is ChunkSource.method_17044.
+# built from the x, y and z fields; and the chunk lookup is ChunkSource.method_17044. 1.13.2 has no MenuAccess (1.14)
+# and its AbstractContainerScreen is not generic, so the blink waits while the screen is a raw AbstractContainerScreen,
+# which every 1.13.2 menu screen extends; BlockPos.of is the unnamed method_10488.
 common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 
 # 1.13.2's BlockPos has no static getX/getY/getZ(long) unpackers (1.14.4) and its long-to-BlockPos factory is unnamed
@@ -882,6 +884,12 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
 # log4j2 LogManager directly.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerProgressWriter.java
+
+# LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
+# log4j2 LogManager directly. Below 1.15 the client level is MultiPlayerLevel (renamed ClientLevel at 1.15), so the
+# hint's level parameters take it. 1.13.2 has no AbstractVillager (1.14), so the merchant test is a Villager, and
+# BlockPos.of is the unnamed method_10488.
+common/src/main/java/world/thearchive/wdl/adapter/ContainerSkipHint.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
 # log4j2 LogManager directly. 1.13.2 has no SectionPos (1.14.4), so the draw-set buckets are unpacked through the mod's
