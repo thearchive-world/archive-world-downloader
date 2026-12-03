@@ -20,7 +20,8 @@ public final class SettingsLayout {
                             "hudAnchor", "hudOffsetX", "hudOffsetY", "hudBackground", "hudPanelOpacity",
                             "hudDoneLingerSeconds"),
                     section("wdl.settings.section.container_outline", "renderUnsavedOutline",
-                            "outlineDistance", "unscannedColor", "recoveredColor", "outlineLineWidthScale"),
+                            "outlineDistance", "unscannedColor", "recoveredColor", "skippedColor",
+                            "outlineLineWidthScale"),
                     section("wdl.settings.section.chunk_overlay", "renderCoverageOverlay",
                             "overlayCoveredColor", "overlaySuspectColor"),
                     section("wdl.settings.section.notifications", "showToasts", "showChatMessages",
@@ -135,7 +136,7 @@ public final class SettingsLayout {
                 "hudBackground", "hudPanelOpacity", "hudDoneLingerSeconds" }) {
             master.put(key, "showHud");
         }
-        for (String key : new String[] { "outlineDistance", "unscannedColor", "recoveredColor",
+        for (String key : new String[] { "outlineDistance", "unscannedColor", "recoveredColor", "skippedColor",
                 "outlineLineWidthScale" }) {
             master.put(key, "renderUnsavedOutline");
         }
