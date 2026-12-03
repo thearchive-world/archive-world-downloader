@@ -56,6 +56,12 @@ class MarkerHueTest {
     }
 
     @Test
+    void theSkippedCycleIsYellowBlueReddishPurpleWhiteTeal() {
+        assertEquals(Arrays.asList(MarkerHue.YELLOW, MarkerHue.BLUE, MarkerHue.REDDISH_PURPLE, MarkerHue.WHITE,
+                MarkerHue.TEAL), MarkerHue.presetCycle(MarkerHue.YELLOW));
+    }
+
+    @Test
     void noCycleOffersBothAmberAndYellow() {
         for (MarkerHue brandDefault : Arrays.asList(MarkerHue.RED, MarkerHue.VIOLET, MarkerHue.TEAL,
                 MarkerHue.AMBER)) {
