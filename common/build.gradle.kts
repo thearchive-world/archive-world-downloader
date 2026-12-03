@@ -68,6 +68,7 @@ pitest {
         "world.thearchive.wdl.core.ReadyLatch",
         "world.thearchive.wdl.core.RegionChunkScan",
         "world.thearchive.wdl.core.OpenClickIntent",
+        "world.thearchive.wdl.core.SkippedContainers",
         "world.thearchive.wdl.core.OutlineClassifier",
         "world.thearchive.wdl.core.SavedChunkIndex",
         "world.thearchive.wdl.core.SpectatorCrosshairFallback",
