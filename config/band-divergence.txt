@@ -359,8 +359,9 @@ common/src/test/java/world/thearchive/wdl/adapter/InteractionMergeRoundTripTest.
 # WdlRegionStorage, opened per dimension through a StorageOpener; below 1.17 entities live inside the region chunk under
 # Level.Entities, so the ENTITIES write task folds into the host chunk through RegionChunkWriter.foldEntitiesIntoRegion
 # rather than draining a second entities/ storage, the resume scan reads the same chunk, and a fold with no host chunk
-# is a counted loss. The tags are classic MCP NBTTagCompound. Below 1.13 the pause self-release backstop is 60 seconds
-# against 10 on 1.13.2 and dev, sized over the whole client level teardown the hold brackets (other mods' unload
+# is a counted loss. The tags are classic MCP NBTTagCompound, and below 1.13 DimensionType.getName is an instance
+# method, so the storage-open failure log calls dimension.getName(). Below 1.13 the pause self-release backstop is 60
+# seconds against 10 on 1.13.2 and dev, sized over the whole client level teardown the hold brackets (other mods' unload
 # listeners and a synchronous resource reload).
 common/src/main/java/world/thearchive/wdl/adapter/AsyncSaveWriter.java
 
@@ -380,9 +381,13 @@ common/src/main/java/world/thearchive/wdl/adapter/WorldPaths.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the drain is proven against a test-local
 # subclass of the mod's own WdlRegionStorage rather than one built from RegionStorageInfo and DataFixers; the tags are
-# classic MCP NBTTagCompound with an empty NBTTagList tested by hasNoTags. Below 1.11 there is no NonNullList, so item
-# lists are ItemStack arrays read through the plug's ItemListNbt.loadAllItems with a count as stackSize, and the
-# block-entity ids are the unnamespaced Chest and EnderChest.
+# classic MCP NBTTagCompound with an empty NBTTagList tested by hasNoTags, and below 1.13 DimensionType is the classic
+# three-constant net.minecraft.world enum, so the test feeds DimensionType.OVERWORLD and NETHER. Below 1.17 entities
+# live inside the region chunk under Level.Entities, so the entity tests seed a host chunk and read the fold back from
+# region/ rather than from an entities/ storage. Below 1.14 there is no lectern, so an ender chest carries the lectern
+# fold. Below 1.11 there is no NonNullList, so item lists are ItemStack arrays read through the plug's
+# ItemListNbt.loadAllItems with a count as stackSize, and the block-entity and entity ids are the unnamespaced Chest,
+# EnderChest, MinecartChest and Pig.
 common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 
 # Deleted: the whole test exercises chiseled-bookshelf occupancy flush, and ChiseledBookShelfBlock does not exist at
@@ -735,7 +740,10 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
 # Below 1.13 the round trip is classic CompressedStreamTools rather than NbtIo, the map file's data envelope carries no
-# DataVersion (a 1.13 addition), and the idcounts assertions are the uncompressed root {map: short}.
+# DataVersion (a 1.13 addition), the idcounts test asserts a root {map: short} and the counter round trips through
+# writeIdCounts and readIdCounts, with the counter file data/idcounts.dat where dev's is maps/last_id.dat. The test runs
+# no TestRegistries bootstrap and has no counterpart of dev's oversized-file test or of 1.13.2's vanilla next-id decoder
+# test: the uncompressed root {map: short} that 1.10.2's MapStorage reads is pinned by MapIdCountsShapeTest.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
 
 # Added, absent from dev: the idcounts byte-check gate. Below 1.13 data/idcounts.dat is a root {map: short} written
@@ -1055,7 +1063,10 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the static registries through TestRegistries.bootstrap
 # rather than building the RegistryAccess.Frozen dev's test reads; the dimension is the classic DimensionType.OVERWORLD
-# and the tags are NBTTagCompound.
+# and the tags are NBTTagCompound. At 1.10.2 the counter file is data/idcounts.dat and the map files are data/map_N.dat,
+# where dev's are maps/last_id.dat and maps/N.dat. Below 1.13 data/idcounts.dat is an uncompressed root {map: short}
+# with no data wrapper, so the counter file is read back through CompressedStreamTools.read over a DataInputStream, and
+# the test's marker key is set with setInteger and found with hasKey.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the static registries through TestRegistries.bootstrap
@@ -1323,8 +1334,13 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossLogWirin
 # TileEntity and EntityList register there. The fixture lists are Guava ImmutableList, since Java 8 has no List.of.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
 
-# Below 1.13 the map-archive test names the classic NBTTagCompound, NBTBase and NBTTagByteArray, writes the map
-# dimension as an int via setInteger and reads a map stack's id through ItemStack.getMetadata, mirroring MapArchive.
+# Below 1.13 the map-archive test names the classic NBTTagCompound, NBTBase and NBTTagByteArray, bootstraps through
+# TestRegistries.bootstrap and uses Guava ImmutableSet for its id sets. A map's dimension is the classic DimensionType
+# enum's int id, written with setInteger as 1.10.2's Forge-patched MapData.writeToNBT stores it, where dev writes the
+# string minecraft:overworld. A map stack's id is the item-level Damage short that MapIdRemap rewrites, which the test
+# reads through ItemStack.getMetadata, and the live-stack test, which dev has no counterpart of, asserts that
+# getMetadata is unchanged after the remap. Its writeDataFiles helper writes the counter through
+# MapDataWriter.writeIdCounts, the raw root {map: short} file, where dev's goes through write with the key idcounts.
 common/src/test/java/world/thearchive/wdl/adapter/MapArchiveTest.java
 
 # Below 1.13 a filled map's id is the item-level Damage short behind the minecraft:filled_map id gate rather than a map
