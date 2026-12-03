@@ -1031,6 +1031,16 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 # the stats/<uuid>.json file alone for each id where 1.12.2 also writes advancements/<uuid>.json.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerProgressWriter.java
 
+# com.mojang.logging.LogUtils is a 1.18.2 addition and slf4j enters the library set at 1.17, so below 1.17 the
+# per-class logger is acquired through log4j2's LogManager directly. The client API is classic MCP: the level is
+# WorldClient (getTileEntity), the player EntityPlayerSP (getRidingEntity), an entity's id and UUID are getEntityId and
+# getUniqueID, a block entity is a TileEntity and the ender chest a TileEntityEnderChest, the merchant is an
+# EntityVillager (no AbstractVillager before 1.14), and a packed position is unpacked with BlockPos.fromLong. Below 1.11
+# there is no TileEntity.getKey, so the type id the captured test reads is the probe
+# LiveCaptureSession.blockEntityTypeId, null for a class vanilla maps no id for, the same id the outline's cached
+# container carries.
+common/src/main/java/world/thearchive/wdl/adapter/ContainerSkipHint.java
+
 # LogUtils is a 1.18.2 addition and slf4j enters the library set at 1.17, so the logger is log4j2's LogManager. Below
 # 1.13 the line pass uses the classic fixed-function render forms: the shared Tessellator buffer begun on
 # DefaultVertexFormats.POSITION_COLOR, GlStateManager blend, texture and line-width state, an ICamera frustum, and the
