@@ -69,6 +69,7 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 # nonEmptyItemCopyStream.
 common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # 1.21.11's ChunkPos is a class, so a chunk key is ChunkPos.asLong(x, z); 26.1 made it a record keyed with pack().
+# And 1.21.11 reads the current screen from Minecraft.screen; 26.2 moved it to Gui.screen under Minecraft.gui.
 common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 
 # 1.21.11's WorldData still carries the worldgen settings and the game rules, so LevelData is the built WorldData, its
