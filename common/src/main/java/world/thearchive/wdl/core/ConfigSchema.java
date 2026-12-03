@@ -279,8 +279,9 @@ public final class ConfigSchema {
             + "# How far (blocks, 1 to 256) from you the outline reaches; beyond this a rim is too small to see.\n";
 
     private static final String UNSCANNED_COLOR_PREAMBLE = ""
-            + "# Rim hue for a still-unsaved container, and for one recovered from a prior download. One of RED,\n"
-            + "# VIOLET, TEAL, AMBER, YELLOW, BLUE, REDDISH_PURPLE, WHITE (a colorblind-checked set).\n";
+            + "# Rim hue for a still-unsaved container, for one recovered from a prior download, and for one that\n"
+            + "# was not saved when you opened it and is ready to open again. One of RED, VIOLET, TEAL, AMBER,\n"
+            + "# YELLOW, BLUE, REDDISH_PURPLE, WHITE (a colorblind-checked set).\n";
 
     private static final String OUTLINE_LINE_WIDTH_SCALE_PREAMBLE = ""
             + "# Rim line thickness as a multiple of the game's default outline width (0.5 to 4.0); 1.0 is the\n"
@@ -390,6 +391,8 @@ public final class ConfigSchema {
                     config -> config.outline().unscannedColor(), UNSCANNED_COLOR_PREAMBLE),
             ConfigOption.enumOption("recoveredColor", "VIOLET", name -> MarkerHue.valueOf(name),
                     config -> config.outline().recoveredColor(), ""),
+            ConfigOption.enumOption("skippedColor", "YELLOW", name -> MarkerHue.valueOf(name),
+                    config -> config.outline().skippedColor(), ""),
             ConfigOption.rangedFloat("outlineLineWidthScale", "1.0", 0.5f, 4.0f,
                     config -> config.outline().lineWidthScale(), OUTLINE_LINE_WIDTH_SCALE_PREAMBLE),
             ConfigOption.booleanOption("outlineDebugTiming", "false", config -> config.outline().debugTiming(),

@@ -15,6 +15,9 @@ class OpenClickIntentTest {
     private static final int VEHICLE_ID = 77;
     private static final int OTHER_VEHICLE_ID = 78;
     private static final long WINDOW = 40L;
+    private static final long SKIP_WINDOW = 400L;
+    private static final long DUD_POS = 1111111L;
+    private static final long NEW_POS = 2222222L;
 
     @Test
     void resolvesFreshBlockClick() {
@@ -442,5 +445,90 @@ class OpenClickIntentTest {
         assertEquals(OpenClickIntent.Target.SUPERSEDED, intent.resolve(1L),
                 "the overwritten vehicle intent's open must still be dropped");
         assertEquals(OpenClickIntent.Target.ENTITY, intent.resolve(1L));
+    }
+
+    @Test
+    void aDudAndSkipClearAfterTheWindowWithNoClick() {
+        OpenClickIntent intent = skippedAfterDud();
+
+        intent.recordBlockClick(POS, 481L);
+
+        assertEquals(OpenClickIntent.Target.BLOCK, intent.resolve(500L),
+                "441 ticks after the last click the skipped container binds on its next open");
+        assertEquals(POS, intent.blockPosKey());
+
+        intent.recordBlockClick(NEW_POS, 520L);
+
+        assertEquals(OpenClickIntent.Target.BLOCK, intent.resolve(540L), "and so does a new container");
+        assertEquals(NEW_POS, intent.blockPosKey());
+    }
+
+    @Test
+    void aNewContainerClickedBeforeTheWindowEndsIsStillSkipped() {
+        OpenClickIntent early = skippedAfterDud();
+
+        early.recordBlockClick(NEW_POS, 300L);
+
+        assertEquals(OpenClickIntent.Target.SUPERSEDED, early.resolve(320L),
+                "the marker the new click leaves carries the skipped container's tick 40, fresh at 320");
+
+        OpenClickIntent late = skippedAfterDud();
+
+        late.recordBlockClick(NEW_POS, 450L);
+
+        assertEquals(OpenClickIntent.Target.BLOCK, late.resolve(460L),
+                "the same marker is 420 ticks old at 460, so the new container binds");
+        assertEquals(NEW_POS, late.blockPosKey());
+    }
+
+    @Test
+    void lastClickTickIsTheLatchedClickAndSurvivesItsResolve() {
+        OpenClickIntent intent = new OpenClickIntent(SKIP_WINDOW);
+
+        intent.recordBlockClick(POS, 7L);
+
+        assertEquals(7L, intent.lastClickTick());
+        assertEquals(OpenClickIntent.Target.BLOCK, intent.resolve(10L));
+        assertEquals(7L, intent.lastClickTick(), "a consumed click keeps its tick");
+        assertEquals(OpenClickIntent.Target.NONE, intent.pendingTarget(), "a consumed click is no longer pending");
+    }
+
+    @Test
+    void pendingTargetNamesTheLatchedKind() {
+        OpenClickIntent intent = new OpenClickIntent(SKIP_WINDOW);
+
+        assertEquals(OpenClickIntent.Target.NONE, intent.pendingTarget(), "nothing is latched yet");
+
+        intent.recordBlockClick(POS, 1L);
+        assertEquals(OpenClickIntent.Target.BLOCK, intent.pendingTarget());
+        assertEquals(POS, intent.blockPosKey(), "the pending block click's pos");
+
+        intent.recordEntityClick(ENTITY_ID, 2L, false);
+        assertEquals(OpenClickIntent.Target.ENTITY, intent.pendingTarget());
+
+        intent.recordVehicleOpenIntent(VEHICLE_ID, 3L);
+        assertEquals(OpenClickIntent.Target.VEHICLE, intent.pendingTarget());
+        assertEquals(VEHICLE_ID, intent.vehicleId());
+
+        assertEquals(OpenClickIntent.Target.SUPERSEDED, intent.resolve(4L));
+        assertEquals(OpenClickIntent.Target.VEHICLE, intent.pendingTarget(),
+                "a superseded resolve leaves the pending intent as it was");
+
+        intent.recordEntityClick(ENTITY_ID, 5L, false);
+        intent.dismissEntityClick(ENTITY_ID);
+        assertEquals(OpenClickIntent.Target.NONE, intent.pendingTarget(), "a dismissed entity click is not pending");
+
+        intent.recordBlockClick(POS, 6L);
+        intent.clear();
+        assertEquals(OpenClickIntent.Target.NONE, intent.pendingTarget(), "a cleared click is not pending");
+    }
+
+    private static OpenClickIntent skippedAfterDud() {
+        OpenClickIntent intent = new OpenClickIntent(SKIP_WINDOW);
+        intent.recordBlockClick(DUD_POS, 0L);
+        intent.recordBlockClick(POS, 40L);
+        assertEquals(OpenClickIntent.Target.SUPERSEDED, intent.resolve(80L),
+                "the window that arrives is the dud's owed one, so it is skipped");
+        return intent;
     }
 }
