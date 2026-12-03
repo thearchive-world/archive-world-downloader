@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableSet;
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +19,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -236,10 +238,12 @@ class ConfigSchemaTest {
             + "renderUnsavedOutline=true\n"
             + "# How far (blocks, 1 to 256) from you the outline reaches; beyond this a rim is too small to see.\n"
             + "outlineDistance=96\n"
-            + "# Rim hue for a still-unsaved container, and for one recovered from a prior download. One of RED,\n"
-            + "# VIOLET, TEAL, AMBER, YELLOW, BLUE, REDDISH_PURPLE, WHITE (a colorblind-checked set).\n"
+            + "# Rim hue for a still-unsaved container, for one recovered from a prior download, and for one that\n"
+            + "# was not saved when you opened it and is ready to open again. One of RED, VIOLET, TEAL, AMBER,\n"
+            + "# YELLOW, BLUE, REDDISH_PURPLE, WHITE (a colorblind-checked set).\n"
             + "unscannedColor=RED\n"
             + "recoveredColor=VIOLET\n"
+            + "skippedColor=YELLOW\n"
             + "# Rim line thickness as a multiple of the game's default outline width (0.5 to 4.0); 1.0 is the\n"
             + "# same weight as the block-selection outline, higher is bolder, lower is finer. Some Minecraft\n"
             + "# versions draw every line at one fixed width; there this does nothing and the settings menu\n"
@@ -483,12 +487,29 @@ class ConfigSchemaTest {
         values.put("outlineDistance", "50");
         values.put("unscannedColor", "BLUE");
         values.put("recoveredColor", "BLUE");
+        values.put("skippedColor", "BLUE");
         values.put("outlineLineWidthScale", "2.0");
         values.put("outlineDebugTiming", "true");
         values.put("renderCoverageOverlay", "false");
         values.put("overlayCoveredColor", "BLUE");
         values.put("overlaySuspectColor", "BLUE");
         return values;
+    }
+
+    @Test
+    void aConfigWithoutSkippedColorLoadsYellow() throws IOException {
+        String olderFile = GOLDEN_TEMPLATE.replace("skippedColor=YELLOW\n", "").replace("unscannedColor=RED\n",
+                "unscannedColor=BLUE\n");
+        Properties properties = new Properties();
+        properties.load(new StringReader(olderFile));
+        List<String> malformed = new ArrayList<>();
+
+        WdlConfig config = WdlConfig.parse(properties, malformed);
+
+        assertFalse(properties.containsKey("skippedColor"), "the file predates the key");
+        assertEquals(MarkerHue.BLUE, config.outline().unscannedColor(), "the file's own values still load");
+        assertEquals(MarkerHue.YELLOW, config.outline().skippedColor());
+        assertTrue(malformed.isEmpty(), "a missing key is not a malformed one");
     }
 
     @Test

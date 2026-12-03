@@ -8,15 +8,17 @@ public final class OutlineConfig {
     private final int outlineDistance;
     private final MarkerHue unscannedColor;
     private final MarkerHue recoveredColor;
+    private final MarkerHue skippedColor;
     private final float lineWidthScale;
     private final boolean debugTiming;
 
     OutlineConfig(boolean renderUnsavedOutline, int outlineDistance, MarkerHue unscannedColor,
-            MarkerHue recoveredColor, float lineWidthScale, boolean debugTiming) {
+            MarkerHue recoveredColor, MarkerHue skippedColor, float lineWidthScale, boolean debugTiming) {
         this.renderUnsavedOutline = renderUnsavedOutline;
         this.outlineDistance = outlineDistance;
         this.unscannedColor = unscannedColor;
         this.recoveredColor = recoveredColor;
+        this.skippedColor = skippedColor;
         this.lineWidthScale = lineWidthScale;
         this.debugTiming = debugTiming;
     }
@@ -39,6 +41,11 @@ public final class OutlineConfig {
         return recoveredColor;
     }
 
+    /** The hue of a skipped container's rim once it is ready to open again. */
+    public MarkerHue skippedColor() {
+        return skippedColor;
+    }
+
     public float lineWidthScale() {
         return lineWidthScale;
     }
@@ -53,6 +60,7 @@ public final class OutlineConfig {
                 values.integer("outlineDistance"),
                 values.enumValue("unscannedColor", MarkerHue.class),
                 values.enumValue("recoveredColor", MarkerHue.class),
+                values.enumValue("skippedColor", MarkerHue.class),
                 values.floatValue("outlineLineWidthScale"),
                 values.booleanValue("outlineDebugTiming"));
     }

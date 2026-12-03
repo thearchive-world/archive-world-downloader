@@ -861,6 +861,11 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
 common/src/main/java/world/thearchive/wdl/adapter/PlayerProgressWriter.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
+# log4j2 LogManager directly. Below 1.15 the client level is MultiPlayerLevel (renamed ClientLevel at 1.15), so the
+# hint's level parameters take it.
+common/src/main/java/world/thearchive/wdl/adapter/ContainerSkipHint.java
+
+# LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
 # log4j2 LogManager directly. Below 1.15 there is no PoseStack or MultiBufferSource (blaze3d vertex consumers are a 1.15
 # addition), so the cull owns the line pass: it sets the legacy GL line state through GlStateManager, begins the shared
 # Tesselator's BufferBuilder on the POSITION_COLOR line format, lets each rim write its edges into it, then flushes and
