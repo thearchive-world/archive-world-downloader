@@ -97,13 +97,26 @@ public final class OpenClickIntent {
         return resolved;
     }
 
-    /** The clicked block pos, meaningful only immediately after {@link #resolve} returned {@link Target#BLOCK}. */
+    /**
+     * The clicked block pos, meaningful immediately after {@link #resolve} returned {@link Target#BLOCK}, and while
+     * {@link #pendingTarget} is {@link Target#BLOCK}.
+     */
     public long blockPosKey() {
         return blockPosKey;
     }
 
     public int vehicleId() {
         return vehicleId;
+    }
+
+    /** The kind of the intent still latched, {@link Target#NONE} once it is consumed, dismissed or cleared. */
+    public Target pendingTarget() {
+        return pending;
+    }
+
+    /** The tick of the last latched intent, kept after {@link #resolve} consumes it. */
+    public long lastClickTick() {
+        return clickTick;
     }
 
     /** Drop any pending click and superseded markers, so a following {@link #resolve} is {@link Target#NONE}. */
