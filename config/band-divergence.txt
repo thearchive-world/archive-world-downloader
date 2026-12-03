@@ -570,6 +570,15 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionReportStampF
 # bootstrap).
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishLossLineTest.java
 
+# Below 1.16 there is no ResourceKey, RegistryAccess or DirectoryLock, so the session is built with DimensionType
+# keys and no registries (TestRegistries only runs the bootstrap), and both writers take no session-lock argument.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishOrderTest.java
+
+# Below 1.16 there is no ResourceKey, RegistryAccess or DirectoryLock, so the session, the synthetic chunk and the
+# holder fixtures take no registries (TestRegistries only runs the bootstrap), the session, the region directory
+# and the region storage are keyed by DimensionType, and the writer takes no session-lock argument.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
+
 # Below 1.20.5 there is no SimpleRegionStorage, so the sweep is proven against the vanilla IOWorker, reached
 # through the WdlRegionStorage shim (the constructor is package-private at 1.15.2). Below 1.20.5
 # ContainerHelper.loadAllItems takes no registries argument. Below 1.16 the dimension key is the DimensionType, the
