@@ -24,6 +24,8 @@
 # through GameRenderer.getMainCamera; 26.2 moved the screen into Minecraft.gui (Gui.screen and Gui.setScreen) and
 # renamed the camera accessor mainCamera.
 common/src/main/java/world/thearchive/wdl/Wdl.java
+# 26.1.2 reads the current screen from Minecraft.screen; 26.2 moved it to Gui.screen under Minecraft.gui.
+common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 # 26.1.2 opens and closes its confirm screens through Minecraft.setScreen; 26.2 moved it to Gui.setScreen under
 # Minecraft.gui.
 common/src/main/java/world/thearchive/wdl/ResumeFlow.java
