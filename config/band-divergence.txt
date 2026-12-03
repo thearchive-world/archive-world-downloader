@@ -24,6 +24,8 @@
 common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 # Below 1.21.11 the villager classes sit in the flat npc package; 1.21.11 moved them under npc.villager.
 common/src/main/java/world/thearchive/wdl/adapter/OpenClickTracker.java
+# Below 1.21.11 AbstractVillager sits in the flat npc package; 1.21.11 moved it under npc.villager.
+common/src/main/java/world/thearchive/wdl/adapter/ContainerSkipHint.java
 # Below 1.21.11 Window has no getAppropriateLineWidth and the rim line width is the config scale alone, so the
 # render context names no line-width contract.
 common/src/main/java/world/thearchive/wdl/adapter/OutlineRenderContext.java

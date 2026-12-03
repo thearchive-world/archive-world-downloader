@@ -85,6 +85,11 @@ public final class CaptureController {
          */
         RecoveredCoverage recoveredCoverage();
 
+        /** The marks on containers this session skipped. */
+        default SkippedContainers skippedContainers() {
+            return new SkippedContainers(0L);
+        }
+
         /**
          * Answered from the config this session was constructed with, never by re-reading the live one. Read once, at
          * start.
@@ -257,6 +262,14 @@ public final class CaptureController {
             return session.recoveredCoverage();
         }
         return RecoveredCoverage.EMPTY;
+    }
+
+    /** The live session's marks on skipped containers while recording, an empty set otherwise. */
+    public SkippedContainers skippedContainers() {
+        if (state == CaptureState.RECORDING && session != null) {
+            return session.skippedContainers();
+        }
+        return new SkippedContainers(0L);
     }
 
     /**
