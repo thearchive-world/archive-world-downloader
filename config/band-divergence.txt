@@ -662,6 +662,9 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlIncapableEntity
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPlacedContainerOutlineTest.java
 # LocalPlayer.raycastHitResult arrives at 1.21.11; below it the crosshair is refreshed through GameRenderer.pick.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHalfEmptyDoubleChestResumeTest.java
+# Below 1.21.11 the chested horse sits in animal.horse (animal.equine at 1.21.11) and LocalPlayer.raycastHitResult is
+# absent (added at 1.21.11), so the crosshair is refreshed through the public GameRenderer.pick.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContainerSkipHintTest.java
 # Below 1.21.5 CompoundTag.getList takes a type id and getCompound and getString return the value itself (Optional at
 # 1.21.5, with the getListOrEmpty default). ListTag.compoundStream arrives at 1.21.5.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlLecternCaptureTest.java
