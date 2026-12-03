@@ -172,6 +172,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlChestedAnimalCa
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlEnderChestCaptureTest.java
 # 26.1.2 dismisses the screen through Minecraft.setScreen; 26.2 moved it to Gui.setScreen under Minecraft.gui.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlSpectatorContainerCaptureTest.java
+# 26.1.2 dismisses the screen through Minecraft.setScreen; 26.2 moved it to Gui.setScreen under Minecraft.gui.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlContainerSkipHintTest.java
 
 # 26.1.2 keeps the entity type constants on EntityType; 26.2 moved them to EntityTypes.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHalfFailedCaptureTest.java
