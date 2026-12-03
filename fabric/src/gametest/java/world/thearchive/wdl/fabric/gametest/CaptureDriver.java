@@ -166,6 +166,7 @@ final class CaptureDriver {
     private OutlineDrawSet tickedDrawSet(Minecraft client) {
         OutlineTracker tracker = new OutlineTracker();
         tracker.useBobbyFilter(BobbyChunkFilter.resolve(bridge));
+        tracker.useSkippedContainers(controller.skippedContainers());
         // One tick rescans at most a fixed number of chunks, so tick once per chunk of the clamp square to rescan it
         // all, which holds while the whole square is loaded: an unloaded chunk uses up a rescan on every tick.
         int clampRadius = Math.ceilDiv(liveConfig.outline().outlineDistance(), 16);
