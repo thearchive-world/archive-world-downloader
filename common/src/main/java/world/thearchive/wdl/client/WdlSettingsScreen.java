@@ -258,6 +258,8 @@ public final class WdlSettingsScreen extends Screen {
                 return markerControl(key, MarkerHue.RED);
             case "recoveredColor":
                 return markerControl(key, MarkerHue.VIOLET);
+            case "skippedColor":
+                return markerControl(key, MarkerHue.YELLOW);
             case "overlayCoveredColor":
                 return markerControl(key, MarkerHue.TEAL);
             case "overlaySuspectColor":
