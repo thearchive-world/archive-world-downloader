@@ -353,7 +353,8 @@ common/src/test/java/world/thearchive/wdl/adapter/InteractionMergeRoundTripTest.
 # WdlRegionStorage, opened per dimension through a StorageOpener; below 1.17 entities live inside the region chunk under
 # Level.Entities, so the ENTITIES write task folds into the host chunk through RegionChunkWriter.foldEntitiesIntoRegion
 # rather than draining a second entities/ storage, the resume scan reads the same chunk, and a fold with no host chunk
-# is a counted loss. The tags are classic MCP NBTTagCompound. At 1.12.2 the pause self-release backstop is 60 seconds
+# is a counted loss. The tags are classic MCP NBTTagCompound, and at 1.12.2 DimensionType.getName is an instance method,
+# so the storage-open failure log calls dimension.getName(). At 1.12.2 the pause self-release backstop is 60 seconds
 # against 10 on 1.13.2 and dev, sized over the whole client level teardown the hold brackets (other mods' unload
 # listeners and a synchronous resource reload).
 common/src/main/java/world/thearchive/wdl/adapter/AsyncSaveWriter.java
@@ -709,7 +710,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
 # At 1.12.2 the round trip is classic CompressedStreamTools rather than NbtIo, the map file's data envelope carries no
-# DataVersion (a 1.13 addition), and the idcounts assertions are the uncompressed root {map: short}.
+# DataVersion (a 1.13 addition), and the idcounts assertions check a root {map: short}. The classic round trip reads no
+# registry, so the test runs no TestRegistries.bootstrap. It has no counterpart of 1.13.2's vanilla next-id decoder
+# test: the uncompressed root {map: short} that 1.12.2's MapStorage reads is pinned by MapIdCountsShapeTest.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
 
 # Added, absent from dev and 1.13.2: the idcounts byte-check gate. Below 1.13 data/idcounts.dat is a root {map: short}
@@ -1066,7 +1069,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the static registries through TestRegistries.bootstrap
 # rather than building the RegistryAccess.Frozen dev's test reads; the dimension is the classic DimensionType.OVERWORLD
-# and the tags are NBTTagCompound.
+# and the tags are NBTTagCompound. At 1.12.2 data/idcounts.dat is an uncompressed root {map: short} with no data
+# wrapper, so the counter file is read back through CompressedStreamTools.read over a DataInputStream, and the test's
+# marker key is set with setInteger and found with hasKey.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the static registries through TestRegistries.bootstrap
