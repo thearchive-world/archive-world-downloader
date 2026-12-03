@@ -900,6 +900,11 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 # keys and no registries, and the writer takes no session-lock argument.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 
+# 1.14.4 has no IOWorker (1.15.2 has one), so the region storage is the WdlRegionStorage subclass of RegionFileStorage
+# that WorldPaths.openRegionStorage returns: the seeded chunks are written through its synchronous write with no
+# synchronize step, and the chunk on disk is read back through read.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
+
 # Below 1.16 there is no RegistryAccess (RegistryAccess.Frozen is 1.18.2's), so the session is built with DimensionType
 # keys and no registries and captureItems takes none.
 common/src/test/java/world/thearchive/wdl/adapter/RiddenMountContentsFoldTest.java
