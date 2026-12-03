@@ -1311,6 +1311,18 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFinishLossLi
 # item-frame fixture carries the unnamespaced ItemFrame id.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossLogWiringTest.java
 
+# Below 1.13 the NBT is classic MCP (NBTTagCompound and NBTTagList with setTag, getTagList, getCompoundTagAt and
+# tagCount), BlockPos and ChunkPos live in net.minecraft.util.math and DimensionType is the classic three-constant enum.
+# Below 1.16 there is no RegistryAccess, so the test bootstraps the static registries through TestRegistries.bootstrap.
+# Below 1.20.5 there is no SimpleRegionStorage, so the region chunk is read back through the mod's own WdlRegionStorage;
+# below 1.17 entities live inside the region chunk under Level.Entities, so the frame test seeds a host chunk, reads the
+# entity from that chunk and opens no entities storage. Below 1.13 a filled map's number is its item-level Damage short
+# rather than the minecraft:map_id component dev reads, so the test reads it from Damage as MapIdRemap does; every item
+# carries Damage there, so the guard checks that the item is a minecraft:filled_map rather than that the key is
+# present. Below 1.11 the chest and item-frame fixtures carry the unnamespaced Chest and ItemFrame ids, the names
+# TileEntity and EntityList register there. The fixture lists are Guava ImmutableList, since Java 8 has no List.of.
+common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
+
 # Below 1.13 the map-archive test names the classic NBTTagCompound, NBTBase and NBTTagByteArray, writes the map
 # dimension as an int via setInteger and reads a map stack's id through ItemStack.getMetadata, mirroring MapArchive.
 common/src/test/java/world/thearchive/wdl/adapter/MapArchiveTest.java
