@@ -70,6 +70,8 @@ common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 # BlockEntity.saveId writes the id through BlockEntityType.getKey rather than the type codec, so the gate's Javadoc
 # does not cite byNameCodec.
 common/src/main/java/world/thearchive/wdl/adapter/ContainerMerge.java
+# Below 1.21.11 AbstractVillager sits in the flat npc package; 1.21.11 moved it under npc.villager.
+common/src/main/java/world/thearchive/wdl/adapter/ContainerSkipHint.java
 # Below 1.21.5 CompoundTag.getList takes a type id and returns the list itself (Optional at 1.21.5, with the
 # getListOrEmpty default).
 common/src/main/java/world/thearchive/wdl/adapter/EntityContainerMerge.java
