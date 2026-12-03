@@ -79,10 +79,14 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityPos.java
 # SharedConstants.getCurrentVersion (the DataVersion is the literal 1631), LevelStorageSource.getBaseDir (the saves
 # directory is passed in) or Executor on Minecraft (method_6635); the chunk lookup is ChunkSource.method_17044 with
 # ChunkStatus.field_18865 set, entitiesForRendering is the field_4541 list, and Level has no players(), so the start
-# read walks the field_4544 player list. encodeQuiesced is not volatile: with no Fabric tree, every path that takes or
-# reads the hold is the client thread. From 1.13.2 through 1.15.2 Forge patches the player write path with a
-# per-dimension spawn map whose null key throws at finish, so a player serialize that throws falls back to a salvaged
-# record started from the inventory alone.
+# read walks the field_4544 player list. 1.13.2's BrewingStandMenu has no brew-time or fuel getter, so an opened brewing
+# stand is stashed with no brewing state and its change gate reads no menu data; a villager has no trade experience
+# (1.14), so the offers are serialized alone; the two-argument getEntitiesOfClass is the unnamed method_3617, so the
+# chunk's entity scan passes an accept-all predicate; and selectLevel returns the unnamed class_101, cast to
+# LevelStorage. encodeQuiesced is not volatile: with no Fabric tree, every path that takes or reads the hold is the
+# client thread. From 1.13.2 through 1.15.2 Forge patches the player write path with a per-dimension spawn map whose
+# null key throws at finish, so a player serialize that throws falls back to a salvaged record started from the
+# inventory alone.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 
 # Absent from dev: 1.13.2's LevelChunk has no isUnsaved reader (1.14.4 has one, which 1.14.4's test reads alongside
@@ -337,9 +341,10 @@ common/src/main/java/world/thearchive/wdl/adapter/WdlRegionStorage.java
 
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the drain is proven against the mod's
 # own WdlRegionStorage rather than constructing one via RegionStorageInfo/DataFixers. Below 1.20.5
-# ContainerHelper.loadAllItems takes no registries argument. The overworld DimensionType is the unnamed field_18954.
-# Its encode-pause Javadoc names the login handshake's registry rebuild alone, Forge 25 reverting nothing when a level
-# closes (its client-side revert, ClientHooks.handleClientWorldClosing, has no caller).
+# ContainerHelper.loadAllItems takes no registries argument. The overworld DimensionType is the unnamed field_18954, and
+# the lectern fixture (a 1.14 block entity) is an ender chest. Its encode-pause Javadoc names the login handshake's
+# registry rebuild alone, Forge 25 reverting nothing when a level closes (its client-side revert,
+# ClientHooks.handleClientWorldClosing, has no caller).
 common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 
 # Deleted below 1.19: the whole test exercises chiseled-bookshelf occupancy flush, and ChiseledBookShelfBlock does
@@ -608,11 +613,10 @@ common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 # ClientPacketListener, the HorseInventoryMenu constructor taking (inventory, chest, mount, player).
 common/src/test/java/world/thearchive/wdl/adapter/MountChestSlotsTest.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, and 1.13.2's NbtIo has no File overloads of the compressed
-# forms either, so the compressed map-file write goes through the OutputStream form; the DataVersion is the literal
-# 1631, 1.13.2's SharedConstants having no getCurrentVersion. At 1.13.2 data/idcounts.dat is a root {map: int} written
-# uncompressed with no data wrapper and no DataVersion, the bytes DimensionDataStorage writes and reads, so the idcounts
-# write and read take that form.
+# The DataVersion is the literal 1631, 1.13.2's SharedConstants having no getCurrentVersion. At 1.13.2
+# data/idcounts.dat is a root {map: int} written uncompressed with no data wrapper and no DataVersion, the bytes
+# DimensionDataStorage writes and reads, so the idcounts write and read go through NbtIo.write and NbtIo.read over data
+# streams, and the class Javadoc names that shape.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
 # Below 1.20.3 NbtIo.readCompressed takes an InputStream with no NbtAccounter argument.
@@ -642,11 +646,13 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 # the unnamed DimensionType.field_18954 at 1.13.2.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so this round trip reads through the stream forms. At 1.13.2
-# the idcounts file is an uncompressed root {map: int}, and one test decodes it as 1.13.2's DimensionDataStorage does.
+# 1.13.2's NbtIo has the compressed read only in stream form (readCompressed(InputStream)), so this round trip reads
+# the map files back through Files.newInputStream; TestRegistries only runs the bootstrap. At 1.13.2 the idcounts file
+# is an uncompressed root {map: int}, and one test decodes it as 1.13.2's DimensionDataStorage does.
 common/src/test/java/world/thearchive/wdl/adapter/MapDataWriterRoundTripTest.java
 
-# Below 1.20.3 NbtIo has no Path or NbtAccounter overloads, so this write-task test uses the stream forms.
+# 1.13.2's NbtIo has the compressed read only in stream form (readCompressed(InputStream)), so this write-task test
+# reads the map file back through Files.newInputStream.
 common/src/test/java/world/thearchive/wdl/adapter/MapWriteTaskTest.java
 
 # Below 1.20.2 there is no AdvancementHolder/AdvancementNode split (the advancement datapack rewrite is 1.20.2),
@@ -907,7 +913,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkReencodeFidelityTest.java
 
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the static registries through TestRegistries.bootstrap
 # rather than building the RegistryAccess.Frozen dev's test reads; the overworld DimensionType is the unnamed
-# field_18954.
+# field_18954. At 1.13.2 data/idcounts.dat is an uncompressed root {map: int} with no data wrapper, so the counter file
+# is read back through NbtIo.read over a DataInputStream.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest.java
 
 # Below 1.16 there is no RegistryAccess, so the test bootstraps the static registries through TestRegistries.bootstrap
