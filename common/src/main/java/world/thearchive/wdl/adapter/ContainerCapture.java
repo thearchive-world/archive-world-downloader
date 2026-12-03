@@ -82,28 +82,28 @@ final class ContainerCapture {
             if (resolved == OpenClickIntent.Target.BLOCK) {
                 BlockPos clicked = BlockPos.of(tracker.resolvedBlockPosKey());
                 LOGGER.debug("open target: clicked block {}", clicked);
-                return new OpenTarget(clicked, null, false);
+                return new OpenTarget(clicked, null, false, false);
             }
             if (resolved == OpenClickIntent.Target.ENTITY) {
                 LOGGER.debug("open target: clicked entity {}", tracker.clickedEntity());
-                return new OpenTarget(null, tracker.clickedEntity(), false);
+                return new OpenTarget(null, tracker.clickedEntity(), false, false);
             }
             if (resolved == OpenClickIntent.Target.VEHICLE) {
                 Entity vehicle = player.getVehicle();
                 if (vehicle != null && vehicle.getId() == tracker.resolvedVehicleId()) {
                     LOGGER.debug("open target: ridden vehicle (open-inventory request)");
-                    return new OpenTarget(null, null, true);
+                    return new OpenTarget(null, null, true, false);
                 }
                 // The player has changed or left the vehicle since the request went out, so this menu is not
                 // the one that request asked for. Binding it would write one vehicle's contents onto another,
                 // which no slot-count guard separates: two container vehicles of the same size are identical
                 // to it. Drop instead.
                 LOGGER.info("open target: none (the vehicle the open-inventory request named is no longer ridden)");
-                return new OpenTarget(null, null, false);
+                return new OpenTarget(null, null, false, false);
             }
             if (resolved == OpenClickIntent.Target.SUPERSEDED) {
                 LOGGER.info("open target: superseded (a later intent overwrote the one this open belongs to)");
-                return new OpenTarget(null, null, false);
+                return new OpenTarget(null, null, false, true);
             }
         }
         HitResult hit = minecraft.hitResult;
@@ -124,14 +124,14 @@ final class ContainerCapture {
                 entityHit != null, blockOpensForSpectator);
         if (axis == SpectatorCrosshairFallback.Axis.BLOCK && blockHit != null) {
             LOGGER.debug("open target: spectator crosshair block {}", blockHit.getBlockPos());
-            return new OpenTarget(blockHit.getBlockPos().immutable(), null, false);
+            return new OpenTarget(blockHit.getBlockPos().immutable(), null, false, false);
         }
         if (axis == SpectatorCrosshairFallback.Axis.ENTITY && entityHit != null) {
             LOGGER.debug("open target: spectator crosshair entity {}", entityHit.getEntity());
-            return new OpenTarget(null, entityHit.getEntity(), false);
+            return new OpenTarget(null, entityHit.getEntity(), false, false);
         }
         LOGGER.info("open target: none (no fresh click or vehicle open request seeded this open)");
-        return new OpenTarget(null, null, false);
+        return new OpenTarget(null, null, false, false);
     }
 
     private static boolean spectatorCouldOpen(Level level, BlockPos pos) {
@@ -142,11 +142,13 @@ final class ContainerCapture {
         private final @Nullable BlockPos block;
         private final @Nullable Entity entity;
         private final boolean vehicleIntent;
+        private final boolean superseded;
 
-        OpenTarget(@Nullable BlockPos block, @Nullable Entity entity, boolean vehicleIntent) {
+        OpenTarget(@Nullable BlockPos block, @Nullable Entity entity, boolean vehicleIntent, boolean superseded) {
             this.block = block;
             this.entity = entity;
             this.vehicleIntent = vehicleIntent;
+            this.superseded = superseded;
         }
 
         @Nullable
@@ -161,6 +163,10 @@ final class ContainerCapture {
 
         boolean vehicleIntent() {
             return vehicleIntent;
+        }
+
+        boolean superseded() {
+            return superseded;
         }
     }
 

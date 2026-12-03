@@ -932,6 +932,10 @@ common/src/main/java/world/thearchive/wdl/adapter/PlayerProgressWriter.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
 # log4j2 LogManager directly.
+common/src/main/java/world/thearchive/wdl/adapter/ContainerSkipHint.java
+
+# LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
+# log4j2 LogManager directly.
 common/src/main/java/world/thearchive/wdl/client/WdlOutlineRenderer.java
 
 # LogUtils is a 1.18.2 addition, and below 1.17 there is no slf4j either, so the per-class logger is acquired through
