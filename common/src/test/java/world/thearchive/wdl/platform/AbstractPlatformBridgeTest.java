@@ -12,7 +12,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.toasts.ToastComponent;
 import org.junit.jupiter.api.Test;
+
+import world.thearchive.wdl.core.ToastCopy;
 
 class AbstractPlatformBridgeTest {
     // A 427 by 240 pause screen, vanilla's own layout: a 204-wide column centered on 213.
@@ -82,6 +85,19 @@ class AbstractPlatformBridgeTest {
                 button(COLUMN_X, 184, 98, 20), COLUMN_X, 126, 204));
         assertTrue(AbstractPlatformBridge.movesWithAnchor(
                 button(SCREEN_WIDTH / 2 + 4, 184, 98, 20), COLUMN_X, 126, 204));
+    }
+
+    @Test
+    void aRefusalGoesThroughTheWrappingToastAndTheSecondIsDropped() {
+        WdlMultilineToast refusal = AbstractPlatformBridge.wrappingToast(ToastCopy.containerSkipped(), "title",
+                Collections.singletonList("body"));
+        assertSame(AbstractPlatformBridge.REFUSAL_TOAST_ID, refusal.getToken());
+        ToastComponent toasts = new ToastComponent(null);
+        toasts.addToast(AbstractPlatformBridge.wrappingToast(ToastCopy.restored("world"), "title",
+                Collections.singletonList("body")));
+        assertFalse(AbstractPlatformBridge.refusalShowing(toasts));
+        toasts.addToast(refusal);
+        assertTrue(AbstractPlatformBridge.refusalShowing(toasts));
     }
 
     private static Button button(int x, int y, int width, int height) {

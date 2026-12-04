@@ -143,9 +143,10 @@ common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 # clock through Level.setGameTime, which 1.16 removed, and carries no vanilla bootstrap ahead of the headless level.
 common/src/test/java/world/thearchive/wdl/adapter/RecaptureRearmTest.java
 
-# Added on 1.12.2 through 1.15.2 and absent from dev: below 1.16 SystemToast has no multiline factory and Toast no
-# width or height hook, its body drawing as one line in a fixed 32-pixel frame, so this toast wraps the body and tiles
-# the frame sprite taller. Below 1.15 there is no RenderSystem (a 1.15 addition), so the frame tint is
+# Added on 1.12.2 through 1.15.2 and absent from dev: below 1.16 SystemToast has no multiline factory and Toast no width
+# or height hook, its body drawing as one line in a fixed 32-pixel frame, so this toast wraps the body and tiles the
+# frame sprite taller. It draws every toast, refusals included, and returns the token it is given from getToken, so the
+# refusal dedupe can find a refusal. Below 1.15 there is no RenderSystem (a 1.15 addition), so the frame tint is
 # GlStateManager.color3f.
 common/src/main/java/world/thearchive/wdl/platform/WdlMultilineToast.java
 
