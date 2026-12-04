@@ -113,18 +113,18 @@ common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 common/src/test/java/world/thearchive/wdl/adapter/RecaptureRearmTest.java
 
 # The toast host is 1.12.2's Minecraft.getToastGui (getToasts from 1.13 through 1.21.1, getToastManager from 1.21.2
-# through 26.1 and Gui.toastManager at 26.2), and below 1.20.3 SystemToast has no custom-id class, so the two toast
-# streams reuse two vanilla SystemToast.Type categories. 1.12.2 has no Brigadier: the /wdl command is a CommandBase
-# (execute and getTabCompletions over an ICommandSender) the loader registers, not a LiteralArgumentBuilder tree; the
-# pause-menu row is GuiButton subclasses dispatched through the loader's action-performed hook, its settings button
-# drawing its own hover label from drawButton since GuiButton takes no tooltip; chat and toast text is ITextComponent
-# built from TextComponentString and TextComponentTranslation with Style.setColor(TextFormatting), and the
+# through 26.1 and Gui.toastManager at 26.2), and below 1.16 there is no SystemToast.multiline, so every toast, refusals
+# included, goes through WdlMultilineToast, and the refusal dedupe looks that class up by the bridge's own refusal token
+# rather than a SystemToast.Type. 1.12.2 has no Brigadier: the /wdl command is a CommandBase (execute and
+# getTabCompletions over an ICommandSender) the loader registers, not a LiteralArgumentBuilder tree; the pause-menu row
+# is GuiButton subclasses dispatched through the loader's action-performed hook, its settings button drawing its own
+# hover label from drawButton since GuiButton takes no tooltip; chat and toast text is ITextComponent built from
+# TextComponentString and TextComponentTranslation, chat text tinted with Style.setColor(TextFormatting), and the
 # nearest-named-color quantizer recomputes each color's RGB from getColorIndex, TextFormatting exposing no RGB accessor.
 # isConnectionClosed reads the play connection's NetworkManager.isChannelOpen the way PlayerControllerMP does, beside
 # isRemoteWorld; the saves directory is gameDir/saves, 1.12.2 having no LevelStorageSource. isSingleplayer is false once
 # the integrated server field is cleared, so isRemoteWorld never asks the replay probe about a null server and the
-# shutdown-window note 1.13.2 carries does not apply. The 1.12.2 jar ships its lang as .lang with each newline flattened
-# to a space, so the job-done body is one line and its toast note names its width rather than a newline.
+# shutdown-window note 1.13.2 carries does not apply.
 common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 
 # The chunk fixtures build ChunkSnapshotSource.SectionData (no SerializableChunkData.SectionData below 1.21.2). 1.12.2
@@ -1280,10 +1280,11 @@ common/src/main/java/world/thearchive/wdl/client/ClientText.java
 common/src/main/java/world/thearchive/wdl/client/WdlCaptureDisableConfirmScreen.java
 
 # Absent from dev, whose SystemToast wraps the body itself (SystemToast.multiline from 1.16 through 26.1, the
-# constructor itself at 26.2), so this toast wraps its own body and stitches the frame taller. At 1.12.2 it implements
-# the classic IToast SPI (draw(GuiToast, long) returning IToast.Visibility) rather than Toast, wraps through
-# FontRenderer.listFormattedStringToWidth, and stitches the frame with Gui.drawTexturedModalRect under GlStateManager
-# color.
+# constructor itself at 26.2), so this toast wraps its own body and stitches the frame taller. It draws every toast,
+# refusals included, and returns the token it is given, so the refusal dedupe can find a refusal. At 1.12.2 it
+# implements the classic IToast SPI (draw(GuiToast, long) returning IToast.Visibility, and getType for the token) rather
+# than Toast, wraps through FontRenderer.listFormattedStringToWidth, and stitches the frame with
+# Gui.drawTexturedModalRect under GlStateManager color.
 common/src/main/java/world/thearchive/wdl/platform/WdlMultilineToast.java
 
 # The loader-root loop is skip-if-absent for a loader root rather than dev's hard assertTrue, since 1.12.2 ships neither
@@ -1406,7 +1407,8 @@ common/src/main/resources/assets/wdl/lang/*.json
 common/src/main/java/world/thearchive/wdl/platform/PlatformBridge.java
 
 # Pins the pause-menu row placement against 1.12.2's GuiButton over the 200-wide column of the 1.12.2 pause screen
-# (1.14.4's Button column is 204 wide), where 1.13.2's test builds the unnamed class_356 buttons.
+# (1.14.4's Button column is 204 wide), where 1.13.2's test builds the unnamed class_356 buttons. It also pins the
+# refusal dedupe in 1.12.2's GuiToast, which reads a toast's token through IToast.getType (Toast.getToken from 1.13).
 common/src/test/java/world/thearchive/wdl/platform/AbstractPlatformBridgeTest.java
 
 # Implements the 1.13.2 and 1.12.2 PlatformBridge.onLevelTeardown as the same no-op registration every other arm of this

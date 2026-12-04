@@ -18,13 +18,24 @@ final class WdlMultilineToast implements IToast {
     private final String title;
     private final List<String> lines;
     private final int bodyColor;
+    private final Object token;
     private final int frameHeight;
 
-    WdlMultilineToast(FontRenderer font, String title, String body, int bodyColor) {
+    WdlMultilineToast(String title, List<String> lines, int bodyColor, Object token) {
         this.title = title;
-        this.lines = font.listFormattedStringToWidth(body, INNER_WIDTH);
+        this.lines = lines;
         this.bodyColor = bodyColor;
+        this.token = token;
         this.frameHeight = 32 + Math.max(0, this.lines.size() - 1) * LINE_STEP;
+    }
+
+    static List<String> wrap(FontRenderer font, String body) {
+        return font.listFormattedStringToWidth(body, INNER_WIDTH);
+    }
+
+    @Override
+    public Object getType() {
+        return token;
     }
 
     @Override

@@ -14,7 +14,8 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.gui.toasts.SystemToast;
+import net.minecraft.client.gui.toasts.GuiToast;
+import net.minecraft.client.gui.toasts.IToast;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.command.CommandBase;
@@ -42,8 +43,7 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
     private static final Logger LOGGER = LogManager.getLogger(AbstractPlatformBridge.class);
 
     // A repeated click cannot queue a parade: one refusal on screen or in the queue is the whole message.
-    private static final SystemToast.Type TOAST_ID = SystemToast.Type.NARRATOR_TOGGLE;
-    private static final SystemToast.Type REFUSAL_TOAST_ID = SystemToast.Type.TUTORIAL_HINT;
+    static final Object REFUSAL_TOAST_ID = new Object();
 
     private static final int ROW_PITCH = 24;
 
@@ -195,31 +195,25 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
                     : argument.text().isEmpty()
                             ? new TextComponentTranslation(argument.translationKey())
                             : new TextComponentTranslation(argument.translationKey(), argument.text());
-            if (argument.color().isPresent()) {
-                rendered.getStyle().setColor(nearestFormatting(argument.color().getAsInt()));
-            }
             renderedArguments[slot++] = rendered;
         }
         ITextComponent body = new TextComponentTranslation(toast.bodyKey(), renderedArguments);
-        if (toast.bodyColor().isPresent()) {
-            body.getStyle().setColor(nearestFormatting(toast.bodyColor().getAsInt()));
-        }
         Minecraft mc = Minecraft.getMinecraft();
-        SystemToast.Type id = toast.refusal() ? REFUSAL_TOAST_ID : TOAST_ID;
-        if (toast.refusal() && mc.getToastGui().getToast(SystemToast.class, id) != null) {
+        if (toast.refusal() && refusalShowing(mc.getToastGui())) {
             return;
         }
-        if (toast.refusal()) {
-            // The vanilla SystemToast keeps the getToast deduplication above.
-            mc.getToastGui().add(new SystemToast(id, new TextComponentTranslation(toast.titleKey()), body));
-            return;
-        }
-        // A job-done body can run wider than the frame, which this band's SystemToast draws as one overrunning line; a
-        // multiline toast wraps it.
+        // SystemToast draws its body on one line, so a long body runs past the frame; the multiline toast wraps it.
+        mc.getToastGui().add(wrappingToast(toast, new TextComponentTranslation(toast.titleKey()).getUnformattedText(),
+                WdlMultilineToast.wrap(mc.fontRenderer, body.getUnformattedText())));
+    }
+
+    static WdlMultilineToast wrappingToast(ToastCopy toast, String title, List<String> lines) {
         int bodyRgb = toast.bodyColor().isPresent() ? 0xFF000000 | toast.bodyColor().getAsInt() : -1;
-        mc.getToastGui().add(new WdlMultilineToast(mc.fontRenderer,
-                new TextComponentTranslation(toast.titleKey()).getUnformattedText(), body.getUnformattedText(),
-                bodyRgb));
+        return new WdlMultilineToast(title, lines, bodyRgb, toast.refusal() ? REFUSAL_TOAST_ID : IToast.NO_TOKEN);
+    }
+
+    static boolean refusalShowing(GuiToast toasts) {
+        return toasts.getToast(WdlMultilineToast.class, REFUSAL_TOAST_ID) != null;
     }
 
     /**
