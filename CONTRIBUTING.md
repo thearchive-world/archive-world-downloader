@@ -22,8 +22,13 @@ Each Minecraft version lives on its own branch and needs the JDK that version ta
 bands build on Java 8, and the newest bands (Minecraft 26.x) on Java 25. Read `java_version` for the
 branch you are building.
 
-A branch whose `java_version` is below 21 also needs a Temurin 21, which runs Checkstyle and, on
-most of those branches, Gradle itself.
+A branch that carries `gradle/gradle-daemon-jvm.properties`, or the same file under `forge/` or
+`tools/mojmap-bridge/`, also needs the Temurin JDK each such file names, which runs that Gradle
+build. The `forge/` build on 1.17.1 to 1.20.2 has a Gradle 8.14 wrapper, which runs on Java 24 at
+most, so start it from a JDK no newer than 24 (`JAVA_HOME`, or `java` on your `PATH`); where that
+folder has no daemon file (1.18.2 to 1.20.2), Gradle itself runs on that JDK, so use the branch's
+Temurin 17. A branch whose `gradle.properties` sets `neoform_version` and whose `java_version` is
+below 21 also needs a Temurin 21, which ModDevGradle runs NeoForm on.
 
 The Gradle toolchain pins only the major version and the vendor (Adoptium), not the patch. For a
 byte-identical rebuild of a published jar, install the exact patch that release was built with,
@@ -62,17 +67,20 @@ together with the root loader modules this branch ships, `fabric` and `neoforge`
 A branch that ships Forge keeps it in `forge/`, a separate Gradle build with its own wrapper, so
 open that folder as its own project rather than expecting the root sync to find it. Use a recent
 version, since older IntelliJ may fail to sync the Gradle version your branch pins or to honor its
-configuration cache. Point the Gradle JVM at the Temurin JDK this branch targets (the `java_version`
-in `gradle.properties`, as the Prerequisites section covers). Under Settings, Build, Execution,
-Deployment, Build Tools, Gradle, set both "Build and run using" and "Run tests using" to Gradle, so
-the configuration cache and the loader classpath are honored; the "Run tests using" choice matters
-on a branch with a `neoforge` module, whose unit-test run boots the mod loader and behaves
-differently under IntelliJ's own test runner. After sync, a dev-client run appears for each loader
-module the branch has, with the `clientGameTest` run where the branch carries that tier. On a Fabric
-branch, run `./gradlew genSources` once for readable Minecraft sources; ModDevGradle attaches
-NeoForge's on import. EditorConfig is bundled and on, so IntelliJ takes indentation and import
-layout from `.editorconfig`; the full formatter is Spotless, so run `./gradlew spotlessApply` to
-match the style gate.
+configuration cache. IntelliJ IDEA 2025.1 or newer takes the Gradle JVM from
+`gradle/gradle-daemon-jvm.properties` where the project has one and shows it under Gradle JVM
+Criteria; for the `forge/` folder on 1.18.2 to 1.20.2, which has no such file, point the Gradle JVM
+at the Temurin JDK this branch targets (the `java_version` in the root `gradle.properties`, as the
+Prerequisites section covers). Under Settings, Build, Execution, Deployment, Build Tools, Gradle,
+set both "Build and run using" and "Run tests using" to Gradle, so the configuration cache and the
+loader classpath are honored; the "Run tests using" choice matters on a branch with a `neoforge`
+module, whose unit-test run boots the mod loader and behaves differently under IntelliJ's own test
+runner. After sync, a dev-client run appears for each loader module the branch has, with the
+`clientGameTest` run where the branch carries that tier. On a Fabric branch, run
+`./gradlew genSources` once for readable Minecraft sources; ModDevGradle attaches NeoForge's on
+import. EditorConfig is bundled and on, so IntelliJ takes indentation and import layout from
+`.editorconfig`; the full formatter is Spotless, so run `./gradlew spotlessApply` to match the style
+gate.
 
 **Recommended plugins (optional):** CheckStyle-IDEA, pointed at `config/checkstyle/checkstyle.xml`,
 shows the Checkstyle rules live; the rules are enforced in CI regardless. Minecraft Development adds
