@@ -41,11 +41,11 @@ checkstyle {
     maxWarnings = 0
 }
 
-// The pinned Checkstyle needs Java 21 to run. It reads source text rather than bytecode, so below a Java 21
-// toolchain its tasks run on a Java 21 launcher and the language level the sources compile at is unchanged.
+// The pinned Checkstyle needs a newer Java than these toolchains. It reads source text rather than bytecode, so on
+// them its tasks run on the Java that runs the build and the language level the sources compile at is unchanged.
 if (javaToolchain < 21) {
     val checkstyleLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.current()
         vendor = JvmVendorSpec.ADOPTIUM
     }
     tasks.withType<Checkstyle>().configureEach {
