@@ -206,7 +206,7 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/ToastReadback.java
 # non-daemon worker would hold nothing open, where from 26.2 the JVM has to exit on its own.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDriver.java
 
-# 26.1.2's fabric-api 0.155.3 still carries the client game test network synchronizer that 0.160.0 for 26.2 removed, so
+# 26.1.2's fabric-api 0.155 line still carries the client game test network synchronizer 0.160.0 for 26.2 removed, so
 # this build script keeps the paragraph over the clientGameTest vmArg that 26.2 and dev drop.
 fabric/build.gradle.kts
 
@@ -235,10 +235,10 @@ fabric/src/main/resources/wdl.accesswidener
 neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgeConnectionTee.java
 # 26.1.2 has no sulfur cube, so the transformer opens no SulfurCube.FROM_BUCKET key; 26.2 added the sulfur cube.
 neoforge/src/main/resources/META-INF/accesstransformer.cfg
-# 26.1.2's fabric-api 0.155.3 client gametest API has no TestServerContext.waitFor, so the test polls the server
+# 26.1.2's fabric-api 0.155 line client gametest API has no TestServerContext.waitFor, so the test polls the server
 # through its own awaitOnServer; fabric-api 0.160.0 for 26.2 has waitFor.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlAutoDownloadEarlyJoinTest.java
-# 26.1.2's fabric-api 0.155.3 client gametest API has no TestServerContext.waitFor, so the test polls the server
+# 26.1.2's fabric-api 0.155 line client gametest API has no TestServerContext.waitFor, so the test polls the server
 # through its own awaitOnServer, and it dismisses the screen through Minecraft.setScreen; fabric-api 0.160.0 for 26.2
 # has waitFor, and 26.2 moved setScreen into Minecraft.gui.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlStayPutRemovalTest.java
