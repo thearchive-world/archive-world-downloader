@@ -96,12 +96,13 @@ common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 # through 1.13.2's LevelChunk(Level, int, int, Biome[]).
 common/src/test/java/world/thearchive/wdl/adapter/RecaptureRearmTest.java
 
-# Below 1.21.2 the toast host is Minecraft.getToasts (ToastComponent), not getToastManager; below 1.20.3 SystemToast
-# has no custom-id class, so the two toast streams reuse two vanilla SystemToastIds. 1.13.2's Button and AbstractWidget
-# are the unnamed class_356 (x, y, active and hovered as field_1051, field_1052, field_1055 and field_5056, the click
-# as method_18374), so the pause row is built from it and the settings button draws its hover label from
-# renderButton, Button gaining a tooltip parameter only at 1.16. isConnectionClosed reads the play connection's
-# Connection.isConnected the way MultiPlayerGameMode does, beside isRemoteWorld; the saves directory is
+# Below 1.21.2 the toast host is Minecraft.getToasts (ToastComponent), not getToastManager; there is no
+# SystemToast.multiline (a 1.16 addition), so every toast, refusals included, goes through WdlMultilineToast, and the
+# refusal dedupe looks that class up by the bridge's own refusal token rather than a SystemToast id. 1.13.2's Button and
+# AbstractWidget are the unnamed class_356 (x, y, active and hovered as field_1051, field_1052, field_1055 and
+# field_5056, the click as method_18374), so the pause row is built from it and the settings button draws its hover
+# label from renderButton, Button gaining a tooltip parameter only at 1.16. isConnectionClosed reads the play
+# connection's Connection.isConnected the way MultiPlayerGameMode does, beside isRemoteWorld; the saves directory is
 # gameDirectory/saves, 1.13.2's LevelStorageSource having no getBaseDir (1.14.4).
 common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 
@@ -114,11 +115,13 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 common/src/main/java/world/thearchive/wdl/platform/PlatformBridge.java
 
 # Pins the pause-menu row placement against 1.13.2's unnamed class_356 buttons over the 200-wide column of the 1.13.2
-# pause screen (1.14.4's Button column is 204 wide).
+# pause screen (1.14.4's Button column is 204 wide), and the refusal dedupe, which finds a refusal by its token on
+# WdlMultilineToast, a class only 1.12.2 through 1.15.2 carry.
 common/src/test/java/world/thearchive/wdl/platform/AbstractPlatformBridgeTest.java
 
-# Absent from dev, whose SystemToast wraps the body itself (multiline from 1.16, the constructor at 26.2), so this
-# toast wraps its own body and stitches the frame taller; below 1.15 there is no RenderSystem, so the tint is
+# Absent from dev, whose SystemToast wraps the body itself (multiline from 1.16, the constructor at 26.2), so this toast
+# wraps its own body and stitches the frame taller. It draws every toast, refusals included, and returns the token it is
+# given from getToken, so the refusal dedupe can find a refusal. Below 1.15 there is no RenderSystem, so the tint is
 # GlStateManager.method_9825, and the blit inherited from class_372 is method_992, both unnamed in the bridge.
 common/src/main/java/world/thearchive/wdl/platform/WdlMultilineToast.java
 
