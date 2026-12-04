@@ -201,24 +201,25 @@ common/src/test/java/world/thearchive/wdl/adapter/ReportSourceMotdTest.java
 # clock through Level.setGameTime, which 1.16 removed, and carries no vanilla bootstrap ahead of the headless level.
 common/src/test/java/world/thearchive/wdl/adapter/RecaptureRearmTest.java
 
-# Below 1.21.2 the toast host is Minecraft.getToasts (ToastComponent), not getToastManager. Below 1.20.3
-# SystemToast has no custom-id class, so the two toast streams reuse two distinct vanilla SystemToastIds enum
-# categories. Below 1.16 there is no MutableComponent or TextColor: a Component is styled in place through
-# getStyle().setColor, which takes a ChatFormatting, so a brand color is quantized to the nearest of the sixteen
-# named colors; there is no SystemToast.multiline (a 1.16 addition), so a job-done body goes through
-# WdlMultilineToast; Button takes a String label and gained its OnTooltip constructor at 1.16, so the settings
-# button subclasses Button and draws its hover label from renderButton, which below 1.16 carries no PoseStack.
-# Java 8 form: no List.of (Java 9).
+# Below 1.21.2 the toast host is Minecraft.getToasts (ToastComponent), not getToastManager. Below 1.16 there is no
+# MutableComponent or TextColor: a chat Component is styled in place through getStyle().setColor, which takes a
+# ChatFormatting, so a brand color is quantized to the nearest of the sixteen named colors; there is no
+# SystemToast.multiline (a 1.16 addition), so every toast, refusals included, goes through WdlMultilineToast, and the
+# refusal dedupe looks that class up by the bridge's own refusal token rather than a SystemToast id; Button takes a
+# String label and gained its OnTooltip constructor at 1.16, so the settings button subclasses Button and draws its
+# hover label from renderButton, which below 1.16 carries no PoseStack. Java 8 form: no List.of (Java 9).
 common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 
 # Added at 1.15.2 and carried by 1.12.2 through 1.15.2 and by none from 1.16 up: below 1.16 SystemToast has no multiline
-# factory and Toast no width or height hook, its body drawing as one line in a fixed 32-pixel frame, so this toast
-# wraps the body and tiles the frame sprite taller.
+# factory and Toast no width or height hook, its body drawing as one line in a fixed 32-pixel frame, so this toast wraps
+# the body and tiles the frame sprite taller. It draws every toast, refusals included, and returns the token it is given
+# from getToken, so the refusal dedupe can find a refusal.
 common/src/main/java/world/thearchive/wdl/platform/WdlMultilineToast.java
 
-# Below 1.16 Button takes a String label rather than a Component; the test drives the lowestColumnButton geometry
-# seam alone, the pause-row anchor below 1.19.4 (the named-button anchor is 1.19.4 and above). Java 8 form: no
-# List.of (Java 9), so the widget lists are Arrays.asList and Collections singleton and empty lists.
+# Below 1.16 Button takes a String label rather than a Component; the test drives the lowestColumnButton geometry seam,
+# the pause-row anchor below 1.19.4 (the named-button anchor is 1.19.4 and above), and the refusal dedupe, which
+# finds a refusal by its token on WdlMultilineToast, a class only 1.12.2 through 1.15.2 carry. Java 8 form: no List.of
+# (Java 9), so the widget lists are Arrays.asList and Collections singleton and empty lists.
 common/src/test/java/world/thearchive/wdl/platform/AbstractPlatformBridgeTest.java
 
 # The chunk fixtures build ChunkSnapshotSource's own SectionData (vanilla has no SerializableChunkData.SectionData below
