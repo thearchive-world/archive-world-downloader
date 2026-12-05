@@ -566,5 +566,6 @@ fabric/build.gradle.kts
 forge/build.gradle.kts
 
 # The catalog carries only the plugins 1.19.4's build applies, so it has no moddev entry (dev's carries loom,
-# moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool-library entries match dev's.
+# moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool libraries match dev's except
+# JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on.
 gradle/libs.versions.toml
