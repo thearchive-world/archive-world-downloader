@@ -19,8 +19,9 @@ repositories {
 
 // The JDK that COMPILES, normally the language target itself. A band overrides it through java_toolchain_version only
 // where the target's own JDK cannot be used: javac 16 assigns local variable slots non-deterministically, so a band
-// targeting 16 compiles on 17 and keeps its jar byte-reproducible. Where the two differ, --release pins the bytecode to
-// the language target so a newer compiler does not move the artifact.
+// targeting 16 compiles on 17 and keeps its jar byte-reproducible. Where the two differ, --release pins the shipped
+// code to the language target so a newer compiler does not move the artifact, and the tests compile for the toolchain
+// they run on.
 val javaTarget = providers.gradleProperty("java_version").get().toInt()
 val javaToolchain = providers.gradleProperty("java_toolchain_version").orNull?.toInt() ?: javaTarget
 
@@ -33,6 +34,7 @@ java {
 
 if (javaToolchain != javaTarget) {
     tasks.withType<JavaCompile>().configureEach { options.release.set(javaTarget) }
+    tasks.named<JavaCompile>("compileTestJava") { options.release.set(javaToolchain) }
 }
 
 checkstyle {
