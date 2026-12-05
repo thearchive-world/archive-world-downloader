@@ -26,10 +26,6 @@ updates:
         patterns:
           - "*"
     ignore:
-      # JUnit stays on the 5.x line: 6.x raises the baseline to Java 17, which the Java 8 bands cannot meet. Allow 5.x
-      # minor+patch and suppress the 6.x major.
-      - dependency-name: "org.junit:junit-bom"
-        update-types: ["version-update:semver-major"]
       # Modrinth-hosted soft-dependencies (XaeroPlus, ModMenu): XaeroPlus tags each band with a +<loader>-<mc> SemVer
       # build-metadata suffix. An automated bump would cross bands.
       - dependency-name: "maven.modrinth:*"
