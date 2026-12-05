@@ -16,15 +16,15 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("org.ow2.asm:asm:9.10.1")
-        classpath("org.ow2.asm:asm-commons:9.10.1")
+        classpath("org.ow2.asm:asm:9.11.1")
+        classpath("org.ow2.asm:asm-commons:9.11.1")
     }
 }
 
 plugins {
     java
     id("xyz.wagyourtail.unimined") version "1.4.1"
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 val band = Properties().apply {
@@ -121,7 +121,7 @@ sourceSets {
     create("reobftest")
 }
 
-val jspecify = "org.jspecify:jspecify:1.0.0"
+val jspecify = "org.jspecify:jspecify:1.0.1"
 
 dependencies {
     compileOnly(jspecify)
