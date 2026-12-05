@@ -142,7 +142,7 @@ jobs:
         if: steps.build.outputs.retry == 'true'
         run: ./gradlew build --stacktrace
 
-      # The Forge jar on the deep bands is a separate Gradle-8 island (forge/) with its own wrapper, which the root
+      # The Forge jar on the deep bands is a separate Gradle island (forge/) with its own wrapper, which the root
       # build above does not reach.
       - name: Build the Forge island (deep bands only)
         if: hashFiles('forge/gradlew') != ''
