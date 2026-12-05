@@ -619,7 +619,8 @@ forge/build.gradle.kts
 
 # The catalog carries loom, spotless and mod-publish-plugin, the plugins 1.20.1's builds apply, and no moddev entry
 # (1.20.2's carries a moddev entry for its ModDevGradle-built common; dev's carries loom for fabric, moddev for common
-# and neoforge, and mod-publish-plugin for fabric and neoforge); the tool-library entries match dev's.
+# and neoforge, and mod-publish-plugin for fabric and neoforge); the tool libraries match dev's except JSpecify,
+# which dev holds at the release Minecraft ships from 1.21.11 on.
 gradle/libs.versions.toml
 
 # Below 1.20.2 a proxy's backend switch does not end the download (no configuration phase signals it), so the rider
