@@ -549,11 +549,6 @@ common/build.gradle.kts
 # journeymap-api-fabric from maven.blamejared.com.
 fabric/build.gradle.kts
 
-# Added. The catalog's fabric-loom declares a Java 21 runtime requirement in its plugin metadata, so the JVM launching
-# Gradle must be Java 21 while java_version (17) stays the compile toolchain; this file pins the daemon JVM by toolchain
-# criteria. The forge/ island keeps its own Gradle 8 wrapper and does not read it.
-gradle/gradle-daemon-jvm.properties
-
 # Adds the Forge island's own CI build step, run only when a band carries a forge/gradlew wrapper, since that island is
 # a separate Gradle build the root build does not reach. Makes the NeoForge artifact upload conditional on its jar
 # existing and adds a matching Forge upload, since 1.20.2 ships Forge instead.
