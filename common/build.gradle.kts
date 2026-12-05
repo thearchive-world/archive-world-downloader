@@ -12,7 +12,7 @@ import org.objectweb.asm.Opcodes
 
 buildscript {
     repositories { mavenCentral() }
-    dependencies { classpath("org.ow2.asm:asm:9.10.1") }
+    dependencies { classpath("org.ow2.asm:asm:9.11.1") }
 }
 
 plugins {
@@ -61,7 +61,7 @@ dependencies {
 // Scope is a fail-closed ALLOWLIST, never a package glob. A glob would auto-enroll every future IO/session class the
 // moment it lands.
 pitest {
-    pitestVersion = "1.30.0"
+    pitestVersion = "1.30.2"
     junit5PluginVersion = "1.2.3" // required: the test platform is JUnit 5
 
     // PIT matches Outer$Inner through the glob Outer$*, never through Outer.
