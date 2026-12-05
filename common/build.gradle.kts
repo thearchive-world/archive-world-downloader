@@ -31,7 +31,7 @@ dependencies {
 // moment it lands.
 pitest {
     pitestVersion = "1.30.0"
-    junit5PluginVersion = "1.2.3" // required: the test platform is JUnit 5
+    junit5PluginVersion = "1.2.3" // required: the tests run on the JUnit Platform
 
     // PIT matches Outer$Inner through the glob Outer$*, never through Outer.
     targetClasses.set(listOf(
