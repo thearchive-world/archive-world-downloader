@@ -13,7 +13,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("org.ow2.asm:asm:9.10.1")
+        classpath("org.ow2.asm:asm:9.11.1")
     }
 }
 
@@ -23,8 +23,8 @@ buildscript {
 // stays a separate build beside the band's Gradle-9 root (common + fabric) because it runs a different Loom fork than
 // the root's Fabric Loom.
 plugins {
-    id("dev.architectury.loom") version "1.17.493"
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("dev.architectury.loom") version "1.17.495"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 val band = Properties().apply {
@@ -64,7 +64,7 @@ loom {
     }
 }
 
-val jspecify = "org.jspecify:jspecify:1.0.0"
+val jspecify = "org.jspecify:jspecify:1.0.1"
 
 dependencies {
     minecraft("com.mojang:minecraft:${band("minecraft_version")}")
