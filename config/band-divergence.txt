@@ -1394,10 +1394,6 @@ gradle/libs.versions.toml
 # the Forge-only 1.11.2 root includes, and the island merges common by direct path.
 build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 
-# The root wrapper pins the Gradle 8.x line, where 1.13.2 and dev pin the 9.x line: the root's Unimined provision
-# is untested on Gradle 9, and the pin matches the island's so both wrappers on 1.11.2 run one Gradle version.
-gradle/wrapper/gradle-wrapper.properties
-
 # The deep-band era of the workflow: the Forge island's own build step, a Forge artifact upload, and per-loader upload
 # gates where dev uploads its jars ungated; against 1.13.2's the root and island builds each retry once after wiping the
 # .gradle/unimined caches when a build fails before compileJava.
