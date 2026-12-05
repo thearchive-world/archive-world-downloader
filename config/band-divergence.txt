@@ -1217,9 +1217,9 @@ settings.gradle.kts
 build.gradle.kts
 
 # The catalog carries only the plugins some build on 1.16.5 applies, so it has no moddev entry (dev's carries loom,
-# moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool libraries match dev's except the
-# JUnit BOM, on the 5 line because the tests run on Java 8; asm, which dev lacks, is what build-logic rewrites
-# JSpecify's NullMarked with below Java 11.
+# moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool libraries match dev's except
+# JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on, and the JUnit BOM, on the 5 line because the
+# tests run on Java 8; asm, which dev lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11.
 gradle/libs.versions.toml
 
 # No Bobby release for Minecraft 1.16 has a FakeChunk class (Bobby adds it in 2.0.2, for 1.17), so at 1.16.5 the test
