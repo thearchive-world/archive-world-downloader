@@ -43,7 +43,8 @@ recorded in that release's GitHub notes.
 This compiles `common` and whichever root loader modules the branch ships, runs the checks
 (Checkstyle, Spotless, NullAway, doclint reference checks, the license-header check, and the `core`
 invariants), and produces those loaders' jars under `<loader>/build/libs`. A branch that ships Forge
-builds it separately with `forge/gradlew build`, which puts its jar under `forge/build/libs`.
+builds it separately with `cd forge && ./gradlew build`, which puts its jar under
+`forge/build/libs`.
 
 ## Running a development client
 
@@ -56,7 +57,7 @@ testing:
 ```
 
 Run the task for a loader the branch ships. On a branch with Forge the equivalent lives in the
-island, as `forge/gradlew runClient`.
+island, as `cd forge && ./gradlew runClient`.
 
 ## Developer setup
 
