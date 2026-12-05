@@ -30,7 +30,7 @@ dependencies {
 // Scope is a fail-closed ALLOWLIST, never a package glob. A glob would auto-enroll every future IO/session class the
 // moment it lands.
 pitest {
-    pitestVersion = "1.30.0"
+    pitestVersion = "1.30.2"
     junit5PluginVersion = "1.2.3" // required: the tests run on the JUnit Platform
 
     // PIT matches Outer$Inner through the glob Outer$*, never through Outer.
