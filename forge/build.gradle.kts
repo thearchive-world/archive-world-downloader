@@ -13,7 +13,7 @@ buildscript {
 
 plugins {
     java
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 apply(plugin = "net.minecraftforge.gradle")
@@ -67,7 +67,7 @@ configure<UserDevExtension> {
 dependencies {
     "minecraft"("net.minecraftforge:forge:${band("forge_version")}")
 
-    compileOnly("org.jspecify:jspecify:1.0.0")
+    compileOnly("org.jspecify:jspecify:1.0.1")
 
     compileOnly("maven.modrinth:xaeroplus:${band("xaeroplus_version")}+forge-${band("minecraft_version")}")
     compileOnly("info.journeymap:journeymap-api:${band("journeymap_api_coordinate")}-SNAPSHOT")
