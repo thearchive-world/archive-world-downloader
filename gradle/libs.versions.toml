@@ -1,5 +1,5 @@
 [versions]
-loom = "1.17.21"
+loom = "1.19.7"
 spotless = "8.10.2"
 errorprone-plugin = "5.1.1"
 
