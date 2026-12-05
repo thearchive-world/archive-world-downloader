@@ -790,7 +790,7 @@ fabric/build.gradle.kts
 
 # The catalog carries only the plugins some build on 1.17.1 applies, so it has no moddev
 # entry (dev's carries loom, moddev and mod-publish-plugin for its fabric and neoforge subprojects); the
-# tool-library entries match dev's.
+# tool libraries match dev's except JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on.
 gradle/libs.versions.toml
 
 # Below 1.18 the test registries are plain RegistryAccess (RegistryAccess.Frozen is a 1.18.2 addition).
