@@ -264,3 +264,7 @@ neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgeConnectionTee.java
 # 1.21.10 has no graphics preset, and a change of the render distance changes no other option there, so the
 # options leg restores the render distance alone; 1.21.11 added GraphicsPreset, which that change sets to custom.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlStayPutRemovalTest.java
+
+# Minecraft ships JSpecify from 1.21.11 on, so 1.21.11 and dev hold the catalog's jspecify at the release it ships;
+# 1.21.10's Minecraft ships none, so the catalog moves jspecify to its newest release.
+gradle/libs.versions.toml
