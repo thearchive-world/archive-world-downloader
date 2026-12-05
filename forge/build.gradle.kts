@@ -24,15 +24,15 @@ buildscript {
         maven("https://maven.fabricmc.net/")
     }
     dependencies {
-        classpath("net.fabricmc:tiny-remapper:0.14.1")
-        classpath("org.ow2.asm:asm:9.10.1")
-        classpath("org.ow2.asm:asm-commons:9.10.1")
+        classpath("net.fabricmc:tiny-remapper:0.15.0")
+        classpath("org.ow2.asm:asm:9.11.1")
+        classpath("org.ow2.asm:asm-commons:9.11.1")
     }
 }
 
 plugins {
     java
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 val band = Properties().apply {
@@ -252,7 +252,7 @@ val widenForCompile = tasks.register<WidenForCompile>("widenForCompile") {
     widenedJar.set(layout.buildDirectory.file("widen/minecraft-widened.jar"))
 }
 
-val jspecify = "org.jspecify:jspecify:1.0.0"
+val jspecify = "org.jspecify:jspecify:1.0.1"
 
 dependencies {
     forgeUniversal("net.minecraftforge:forge:${band("forge_version")}:universal")
