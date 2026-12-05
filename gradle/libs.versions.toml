@@ -17,4 +17,4 @@ errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin"
 jspecify        = { module = "org.jspecify:jspecify",                  version = "1.0.0" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version = "2.50.0" }
 nullaway        = { module = "com.uber.nullaway:nullaway",             version = "0.14.1" }
-junit-bom       = { module = "org.junit:junit-bom",                    version = "5.14.4" }
+junit-bom       = { module = "org.junit:junit-bom",                    version = "6.1.3" }
