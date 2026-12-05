@@ -13,6 +13,10 @@ version's notes here before tagging; a release with no matching section fails ra
 - New setting Clean Up Mobs When Standing Still, on by default: after you stay within 8 blocks of one place for 90 seconds, despawning mobs that go out of view are no longer saved, so a long stay at a farm no longer fills the save with despawned mobs. A mob that only moved out of view is left out too. Named mobs are always kept. Turn it off on a server that hides mobs behind walls.
 - When the mod skips a container you open, because it cannot tell which of your clicks the container's window belongs to, a toast now says the container was not saved and asks you to stop opening containers and menus for 20 seconds. After that, the skipped containers are outlined in the new Skipped Container Color, yellow by default, and the last one blinks for five seconds, so you know which ones to open again. On Fabric for Minecraft 1.14.4 and 1.15.2, which draw no outline, the toast is shown alone.
 
+### Changed
+
+- Minecraft 1.14.4 to 1.16.5 with Fabric: the mod now needs Fabric Loader 0.12.0 or newer.
+
 ### Fixed
 
 - Minecraft 1.13.2: maps crafted in a downloaded world no longer replace the maps the download saved. For a world downloaded with an earlier version, resume the download once before crafting maps in it.
