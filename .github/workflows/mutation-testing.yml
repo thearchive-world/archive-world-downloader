@@ -68,23 +68,47 @@ jobs:
           [ -n "$version" ] || { echo "no java_build_version=<jdk> line in gradle.properties" >&2; exit 1; }
           major="${version%%[!0-9]*}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          # The language target's own JDK is installed alongside the toolchain's wherever the two differ, because
-          # era-specific build tooling still asks for that one: ForgeGradle runs its MCP steps on the Minecraft
-          # version's JDK whatever the project compiles with. 21 goes last where the build JDK is older so it takes the
-          # default JAVA_HOME, and fabric-loom publishes org.gradle.jvm.version=21 that a daemon below it cannot resolve
-          # at all.
+          # Every JDK a build on this branch asks for is installed, each major once: the build JDK at its exact
+          # java_build_version; the language target's own JDK where it differs, since ForgeGradle runs its MCP steps on
+          # the Minecraft version's JDK whatever the project compiles with; the JDK each daemon pin names, for the root
+          # build, the forge/ island and the mojmap bridge; PITest's launcher JDK where the target is too old for PITest
+          # and the branch has no classic MCP mappings; and NeoForm's launcher JDK wherever there is a neoforge/
+          # project. The JDK installed last becomes JAVA_HOME, which starts every Gradle client and runs any Gradle
+          # build that pins no daemon JVM of its own. That is the build JDK, unless the build JDK is older than the
+          # newest long-term-support Java that every Gradle version across the version branches runs on, which then
+          # goes last instead. Gradle sees only these JDKs, so the compile toolchain is the exact java_build_version
+          # rather than whichever patch of its major the runner image carries.
           target="$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')"
-          jdks="$version"
-          if [ "$target" != "$major" ]; then jdks="$(printf '%s\n%s' "$jdks" "$target")"; fi
-          if [ "$major" -lt 21 ]; then jdks="$(printf '%s\n21' "$jdks")"; fi
-          printf 'jdks<<EOF\n%s\nEOF\n' "$jdks" >> "$GITHUB_OUTPUT"
+          wanted="$target"
+          for pin in gradle/gradle-daemon-jvm.properties forge/gradle/gradle-daemon-jvm.properties \
+            tools/mojmap-bridge/gradle/gradle-daemon-jvm.properties; do
+            if [ -f "$pin" ]; then wanted="$wanted $(sed -n 's/^toolchainVersion=//p' "$pin" | tr -d '[:space:]')"; fi
+          done
+          if [ "$target" -lt 11 ] && ! grep -q '^mcp_mappings_version=' gradle.properties; then wanted="$wanted 17"; fi
+          if [ -d neoforge ]; then wanted="$wanted 21"; fi
+          others=()
+          for j in $wanted; do
+            case " $major ${others[*]} " in *" $j "*) continue ;; esac
+            if [ "$major" -lt 21 ] && [ "$j" = 21 ]; then continue; fi
+            others+=("$j")
+          done
+          if [ "$major" -lt 21 ]; then jdks=("$version" "${others[@]}" 21); else jdks=("${others[@]}" "$version"); fi
+          printf 'jdks<<EOF\n%s\nEOF\n' "$(printf '%s\n' "${jdks[@]}")" >> "$GITHUB_OUTPUT"
           # One signature flag covers every install in that list, and Temurin 16 is end of life at 16.0.2+7 with
           # no detached signature ever published, so the check is waived whenever a 16 is among them, never
           # otherwise. Reading the finished list rather than one coordinate is what keeps the two in step.
           verify=true
-          for j in $jdks; do case "$j" in 16 | 16.*) verify=false ;; esac; done
+          for j in "${jdks[@]}"; do case "$j" in 16 | 16.*) verify=false ;; esac; done
           echo "verify=$verify" >> "$GITHUB_OUTPUT"
-          echo "GRADLE_OPTS=-Dorg.gradle.java.installations.fromEnv=JAVA_HOME_${major}_X64" >> "$GITHUB_ENV"
+          from_env=""
+          for j in "${jdks[@]}"; do from_env="$from_env${from_env:+,}JAVA_HOME_${j%%[!0-9]*}_X64"; done
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
+          {
+            echo "org.gradle.java.installations.auto-detect=false"
+            echo "org.gradle.java.installations.auto-download=false"
+            echo "org.gradle.java.installations.fromEnv=$from_env"
+          } >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          cat "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
 
       - name: Set up the build JDKs (Temurin)
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6  # v6.0.1
