@@ -561,8 +561,8 @@ fabric/build.gradle.kts
 
 # Added against dev, which ships no Forge island: the island builds the Forge jar on ForgeGradle 7 with Renamer, a
 # Gradle 9.9.3 build with its own wrapper, pulling XaeroPlus's +forge flavor and the loader-suffixless 1.9 JourneyMap
-# API SNAPSHOT from jm.gserv.me. Against 1.20.1 it drops the 2.0 generation's -forge flavor and maven.blamejared.com,
-# 1.19.4 binding one JourneyMap generation.
+# API snapshot file from jm.gserv.me. Against 1.20.1 it drops the 2.0 generation's -forge flavor and
+# maven.blamejared.com, 1.19.4 binding one JourneyMap generation.
 forge/build.gradle.kts
 
 # The catalog carries only the plugins 1.19.4's build applies, so it has no moddev entry (dev's carries loom,
