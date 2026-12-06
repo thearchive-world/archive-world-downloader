@@ -16,6 +16,7 @@ version's notes here before tagging; a release with no matching section fails ra
 ### Changed
 
 - Minecraft 1.14.4 to 1.16.5 with Fabric: the mod now needs Fabric Loader 0.12.0 or newer.
+- The download timer on screen now shows hours once a download passes an hour, like the message at the end of a download: 1:00:01 instead of 60:01.
 
 ### Fixed
 
