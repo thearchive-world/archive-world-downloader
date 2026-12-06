@@ -69,8 +69,8 @@ testing:
 ```
 
 Run the task for a loader the branch ships. On a branch with Forge, the island is its own Gradle
-build: run its `runClient` from inside `forge/`, with its own wrapper, where the island has one
-(`./gradlew tasks --all` there lists its tasks).
+build: where it declares a `runClient` task, run it from inside `forge/` with the island's own
+wrapper (`./gradlew tasks --all` there lists its tasks).
 
 ## Developer setup
 
