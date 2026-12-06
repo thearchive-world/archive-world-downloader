@@ -271,7 +271,7 @@ public final class ToastCopy {
     private static List<Argument> statsArguments(int chunks, long elapsedMillis, String destination) {
         List<Argument> arguments = new ArrayList<>();
         arguments.add(amberCount("wdl.toast.chunks", chunks));
-        arguments.add(amber(CaptureStatus.completionElapsed(elapsedMillis)));
+        arguments.add(amber(CaptureStatus.elapsed(elapsedMillis)));
         arguments.add(amber(destination));
         return arguments;
     }
