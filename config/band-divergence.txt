@@ -737,9 +737,11 @@ common/build.gradle.kts
 # shipping no 1.18.x build.
 fabric/build.gradle.kts
 
-# Added against dev, which ships no Forge island: the island builds the Forge jar on ForgeGradle 6, a Gradle 8 build
-# with its own wrapper, pulling the loader-suffixless 1.9 JourneyMap API SNAPSHOT from jm.gserv.me. Against 1.19.4 it
-# drops the XaeroPlus +forge pin (XaeroPlus ships no 1.18.x build).
+# Added against dev, which ships no Forge island: the island builds the Forge jar on ForgeGradle 7 with Renamer, a
+# Gradle 9.9.3 build with its own wrapper, pulling the loader-suffixless 1.9 JourneyMap API SNAPSHOT from jm.gserv.me.
+# Against 1.19.4 it drops the XaeroPlus +forge pin (XaeroPlus ships no 1.18.x build) and adds the compile-only LWJGL
+# lines it shares with 1.17.1, since Minecraft lists its LWJGL per OS on these game versions and the Mavenizer's compile
+# variant carries no library restricted to some OSes.
 forge/build.gradle.kts
 
 # The catalog carries only the plugins 1.18.2's build applies, so it has no moddev entry (dev's carries loom,
