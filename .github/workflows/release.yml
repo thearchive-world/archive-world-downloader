@@ -54,19 +54,15 @@ jobs:
             echo "java_build_version=$version must equal java_daemon_version=$daemon (both Java $major)" >&2
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          # Every JDK a build on this branch asks for is installed, each major once: the build JDK at its exact
-          # java_build_version; the language target's own JDK where it differs, since ForgeGradle runs its MCP steps on
-          # the Minecraft version's JDK whatever the project compiles with; the daemon JDK at its exact
-          # java_daemon_version for every daemon pin (the root build, the forge/ island and the mojmap bridge), each pin
-          # naming that JDK's major; a Java 21 wherever gradle.properties sets neoform_version, since ModDevGradle runs
-          # NeoForm on it up to Minecraft 1.21.11 and downloads the game's assets with it on every version; and a Java 8
-          # wherever there is a forge/ project, since ForgeGradle 7's Mavenizer runs most of its tools on it on 1.17.1
-          # to 1.20.2 and the older branches compile with it. Where the build JDK and the daemon JDK share a major, the
-          # two lines must name the same build. The build JDK is installed last and so becomes JAVA_HOME, which starts
-          # every Gradle client and runs any Gradle build that pins no daemon JVM of its own. Gradle sees only these
-          # JDKs, so the compile toolchain and every pinned daemon run on the exact builds the two lines name rather
-          # than whichever patch of their majors the runner image carries.
+          # Every JDK a build on this branch asks for is installed, each major once: the build JDK and the daemon JDK
+          # at the exact builds gradle.properties names; the language target's own JDK where it differs, since
+          # ForgeGradle runs its MCP steps on the Minecraft version's JDK whatever the project compiles with; a Java 21
+          # wherever gradle.properties sets neoform_version, since ModDevGradle runs NeoForm on it up to Minecraft
+          # 1.21.11 and downloads the game's assets with it on every version; and a Java 8 wherever there is a forge/
+          # project, since ForgeGradle 7's Mavenizer runs most of its tools on it on 1.17.1 to 1.20.2 and the older
+          # branches compile with it. The build JDK is installed last and so becomes JAVA_HOME, which starts every
+          # Gradle client. Gradle sees only these JDKs, so the compile toolchain and every pinned daemon run on those
+          # exact builds rather than whichever patch of their majors the runner image carries.
           target="$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')"
           wanted="$target"
           for pin in gradle/gradle-daemon-jvm.properties forge/gradle/gradle-daemon-jvm.properties \
