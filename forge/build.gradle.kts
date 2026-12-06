@@ -38,13 +38,27 @@ if (islandToolchain != islandTarget) {
     tasks.withType<JavaCompile>().configureEach { options.release.set(islandTarget) }
 }
 
+// An Ivy repository reads no maven-metadata.xml, so the JourneyMap API resolves as one timestamped file of its
+// snapshot folder rather than as a -SNAPSHOT version.
+val journeymapApiBase = band("journeymap_api_coordinate")
+val journeymapApiVersion = "$journeymapApiBase-${band("journeymap_api_snapshot")}"
+val journeymapApiFolder =
+    "https://jm.gserv.me/repository/maven-snapshots/info/journeymap/journeymap-api/$journeymapApiBase-SNAPSHOT/"
+
 repositories {
     minecraft.mavenizer(this)
     maven(fg.forgeMaven)
     maven(fg.minecraftLibsMaven)
     mavenCentral()
-    maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
-    maven("https://jm.gserv.me/repository/maven-snapshots/") { content { includeGroup("info.journeymap") } }
+    // Ivy rather than maven(...): ForgeGradle hands each Maven repository declared here except the mavenizer one,
+    // without its content filter, to the tool that fetches Forge and Minecraft, which tries them when a download from
+    // Forge's maven fails. It hands over no Ivy repository.
+    ivy {
+        url = uri(journeymapApiFolder)
+        patternLayout { artifact("[artifact]-[revision](-[classifier])(.[ext])") }
+        metadataSources { artifact() }
+        content { includeVersion("info.journeymap", "journeymap-api", journeymapApiVersion) }
+    }
 }
 
 minecraft {
@@ -62,7 +76,7 @@ dependencies {
 
     compileOnly("org.jspecify:jspecify:1.0.1")
 
-    compileOnly("info.journeymap:journeymap-api:${band("journeymap_api_coordinate")}-SNAPSHOT")
+    compileOnly("info.journeymap:journeymap-api:$journeymapApiVersion")
 }
 
 tasks.named<JavaCompile>("compileJava") {
