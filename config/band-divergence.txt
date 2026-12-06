@@ -684,10 +684,6 @@ forge/src/main/resources/META-INF/mods.toml
 # having no Architectury Loom and so no loom.platform switch (1.14.4's island sets loom.platform=forge).
 forge/gradle.properties
 
-# Absent from dev: the island's daemon toolchain pin. At 1.13.2 it is Java 17, the floor mod-publish-plugin declares,
-# where 1.14.4's island pins 21 for Architectury Loom; the compile toolchain stays java_version 8 on both.
-forge/gradle/gradle-daemon-jvm.properties
-
 # Absent from dev: the island's access transformer in the classic SRG member scheme with 1.13.2's SRG class names
 # (NetworkManager, SPacketEntity, SPacketEntityStatus, EntityLivingBase, EntityItem, Entity, EntityEnderman,
 # AbstractFish, ContainerHorseInventory), widening the Connection channel, the move and entity-event packets' entity
@@ -1152,7 +1148,7 @@ build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 
 # The deep-band era of the workflow: the Forge island's own build step, a Forge artifact upload, and per-loader upload
 # gates where dev uploads its Fabric and NeoForge jars ungated. Against 1.14.4's form the Fabric upload is gated on a
-# Fabric jar existing, 1.13.2 building none, and the island's -dev jar is excluded from the Forge artifact.
+# Fabric jar existing, 1.13.2 building none.
 .github/workflows/ci.yml
 
 # Added at 1.13.2, absent from dev and 1.14.4: the tools/mojmap-bridge included build (its own wrapper, build
