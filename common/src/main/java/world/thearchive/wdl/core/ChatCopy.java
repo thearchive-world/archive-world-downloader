@@ -140,7 +140,7 @@ public final class ChatCopy {
         arguments.add(amberCount("wdl.chat.chunks", chunks));
         arguments.add(amberCount("wdl.chat.entities", entities));
         arguments.add(amberCount("wdl.chat.containers", containers));
-        arguments.add(amber(CaptureStatus.completionElapsed(elapsedMillis)));
+        arguments.add(amber(CaptureStatus.elapsed(elapsedMillis)));
         return ivoryLine("wdl.chat.downloaded", arguments);
     }
 
