@@ -790,15 +790,6 @@ common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.j
 # island at all.
 forge/src/main/resources/mcmod.info
 
-# Absent from dev: the island's access transformer in the classic SRG field_NNNNN_ scheme (TSRGv2 f_NNNNN_ from 1.17
-# up), widening the SPacketEntity entity id and the ContainerHorseInventory horse alone. Against 1.13.2's it drops the
-# NetworkManager channel widening, NetworkManager exposing a public channel() getter below 1.13, the entity-event
-# packet's entity id and the EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and
-# EntityEnderman.CARRIED_BLOCK widenings, which the Forge tee reads by reflection, and the fish's from-bucket
-# widening, 1.10.2 having no fish; legacy FML does not discover the file by its META-INF path, so the shipped jar's
-# manifest names it in an FMLAT attribute.
-forge/src/main/resources/META-INF/accesstransformer.cfg
-
 # Absent from dev: the Forge tee reads the connection's pipeline through NetworkManager.channel(), a public getter
 # below 1.13 (1.13.2's tee reads the widened channel field), reads the SPacketEntity entity id reflectively by its MCP
 # name with the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no
@@ -1502,11 +1493,6 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # target, the constant javac 8 and javadoc 8 warn on, and swaps that jar onto every source set's compile classpath;
 # dev's readers know the constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
-
-# Below Java 11 this file points the pitest task at the Java 8 toolchain where mcp_mappings_version marks a classic-MCP
-# band (legacy FML cannot static-initialize past Java 8) and at a Java 17 launcher otherwise; dev, a Java 25 band,
-# carries no PITest launcher block.
-build-logic/src/main/kotlin/wdl.java-conventions.gradle.kts
 
 # The root includes only common, 1.10.2 being Forge-only with its jar built by the island under forge/, where dev
 # includes common, fabric and neoforge; its pluginManagement resolves the Unimined plugin from WagYourTail's mavens and
