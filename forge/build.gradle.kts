@@ -1,22 +1,11 @@
-import net.minecraftforge.gradle.userdev.UserDevExtension
 import java.util.Properties
-
-buildscript {
-    repositories {
-        maven("https://maven.minecraftforge.net/")
-        mavenCentral()
-    }
-    dependencies {
-        classpath("net.minecraftforge.gradle:ForgeGradle:6.0.54")
-    }
-}
 
 plugins {
     java
+    id("net.minecraftforge.gradle") version "7.0.41"
+    id("net.minecraftforge.renamer") version "1.2.0"
     id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
-
-apply(plugin = "net.minecraftforge.gradle")
 
 val band = Properties().apply {
     rootDir.resolve("../gradle.properties").inputStream().use { load(it) }
@@ -31,9 +20,8 @@ base {
     archivesName.set("${band("mod_archives_base")}-forge")
 }
 
-// reobfJar hands the jar task's output to ForgeAutoRenamingTool, which copies every entry's time into the reobfuscated
-// jar it writes back over it, so the Jar defaults would put the build's wall clock into the shipped bytes and no two
-// clean builds would match.
+// renameJar hands the jar task's output to Renamer, which copies every entry's time into the SRG-named jar it writes,
+// so the shipped jar keeps the jar task's fixed entry times.
 tasks.withType<AbstractArchiveTask>().configureEach {
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
@@ -51,20 +39,22 @@ if (islandToolchain != islandTarget) {
 }
 
 repositories {
+    minecraft.mavenizer(this)
+    maven(fg.forgeMaven)
+    maven(fg.minecraftLibsMaven)
     mavenCentral()
-    maven("https://maven.minecraftforge.net/")
     maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://jm.gserv.me/repository/maven-snapshots/") { content { includeGroup("info.journeymap") } }
 }
 
-configure<UserDevExtension> {
+minecraft {
     mappings("official", band("minecraft_version"))
     // This file is auto-loaded at runtime from META-INF.
-    accessTransformer(file("src/main/resources/META-INF/accesstransformer.cfg"))
+    accessTransformers = files("src/main/resources/META-INF/accesstransformer.cfg")
 }
 
 dependencies {
-    "minecraft"("net.minecraftforge:forge:${band("forge_version")}")
+    implementation(minecraft.dependency("net.minecraftforge:forge:${band("forge_version")}"))
 
     compileOnly("org.jspecify:jspecify:1.0.1")
 
@@ -135,4 +125,13 @@ publishMods {
         client.set(true)
         server.set(false)
     }
+}
+
+tasks.named<Jar>("jar") { archiveClassifier.set("dev") }
+
+renamer.classes(tasks.named<Jar>("jar")) {
+    map.from(minecraft.dependency.toSrgFile)
+    archiveClassifier.set("")
+    additionalArgs.add("--disable-abstract-param")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.current()) })
 }
