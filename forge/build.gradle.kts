@@ -133,5 +133,7 @@ renamer.classes(tasks.named<Jar>("jar")) {
     map.from(minecraft.dependency.toSrgFile)
     archiveClassifier.set("")
     additionalArgs.add("--disable-abstract-param")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.current()) })
+    // Renamer writes the shipped jar and would otherwise pick its own Java, so it runs on the daemon's JDK, whose
+    // exact build java_daemon_version records.
+    javaLauncher.set(javaToolchains.launcherFor {})
 }
