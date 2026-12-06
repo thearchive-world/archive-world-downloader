@@ -40,10 +40,6 @@ public final class ElapsedTime {
         return seconds;
     }
 
-    long totalMinutes() {
-        return hours * 60L + minutes;
-    }
-
     /** Zero-pad a component to two digits (9 becomes 09, 10 stays 10). */
     public static String pad2(long value) {
         return value < 10 ? "0" + value : Long.toString(value);
