@@ -546,10 +546,6 @@ forge/src/main/resources/META-INF/mods.toml
 # The resource pack_format is 7 for 1.17.1, versus the parent's 8 for 1.18.2.
 forge/src/main/resources/pack.mcmeta
 
-# Added: the forge/ island's Gradle daemon is pinned to Java 17 because mod-publish-plugin needs a Java 17 runtime,
-# where 1.18.2's own java_version is already 17 and it carries no such file.
-forge/gradle/gradle-daemon-jvm.properties
-
 # Below the 1.19 registry split the code-defined registries are static fields on Registry (Registry.ENTITY_TYPE),
 # not the net.minecraft.core.registries.BuiltInRegistries added at 1.19.3, so this open-click type check resolves the
 # entity id through Registry.ENTITY_TYPE.
