@@ -6,17 +6,8 @@ package world.thearchive.wdl.core;
 public final class CaptureStatus {
     private CaptureStatus() {}
 
-    /** The elapsed capture time as {@code m:ss}, minutes uncapped (a long download counts past an hour). */
+    /** The elapsed time as {@code m:ss} under an hour and {@code h:mm:ss} from one hour on. */
     public static String elapsed(long millis) {
-        ElapsedTime time = ElapsedTime.ofMillis(millis);
-        return time.totalMinutes() + ":" + ElapsedTime.pad2(time.seconds());
-    }
-
-    /**
-     * The elapsed time of a finished download: minutes and seconds under an hour, hours from one hour on, unlike the
-     * uncapped-minutes {@link #elapsed}.
-     */
-    static String completionElapsed(long millis) {
         ElapsedTime time = ElapsedTime.ofMillis(millis);
         if (time.hours() > 0) {
             return time.hours() + ":" + ElapsedTime.pad2(time.minutes()) + ":" + ElapsedTime.pad2(time.seconds());
