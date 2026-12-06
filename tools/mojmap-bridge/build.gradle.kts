@@ -7,12 +7,6 @@ repositories {
     maven("https://maven.fabricmc.net/")
 }
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.current()
-    }
-}
-
 dependencies {
     implementation("net.fabricmc:mapping-io:0.9.2")
     implementation("net.fabricmc:tiny-remapper:0.15.0")
