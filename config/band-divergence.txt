@@ -611,10 +611,10 @@ common/build.gradle.kts
 # unconditional. Against 1.20.2 it adds maven.blamejared.com and the 2.0 API's -fabric flavor for the v2 plugin.
 fabric/build.gradle.kts
 
-# Added against dev, which ships no Forge island: the island builds the Forge jar on ForgeGradle 6, a Gradle 8 build
-# with its own wrapper. Against 1.20.2 it pulls XaeroPlus's +forge flavor rather than +neoforge and both JourneyMap API
-# generations, the loader-suffixless 1.9 SNAPSHOT and the 2.0 -forge flavor, adding maven.blamejared.com beside
-# jm.gserv.me.
+# Added against dev, which ships no Forge island: the island builds the Forge jar on ForgeGradle 7 with Renamer, a
+# Gradle 9.9.3 build with its own wrapper. Against 1.20.2 it pulls XaeroPlus's +forge flavor rather than +neoforge and
+# both JourneyMap API generations, the loader-suffixless 1.9 SNAPSHOT and the 2.0 -forge flavor, adding
+# maven.blamejared.com beside jm.gserv.me.
 forge/build.gradle.kts
 
 # The catalog carries loom, spotless and mod-publish-plugin, the plugins 1.20.1's builds apply, and no moddev entry
