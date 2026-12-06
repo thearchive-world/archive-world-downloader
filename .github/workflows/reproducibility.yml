@@ -54,38 +54,52 @@ jobs:
           persist-credentials: false
 
       - name: Resolve the build JDK
-        # setup-java cannot read a .properties file, so this branch's own coordinate is lifted here.
+        # setup-java cannot read a .properties file, so this branch's own JDK coordinates are lifted here.
         id: jdk
         run: |
           version="$(sed -n 's/^java_build_version=//p' gradle.properties | tail -n1 | tr -d '[:space:]')"
           [ -n "$version" ] || { echo "no java_build_version=<jdk> line in gradle.properties" >&2; exit 1; }
           major="${version%%[!0-9]*}"
+          daemon="$(sed -n 's/^java_daemon_version=//p' gradle.properties | tail -n1 | tr -d '[:space:]')"
+          [ -n "$daemon" ] || { echo "no java_daemon_version=<jdk> line in gradle.properties" >&2; exit 1; }
+          daemon_major="${daemon%%[!0-9]*}"
+          if [ "$major" = "$daemon_major" ] && [ "$version" != "$daemon" ]; then
+            echo "java_build_version=$version must equal java_daemon_version=$daemon (both Java $major)" >&2
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           # Every JDK a build on this branch asks for is installed, each major once: the build JDK at its exact
           # java_build_version; the language target's own JDK where it differs, since ForgeGradle runs its MCP steps on
-          # the Minecraft version's JDK whatever the project compiles with; the JDK each daemon pin names, for the root
-          # build, the forge/ island and the mojmap bridge; PITest's launcher JDK where the target is too old for PITest
-          # and the branch has no classic MCP mappings; and NeoForm's launcher JDK wherever there is a neoforge/
-          # project. The JDK installed last becomes JAVA_HOME, which starts every Gradle client and runs any Gradle
-          # build that pins no daemon JVM of its own. That is the build JDK, unless the build JDK is older than the
-          # newest long-term-support Java that every Gradle version across the version branches runs on, which then
-          # goes last instead. Gradle sees only these JDKs, so the compile toolchain is the exact java_build_version
-          # rather than whichever patch of its major the runner image carries.
+          # the Minecraft version's JDK whatever the project compiles with; the daemon JDK at its exact
+          # java_daemon_version for every daemon pin (the root build, the forge/ island and the mojmap bridge), each pin
+          # naming that JDK's major; NeoForm's launcher JDK wherever there is a neoforge/ project; and a Java 8
+          # wherever there is a forge/ project, since ForgeGradle 7's Mavenizer runs most of its tools on Java 8. Where
+          # the build JDK and the daemon JDK share a major, the two lines must name the same build. The build JDK is
+          # installed last and so becomes JAVA_HOME, which starts every Gradle client and runs any Gradle build that
+          # pins no daemon JVM of its own. Gradle sees only these JDKs, so the compile toolchain and every pinned daemon
+          # run on the exact builds the two lines name rather than whichever patch of their majors the runner image
+          # carries.
           target="$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')"
           wanted="$target"
           for pin in gradle/gradle-daemon-jvm.properties forge/gradle/gradle-daemon-jvm.properties \
             tools/mojmap-bridge/gradle/gradle-daemon-jvm.properties; do
-            if [ -f "$pin" ]; then wanted="$wanted $(sed -n 's/^toolchainVersion=//p' "$pin" | tr -d '[:space:]')"; fi
+            if [ -f "$pin" ]; then
+              pinned="$(sed -n 's/^toolchainVersion=//p' "$pin" | tr -d '[:space:]')"
+              if [ "$pinned" != "$daemon_major" ]; then
+                echo "$pin asks for toolchainVersion=$pinned, not java_daemon_version's major $daemon_major" >&2
+                exit 1
+              fi
+              wanted="$wanted $daemon"
+            fi
           done
-          if [ "$target" -lt 11 ] && ! grep -q '^mcp_mappings_version=' gradle.properties; then wanted="$wanted 17"; fi
           if [ -d neoforge ]; then wanted="$wanted 21"; fi
+          if [ -d forge ]; then wanted="$wanted 8"; fi
           others=()
           for j in $wanted; do
-            case " $major ${others[*]} " in *" $j "*) continue ;; esac
-            if [ "$major" -lt 21 ] && [ "$j" = 21 ]; then continue; fi
+            case " $major ${others[*]%%[!0-9]*} " in *" ${j%%[!0-9]*} "*) continue ;; esac
             others+=("$j")
           done
-          if [ "$major" -lt 21 ]; then jdks=("$version" "${others[@]}" 21); else jdks=("${others[@]}" "$version"); fi
+          jdks=("${others[@]}" "$version")
           printf 'jdks<<EOF\n%s\nEOF\n' "$(printf '%s\n' "${jdks[@]}")" >> "$GITHUB_OUTPUT"
           # One signature flag covers every install in that list, and Temurin 16 is end of life at 16.0.2+7 with
           # no detached signature ever published, so the check is waived whenever a 16 is among them, never
