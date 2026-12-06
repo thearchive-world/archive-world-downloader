@@ -9,31 +9,23 @@ import org.junit.jupiter.api.Test;
 
 class CaptureStatusTest {
     @Test
-    void elapsedFormatsAsMinutesAndZeroPaddedSeconds() {
+    void elapsedIsMinutesUnderAnHourThenHoursMinutesSeconds() {
         assertEquals("0:00", CaptureStatus.elapsed(0));
         assertEquals("0:05", CaptureStatus.elapsed(5_000));
+        assertEquals("0:07", CaptureStatus.elapsed(7_000));
         assertEquals("0:59", CaptureStatus.elapsed(59_999), "rounds down to the whole second");
         assertEquals("1:05", CaptureStatus.elapsed(65_000));
-        assertEquals("61:01", CaptureStatus.elapsed(3_661_000), "minutes are not capped at an hour");
+        assertEquals("4:07", CaptureStatus.elapsed(247_000));
+        assertEquals("59:59", CaptureStatus.elapsed(3_599_999));
+        assertEquals("1:00:00", CaptureStatus.elapsed(3_600_000));
+        assertEquals("1:00:59", CaptureStatus.elapsed(3_659_999), "rounds down past an hour too");
+        assertEquals("1:02:33", CaptureStatus.elapsed(3_753_000));
+        assertEquals("10:00:00", CaptureStatus.elapsed(36_000_000), "hours are neither padded nor capped");
     }
 
     @Test
     void elapsedClampsNegativeToZero() {
         assertEquals("0:00", CaptureStatus.elapsed(-1));
-    }
-
-    @Test
-    void completionElapsedIsMinutesUnderAnHourThenHoursMinutesSeconds() {
-        assertEquals("0:07", CaptureStatus.completionElapsed(7_000));
-        assertEquals("4:07", CaptureStatus.completionElapsed(247_000));
-        assertEquals("59:59", CaptureStatus.completionElapsed(3_599_000));
-        assertEquals("1:00:00", CaptureStatus.completionElapsed(3_600_000));
-        assertEquals("1:02:33", CaptureStatus.completionElapsed(3_753_000));
-    }
-
-    @Test
-    void completionElapsedClampsNegativeToZero() {
-        assertEquals("0:00", CaptureStatus.completionElapsed(-1));
     }
 
     @Test
