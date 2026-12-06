@@ -769,10 +769,9 @@ common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.j
 # Forge island at all.
 forge/src/main/resources/mcmod.info
 
-# Absent from dev: the island's access transformer in the classic SRG field_NNNNN_ scheme (from 1.17 up the source AT
-# is in Mojang names and the jar's in TSRGv2 f_NNNNN_), widening the SPacketEntity entity id and the
-# ContainerHorseInventory horse alone. Against 1.13.2's it drops the NetworkManager channel widening, 1.12.2's
-# NetworkManager exposing a public channel() getter, the entity-event packet's entity id and the
+# Absent from dev: the island's access transformer in the classic SRG field_NNNNN_ scheme, widening the SPacketEntity
+# entity id and the ContainerHorseInventory horse alone. Against 1.13.2's it drops the NetworkManager channel
+# widening, 1.12.2's NetworkManager exposing a public channel() getter, the entity-event packet's entity id and the
 # EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and EntityEnderman.CARRIED_BLOCK widenings, which the
 # Forge tee reads by reflection, and the fish's from-bucket widening, 1.12.2 having no fish; legacy FML does not
 # discover the file by its META-INF path, so the shipped jar's manifest names it in an FMLAT attribute.
