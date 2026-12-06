@@ -29,15 +29,13 @@ of each of those majors in one of those places. Among several Temurin JDKs of on
 oldest, which can be a copy it downloaded on an earlier run.
 
 Each Minecraft version lives on its own branch and needs the JDK that version targets: the legacy
-bands build on Java 8, and the newest bands (Minecraft 26.x) on Java 25. Read `java_version`, and
-`java_toolchain_version` where the branch sets one, for the branch you are building.
+bands build on Java 8, and the newest bands (Minecraft 26.x) on Java 25.
 
 A branch that carries `gradle/gradle-daemon-jvm.properties`, or the same file under `forge/` or
 `tools/mojmap-bridge/`, also needs the Temurin JDK each such file names, which runs that Gradle
-build. A branch with a `forge/` folder also needs a Temurin 8: on 1.17.1 to 1.20.2 ForgeGradle 7
-runs its tools on it, and on the older branches 8 is the branch's own Java. A branch whose
-`gradle.properties` sets `neoform_version` also needs a Temurin 21: ModDevGradle runs NeoForm on it
-up to Minecraft 1.21.11, and downloads the game's assets with it on every version.
+build. A branch whose `gradle.properties` sets `neoform_version` also needs a Temurin 21:
+ModDevGradle runs NeoForm on it up to Minecraft 1.21.11, and downloads the game's assets with it on
+every version.
 
 The Gradle toolchain pins only the major version and the vendor (Adoptium), not the patch. For a
 byte-identical rebuild of a published jar, install the two exact builds that release was built with,
@@ -70,7 +68,7 @@ testing:
 
 Run the task for a loader the branch ships. On a branch with Forge, the island is its own Gradle
 build: where it declares a `runClient` task, run it from inside `forge/` with the island's own
-wrapper (`./gradlew tasks --all` there lists its tasks).
+wrapper.
 
 ## Developer setup
 
