@@ -173,4 +173,5 @@ jobs:
           path: |
             forge/build/libs/*.jar
             !forge/build/libs/*-sources.jar
+            !forge/build/libs/*-dev.jar
           if-no-files-found: error
