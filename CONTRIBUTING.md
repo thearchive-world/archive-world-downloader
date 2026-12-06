@@ -11,28 +11,40 @@ is agreed before effort goes in.
 ## Prerequisites
 
 Install a **Temurin** JDK (Eclipse Adoptium's OpenJDK distribution) matching this branch's target
-Minecraft version. The required major version is the `java_version` property in `gradle.properties`.
+Minecraft version. The required major version is the `java_version` property in `gradle.properties`,
+except on a branch that also sets `java_toolchain_version` (1.17.1, which compiles on 17): that
+property is the JDK the build compiles with.
 Automatic toolchain provisioning is deliberately off
 (`org.gradle.java.installations.auto-download=false`, and no download repository is configured), so
 the build always compiles with a JDK you installed and trust rather than silently fetching one. It
 uses a JDK it detects locally; if no matching Temurin JDK is on your machine, the build stops with a
 toolchain-resolution error: install one and rerun.
 
+The one exception is the Mavenizer, which ForgeGradle 7 runs to prepare Minecraft for the `forge/`
+build of 1.17.1 to 1.20.2. It looks for a JDK of each major it runs a tool or a compile on (8, and
+the branch's `java_version`), and downloads one only when it finds none of that major. It finds a JDK
+that `JAVA_HOME` or another `JAVA_HOME*` variable (such as `JAVA_HOME_8_X64`) names, and one under
+`/usr/lib/jvm` or SDKMAN's `~/.sdkman/candidates/java`. To keep it from downloading, have a Temurin
+of each of those majors in one of those places. Among several Temurin JDKs of one major it takes the
+oldest, which can be a copy it downloaded on an earlier run.
+
 Each Minecraft version lives on its own branch and needs the JDK that version targets: the legacy
-bands build on Java 8, and the newest bands (Minecraft 26.x) on Java 25. Read `java_version` for the
-branch you are building.
+bands build on Java 8, and the newest bands (Minecraft 26.x) on Java 25. Read `java_version`, and
+`java_toolchain_version` where the branch sets one, for the branch you are building.
 
 A branch that carries `gradle/gradle-daemon-jvm.properties`, or the same file under `forge/` or
 `tools/mojmap-bridge/`, also needs the Temurin JDK each such file names, which runs that Gradle
-build. The `forge/` build on 1.17.1 to 1.20.2 has a Gradle 8.14 wrapper, which runs on Java 24 at
-most, so start it from a JDK no newer than 24 (`JAVA_HOME`, or `java` on your `PATH`); where that
-folder has no daemon file (1.18.2 to 1.20.2), Gradle itself runs on that JDK, so use the branch's
-Temurin 17. A branch whose `gradle.properties` sets `neoform_version` and whose `java_version` is
-below 21 also needs a Temurin 21, which ModDevGradle runs NeoForm on.
+build. A branch with a `forge/` folder also needs a Temurin 8: on 1.17.1 to 1.20.2 ForgeGradle 7
+runs its tools on it, and on the older branches 8 is the branch's own Java. A branch whose
+`gradle.properties` sets `neoform_version` and whose `java_version` is below 21 also needs a Temurin
+21, which ModDevGradle runs NeoForm on.
 
 The Gradle toolchain pins only the major version and the vendor (Adoptium), not the patch. For a
-byte-identical rebuild of a published jar, install the exact patch that release was built with,
-recorded in that release's GitHub notes.
+byte-identical rebuild of a published jar, install the two exact builds that release was built with,
+each recorded in full in the `gradle.properties` of the release's tag: `java_build_version`, the JDK
+that compiles the jar, and `java_daemon_version`, the JDK Gradle's daemon runs on, which writes the
+jar's entries (and runs Renamer on 1.17.1 to 1.20.2). Where both name the same major they name the
+same build. A release up to 1.3.0 records only the compile JDK, as a patch version.
 
 ## Building
 
@@ -44,11 +56,11 @@ This compiles `common` and whichever root loader modules the branch ships, runs 
 (Checkstyle, Spotless, NullAway, doclint reference checks, the license-header check, and the `core`
 invariants), and produces those loaders' jars under `<loader>/build/libs`. A branch that ships Forge
 builds it separately with `cd forge && ./gradlew build`, which puts its jar under
-`forge/build/libs`.
+`forge/build/libs`: the one without a `-dev` or `-sources` suffix is the jar that ships.
 
 ## Running a development client
 
-Each loader exposes a dev client run that launches Minecraft with the mod loaded, for manual
+Each root loader module exposes a dev client run that launches Minecraft with the mod loaded, for manual
 testing:
 
 ```console
@@ -56,8 +68,9 @@ testing:
 ./gradlew :neoforge:runClient
 ```
 
-Run the task for a loader the branch ships. On a branch with Forge the equivalent lives in the
-island, as `cd forge && ./gradlew runClient`.
+Run the task for a loader the branch ships. On a branch with Forge, the island is its own Gradle
+build: run its `runClient` from inside `forge/`, with its own wrapper, where the island has one
+(`./gradlew tasks --all` there lists its tasks).
 
 ## Developer setup
 
@@ -70,9 +83,7 @@ open that folder as its own project rather than expecting the root sync to find 
 version, since older IntelliJ may fail to sync the Gradle version your branch pins or to honor its
 configuration cache. IntelliJ IDEA 2025.1 or newer takes the Gradle JVM from
 `gradle/gradle-daemon-jvm.properties` where the project has one and shows it under Gradle JVM
-Criteria; for the `forge/` folder on 1.18.2 to 1.20.2, which has no such file, point the Gradle JVM
-at the Temurin JDK this branch targets (the `java_version` in the root `gradle.properties`, as the
-Prerequisites section covers). Under Settings, Build, Execution, Deployment, Build Tools, Gradle,
+Criteria. Under Settings, Build, Execution, Deployment, Build Tools, Gradle,
 set both "Build and run using" and "Run tests using" to Gradle, so the configuration cache and the
 loader classpath are honored; the "Run tests using" choice matters on a branch with a `neoforge`
 module, whose unit-test run boots the mod loader and behaves differently under IntelliJ's own test
