@@ -36,8 +36,8 @@ A branch that carries `gradle/gradle-daemon-jvm.properties`, or the same file un
 `tools/mojmap-bridge/`, also needs the Temurin JDK each such file names, which runs that Gradle
 build. A branch with a `forge/` folder also needs a Temurin 8: on 1.17.1 to 1.20.2 ForgeGradle 7
 runs its tools on it, and on the older branches 8 is the branch's own Java. A branch whose
-`gradle.properties` sets `neoform_version` and whose `java_version` is below 21 also needs a Temurin
-21, which ModDevGradle runs NeoForm on.
+`gradle.properties` sets `neoform_version` also needs a Temurin 21: ModDevGradle runs NeoForm on it
+up to Minecraft 1.21.11, and downloads the game's assets with it on every version.
 
 The Gradle toolchain pins only the major version and the vendor (Adoptium), not the patch. For a
 byte-identical rebuild of a published jar, install the two exact builds that release was built with,
