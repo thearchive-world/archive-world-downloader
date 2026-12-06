@@ -743,15 +743,6 @@ common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.j
 # island at all.
 forge/src/main/resources/mcmod.info
 
-# Absent from dev: the island's access transformer in the classic SRG field_NNNNN_ scheme (TSRGv2 f_NNNNN_ from 1.17
-# up), widening the SPacketEntity entity id and the ContainerHorseInventory horse alone. Against 1.13.2's it drops the
-# NetworkManager channel widening, 1.11.2's NetworkManager exposing a public channel() getter, the entity-event
-# packet's entity id and the EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and
-# EntityEnderman.CARRIED_BLOCK widenings, which the Forge tee reads by reflection, and the fish's from-bucket
-# widening, 1.11.2 having no fish; legacy FML does not discover the file by its META-INF path, so the shipped jar's
-# manifest names it in an FMLAT attribute.
-forge/src/main/resources/META-INF/accesstransformer.cfg
-
 # Absent from dev: the Forge tee reads the connection's pipeline through 1.11.2's public NetworkManager.channel()
 # (1.13.2's tee reads the widened channel field), reads the SPacketEntity entity id reflectively by its MCP name with
 # the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no compile-time
@@ -789,11 +780,6 @@ forge/src/reobftest/**
 # Absent from dev: the island's own gradle.properties, carrying the JVM args alone at 1.11.2 as at 1.13.2, the Unimined
 # island having no Architectury Loom and so no loom.platform switch (1.14.4's island sets loom.platform=forge).
 forge/gradle.properties
-
-# Absent from dev: the island's daemon toolchain pin. At 1.11.2 it is the root's pin file, so the island daemon runs on
-# the Java the root's does, where 1.13.2's island pins 17: root and island share the one daemon Java the Gradle 9 move
-# was trialed on, so the band needs no Java 17 (its PIT runs on Java 8); the compile toolchain stays java_version 8.
-forge/gradle/gradle-daemon-jvm.properties
 
 # Absent from dev, which has no island: at 1.11.2 the island wrapper is the root's wrapper file, as on 1.13.2's island.
 forge/gradle/wrapper/gradle-wrapper.properties
@@ -1359,11 +1345,6 @@ common/src/test/java/world/thearchive/wdl/testsupport/LogCapture.java
 # target, the constant javac 8 and javadoc 8 warn on, and swaps that jar onto every source set's compile classpath;
 # dev's readers know the constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
-
-# Below Java 11 this file points the pitest task at the Java 8 toolchain where mcp_mappings_version marks a classic-MCP
-# band (legacy FML cannot static-initialize past Java 8) and at a Java 17 launcher otherwise; dev, a Java 25 band,
-# carries no PITest launcher block.
-build-logic/src/main/kotlin/wdl.java-conventions.gradle.kts
 
 # The root includes only common, 1.11.2 being Forge-only with its jar built by the island under forge/, where dev
 # includes common, fabric and neoforge; its pluginManagement resolves the Unimined plugin from WagYourTail's mavens and

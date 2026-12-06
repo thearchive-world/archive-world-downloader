@@ -56,8 +56,8 @@ if (javaToolchain < 21) {
 }
 
 // PITest forks the suite rather than only reading class files, so its launcher has to be one the tests themselves can
-// run on. On the Loom Java-8 bands that is a Java 17 launcher, since the PITest release they pin is not Java 8
-// bytecode. A classic-MCP band cannot use that launcher: legacy FML reaches
+// run on. On the Loom Java-8 bands that is the Java the build itself runs on, since the PITest release they pin is
+// not Java 8 bytecode. A classic-MCP band cannot use that launcher: legacy FML reaches
 // sun.reflect.ReflectionFactory.newFieldAccessor, which exists only on Java 8, so every test that bootstraps the
 // vanilla registries dies on a newer JVM. Those bands therefore run PITest on their own Java-8 toolchain, against a
 // Java-8 PITest release pinned in common/build.gradle.kts. mcp_mappings_version is the discriminator: only a
@@ -66,7 +66,7 @@ if (javaToolchain < 21) {
 val bandJavaVersion = providers.gradleProperty("java_version").get().toInt()
 if (bandJavaVersion < 11) {
     val modernLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.current()
         vendor = JvmVendorSpec.ADOPTIUM
     }
     val pitestLauncher = if (providers.gradleProperty("mcp_mappings_version").isPresent) {
