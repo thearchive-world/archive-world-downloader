@@ -38,14 +38,45 @@ if (islandToolchain != islandTarget) {
     tasks.withType<JavaCompile>().configureEach { options.release.set(islandTarget) }
 }
 
+// An Ivy repository reads no maven-metadata.xml, so the JourneyMap API resolves as one timestamped file of its
+// snapshot folder rather than as a -SNAPSHOT version.
+val journeymapApiBase = band("journeymap_api_coordinate")
+val journeymapApiVersion = "$journeymapApiBase-${band("journeymap_api_snapshot")}"
+val journeymapApiFolder =
+    "https://jm.gserv.me/repository/maven-snapshots/info/journeymap/journeymap-api/$journeymapApiBase-SNAPSHOT/"
+
 repositories {
     minecraft.mavenizer(this)
     maven(fg.forgeMaven)
     maven(fg.minecraftLibsMaven)
     mavenCentral()
-    maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
-    maven("https://jm.gserv.me/repository/maven-snapshots/") { content { includeGroup("info.journeymap") } }
-    maven("https://maven.blamejared.com") { content { includeGroup("info.journeymap") } }
+    // Ivy rather than maven(...): ForgeGradle hands each Maven repository declared here except the mavenizer one,
+    // without its content filter, to the tool that fetches Forge and Minecraft, which tries them when a download from
+    // Forge's maven fails. It hands over no Ivy repository.
+    ivy {
+        url = uri("https://api.modrinth.com/maven")
+        patternLayout {
+            artifact("[organisation]/[module]/[revision]/[artifact]-[revision](-[classifier])(.[ext])")
+            setM2compatible(true)
+        }
+        metadataSources { artifact() }
+        content { includeGroup("maven.modrinth") }
+    }
+    ivy {
+        url = uri(journeymapApiFolder)
+        patternLayout { artifact("[artifact]-[revision](-[classifier])(.[ext])") }
+        metadataSources { artifact() }
+        content { includeVersion("info.journeymap", "journeymap-api", journeymapApiVersion) }
+    }
+    ivy {
+        url = uri("https://maven.blamejared.com")
+        patternLayout {
+            artifact("[organisation]/[module]/[revision]/[artifact]-[revision](-[classifier])(.[ext])")
+            setM2compatible(true)
+        }
+        metadataSources { artifact() }
+        content { includeGroup("info.journeymap") }
+    }
 }
 
 minecraft {
@@ -60,7 +91,7 @@ dependencies {
     compileOnly("org.jspecify:jspecify:1.0.1")
 
     compileOnly("maven.modrinth:xaeroplus:${band("xaeroplus_version")}+forge-${band("minecraft_version")}")
-    compileOnly("info.journeymap:journeymap-api:${band("journeymap_api_coordinate")}-SNAPSHOT")
+    compileOnly("info.journeymap:journeymap-api:$journeymapApiVersion")
     compileOnly("info.journeymap:journeymap-api-forge:${band("journeymap_api_v2_coordinate")}")
 }
 
