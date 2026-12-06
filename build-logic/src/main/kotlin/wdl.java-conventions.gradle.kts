@@ -43,15 +43,16 @@ checkstyle {
     maxWarnings = 0
 }
 
+val buildJvmLauncher = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.current()
+    vendor = JvmVendorSpec.ADOPTIUM
+}
+
 // The pinned Checkstyle needs a newer Java than these toolchains. It reads source text rather than bytecode, so on
 // them its tasks run on the Java that runs the build and the language level the sources compile at is unchanged.
 if (javaToolchain < 21) {
-    val checkstyleLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.current()
-        vendor = JvmVendorSpec.ADOPTIUM
-    }
     tasks.withType<Checkstyle>().configureEach {
-        javaLauncher = checkstyleLauncher
+        javaLauncher = buildJvmLauncher
     }
 }
 
@@ -65,17 +66,13 @@ if (javaToolchain < 21) {
 // PitestTask type, since the pitest plugin is never on build-logic's classpath.
 val bandJavaVersion = providers.gradleProperty("java_version").get().toInt()
 if (bandJavaVersion < 11) {
-    val modernLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.current()
-        vendor = JvmVendorSpec.ADOPTIUM
-    }
     val pitestLauncher = if (providers.gradleProperty("mcp_mappings_version").isPresent) {
         javaToolchains.launcherFor {
             languageVersion = JavaLanguageVersion.of(bandJavaVersion)
             vendor = JvmVendorSpec.ADOPTIUM
         }
     } else {
-        modernLauncher
+        buildJvmLauncher
     }
     tasks.withType<JavaExec>().matching { it.name == "pitest" }.configureEach {
         javaLauncher = pitestLauncher
