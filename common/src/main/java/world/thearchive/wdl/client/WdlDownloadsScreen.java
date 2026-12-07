@@ -232,24 +232,27 @@ public final class WdlDownloadsScreen extends GuiScreen {
         if (this.nameField != null) {
             this.nameField.mouseClicked(mouseX, mouseY, mouseButton);
         }
-        if (listVisible()) {
-            this.list.mouseClicked(mouseX, mouseY, mouseButton);
+        DownloadList visible = visibleList();
+        if (visible != null) {
+            visible.mouseClicked(mouseX, mouseY, mouseButton);
         }
     }
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
         super.mouseReleased(mouseX, mouseY, state);
-        if (listVisible()) {
-            this.list.mouseReleased(mouseX, mouseY, state);
+        DownloadList visible = visibleList();
+        if (visible != null) {
+            visible.mouseReleased(mouseX, mouseY, state);
         }
     }
 
     @Override
     public void handleMouseInput() throws IOException {
         super.handleMouseInput();
-        if (listVisible()) {
-            this.list.handleMouseInput();
+        DownloadList visible = visibleList();
+        if (visible != null) {
+            visible.handleMouseInput();
         }
     }
 
@@ -265,8 +268,8 @@ public final class WdlDownloadsScreen extends GuiScreen {
         super.keyTyped(typedChar, keyCode);
     }
 
-    private boolean listVisible() {
-        return this.list != null && !listCollapsed && !this.entries.isEmpty();
+    private @Nullable DownloadList visibleList() {
+        return !listCollapsed && !this.entries.isEmpty() ? this.list : null;
     }
 
     private interface Pressable {
@@ -932,8 +935,9 @@ public final class WdlDownloadsScreen extends GuiScreen {
             this.nameField.drawTextBox();
         }
         // GuiScreen.drawScreen paints only its buttons and labels, so the list is drawn by hand here.
-        if (listVisible()) {
-            this.list.drawScreen(mouseX, mouseY, partialTick);
+        DownloadList visible = visibleList();
+        if (visible != null) {
+            visible.drawScreen(mouseX, mouseY, partialTick);
         }
         // Drawing a tooltip during the row render leaves it painted over by the list; deferring it to after the list
         // draws it cleanly on top.
