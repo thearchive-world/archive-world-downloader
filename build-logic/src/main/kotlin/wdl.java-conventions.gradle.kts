@@ -17,13 +17,11 @@ repositories {
     maven("https://maven.neoforged.net/releases")
 }
 
-// The JDK that COMPILES, normally the language target itself. A band overrides it through java_toolchain_version only
-// where the target's own JDK cannot be used: javac 16 assigns local variable slots non-deterministically, so a band
-// targeting 16 compiles on 17 and keeps its jar byte-reproducible. Where the two differ, --release pins the shipped
-// code to the language target so a newer compiler does not move the artifact, and the tests compile for the toolchain
-// they run on.
+// Every compile runs on java_build_version's Java rather than the toolchain's, so one JDK compiles all of the mod's
+// classes on every band. --release is java_version only as a convention, so a task that sets its own release keeps it.
 val javaTarget = providers.gradleProperty("java_version").get().toInt()
 val javaToolchain = providers.gradleProperty("java_toolchain_version").orNull?.toInt() ?: javaTarget
+val javaBuildMajor = providers.gradleProperty("java_build_version").get().takeWhile { it.isDigit() }.toInt()
 
 java {
     toolchain {
@@ -32,10 +30,17 @@ java {
     }
 }
 
-if (javaToolchain != javaTarget) {
-    tasks.withType<JavaCompile>().configureEach { options.release.set(javaTarget) }
-    tasks.named<JavaCompile>("compileTestJava") { options.release.set(javaToolchain) }
+val buildCompiler = javaToolchains.compilerFor {
+    languageVersion = JavaLanguageVersion.of(javaBuildMajor)
+    vendor = JvmVendorSpec.ADOPTIUM
 }
+
+tasks.withType<JavaCompile>().configureEach {
+    javaCompiler = buildCompiler
+    options.release.convention(javaTarget)
+    if (javaTarget == 8) options.compilerArgs.add("-Xlint:-options")
+}
+tasks.named<JavaCompile>("compileTestJava") { options.release.set(javaToolchain) }
 
 checkstyle {
     toolVersion = "14.5.0"
@@ -118,10 +123,10 @@ tasks.withType<AbstractArchiveTask>().configureEach {
     isReproducibleFileOrder = true
 }
 
-// Prints the resolved COMPILE-toolchain JDK (the JVM that emits bytecode), read from the toolchain rather
-// than from a shell java on PATH, so the release reproducibility record names the JDK a third party must match.
+// Prints the compile tasks' own compiler rather than a java on PATH, so the release reproducibility record names the
+// JDK a third party must match.
 tasks.register("printCompileJavaVersion") {
-    val meta = javaToolchains.compilerFor(java.toolchain).map { it.metadata }
+    val meta = buildCompiler.map { it.metadata }
     doLast {
         val m = meta.get()
         println("${m.vendor} ${m.javaRuntimeVersion} (Java ${m.languageVersion.asInt()})")
