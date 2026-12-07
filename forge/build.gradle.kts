@@ -34,8 +34,15 @@ java {
     toolchain { languageVersion.set(JavaLanguageVersion.of(islandToolchain)) }
 }
 
-if (islandToolchain != islandTarget) {
-    tasks.withType<JavaCompile>().configureEach { options.release.set(islandTarget) }
+val islandCompiler = javaToolchains.compilerFor {
+    languageVersion.set(JavaLanguageVersion.of(band("java_build_version").takeWhile { it.isDigit() }.toInt()))
+    vendor.set(JvmVendorSpec.ADOPTIUM)
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    javaCompiler.set(islandCompiler)
+    options.release.convention(islandTarget)
+    if (islandTarget == 8) options.compilerArgs.add("-Xlint:-options")
 }
 
 // An Ivy repository reads no maven-metadata.xml, so the JourneyMap API resolves as one timestamped file of its
@@ -167,6 +174,6 @@ renamer.classes(tasks.named<Jar>("jar")) {
     archiveClassifier.set("")
     additionalArgs.add("--disable-abstract-param")
     // Renamer writes the shipped jar and would otherwise pick its own Java, so it runs on the daemon's JDK, whose
-    // exact build java_daemon_version records.
+    // exact build java_build_version records.
     javaLauncher.set(javaToolchains.launcherFor {})
 }
