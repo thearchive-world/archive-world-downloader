@@ -47,8 +47,15 @@ java {
     toolchain { languageVersion.set(JavaLanguageVersion.of(islandToolchain)) }
 }
 
-if (islandToolchain != islandTarget) {
-    tasks.withType<JavaCompile>().configureEach { options.release.set(islandTarget) }
+val islandCompiler = javaToolchains.compilerFor {
+    languageVersion.set(JavaLanguageVersion.of(band("java_build_version").takeWhile { it.isDigit() }.toInt()))
+    vendor.set(JvmVendorSpec.ADOPTIUM)
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    javaCompiler.set(islandCompiler)
+    options.release.convention(islandTarget)
+    if (islandTarget == 8) options.compilerArgs.add("-Xlint:-options")
 }
 
 repositories {
@@ -129,8 +136,8 @@ dependencies {
     compileOnly("info.journeymap:journeymap-api-forge:${band("journeymap_api_v2_coordinate")}")
 }
 
-// The Target on NullMarked names ElementType.MODULE, a constant Java 8 lacks, so javac 8 and javadoc 8 each warn
-// "unknown enum constant" whenever they read the class.
+// The Target on NullMarked names ElementType.MODULE, a constant Java 8 lacks, so javac at release 8 and javadoc 8
+// each warn "unknown enum constant" whenever they read the class.
 abstract class StripNullMarkedModuleTarget : DefaultTask() {
     @get:InputFiles
     abstract val jspecifyJar: ConfigurableFileCollection
