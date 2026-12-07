@@ -44,50 +44,50 @@ jobs:
         # setup-java cannot read a .properties file, so this branch's own JDK coordinates are lifted here.
         id: jdk
         run: |
-          version="$(sed -n 's/^java_build_version=//p' gradle.properties | tail -n1 | tr -d '[:space:]')"
-          [ -n "$version" ] || { echo "no java_build_version=<jdk> line in gradle.properties" >&2; exit 1; }
-          major="${version%%[!0-9]*}"
-          daemon="$(sed -n 's/^java_daemon_version=//p' gradle.properties | tail -n1 | tr -d '[:space:]')"
-          [ -n "$daemon" ] || { echo "no java_daemon_version=<jdk> line in gradle.properties" >&2; exit 1; }
-          daemon_major="${daemon%%[!0-9]*}"
-          if [ "$major" = "$daemon_major" ] && [ "$version" != "$daemon" ]; then
-            echo "java_build_version=$version must equal java_daemon_version=$daemon (both Java $major)" >&2
+          build="$(sed -n 's/^java_build_version=//p' gradle.properties | tail -n1 | tr -d '[:space:]')"
+          [ -n "$build" ] || { echo "no java_build_version=<jdk> line in gradle.properties" >&2; exit 1; }
+          major="${build%%[!0-9]*}"
+          test="$(sed -n 's/^java_test_version=//p' gradle.properties | tail -n1 | tr -d '[:space:]')"
+          [ -n "$test" ] || { echo "no java_test_version=<jdk> line in gradle.properties" >&2; exit 1; }
+          if [ "$major" = "${test%%[!0-9]*}" ] && [ "$build" != "$test" ]; then
+            echo "java_build_version=$build must equal java_test_version=$test (both Java $major)" >&2
             exit 1
           fi
-          # Every JDK a build on this branch asks for is installed, each major once: the build JDK and the daemon JDK
-          # at the exact builds gradle.properties names; the language target's own JDK where it differs, since
-          # ForgeGradle runs its MCP steps on the Minecraft version's JDK whatever the project compiles with; a Java 21
-          # wherever gradle.properties sets neoform_version, since ModDevGradle runs NeoForm on it up to Minecraft
-          # 1.21.11 and downloads the game's assets with it on every version; and a Java 8 wherever there is a forge/
-          # project, since ForgeGradle 7's Mavenizer runs most of its tools on it on 1.17.1 to 1.20.2 and the older
-          # branches compile with it. The build JDK is installed last and so becomes JAVA_HOME, which starts every
-          # Gradle client. Gradle sees only these JDKs, so the compile toolchain and every pinned daemon run on those
-          # exact builds rather than whichever patch of their majors the runner image carries.
+          # Every JDK a build on this branch asks for is installed, each major once, and Gradle sees only these. The
+          # test JDK and the build JDK come at the exact builds gradle.properties names, so the tests, the compiler
+          # and every pinned daemon run on those builds rather than whichever patch of their majors the runner image
+          # carries. The rest are bare majors: the language target's own JDK where it differs, since ForgeGradle runs
+          # its MCP steps on the Minecraft version's JDK whatever the project compiles with; a Java 21 wherever
+          # gradle.properties sets neoform_version, since ModDevGradle runs NeoForm on it up to Minecraft 1.21.11 and
+          # downloads the game's assets with it on every version; and a Java 8 wherever there is a forge/ project,
+          # since ForgeGradle 7's Mavenizer runs most of its tools on it on 1.17.1 to 1.20.2. The build JDK is
+          # installed last and so becomes JAVA_HOME, which starts every Gradle client.
           target="$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')"
-          wanted="$target"
+          wanted="$test $target"
           for pin in gradle/gradle-daemon-jvm.properties forge/gradle/gradle-daemon-jvm.properties \
             tools/mojmap-bridge/gradle/gradle-daemon-jvm.properties; do
             if [ -f "$pin" ]; then
               pinned="$(sed -n 's/^toolchainVersion=//p' "$pin" | tr -d '[:space:]')"
-              if [ "$pinned" != "$daemon_major" ]; then
-                echo "$pin asks for toolchainVersion=$pinned, not java_daemon_version's major $daemon_major" >&2
+              if [ "$pinned" != "$major" ]; then
+                echo "$pin asks for toolchainVersion=$pinned, not java_build_version's major $major" >&2
                 exit 1
               fi
-              wanted="$wanted $daemon"
             fi
           done
           if grep -q '^neoform_version=' gradle.properties; then wanted="$wanted 21"; fi
           if [ -d forge ]; then wanted="$wanted 8"; fi
+          # The build JDK's major is reserved for the build JDK, and of every other major the first entry wins, so the
+          # exact test JDK leads wanted to beat a bare entry of its major.
           others=()
           for j in $wanted; do
             case " $major ${others[*]%%[!0-9]*} " in *" ${j%%[!0-9]*} "*) continue ;; esac
             others+=("$j")
           done
-          jdks=("${others[@]}" "$version")
+          jdks=("${others[@]}" "$build")
           printf 'jdks<<EOF\n%s\nEOF\n' "$(printf '%s\n' "${jdks[@]}")" >> "$GITHUB_OUTPUT"
-          # One signature flag covers every install in that list, and Temurin 16 is end of life at 16.0.2+7 with
-          # no detached signature ever published, so the check is waived whenever a 16 is among them, never
-          # otherwise. Reading the finished list rather than one coordinate is what keeps the two in step.
+          # One signature flag covers every install in that list, and setup-java checks only a JDK it downloads: one
+          # it finds in the runner image's tool cache, as a bare major can be, is used unchecked. Temurin 16 is end of
+          # life with no detached signature ever published, so the check is off whenever the list holds a 16.
           verify=true
           for j in "${jdks[@]}"; do case "$j" in 16 | 16.*) verify=false ;; esac; done
           echo "verify=$verify" >> "$GITHUB_OUTPUT"
