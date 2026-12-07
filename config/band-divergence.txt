@@ -763,11 +763,6 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # required and scanned.
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
-# Below Java 21 the pinned Error Prone release, a Java 21 build, cannot load inside the compile toolchain, so
-# 1.17.1 gates NullAway behind errorProneUsable and runs annotations-only, where dev runs the checker
-# unconditionally and carries no such gate.
-build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
-
 # This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
 # common, fabric and neoforge.
 settings.gradle.kts
