@@ -141,14 +141,15 @@ jobs:
       - name: Build
         # -Pmint_parent= blanks the band's mint parent so checkBandDivergence runs only its reason rule here: a
         # tag build must not go red because dev or the parent moved after the band was gated, since the tag
-        # cannot change.
-        run: ./gradlew build -Pmint_parent= --stacktrace
+        # cannot change. The build cache keys a compile on its compiler's Java major alone, so a cached class could
+        # come from another build of that Java than the one the record names.
+        run: ./gradlew build -Pmint_parent= --no-build-cache --stacktrace
 
       # The forge/ island is a separate Gradle build the root build above does not reach. Build it only on the bands
       # that carry one, so its jar exists for the resolve / publish / upload steps below.
       - name: Build the Forge island (deep bands only)
         if: hashFiles('forge/gradlew') != ''
-        run: cd forge && ./gradlew build --stacktrace
+        run: cd forge && ./gradlew build --no-build-cache --stacktrace
 
       - name: Resolve authoritative production-jar paths
         id: jars
@@ -185,6 +186,31 @@ jobs:
           paths="$(IFS=,; printf '%s' "${JARS[*]}")"
           printf 'paths=%s\n' "$paths" >> "$GITHUB_OUTPUT"
 
+      # On a band whose Java is older than java_build_version's, only --release holds a class to the band's Java. A
+      # class above it, bundled ones included, would not load on that Java, so this stops the release before anything
+      # is attested or uploaded. A class-file major is its Java version plus 44.
+      - name: Check shipped class majors
+        env:
+          PATHS: ${{ steps.jars.outputs.paths }}
+        run: |
+          set -euo pipefail
+          TARGET="$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')"
+          python3 -I - "$((TARGET + 44))" "$PATHS" <<'EOF'
+          import sys, zipfile
+          bound = int(sys.argv[1])
+          failed = False
+          for jar in sys.argv[2].split(","):
+              with zipfile.ZipFile(jar) as z:
+                  for name in z.namelist():
+                      if name.endswith(".class"):
+                          with z.open(name) as c:
+                              major = int.from_bytes(c.read(8)[6:8], "big")
+                          if major > bound:
+                              print(f"::error::{jar}: {name} is class-file major {major}, above {bound}")
+                              failed = True
+          sys.exit(1 if failed else 0)
+          EOF
+
       # The reproducibility record is a per-band asset file, not an edit to the shared release body, so the
       # concurrent per-band runs never race on a read-modify-write of the notes.
       - name: Build reproducibility record
@@ -194,21 +220,18 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          # What the record names, and what this guard checks, is the compile toolchain, which is java_version
-          # unless the band overrides it with java_toolchain_version. Checking the language target instead would
-          # reject exactly the band that overrides.
-          EXPECT="$(sed -n 's/^java_toolchain_version=//p' gradle.properties | tr -d '[:space:]')"
-          [ -n "$EXPECT" ] || EXPECT="$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')"
+          # printCompileJavaVersion's runtime version ends in -LTS on an LTS build, and java_build_version does not.
+          EXPECT="$(sed -n 's/^java_build_version=//p' gradle.properties | tail -n1 | tr -d '[:space:]')"
           JDK="$(./gradlew -q :common:printCompileJavaVersion | grep -E '\(Java [0-9]+\)$' | tail -n1)"
-          JDK_MAJOR="$(printf '%s' "$JDK" | sed -n 's/.*(Java \([0-9]\+\)).*/\1/p')"
-          if [ "$JDK_MAJOR" != "$EXPECT" ]; then
-            echo "::error::compile toolchain Java $JDK_MAJOR != the declared toolchain $EXPECT"; exit 1
+          RUNTIME="$(printf '%s' "$JDK" | sed -n 's/^.* \([^ ]*\) (Java [0-9]*)$/\1/p')"
+          if [ "${RUNTIME%-LTS}" != "$EXPECT" ]; then
+            echo "::error::the jars compiled on '$JDK', not on java_build_version $EXPECT"; exit 1
           fi
           IFS=',' read -ra JARS <<< "$PATHS"
           RECORD="reproducibility-${VERSION}.txt"
           {
             echo "### Reproducibility record: ${VERSION}"
-            echo "- Build JDK (compile toolchain): ${JDK}"
+            echo "- Build JDK (compiles every jar and runs Gradle): ${JDK}"
             echo "- Reference OS: ${{ runner.os }} (${{ runner.arch }}), GitHub-hosted ubuntu-latest"
             for j in "${JARS[@]}"; do
               echo "- $(basename "$j") SHA-256: $(sha256sum "$j" | awk '{print $1}')"
