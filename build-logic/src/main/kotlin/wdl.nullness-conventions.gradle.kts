@@ -38,7 +38,9 @@ if (errorProneUsable) {
         }
     }
 
-    tasks.named<JavaCompile>("compileTestJava").configure {
+    // The Error Prone plugin turns itself on for every source set's compile, and NullAway aborts any compile that sets
+    // no AnnotatedPackages option.
+    tasks.withType<JavaCompile>().matching { it.name != "compileJava" }.configureEach {
         options.errorprone.enabled.set(false)
     }
 } else {
