@@ -292,25 +292,24 @@ val checkPlugBand = tasks.register("checkPlugBand") {
         }
     }
 }
-// CI installs java_build_version while Gradle resolves the compile toolchain, and nothing else makes the two agree. The
-// toolchain is java_version unless the band overrides it with java_toolchain_version, so the comparison is against
-// that, not against the language target.
+// CI installs java_test_version while Gradle resolves the toolchain that runs the tests, and nothing else makes the two
+// agree.
 val checkJavaVersion = tasks.register("checkJavaVersion") {
     group = "verification"
-    description = "Fails if java_build_version's major disagrees with the compile toolchain"
+    description = "Fails if java_test_version's major disagrees with the toolchain that runs the tests"
     val toolchainVersion = providers.gradleProperty("java_toolchain_version").orNull
         ?: providers.gradleProperty("java_version").get()
-    val buildVersion = providers.gradleProperty("java_build_version").get()
+    val testVersion = providers.gradleProperty("java_test_version").get()
     inputs.property("toolchainVersion", toolchainVersion)
-    inputs.property("buildVersion", buildVersion)
+    inputs.property("testVersion", testVersion)
     doLast {
         // takeWhile, not substringBefore('.'), because setup-java accepts an early-access value like 25-ea that has no
         // dot to split on.
-        val buildMajor = buildVersion.takeWhile { it.isDigit() }
-        if (buildMajor != toolchainVersion) {
+        val testMajor = testVersion.takeWhile { it.isDigit() }
+        if (testMajor != toolchainVersion) {
             throw GradleException(
-                "java toolchain mismatch: java_build_version=$buildVersion (major $buildMajor) but the compile " +
-                    "toolchain is $toolchainVersion; CI and Gradle would use different JDKs"
+                "test JDK mismatch: java_test_version=$testVersion (major $testMajor) but the toolchain that runs " +
+                    "the tests is Java $toolchainVersion; CI and Gradle would test on different JDKs"
             )
         }
     }
