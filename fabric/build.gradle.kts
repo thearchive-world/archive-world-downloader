@@ -1,4 +1,3 @@
-import net.ltgt.gradle.errorprone.errorprone
 import wdl.buildlogic.registerVerifyProductionJar
 
 plugins {
@@ -45,12 +44,6 @@ loom {
                 vmArg("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
             }
         }
-    }
-}
-
-if (clientGameTest) {
-    tasks.named<JavaCompile>("compileGametestJava") {
-        options.errorprone.enabled.set(false)
     }
 }
 
