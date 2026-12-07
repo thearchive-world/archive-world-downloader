@@ -1214,11 +1214,9 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # (ImmutableMap.builder past the five-pair ImmutableMap.of), the paths Paths.get.
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
-# Below Java 21 the pinned Error Prone release, a Java 21 build, cannot load inside the compile toolchain, so 1.15.2
-# gates NullAway behind errorProneUsable and runs annotations-only, where dev runs the checker unconditionally and
-# carries no such gate. Below Java 11 the file also rewrites JSpecify's NullMarked to name no MODULE target, the
-# constant javac 8 and javadoc 8 warn on, and swaps that jar onto every source set's compile classpath; dev's readers
-# know the constant and carry no such rewrite.
+# Below Java 11 the file rewrites JSpecify's NullMarked to name no MODULE target, the constant javac at release 8
+# and javadoc 8 warn on, and swaps that jar onto every source set's compile classpath; dev's readers know the
+# constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
 # This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
