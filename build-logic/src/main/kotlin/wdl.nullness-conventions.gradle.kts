@@ -19,10 +19,7 @@ plugins {
 // back through VersionCatalogsExtension.
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
-// The Error Prone javac plugin runs inside the compile toolchain, and the Error Prone release the catalog pins is a
-// Java 21 build that a lower toolchain cannot load.
 val bandJavaVersion = providers.gradleProperty("java_version").get().toInt()
-val errorProneUsable = bandJavaVersion >= 21
 
 val jspecify = libs.findLibrary("jspecify").get()
 
@@ -30,14 +27,12 @@ dependencies {
     compileOnly(jspecify)
     testCompileOnly(jspecify)
 
-    if (errorProneUsable) {
-        "errorprone"(libs.findLibrary("errorprone-core").get())
-        "errorprone"(libs.findLibrary("nullaway").get())
-    }
+    "errorprone"(libs.findLibrary("errorprone-core").get())
+    "errorprone"(libs.findLibrary("nullaway").get())
 }
 
-// The Target on NullMarked names ElementType.MODULE, a constant Java 8 lacks, so javac 8 and javadoc 8 each warn
-// "unknown enum constant" whenever they read the class.
+// The Target on NullMarked names ElementType.MODULE, a constant Java 8 lacks, so javac at release 8 and javadoc 8
+// each warn "unknown enum constant" whenever they read the class.
 abstract class StripNullMarkedModuleTarget : DefaultTask() {
     @get:InputFiles
     abstract val jspecifyJar: ConfigurableFileCollection
@@ -102,25 +97,19 @@ if (bandJavaVersion < 11) {
     }
 }
 
-if (errorProneUsable) {
-    // NullAway runs as an Error Prone plugin, scoped to nullness only: disableAllChecks turns off every other Error
-    // Prone check (Checkstyle and Spotless own style and layout, and Error Prone must not contend with them), then
-    // NullAway is re-enabled at ERROR.
-    tasks.named<JavaCompile>("compileJava") {
-        options.errorprone {
-            disableAllChecks.set(true)
-            check("NullAway", CheckSeverity.ERROR)
-            option("NullAway:AnnotatedPackages", "world.thearchive")
-        }
+// NullAway runs as an Error Prone plugin, scoped to nullness only: disableAllChecks turns off every other Error Prone
+// check (Checkstyle and Spotless own style and layout, and Error Prone must not contend with them), then NullAway is
+// re-enabled at ERROR.
+tasks.named<JavaCompile>("compileJava") {
+    options.errorprone {
+        disableAllChecks.set(true)
+        check("NullAway", CheckSeverity.ERROR)
+        option("NullAway:AnnotatedPackages", "world.thearchive")
     }
+}
 
-    // The Error Prone plugin turns itself on for every source set's compile, and NullAway aborts any compile that sets
-    // no AnnotatedPackages option.
-    tasks.withType<JavaCompile>().matching { it.name != "compileJava" }.configureEach {
-        options.errorprone.enabled.set(false)
-    }
-} else {
-    tasks.withType<JavaCompile>().configureEach {
-        options.errorprone.enabled.set(false)
-    }
+// The Error Prone plugin turns itself on for every source set's compile, and NullAway aborts any compile that sets
+// no AnnotatedPackages option.
+tasks.withType<JavaCompile>().matching { it.name != "compileJava" }.configureEach {
+    options.errorprone.enabled.set(false)
 }
