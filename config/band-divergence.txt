@@ -1106,11 +1106,9 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # The file also carries the Java 8 forms the test tree uses throughout (Guava immutable collections, Paths.get).
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
-# Below Java 21 the pinned Error Prone release, a Java 21 build, cannot load inside the compile toolchain, so the Java 8
-# bands gate NullAway behind errorProneUsable and run annotations-only, where dev runs the checker unconditionally and
-# carries no such gate. Below Java 11 the file also rewrites JSpecify's NullMarked to name no MODULE target, the
-# constant javac 8 and javadoc 8 warn on, and swaps that jar onto every source set's compile classpath; dev's readers
-# know the constant and carry no such rewrite.
+# Below Java 11 the file rewrites JSpecify's NullMarked to name no MODULE target, the constant javac at release 8
+# and javadoc 8 warn on, and swaps that jar onto every source set's compile classpath; dev's readers know the
+# constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
 # The root includes only common: 1.13.2 is Forge-only, its jar built by the island under forge/; dev includes common,
@@ -1127,7 +1125,7 @@ build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 # No NeoForm or NeoGradle vanilla release exists for 1.13.2, so common builds on Fabric Loom in vanilla mode over
 # Legacy Fabric's intermediary and the tools/mojmap-bridge mapping (NeoGradle vanilla on 1.14.4, ModDevGradle on dev):
 # remap tasks off, the merged jar stripped of its malformed parameter annotations and of Loom's EnvType markers for
-# javac 8 and javadoc, writeIslandClasspath, no commonJava.
+# javac at release 8 and javadoc, writeIslandClasspath, no commonJava.
 common/build.gradle.kts
 
 # The catalog carries only the plugins some build of the Forge-only 1.13.2 root applies, so it has no moddev or
