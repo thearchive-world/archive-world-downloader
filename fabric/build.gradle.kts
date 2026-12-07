@@ -1,4 +1,3 @@
-import net.ltgt.gradle.errorprone.errorprone
 import wdl.buildlogic.registerVerifyProductionJar
 
 plugins {
@@ -46,12 +45,6 @@ loom {
             }
         }
     }
-}
-
-// The Error Prone plugin otherwise attaches to every JavaCompile, and unconfigured NullAway aborts the gametest
-// compile.
-tasks.named<JavaCompile>("compileGametestJava") {
-    options.errorprone.enabled.set(false)
 }
 
 // The Loom ClientProductionRunTask + useXVFB recipe drives the shipped production jar, which does not contain this
