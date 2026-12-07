@@ -1,5 +1,3 @@
-import net.ltgt.gradle.errorprone.errorprone
-
 plugins {
     id("xyz.wagyourtail.unimined") version "1.4.1"
     id("com.diffplug.spotless")
@@ -239,25 +237,19 @@ val checkCoreImports = tasks.register("checkCoreImports") {
 }
 // core/ is cherry-picked byte-identical to the deep (<=1.16) bands, which run on Java 8, so it must use no Java 9+
 // language feature (record, var, pattern instanceof, switch expression) or JDK API (List.of, Optional.isEmpty,
-// Stream.toList). This fences the language level by recompiling core under --release 8, which the band toolchain would
-// otherwise silently accept. --release (unlike source/target compatibility) restricts the visible JDK API, not just the
-// bytecode version, so it catches API creep as well as syntax. Only enforced on the modern bands: a Java-8 band
-// compiles core on JDK 8 natively (--release postdates JDK 8 so it cannot run).
+// Stream.toList). A band above Java 8 would accept those silently at its own --release, so there this recompiles core
+// under --release 8, which (unlike source/target compatibility) restricts the visible JDK API as well as the bytecode
+// version. A Java 8 band's main compile is already at release 8.
 val checkCoreJava8 = tasks.register<JavaCompile>("checkCoreJava8") {
     group = "verification"
     description = "Fails if core/ uses any construct unavailable on the Java 8 floor"
     val javaVersion = providers.gradleProperty("java_version").get().toInt()
-    // Only the modern bands run this cross-check: on a Java-8-toolchain band compileJava already builds core/ on Java
-    // 8, so the floor is enforced there directly, and javac 8 has no --release flag to run this check with anyway.
     onlyIf { javaVersion > 8 }
     source = fileTree("src/main/java/world/thearchive/wdl/core") { include("**/*.java") }
     classpath = sourceSets["main"].compileClasspath
     destinationDirectory = layout.buildDirectory.dir("core-java8-check")
     options.release = 8
     options.compilerArgs.add("-Xlint:-options")
-    options.errorprone.enabled = false
-
-    javaCompiler = javaToolchains.compilerFor(java.toolchain)
 }
 val checkPlugBand = tasks.register("checkPlugBand") {
     group = "verification"
@@ -446,7 +438,6 @@ val checkBandDivergence = tasks.register("checkBandDivergence") {
 
 tasks.named("check") {
     dependsOn(checkCoreImports, checkPlugBand, checkJavaVersion, checkBandDivergence)
-    // The Java-8 floor compile is moot on a band whose toolchain already is Java 8 (see checkCoreJava8).
     if (providers.gradleProperty("java_version").get().toInt() > 8) {
         dependsOn(checkCoreJava8)
     }
