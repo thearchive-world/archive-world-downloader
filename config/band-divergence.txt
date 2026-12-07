@@ -34,9 +34,7 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricClient.java
 
 # 1.16.5's Fabric API registers a key through KeyBindingHelper.registerKeyBinding (dev's KeyMappingHelper), reads the
 # pause menu's widgets through Screens.getButtons (dev's getWidgets), and registers the /wdl client command on the
-# fabric-command-api-v1 ClientCommandManager.DISPATCHER rather than dev's v2 ClientCommandRegistrationCallback. Java 8
-# form: javac 8 cannot infer the command-source type through register(), so the /wdl command tree names
-# FabricClientCommandSource as an explicit type witness.
+# fabric-command-api-v1 ClientCommandManager.DISPATCHER rather than dev's v2 ClientCommandRegistrationCallback.
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 
 # 1.16.5's ClientboundMoveEntityPacket has no getXa/getYa/getZa accessors (1.14.4, 1.15.2 and 1.17 have them), so

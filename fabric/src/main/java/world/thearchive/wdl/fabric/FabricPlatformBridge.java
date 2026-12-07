@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.command.v1.ClientCommandManager;
-import net.fabricmc.fabric.api.client.command.v1.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -151,7 +150,7 @@ public final class FabricPlatformBridge extends AbstractPlatformBridge {
     @Override
     public void registerCommands(WdlCommands commands) {
         ClientCommandManager.DISPATCHER.register(
-                AbstractPlatformBridge.<FabricClientCommandSource>wdlCommandTree(
+                AbstractPlatformBridge.wdlCommandTree(
                         commands, ClientCommandManager::literal, ClientCommandManager::argument));
     }
 }
