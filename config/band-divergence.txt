@@ -1183,11 +1183,9 @@ common/src/test/java/world/thearchive/wdl/PitestAllowlistEnrollmentTest.java
 # the config directory is Paths.get.
 common/src/test/java/world/thearchive/wdl/ResumeFlowTest.java
 
-# Below Java 21 the pinned Error Prone release, a Java 21 build, cannot load inside the compile toolchain, so 1.16.5
-# gates NullAway behind errorProneUsable and runs annotations-only, where dev runs the checker unconditionally and
-# carries no such gate. Below Java 11 the file also rewrites JSpecify's NullMarked to name no MODULE target, the
-# constant javac 8 and javadoc 8 warn on, and swaps that jar onto every source set's compile classpath; dev's readers
-# know the constant and carry no such rewrite.
+# Below Java 11 the file rewrites JSpecify's NullMarked to name no MODULE target, the constant javac at release 8
+# and javadoc 8 warn on, and swaps that jar onto every source set's compile classpath; dev's readers know the
+# constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
 # Below Java 11 this file points the pitest task at the Java 8 toolchain where mcp_mappings_version marks a classic-MCP
