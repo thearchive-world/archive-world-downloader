@@ -31,7 +31,7 @@ public final class DespawningMobs {
             EntityTypes.PILLAGER, EntityTypes.HOGLIN, EntityTypes.ZOMBIFIED_PIGLIN, EntityTypes.ZOMBIE_HORSE,
             EntityTypes.PHANTOM, EntityTypes.ZOMBIE_VILLAGER, EntityTypes.PIGLIN, EntityTypes.BAT, EntityTypes.COD,
             EntityTypes.SALMON, EntityTypes.TROPICAL_FISH, EntityTypes.PUFFERFISH, EntityTypes.SQUID,
-            EntityTypes.GLOW_SQUID, EntityTypes.NAUTILUS);
+            EntityTypes.GLOW_SQUID, EntityTypes.NAUTILUS, EntityTypes.FROSTBITE);
 
     private static final Set<EntityType<?>> FISH = Set.of(
             EntityTypes.COD, EntityTypes.SALMON, EntityTypes.TROPICAL_FISH, EntityTypes.PUFFERFISH);

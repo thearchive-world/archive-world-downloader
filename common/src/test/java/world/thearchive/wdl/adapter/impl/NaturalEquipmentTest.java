@@ -57,6 +57,17 @@ class NaturalEquipmentTest {
     }
 
     @Test
+    void frostbiteHoldsOnlyTheIceBallAndWearsNoArmor() {
+        assertTrue(NaturalEquipment.isGearedType(EntityTypes.FROSTBITE));
+        assertTrue(NaturalEquipment.isNaturalFor(EntityTypes.FROSTBITE, EquipmentSlot.MAINHAND, of(Items.ICE_BALL)));
+        assertFalse(NaturalEquipment.isNaturalFor(EntityTypes.FROSTBITE, EquipmentSlot.MAINHAND, of(Items.IRON_SWORD)),
+                "a zombie frozen into a Frostbite keeps its sword, which reads as picked up");
+        assertFalse(NaturalEquipment.isNaturalFor(EntityTypes.FROSTBITE, EquipmentSlot.CHEST,
+                of(Items.IRON_CHESTPLATE)));
+        assertTrue(NaturalEquipment.isNaturalFor(EntityTypes.FROSTBITE, EquipmentSlot.HEAD, of(Items.CARVED_PUMPKIN)));
+    }
+
+    @Test
     void perTypeMainhandPools() {
         assertTrue(NaturalEquipment.isNaturalFor(EntityTypes.SKELETON, EquipmentSlot.MAINHAND, of(Items.BOW)));
         assertFalse(NaturalEquipment.isNaturalFor(EntityTypes.SKELETON, EquipmentSlot.MAINHAND, of(Items.IRON_SWORD)));

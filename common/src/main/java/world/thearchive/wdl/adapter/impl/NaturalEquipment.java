@@ -62,6 +62,7 @@ final class NaturalEquipment {
                     new Profile(Set.of(Items.IRON_SWORD, Items.IRON_SPEAR, Items.IRON_SHOVEL), ArmorKind.BASE)),
             Map.entry(EntityTypes.DROWNED,
                     new Profile(Set.of(Items.TRIDENT, Items.FISHING_ROD), ArmorKind.NONE)),
+            Map.entry(EntityTypes.FROSTBITE, new Profile(Set.of(Items.ICE_BALL), ArmorKind.NONE)),
             Map.entry(EntityTypes.SKELETON, new Profile(Set.of(Items.BOW), ArmorKind.BASE)),
             Map.entry(EntityTypes.STRAY, new Profile(Set.of(Items.BOW), ArmorKind.BASE)),
             Map.entry(EntityTypes.BOGGED, new Profile(Set.of(Items.BOW), ArmorKind.BASE)),

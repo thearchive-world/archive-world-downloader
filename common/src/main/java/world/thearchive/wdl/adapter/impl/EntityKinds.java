@@ -17,7 +17,7 @@ public final class EntityKinds {
     /** The removal rules' kind of the entity {@code spawn} announces, for the client thread only. */
     public static RemovalRules.Kind of(ClientboundAddEntityPacket spawn) {
         EntityType<?> type = spawn.getType();
-        if (type == EntityTypes.SNOWBALL || type == EntityTypes.EGG) {
+        if (type == EntityTypes.SNOWBALL || type == EntityTypes.EGG || type == EntityTypes.ICE_BALL) {
             return RemovalRules.Kind.THROWN;
         }
         if (type == EntityTypes.FIREWORK_ROCKET) {

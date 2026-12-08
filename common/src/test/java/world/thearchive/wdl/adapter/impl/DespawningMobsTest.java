@@ -58,7 +58,7 @@ class DespawningMobsTest {
             names.add(key.get().identifier().toString());
         }
 
-        assertEquals(34, DespawningMobs.KINDS.size());
+        assertEquals(35, DespawningMobs.KINDS.size());
         assertEquals(new TreeSet<>(Set.of("minecraft:zombie", "minecraft:husk", "minecraft:drowned",
                 "minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:parched", "minecraft:creeper",
                 "minecraft:spider", "minecraft:cave_spider", "minecraft:slime", "minecraft:magma_cube",
@@ -67,7 +67,7 @@ class DespawningMobsTest {
                 "minecraft:zombified_piglin", "minecraft:zombie_horse", "minecraft:phantom",
                 "minecraft:zombie_villager", "minecraft:piglin", "minecraft:bat", "minecraft:cod", "minecraft:salmon",
                 "minecraft:tropical_fish", "minecraft:pufferfish", "minecraft:squid", "minecraft:glow_squid",
-                "minecraft:nautilus")), names);
+                "minecraft:nautilus", "minecraft:frostbite")), names);
     }
 
     @Test

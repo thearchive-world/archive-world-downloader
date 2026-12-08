@@ -39,6 +39,11 @@ class EntityKindsTest {
     }
 
     @Test
+    void iceBallsAreThrown() {
+        assertEquals(RemovalRules.Kind.THROWN, kindOf(EntityTypes.ICE_BALL));
+    }
+
+    @Test
     void fireworkRocketsAreFireworks() {
         assertEquals(RemovalRules.Kind.FIREWORK, kindOf(EntityTypes.FIREWORK_ROCKET));
     }
