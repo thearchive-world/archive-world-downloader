@@ -19,3 +19,76 @@
 # Format: gitignore-style per gitignore(5), one path pattern per line, blank lines and # comments ignored.
 # Every pattern carries a # reason directly above it (checkBandDivergence fails on a pattern without one), so
 # a shared reason across several files is repeated per line rather than written once over a group.
+
+# 26.3's DFU leaves com.mojang.serialization unannotated, so the entity UUID read parses the tag straight; 26.4's DFU
+# marks the package null-marked, so the read checks for a missing tag before it parses.
+common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
+# 26.3 reads a picked-up item's ids and count through getItemId(), getPlayerId() and getAmount(); 26.4 made the
+# packet a record with itemId(), playerId() and amount().
+common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
+# 26.3's GUI extraction hands each widget the mouse position and the partial tick, and the screen clamps with
+# Mth.clamp; 26.4's passes the extractor alone, from which the rows read the mouse, and the clamp is Math.clamp.
+common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
+# 26.3's HUD layer takes the extractor and a DeltaTracker and clamps with Mth.clamp; 26.4's takes the extractor
+# alone, and the clamps are Math.clamp.
+common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
+# 26.3's GUI extraction hands the settings rows the mouse position and the partial tick and the revert button shows
+# through its visible field; 26.4's passes the extractor alone and the button shows through setVisible.
+common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
+# 26.3 suggests through SharedSuggestionProvider, takes Disconnect from the pause screen's disconnectButton field
+# through each loader's plug, and gives /wdl resume a plain suggestion lambda; 26.4 moved the helper to
+# SuggestionContext, keeps no field (the lookup finds the screen's one DraftIconButton), and NeoForge 26.4 refuses a
+# plain lambda on a client command, so the folders come from the argument's own type.
+common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
+
+# 26.3's Slot takes a container, an index and a position; 26.4 adds the Slot.Section each slot belongs to.
+common/src/test/java/world/thearchive/wdl/adapter/ContainerCaptureTest.java
+# 26.3 builds a stepped move from its steps alone, a position sync without a head rotation and a spawn info with the
+# seed and the debug flag; 26.4 added a flag to the move and the rotation to the sync and dropped the seed and flag.
+common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
+# 26.3's Slot takes a container, an index and a position; 26.4 adds the Slot.Section each slot belongs to.
+common/src/test/java/world/thearchive/wdl/adapter/MenuChangeTrackerTest.java
+# 26.3 has no Frostbite, so its stay-put kinds number 34; 26.4 adds the Frostbite as the 35th.
+common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
+# 26.3 has no ice ball; 26.4's ice ball is a thrown projectile, tested beside the snowball.
+common/src/test/java/world/thearchive/wdl/adapter/impl/EntityKindsTest.java
+# 26.3 has no Frostbite; the 26.4 test pins its natural gear: an ice ball in hand, no armor, a Halloween pumpkin.
+common/src/test/java/world/thearchive/wdl/adapter/impl/NaturalEquipmentTest.java
+# 26.3's Level takes eight constructor arguments, gathers chunk source stats and reads noise biomes by quart; 26.4
+# takes six, dropped the stats and reads biomes by block.
+common/src/test/java/world/thearchive/wdl/testsupport/HeadlessLevel.java
+
+# 26.3 parses an entity selector without a parse context; 26.4 reads one from a scoped value only the command parser
+# binds, so the 26.4 tests pass the command source's context.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlHopperMergeRemovalTest.java
+# 26.3 parses an entity selector without a parse context; 26.4 reads one from a scoped value only the command parser
+# binds, so the 26.4 tests pass the command source's context.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPickupRemovalTest.java
+# Deleted: 26.3 takes Disconnect from the pause screen's field, so the 26.4 test of the DraftIconButton lookup and its
+# fallback has nothing to test on 26.3.
+fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlPauseRowAnchorTest.java
+# 26.3 lists no pause-row lookup test; 26.4 adds WdlPauseRowAnchorTest as an entrypoint.
+fabric/src/gametest/resources/fabric.mod.json
+# 26.3's level outline hook receives a LevelRenderContext; 26.4 renamed it LevelSubmitContext.
+fabric/src/main/java/world/thearchive/wdl/fabric/FabricOutlineRegistrar.java
+# 26.3 reads Disconnect from the pause screen's widened disconnectButton field; 26.4 keeps no field, and the common
+# lookup serves both loaders.
+fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
+# 26.3 widens the pause screen's disconnectButton field; 26.4 keeps no such field.
+fabric/src/main/resources/wdl.accesswidener
+# 26.3 reads Disconnect from the pause screen's disconnectButton field opened by the transformer; 26.4 keeps no field,
+# and the common lookup serves both loaders.
+neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgePlatformBridge.java
+# 26.3 opens the pause screen's disconnectButton field and the chunk record's constructor with BelowZeroRetrogen and
+# no biome argument; 26.4 keeps no field, and its constructor takes RetroGen and a NoiseBiomeChunk.
+neoforge/src/main/resources/META-INF/accesstransformer.cfg
+
+# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; it has published none for
+# 26.4, so 26.4 pins the 26.3 artifact as a compile-only stand-in.
+common/build.gradle.kts
+# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; it has published none for
+# 26.4, so 26.4 pins the 26.3 artifact as a compile-only stand-in.
+fabric/build.gradle.kts
+# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; it has published none for
+# 26.4, so 26.4 pins the 26.3 artifact as a compile-only stand-in.
+neoforge/build.gradle.kts
