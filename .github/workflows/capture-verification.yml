@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     # Budget generously rather than risk killing a legitimately slow but green run; without a cap a hung headless client
     # would run to the 6h default.
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -143,11 +143,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri mesa-vulkan-drivers
 
       # --no-configuration-cache is required because the Loom run task reads a stale argFile under the configuration
-      # cache, which fails on cache reuse.
+      # cache, which fails on cache reuse. renderpearl.vulkan.allowcpudevice lets a client that otherwise skips a
+      # CPU-only Vulkan device use llvmpipe, the software Vulkan device installed above; a client that never reads
+      # the property ignores it.
       - name: Run the Fabric capture-verification tier (headless client)
         if: steps.tier.outputs.enabled == 'true'
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          JAVA_TOOL_OPTIONS: -Drenderpearl.vulkan.allowcpudevice=true
         run: xvfb-run -a ./gradlew :fabric:runClientGameTest --no-configuration-cache --stacktrace
 
       - name: Upload gametest screenshots
