@@ -428,7 +428,7 @@ repositories {
 
 dependencies {
     // common is ModDev, so pull the NeoForge (Mojmapped) flavor to match the classpath.
-    compileOnly("maven.modrinth:xaeroplus:${property("xaeroplus_version")}+neoforge-${property("minecraft_version")}")
+    compileOnly("maven.modrinth:xaeroplus:${property("xaeroplus_version")}+neoforge-26.3")
 
     // The -common flavor is Mojmap-named, matching this classpath.
     compileOnly("info.journeymap:journeymap-api-common:${property("journeymap_api_coordinate")}")

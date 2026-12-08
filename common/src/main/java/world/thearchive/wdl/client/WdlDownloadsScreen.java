@@ -44,7 +44,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
@@ -328,7 +327,7 @@ public final class WdlDownloadsScreen extends Screen {
     }
 
     private int listBandWidth() {
-        return Mth.clamp(this.width - 20, 280, 600);
+        return Math.clamp(this.width - 20, 280, 600);
     }
 
     private int addUpdateBanner(int y) {
@@ -633,8 +632,7 @@ public final class WdlDownloadsScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
-                float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
             RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
             String triangle = listCollapsed ? TRIANGLE_COLLAPSED : TRIANGLE_EXPANDED;
             Component header = Component.literal(triangle)
@@ -660,8 +658,7 @@ public final class WdlDownloadsScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
-                float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
             RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
             int color = isHovered() ? LINK_HOVER_ARGB : LINK_REST_ARGB;
             surface.text(font, openSavesText(), getX() + 4,
@@ -689,8 +686,7 @@ public final class WdlDownloadsScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
-                float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
             RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
             surface.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), BANNER_FILL_ARGB);
             surface.outline(getX(), getY(), getWidth(), getHeight(), BANNER_OUTLINE_ARGB);
@@ -716,8 +712,7 @@ public final class WdlDownloadsScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
-                float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
             RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
             int color = isHovered() ? BANNER_LINK_HOVER_ARGB : BANNER_LINK_ARGB;
             surface.text(font, this.label, getX(), getY() + (getHeight() - font.lineHeight) / 2, color);
@@ -741,8 +736,7 @@ public final class WdlDownloadsScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
-                float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
             RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
             int color = isHovered() ? LINK_HOVER_ARGB : LINK_REST_ARGB;
             // The glyph's ink sits high in its line box, so the shared centering formula reads a pixel high without the
@@ -774,8 +768,7 @@ public final class WdlDownloadsScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
-                float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
             RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
             int textY = getY() + (getHeight() - font.lineHeight) / 2;
             surface.text(font, WARNING_GLYPH, getX(), textY, BANNER_GLYPH_ARGB);
@@ -965,8 +958,7 @@ public final class WdlDownloadsScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovering,
-                    float partialTick) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovering) {
                 RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
                 if (this.entry.isTainted()) {
                     scheduleAvailabilityProbe(this.folder);
@@ -988,7 +980,8 @@ public final class WdlDownloadsScreen extends Screen {
                         textX, rowY + 4, NAME_ARGB);
 
                 this.line2Top = rowY + 14;
-                int slotLeft = renderStatus(surface, rightEdge, this.line2Top, mouseX, mouseY, hovering);
+                int slotLeft = renderStatus(surface, rightEdge, this.line2Top, guiGraphics.mouseX(),
+                        guiGraphics.mouseY(), hovering);
                 renderSummary(surface, textX, this.line2Top, slotLeft - 4);
             }
 

@@ -16,7 +16,7 @@ import world.thearchive.wdl.adapter.VersionAdapter;
 import world.thearchive.wdl.adapter.WorldPaths;
 
 public final class VersionAdapterImpl implements VersionAdapter {
-    static final String BAND_FLOOR = "26.3";
+    static final String BAND_FLOOR = "26.4";
 
     private static final ChunkCodec chunkCodec = new ChunkCodecImpl();
 

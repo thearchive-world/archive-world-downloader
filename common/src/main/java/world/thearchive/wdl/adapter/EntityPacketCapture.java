@@ -209,7 +209,7 @@ final class EntityPacketCapture
         } else if (packet instanceof ClientboundMoveMinecartPacket minecart) {
             onMinecartMove(minecart);
         } else if (packet instanceof ClientboundTakeItemEntityPacket take) {
-            noteTake(take.getItemId(), take.getPlayerId(), take.getAmount());
+            noteTake(take.itemId(), take.playerId(), take.amount());
         } else if (packet instanceof ClientboundSetTimePacket time) {
             noteGameTime(time.gameTime());
         } else if (packet instanceof ClientboundGameEventPacket event) {

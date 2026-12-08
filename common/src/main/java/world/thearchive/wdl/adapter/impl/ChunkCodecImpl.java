@@ -133,6 +133,7 @@ public final class ChunkCodecImpl implements ChunkCodec {
                 NO_POST_PROCESSING,
                 snapshot.lightCorrect(),
                 snapshot.sections(),
+                null,
                 List.of(),
                 snapshot.blockEntities(),
                 emptyStructureData());

@@ -46,7 +46,7 @@ public final class HeadlessLevel extends Level {
     private static @Nullable Level instance;
 
     private HeadlessLevel(RegistryAccess registries) {
-        super(null, Level.OVERWORLD, registries, null, false, false, 0L, 0);
+        super(null, Level.OVERWORLD, registries, null, false, 0);
     }
 
     public static Level get() {
@@ -79,11 +79,6 @@ public final class HeadlessLevel extends Level {
             ExplosionInteraction interactionType, ParticleOptions smallExplosionParticles,
             ParticleOptions largeExplosionParticles, WeightedList<ExplosionParticleInfo> blockParticles,
             Holder<SoundEvent> explosionSound) {
-        throw new UnsupportedOperationException("headless test level");
-    }
-
-    @Override
-    public String gatherChunkSourceStats() {
         throw new UnsupportedOperationException("headless test level");
     }
 
@@ -148,7 +143,7 @@ public final class HeadlessLevel extends Level {
     }
 
     @Override
-    public Holder<Biome> getUncachedNoiseBiome(int quartX, int quartY, int quartZ) {
+    public Holder<Biome> getUncachedBiome(int x, int y, int z) {
         throw new UnsupportedOperationException("headless test level");
     }
 

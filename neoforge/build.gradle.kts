@@ -79,7 +79,7 @@ repositories {
 
 dependencies {
     // XaeroPlus hard-depends on xaeroworldmap, so the whole Xaero family is kept off every run.
-    compileOnly("maven.modrinth:xaeroplus:${property("xaeroplus_version")}+neoforge-${property("minecraft_version")}")
+    compileOnly("maven.modrinth:xaeroplus:${property("xaeroplus_version")}+neoforge-26.3")
 
     compileOnly("info.journeymap:journeymap-api-neoforge:${property("journeymap_api_coordinate")}")
 }

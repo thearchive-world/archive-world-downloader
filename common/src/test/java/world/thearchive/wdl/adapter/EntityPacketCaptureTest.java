@@ -143,7 +143,7 @@ class EntityPacketCaptureTest {
         // A living entity's walk arrives as steps, each a delta off the step before it.
         capture.onMove(1, new ClientboundMoveEntityPacket.PosRot(1, new VecDelta.Stepped(List.of(
                 new VecDelta.Stepped.DeltaStep((short) (3 * 4096), (short) 0, (short) 0, 1),
-                new VecDelta.Stepped.DeltaStep((short) (4 * 4096), (short) 0, (short) 0, 2))),
+                new VecDelta.Stepped.DeltaStep((short) (4 * 4096), (short) 0, (short) 0, 2)), false),
                 (byte) 0, (byte) 0, true));
 
         assertEquals(19.0, position(capture, 1).x(), "the steps resolve in turn against the held position");
@@ -483,7 +483,7 @@ class EntityPacketCaptureTest {
                 "a relative move", capture -> capture.onMove(5, new ClientboundMoveEntityPacket.PosRot(5,
                         new VecDelta.Linear((short) (7 * 4096), (short) 0, (short) 0), (byte) 0, (byte) 0, true)),
                 "a position sync", capture -> capture.accept(new ClientboundEntityPositionSyncPacket(5,
-                        PositionPath.of(new Vec3(7.5, 64.0, 0.5)), 0f, 0f, true), IntSets.EMPTY_SET),
+                        PositionPath.of(new Vec3(7.5, 64.0, 0.5)), 0f, 0f, 0f, true), IntSets.EMPTY_SET),
                 "an absolute teleport", capture -> capture.accept(new ClientboundTeleportEntityPacket(5,
                         new PositionMoveRotation(new Vec3(7.5, 64.0, 0.5), Vec3.ZERO, 0f, 0f), Set.of(), true),
                         IntSets.EMPTY_SET),
@@ -1039,7 +1039,7 @@ class EntityPacketCaptureTest {
             ResourceKey<DimensionType> dimensionType) {
         return new CommonPlayerSpawnInfo(
                 TestRegistries.frozen().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(dimensionType),
-                dimension, 0L, GameType.SURVIVAL, Optional.empty(), false, false, Optional.empty(), 0, 63);
+                dimension, GameType.SURVIVAL, Optional.empty(), false, Optional.empty(), 0, 63);
     }
 
     private static EntityPacketCapture capture() {

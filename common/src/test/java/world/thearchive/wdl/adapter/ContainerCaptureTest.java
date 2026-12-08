@@ -61,9 +61,10 @@ class ContainerCaptureTest {
 
         List<Slot> slots = new ArrayList<>();
         for (int i = 0; i < 9; i++) {
-            slots.add(new Slot(crafting, i, 0, 0));
+            slots.add(new Slot(crafting, i, 0, 0, Slot.Section.INPUT));
         }
-        slots.add(new Slot(result, 0, 0, 0)); // result preview: container index 0 over a DIFFERENT container
+        // result preview: container index 0 over a DIFFERENT container
+        slots.add(new Slot(result, 0, 0, 0, Slot.Section.RESULT));
 
         NonNullList<ItemStack> inputs = ContainerCapture.selectCrafterInputs(slots, crafting);
 
@@ -82,7 +83,7 @@ class ContainerCaptureTest {
         SimpleContainer crafting = new SimpleContainer(9);
         List<Slot> slots = new ArrayList<>();
         for (int i = 0; i < 9; i++) {
-            slots.add(new Slot(crafting, i, 0, 0));
+            slots.add(new Slot(crafting, i, 0, 0, Slot.Section.INPUT));
         }
         NonNullList<ItemStack> inputs = ContainerCapture.selectCrafterInputs(slots, crafting);
         assertNotNull(inputs, "an empty but configured grid still captures, so disabled_slots and triggered ride it");
@@ -94,7 +95,7 @@ class ContainerCaptureTest {
         SimpleContainer crafting = new SimpleContainer(9);
         SimpleContainer other = new SimpleContainer(1);
         List<Slot> slots = new ArrayList<>();
-        slots.add(new Slot(other, 0, 0, 0));
+        slots.add(new Slot(other, 0, 0, 0, Slot.Section.CONTAINER));
         assertNull(ContainerCapture.selectCrafterInputs(slots, crafting));
     }
 }

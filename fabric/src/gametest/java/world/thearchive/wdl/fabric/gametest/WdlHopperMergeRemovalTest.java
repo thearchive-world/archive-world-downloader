@@ -14,6 +14,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -164,9 +166,10 @@ public class WdlHopperMergeRemovalTest implements FabricClientGameTest {
         try {
             return server.computeOnServer(minecraftServer -> {
                 List<Integer> counts = new ArrayList<>();
-                for (Entity entity : EntityArgument.entities()
-                        .parse(new StringReader("@e[type=" + ITEM_ID + "]"))
-                        .findEntities(minecraftServer.createCommandSourceStack())) {
+                CommandSourceStack source = minecraftServer.createCommandSourceStack();
+                for (Entity entity : new EntityArgument(false, false)
+                        .parse(new StringReader("@e[type=" + ITEM_ID + "]"), ParseContext.of(source))
+                        .findEntities(source)) {
                     if (entity instanceof ItemEntity item && item.getItem().is(Items.COBBLESTONE)) {
                         counts.add(item.getItem().getCount());
                     }

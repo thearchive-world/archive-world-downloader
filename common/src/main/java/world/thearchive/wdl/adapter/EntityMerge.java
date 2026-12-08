@@ -13,6 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import org.jspecify.annotations.Nullable;
 
 final class EntityMerge {
@@ -75,6 +76,7 @@ final class EntityMerge {
     }
 
     static @Nullable UUID readUuid(CompoundTag entityTag) {
-        return UUIDUtil.CODEC.parse(NbtOps.INSTANCE, entityTag.get("UUID")).result().orElse(null);
+        Tag uuid = entityTag.get("UUID");
+        return uuid == null ? null : UUIDUtil.CODEC.parse(NbtOps.INSTANCE, uuid).result().orElse(null);
     }
 }

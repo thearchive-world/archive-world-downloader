@@ -16,5 +16,3 @@ accessible	field	net/minecraft/world/entity/TamableAnimal	DATA_FLAGS_ID	Lnet/min
 accessible	field	net/minecraft/world/entity/monster/cubemob/SulfurCube	FROM_BUCKET	Lnet/minecraft/network/syncher/EntityDataAccessor;
 
 accessible	field	net/minecraft/world/inventory/AbstractMountInventoryMenu	mount	Lnet/minecraft/world/entity/LivingEntity;
-
-accessible	field	net/minecraft/client/gui/screens/PauseScreen	disconnectButton	Lnet/minecraft/client/gui/components/Button;

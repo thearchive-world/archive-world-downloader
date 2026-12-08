@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.FaviconTexture;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -53,13 +53,13 @@ public final class RenderSurfaceImpl implements RenderSurface {
 
     @Override
     public void blitSprite(String sprite, int x, int y, int width, int height, int color) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("wdl", sprite),
+        graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("wdl", sprite),
                 x, y, width, height, color);
     }
 
     @Override
     public void blitFavicon(FaviconTexture icon, int x, int y, int size) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, icon.textureLocation(), x, y, 0.0F, 0.0F,
+        graphics.blit(GuiPipeline.TEXTURED, icon.textureLocation(), x, y, 0.0F, 0.0F,
                 size, size, size, size);
     }
 

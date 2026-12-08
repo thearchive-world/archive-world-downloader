@@ -23,9 +23,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import world.thearchive.wdl.client.WdlKeyBinds;
@@ -60,11 +58,6 @@ public final class FabricPlatformBridge extends AbstractPlatformBridge {
             List<AbstractWidget> buttons = Screens.getWidgets(screen);
             buttons.addAll(buildPauseMenuRow(screen, buttons, primaryLabelKey, primaryEnabled, onPrimary, onConfig));
         });
-    }
-
-    @Override
-    protected @Nullable AbstractWidget disconnectButton(Screen pauseScreen) {
-        return pauseScreen instanceof PauseScreen pause ? pause.disconnectButton : null;
     }
 
     @Override

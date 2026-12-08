@@ -14,6 +14,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -132,10 +134,13 @@ public class WdlPickupRemovalTest implements FabricClientGameTest {
 
     private static boolean inGroundOnServer(TestServerContext server, String typeId) {
         try {
-            return server.computeOnServer(minecraftServer -> !EntityArgument.entities()
-                    .parse(new StringReader("@e[type=" + typeId + ",nbt={inGround:1b}]"))
-                    .findEntities(minecraftServer.createCommandSourceStack())
-                    .isEmpty());
+            return server.computeOnServer(minecraftServer -> {
+                CommandSourceStack source = minecraftServer.createCommandSourceStack();
+                return !new EntityArgument(false, false)
+                        .parse(new StringReader("@e[type=" + typeId + ",nbt={inGround:1b}]"), ParseContext.of(source))
+                        .findEntities(source)
+                        .isEmpty();
+            });
         } catch (CommandSyntaxException e) {
             throw new AssertionError("the in-ground selector for " + typeId + " did not parse or run", e);
         }

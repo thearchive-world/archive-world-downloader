@@ -157,7 +157,7 @@ public final class WdlSettingsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
         // The Defaults button grays out (never hides, keeping the footer stable and the feature discoverable).
         if (this.defaults != null) {
             boolean atDefaults = this.draft.isAtDefaults(this::isRowVisible);
@@ -168,7 +168,7 @@ public final class WdlSettingsScreen extends Screen {
                         : null);
             }
         }
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(guiGraphics);
     }
 
     private void selectTab(int index) {
@@ -438,8 +438,7 @@ public final class WdlSettingsScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovering,
-                float partialTick) {
+        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovering) {
             RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
             int textY = getContentY() + (ROW_HEIGHT - font.lineHeight) / 2 + 2;
             surface.text(font, this.label, getContentX(), textY, BrandColors.opaque(BrandColors.AMBER));
@@ -484,8 +483,7 @@ public final class WdlSettingsScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovering,
-                float partialTick) {
+        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovering) {
             RenderSurface surface = new RenderSurfaceImpl(guiGraphics);
             AbstractWidget control = control();
             boolean enabled = this.masterKey == null || draft.getBoolean(this.masterKey);
@@ -502,7 +500,7 @@ public final class WdlSettingsScreen extends Screen {
             control.active = enabled;
             control.setX(controlX);
             control.setY(controlY);
-            control.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+            control.extractRenderState(guiGraphics);
 
             if (showsCaptureWarning()) {
                 int glyphY = controlY + (CONTROL_HEIGHT - font.lineHeight) / 2;
@@ -513,11 +511,11 @@ public final class WdlSettingsScreen extends Screen {
 
             // The revert affordance is shown only when the row differs from its default, hidden otherwise (not grayed).
             boolean modified = isModified();
-            this.revert.visible = modified;
+            this.revert.setVisible(modified);
             this.revert.active = enabled && modified;
             this.revert.setX(revertX);
             this.revert.setY(controlY);
-            this.revert.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+            this.revert.extractRenderState(guiGraphics);
 
             // The button carries a blank label so vanilla draws nothing underneath.
             if (modified) {

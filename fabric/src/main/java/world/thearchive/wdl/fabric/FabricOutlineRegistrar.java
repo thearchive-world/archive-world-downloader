@@ -3,8 +3,8 @@
 
 package world.thearchive.wdl.fabric;
 
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 import world.thearchive.wdl.adapter.RimRenderer;
@@ -18,7 +18,7 @@ final class FabricOutlineRegistrar {
         LevelRenderEvents.COLLECT_SUBMITS.register(this::submit);
     }
 
-    private void submit(LevelRenderContext context) {
+    private void submit(LevelSubmitContext context) {
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.lines(),
                 (pose, buffer) -> WdlOutlineRenderer.render(pose, buffer, null, rimRenderer));
     }

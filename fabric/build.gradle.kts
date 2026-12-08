@@ -75,7 +75,7 @@ dependencies {
     implementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_api_version")}")
 
     // XaeroPlus hard-depends on xaeroworldmap, so the whole Xaero family is kept off every run.
-    compileOnly("maven.modrinth:xaeroplus:${property("xaeroplus_version")}+fabric-${property("minecraft_version")}")
+    compileOnly("maven.modrinth:xaeroplus:${property("xaeroplus_version")}+fabric-26.3")
 
     compileOnly("maven.modrinth:modmenu:${property("modmenu_version")}")
 

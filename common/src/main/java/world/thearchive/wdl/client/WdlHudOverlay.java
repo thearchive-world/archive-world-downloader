@@ -5,14 +5,12 @@ package world.thearchive.wdl.client;
 
 import com.mojang.logging.LogUtils;
 import java.util.OptionalLong;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -75,7 +73,7 @@ public final class WdlHudOverlay {
     }
 
     /** Draw one frame. */
-    public static void render(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
+    public static void render(GuiGraphicsExtractor guiGraphics) {
         try {
             Minecraft minecraft = Minecraft.getInstance();
             HudConfig config = Wdl.config().hud();
@@ -132,7 +130,7 @@ public final class WdlHudOverlay {
             return null;
         }
         float alpha = sinceDone <= lingerMillis ? 1.0f : 1.0f - (sinceDone - lingerMillis) / (float) FADE_TAIL_MILLIS;
-        return new Frame(Phase.DONE, counts, elapsed, SaveStage.NONE, 0.0f, Mth.clamp(alpha, 0.0f, 1.0f));
+        return new Frame(Phase.DONE, counts, elapsed, SaveStage.NONE, 0.0f, Math.clamp(alpha, 0.0f, 1.0f));
     }
 
     private static void updatePeekToggle(HudConfig config) {
@@ -163,15 +161,15 @@ public final class WdlHudOverlay {
 
         int screenWidth = surface.guiWidth();
         int screenHeight = surface.guiHeight();
-        int boxX = Mth.clamp(anchorX(config.anchor(), screenWidth, boxWidth) + config.offsetX(),
+        int boxX = Math.clamp(anchorX(config.anchor(), screenWidth, boxWidth) + config.offsetX(),
                 0, Math.max(0, screenWidth - boxWidth));
-        int boxY = Mth.clamp(anchorY(config.anchor(), screenHeight, boxHeight) + config.offsetY(),
+        int boxY = Math.clamp(anchorY(config.anchor(), screenHeight, boxHeight) + config.offsetY(),
                 0, Math.max(0, screenHeight - boxHeight));
 
         float alpha = frame.alpha();
         boolean shadow = !config.background();
         if (config.background()) {
-            int panelAlpha = Mth.clamp(Math.round(config.panelOpacity() / 100.0f * 255.0f * alpha), 0, 255);
+            int panelAlpha = Math.clamp(Math.round(config.panelOpacity() / 100.0f * 255.0f * alpha), 0, 255);
             surface.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight,
                     (panelAlpha << 24) | (BrandColors.PANEL & 0xFFFFFF));
         }
@@ -236,7 +234,7 @@ public final class WdlHudOverlay {
         int textColor = withAlpha(BrandColors.IVORY, alpha);
         int textY = y + (SAVING_BAR_HEIGHT - font.lineHeight) / 2 + 1;
         surface.text(font, phaseLabel(stage), x + 2, textY, textColor, true);
-        int percent = Math.round(Mth.clamp(fraction, 0.0f, 1.0f) * 100.0f);
+        int percent = Math.round(Math.clamp(fraction, 0.0f, 1.0f) * 100.0f);
         Component percentText = Component.translatable("wdl.hud.percent", percent);
         surface.text(font, percentText, x + width - font.width(percentText) - 1, textY, textColor, true);
     }
@@ -265,7 +263,7 @@ public final class WdlHudOverlay {
 
         if (frame.phase() == Phase.SAVING) {
             rowY += LINE_HEIGHT;
-            int percent = Math.round(Mth.clamp(frame.progress(), 0.0f, 1.0f) * 100.0f);
+            int percent = Math.round(Math.clamp(frame.progress(), 0.0f, 1.0f) * 100.0f);
             surface.text(font, Component.translatable("wdl.hud.label.stage"), rowX, rowY, textColor, shadow);
             Component stageValue = Component.translatable("wdl.hud.stage_percent", phaseLabel(frame.stage()), percent);
             surface.text(font, stageValue, rowX + rowWidth - font.width(stageValue), rowY,
@@ -283,7 +281,7 @@ public final class WdlHudOverlay {
     private static void fillBar(RenderSurface surface, int x, int y, int width, int height, float fraction,
             float alpha) {
         surface.fill(x, y, x + width, y + height, withAlpha(lighten(BrandColors.PANEL, TRACK_LIGHTEN), alpha));
-        int filled = Math.round(width * Mth.clamp(fraction, 0.0f, 1.0f));
+        int filled = Math.round(width * Math.clamp(fraction, 0.0f, 1.0f));
         if (filled > 0) {
             surface.fill(x, y, x + filled, y + height, withAlpha(BrandColors.AMBER, alpha));
         }
@@ -330,7 +328,7 @@ public final class WdlHudOverlay {
     }
 
     private static int withAlpha(int rgb, float alpha) {
-        int alphaByte = Mth.clamp(Math.round(alpha * 255.0f), 0, 255);
+        int alphaByte = Math.clamp(Math.round(alpha * 255.0f), 0, 255);
         return (alphaByte << 24) | (rgb & 0xFFFFFF);
     }
 
@@ -342,6 +340,6 @@ public final class WdlHudOverlay {
     }
 
     private static int lightenChannel(int channel, float amount) {
-        return Mth.clamp(Math.round(channel + (255 - channel) * amount), 0, 255);
+        return Math.clamp(Math.round(channel + (255 - channel) * amount), 0, 255);
     }
 }

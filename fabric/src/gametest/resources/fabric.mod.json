@@ -76,7 +76,8 @@
       "world.thearchive.wdl.fabric.gametest.WdlContentsHeldEntityTest",
       "world.thearchive.wdl.fabric.gametest.WdlMapFinishOrderTest",
       "world.thearchive.wdl.fabric.gametest.WdlMapCounterRecoverTest",
-      "world.thearchive.wdl.fabric.gametest.WdlContainerSkipHintTest"
+      "world.thearchive.wdl.fabric.gametest.WdlContainerSkipHintTest",
+      "world.thearchive.wdl.fabric.gametest.WdlPauseRowAnchorTest"
     ]
   },
   "depends": {

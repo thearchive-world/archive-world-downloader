@@ -29,7 +29,7 @@ class MenuChangeTrackerTest {
     private static List<Slot> slotsOver(SimpleContainer container) {
         List<Slot> slots = new ArrayList<>(container.getContainerSize());
         for (int i = 0; i < container.getContainerSize(); i++) {
-            slots.add(new Slot(container, i, 0, 0));
+            slots.add(new Slot(container, i, 0, 0, Slot.Section.CONTAINER));
         }
         return slots;
     }

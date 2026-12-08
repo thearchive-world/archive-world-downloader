@@ -3,10 +3,12 @@
 
 package world.thearchive.wdl.platform;
 
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.logging.LogUtils;
@@ -23,10 +25,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.client.gui.screens.reporting.DraftIconButton;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -226,8 +231,8 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
 
     static @Nullable AbstractWidget anchor(@Nullable AbstractWidget disconnect, List<AbstractWidget> widgets,
             int screenWidth, int screenHeight) {
-        // The named button is read off the screen rather than out of the list, and Init.Post can fire on a loader
-        // where another mod cancelled Init.Pre so init() never ran, leaving a stale field beside a cleared list.
+        // The named button is read off the screen rather than out of the list, so it anchors the row only while the
+        // list holds it too.
         if (disconnect != null && usable(disconnect, screenWidth, screenHeight) && widgets.contains(disconnect)) {
             return disconnect;
         }
@@ -260,11 +265,23 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
                 && widget.getY() >= 0 && widget.getY() + widget.getHeight() <= screenHeight;
     }
 
-    /**
-     * Vanilla's own reference to the pause screen's disconnect button. The per-loader plug widens or transforms the
-     * non-public field.
-     */
-    protected abstract @Nullable AbstractWidget disconnectButton(Screen pauseScreen);
+    // Vanilla keeps no field for the pause screen's disconnect button and builds it as the screen's only
+    // DraftIconButton. Another mod adding its own DraftIconButton leaves none named, and the column fallback decides.
+    private static @Nullable AbstractWidget disconnectButton(Screen screen) {
+        if (!(screen instanceof PauseScreen)) {
+            return null;
+        }
+        AbstractWidget found = null;
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof DraftIconButton button) {
+                if (found != null) {
+                    return null;
+                }
+                found = button;
+            }
+        }
+        return found;
+    }
 
     private static int run(Runnable action) {
         action.run();
@@ -274,9 +291,28 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
     private static CompletableFuture<Suggestions> suggestDownloads(SuggestionsBuilder builder) {
         Path savesDirectory = Minecraft.getInstance().getLevelSource().getBaseDir();
         try {
-            return SharedSuggestionProvider.suggest(DownloadFolders.listManaged(savesDirectory), builder);
+            return SuggestionContext.suggest(DownloadFolders.listManaged(savesDirectory), builder);
         } catch (IOException exception) {
             return builder.buildFuture();
+        }
+    }
+
+    /**
+     * A greedy string whose own type suggests the download folders. NeoForge copies a client command's argument types
+     * as they are, but fails the join on a node whose suggestion provider is not the game's own suggestion wrapper.
+     */
+    private static final class DownloadFolderArgument implements ArgumentType<String> {
+        @Override
+        public String parse(StringReader reader) {
+            String text = reader.getRemaining();
+            reader.setCursor(reader.getTotalLength());
+            return text;
+        }
+
+        @Override
+        public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context,
+                SuggestionsBuilder builder) {
+            return suggestDownloads(builder);
         }
     }
 
@@ -298,8 +334,7 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
                 .then(literal.apply("status").executes(context -> run(commands.status())))
                 .then(literal.apply("config").executes(context -> run(commands.config())))
                 .then(literal.apply("downloads").executes(context -> run(commands.openDownloads())))
-                .then(literal.apply("resume").then(argument.apply("folder", StringArgumentType.greedyString())
-                        .suggests((context, builder) -> suggestDownloads(builder))
+                .then(literal.apply("resume").then(argument.apply("folder", new DownloadFolderArgument())
                         .executes(context -> run(() -> commands.resume()
                                 .accept(StringArgumentType.getString(context, "folder"))))));
     }

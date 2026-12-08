@@ -21,7 +21,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /**
  * Computes a chunk's heightmaps from its saved sections in the save's frame, the way vanilla primes them on load, so
  * they never depend on the client's own heightmaps or height range. Vanilla's own predicates on the bands where they
- * are code; on 26.3 the block sets of {@link VanillaBlockTags}.
+ * are code; on 26.4 the block sets of {@link VanillaBlockTags}.
  */
 final class ChunkHeightmaps {
     private static final int COLUMNS = 16 * 16;
