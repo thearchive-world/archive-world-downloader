@@ -1091,10 +1091,9 @@ settings.gradle.kts
 # declares the set for common, fabric and neoforge. The pattern also credits the subproject scripts: common, fabric and
 # forge/build.gradle.kts pin the 1.x JourneyMap API (journeymap-api 1.14.4-1.5-SNAPSHOT from jm.gserv.me) where 1.16.5
 # pins the 2.0 API from blamejared, common/build.gradle.kts builds on NeoGradle vanilla because NeoForm has no release
-# below 1.20.2, fabric/build.gradle.kts enables Loom's mixin annotation processor for the wdl.refmap.json the mixins
-# need, forge/build.gradle.kts is the Architectury Loom island build (added with the island, absent from dev), and
-# neoforge/build.gradle.kts is deleted with the loader. It also credits build-logic/build.gradle.kts, which depends on
-# the catalog's asm for the NullMarked rewrite wdl.nullness-conventions runs below Java 11; dev's build-logic has no
+# below 1.20.2, forge/build.gradle.kts is the Architectury Loom island build (added with the island, absent from dev),
+# and neoforge/build.gradle.kts is deleted with the loader. It also credits build-logic/build.gradle.kts, which depends
+# on the catalog's asm for the NullMarked rewrite wdl.nullness-conventions runs below Java 11; dev's build-logic has no
 # such dependency.
 build.gradle.kts
 
