@@ -94,11 +94,6 @@ if (providers.gradleProperty("javadoc_gate").orNull.toBoolean()) {
     tasks.named("check") { dependsOn(tasks.named("javadoc")) }
 }
 
-tasks.withType<AbstractArchiveTask>().configureEach {
-    isPreserveFileTimestamps = false
-    isReproducibleFileOrder = true
-}
-
 // Prints the compile tasks' own compiler rather than a java on PATH, so the release reproducibility record names the
 // JDK a third party must match.
 tasks.register("printCompileJavaVersion") {
