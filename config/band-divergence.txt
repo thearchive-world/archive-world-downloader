@@ -461,9 +461,8 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricModMenu.java
 # at 1.20.2 (deleted, not merely divergent); the launch update check still runs, only its ModMenu badge is gone.
 fabric/src/main/java/world/thearchive/wdl/fabric/WdlModMenuUpdateChecker.java
 
-# Added. 1.20.4, the mint parent, and dev both lack a forge/ tree; 1.20.2 ships Forge instead, on a separate ForgeGradle
-# island built by forge/gradlew, outside the root's include list. The directory pattern is right: nothing under forge/
-# is shared with 1.20.4 or dev.
+# Added. 1.20.4, the mint parent, and dev both lack a forge/ tree; 1.20.2 ships Forge instead, built by the forge
+# subproject on ForgeGradle 7. The directory pattern is right: nothing under forge/ is shared with 1.20.4 or dev.
 forge/
 
 # Added. On the Forge bands, 1.10.2 to 1.20.2, leaving a world while a download is still being written shows a saving
@@ -527,14 +526,13 @@ common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 # ships only some of the loader trees; common's own root stays required and scanned.
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
-# This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
-# pluginManagement lists neither, where dev lists both.
+# This root includes common, fabric and forge, where dev includes common, fabric and neoforge. No plugin this band
+# applies resolves from NeoForged's or Parchment's Maven, so pluginManagement lists neither, where dev lists both.
 settings.gradle.kts
 
-# The apply-false plugin block declares loom, spotless and mod-publish-plugin, the catalog-pinned plugins 1.20.2's
-# subprojects apply, and no moddev, since 1.20.2 ships no NeoForge (1.20.4, the mint parent, and dev declare moddev for
-# their neoforge subprojects).
+# The apply-false plugin block declares the catalog-pinned loom, spotless and mod-publish-plugin that 1.20.2's
+# subprojects apply, plus ForgeGradle 7 and Renamer at the versions forge applies, and no moddev, since 1.20.2 ships no
+# NeoForge (1.20.4, the mint parent, and dev declare moddev for their neoforge subprojects and ship no Forge).
 /build.gradle.kts
 
 # The catalog carries loom, spotless and mod-publish-plugin and no moddev entry, since 1.20.2 ships no NeoForge
@@ -561,8 +559,8 @@ fabric/build.gradle.kts
 .github/workflows/ci.yml
 
 # Reads the loader set from settings.gradle.kts's include statements rather than assuming exactly two, since 1.20.2
-# includes only fabric at the root and builds Forge separately under forge/; the byte-diff runs on that one jar, and a
-# second arm builds the forge/ island twice and byte-diffs its ship jar, which dev's job has no island to compare.
+# includes fabric and forge where dev includes fabric and neoforge; the byte-diff runs on those two jars, and a second
+# arm builds the forge/ island twice and byte-diffs its ship jar, which dev's job has no island to compare.
 .github/workflows/reproducibility.yml
 
 # Below 1.20.3 there is no crafter, so the scalar carry-forward's note names the brewing stand's keys alone.
