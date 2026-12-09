@@ -1,3 +1,5 @@
+import net.neoforged.nfrtgradle.CreateMinecraftArtifacts
+import net.neoforged.nfrtgradle.NeoFormRuntimeTask
 import wdl.buildlogic.registerVerifyProductionJar
 
 plugins {
@@ -29,7 +31,11 @@ val parchmentMinecraft = providers.gradleProperty("parchment_minecraft_version")
 val parchmentMappings = providers.gradleProperty("parchment_mappings_version")
 
 neoForge {
-    version = property("neoforge_version") as String
+    // ModDevGradle recompiles Minecraft unless the CI variable is "true"; this gives local builds CI's pipeline.
+    enable {
+        version = property("neoforge_version") as String
+        isDisableRecompilation = true
+    }
     if (parchmentMinecraft.isPresent && parchmentMappings.isPresent) {
         parchment {
             minecraftVersion = parchmentMinecraft.get()
@@ -60,6 +66,15 @@ neoForge {
 if (!providers.gradleProperty("neoforge_fml_unit_test").map { it.toBoolean() }.orElse(true).get()) {
     sourceSets.named("test") { java.exclude("**/NeoForgeServiceResolutionTest.java") }
     tasks.named<Test>("test") { failOnNoDiscoveredTests = false }
+}
+
+// The NeoForm runner and its tools run on the Java that runs the build, so they need no toolchain of their own.
+val buildJavaExecutable = javaToolchains.launcherFor {}.map { it.executablePath.asFile.absolutePath }
+tasks.withType<NeoFormRuntimeTask>().configureEach {
+    javaExecutable = buildJavaExecutable
+}
+tasks.withType<CreateMinecraftArtifacts>().configureEach {
+    toolsJavaExecutable = buildJavaExecutable
 }
 
 tasks.named<ProcessResources>("processResources") {
