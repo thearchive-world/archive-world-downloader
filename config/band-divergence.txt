@@ -1227,8 +1227,7 @@ settings.gradle.kts
 # The apply-false plugin block declares only the catalog-pinned plugins a subproject on 1.15.2 applies, where dev
 # declares the set for common, fabric and neoforge. The pattern also credits the subproject scripts: common, fabric and
 # forge/build.gradle.kts pin the 1.x JourneyMap API (journeymap-api 1.14.4-1.5-SNAPSHOT from jm.gserv.me) where 1.16.5
-# pins the 2.0 API from blamejared, fabric/build.gradle.kts enables Loom's mixin annotation processor for the
-# wdl.refmap.json the mixins need, and forge/build.gradle.kts is the Architectury Loom island build. It also credits
+# pins the 2.0 API from blamejared, and forge/build.gradle.kts is the Architectury Loom island build. It also credits
 # build-logic/build.gradle.kts, which depends on the catalog's asm for the NullMarked rewrite wdl.nullness-conventions
 # runs below Java 11; dev's build-logic has no such dependency.
 build.gradle.kts

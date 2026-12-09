@@ -16,14 +16,6 @@ base {
 loom {
     // Runtime application is declared in fabric.mod.json; both point at the same file.
     accessWidenerPath.set(file("src/main/resources/wdl.accesswidener"))
-
-    // The mixins need Loom's mixin annotation processor: it emits the refmap that maps their targets from the Mojmap
-    // compile names to the intermediary names the shipped jar runs against. Without this block no refmap ships, and the
-    // mixins fail to apply on a real client with "No refMap loaded".
-    mixin {
-        useLegacyMixinAp.set(true)
-        defaultRefmapName.set("wdl.refmap.json")
-    }
 }
 
 // This band's Minecraft version predates the Fabric client game test framework (fabric-client-gametest-api-v1, first
