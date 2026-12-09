@@ -38,7 +38,8 @@ public final class WdlForge {
         ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.CONFIGGUIFACTORY,
                 () -> (minecraft, modListScreen) -> Wdl.createSettingsScreen(modListScreen));
         MinecraftForge.EVENT_BUS.addListener(
-                (ClientPlayerNetworkEvent.LoggedInEvent event) -> ForgeConnectionTee.install(event.getNetworkManager()));
+                (ClientPlayerNetworkEvent.LoggedInEvent event) -> ForgeConnectionTee
+                        .install(event.getNetworkManager()));
         MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock event) -> {
             BlockPos clicked = event.getPos();
             BlockHitResult hit = new BlockHitResult(
