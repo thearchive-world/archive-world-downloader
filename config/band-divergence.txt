@@ -1083,18 +1083,18 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
 # This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge. The pattern also credits forge/settings.gradle.kts, the island root that declares the
-# Architectury Loom plugin repositories, added with the island and absent from dev.
+# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
+# pluginManagement lists neither, where dev lists both. The pattern also credits forge/settings.gradle.kts, the island
+# root that declares the Architectury Loom plugin repositories, added with the island and absent from dev.
 settings.gradle.kts
 
 # The apply-false plugin block declares only the catalog-pinned plugins a subproject on 1.14.4 applies, where dev
 # declares the set for common, fabric and neoforge. The pattern also credits the subproject scripts: common, fabric and
 # forge/build.gradle.kts pin the 1.x JourneyMap API (journeymap-api 1.14.4-1.5-SNAPSHOT from jm.gserv.me) where 1.16.5
-# pins the 2.0 API from blamejared, common/build.gradle.kts builds on NeoGradle vanilla because NeoForm has no release
-# below 1.20.2, forge/build.gradle.kts is the Architectury Loom island build (added with the island, absent from dev),
-# and neoforge/build.gradle.kts is deleted with the loader. It also credits build-logic/build.gradle.kts, which depends
-# on the catalog's asm for the NullMarked rewrite wdl.nullness-conventions runs below Java 11; dev's build-logic has no
-# such dependency.
+# pins the 2.0 API from blamejared, forge/build.gradle.kts is the Architectury Loom island build (added with the island,
+# absent from dev), and neoforge/build.gradle.kts is deleted with the loader. It also credits
+# build-logic/build.gradle.kts, which depends on the catalog's asm for the NullMarked rewrite wdl.nullness-conventions
+# runs below Java 11; dev's build-logic has no such dependency.
 build.gradle.kts
 
 # The catalog carries only the plugins some build on 1.14.4 applies, so it has no moddev entry (dev's carries loom,
