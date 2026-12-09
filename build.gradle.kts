@@ -1,5 +1,7 @@
+// No Fabric Loom on the root plugin classpath: Architectury Loom, which forge applies, is a Fabric Loom fork in the
+// same net.fabricmc.loom package, and a Fabric Loom declared here or in settings shadows it in forge, so common and
+// fabric each declare their own.
 plugins {
-    alias(libs.plugins.loom) apply false
     // Spotless is declared here (not in build-logic) and applied per-subproject: loaded from the
     // build-logic included build, its Eclipse JDT formatter fails intermittently
     // (InvocationTargetException) under the configuration cache + build cache + parallel execution,

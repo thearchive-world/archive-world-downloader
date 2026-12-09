@@ -872,11 +872,11 @@ common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 # the map keys); below 1.16 TestRegistries only runs the bootstrap.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.java
 
-# The Forge island's manifest carries loaderVersion [31,), Forge 31.x for 1.15.2, versus the [36,) of the 1.16.5 mint
-# parent; dev ships no forge/ tree at all.
+# The Forge manifest carries loaderVersion [31,), Forge 31.x for 1.15.2, versus the [36,) of the 1.16.5 mint parent;
+# dev ships no forge/ tree at all.
 forge/src/main/resources/META-INF/mods.toml
 
-# Absent from dev, which ships no forge/ tree: the island's resource pack_format is 5 for 1.15.2, versus the parent's
+# Absent from dev, which ships no forge/ tree: the Forge resource pack_format is 5 for 1.15.2, versus the parent's
 # 6 for 1.16.5.
 forge/src/main/resources/pack.mcmeta
 
@@ -908,7 +908,7 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 # 1.16 there is no LevelResource, so the singleplayer save root is the storage source's base directory resolved
 # against the level id. Wdl also carries onClientDisconnect, the entry the MinecraftDisconnectMixin calls, and a
 # VersionAdapter fallback that reads the META-INF/services provider file directly when ServiceLoader finds none,
-# which the Forge 31 island resolves through (carried by 1.10.2 through 1.15.2). Java 8 form: no switch expressions
+# which Forge 31 resolves the adapter through (carried by 1.10.2 through 1.15.2). Java 8 form: no switch expressions
 # (Java 14), ServiceLoader.findFirst (Java 9), String.isBlank (Java 11) or List.of.
 common/src/main/java/world/thearchive/wdl/Wdl.java
 
@@ -1219,18 +1219,19 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 # constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
-# This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
-# pluginManagement lists neither, where dev lists both. The pattern also credits forge/settings.gradle.kts, the island
-# root that declares the Architectury Loom plugin repositories.
+# This root includes common, fabric and forge, where dev includes common, fabric and neoforge. Its pluginManagement
+# lists Architectury's and Forge's Mavens for the Architectury Loom forge applies, which dev does not, and neither
+# NeoForged's nor Parchment's, which dev lists, since no plugin this band applies resolves from them.
 settings.gradle.kts
 
-# The apply-false plugin block declares only the catalog-pinned plugins a subproject on 1.15.2 applies, where dev
-# declares the set for common, fabric and neoforge. The pattern also credits the subproject scripts: common, fabric and
+# The apply-false plugin block declares spotless and mod-publish-plugin from the catalog and no Fabric Loom, where dev
+# also declares loom and moddev: Architectury Loom, which forge applies, is a Fabric Loom fork in the same
+# net.fabricmc.loom package, so a Fabric Loom on the root plugin classpath would shadow it there, and common and fabric
+# each declare Fabric Loom with its version instead. The pattern also credits the subproject scripts: common, fabric and
 # forge/build.gradle.kts pin the 1.x JourneyMap API (journeymap-api 1.14.4-1.5-SNAPSHOT from jm.gserv.me) where 1.16.5
-# pins the 2.0 API from blamejared, and forge/build.gradle.kts is the Architectury Loom island build. It also credits
-# build-logic/build.gradle.kts, which depends on the catalog's asm for the NullMarked rewrite wdl.nullness-conventions
-# runs below Java 11; dev's build-logic has no such dependency.
+# pins the 2.0 API from blamejared, and forge/build.gradle.kts builds the Forge jar on Architectury Loom, which dev does
+# not ship. It also credits build-logic/build.gradle.kts, which depends on the catalog's asm for the NullMarked rewrite
+# wdl.nullness-conventions runs below Java 11; dev's build-logic has no such dependency.
 build.gradle.kts
 
 # The catalog carries only the plugins some build on 1.15.2 applies, so it has no moddev entry (dev's carries loom,
