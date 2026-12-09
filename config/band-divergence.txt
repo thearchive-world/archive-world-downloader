@@ -1186,9 +1186,9 @@ common/src/test/java/world/thearchive/wdl/ResumeFlowTest.java
 # constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
-# Below Java 11 this file points the pitest task at the Java 8 toolchain where mcp_mappings_version marks a classic-MCP
-# band (legacy FML cannot static-initialize past Java 8) and at the Java the build runs on otherwise; dev, a Java 25
-# band, carries no PITest launcher block.
+# Below Java 11 this file points the pitest task at the Java 8 toolchain on a band below Minecraft 1.13 (legacy FML
+# cannot static-initialize past Java 8) and at the Java the build runs on otherwise; dev, a Java 25 band, carries no
+# PITest launcher block.
 build-logic/src/main/kotlin/wdl.java-conventions.gradle.kts
 
 # This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
