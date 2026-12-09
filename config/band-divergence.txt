@@ -764,7 +764,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
 # This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge.
+# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
+# pluginManagement lists neither, where dev lists both.
 settings.gradle.kts
 
 # The apply-false plugin block declares only the catalog-pinned plugins a subproject on 1.17.1 applies, where dev
