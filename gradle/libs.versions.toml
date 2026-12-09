@@ -1,6 +1,6 @@
 [versions]
 loom = "1.19.7"
-moddev = "2.0.149"
+moddev = "2.0.150"
 spotless = "8.12.0"
 errorprone-plugin = "5.2.0"
 mod-publish-plugin = "2.2.1"
