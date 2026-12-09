@@ -584,19 +584,20 @@ common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
 # The root includes common and fabric, the second loader being Forge, built by the island under forge/, where dev
-# includes common, fabric and neoforge.
+# includes common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
+# pluginManagement lists neither, where dev lists both.
 /settings.gradle.kts
 
 # The apply-false plugin block declares loom, spotless and mod-publish-plugin, the catalog-pinned plugins 1.20.1's
-# subprojects apply, and no moddev (1.20.2 declares moddev for its ModDevGradle-built common; dev declares the set for
-# common, fabric and neoforge).
+# subprojects apply, and no moddev, since 1.20.1 ships no NeoForge (dev declares moddev for its neoforge subproject;
+# 1.20.2 also declares ForgeGradle 7 and Renamer for its forge subproject).
 /build.gradle.kts
 
-# NeoForm has no 1.20.1 release, so common builds on NeoGradle's vanilla plugin (net.neoforged.gradle.vanilla, versioned
-# inline) over the official client mappings, with net.minecraft:client as an implementation dependency and no Parchment
-# layer, where 1.20.2 and dev build on ModDevGradle Vanilla mode over a neoform_version. It pulls XaeroPlus's +forge
-# flavor (1.20.2's common pulls +neoforge) and both JourneyMap API generations, the loader-suffixless 1.9 SNAPSHOT and
-# the 2.0 -common flavor, from jm.gserv.me and maven.blamejared.com.
+# 1.20.1 is obfuscated, so common applies fabric-loom with layered Mojang plus Parchment mappings, as its Fabric build
+# does, and adds Parchment's repository, where dev (26.x, unobfuscated) applies the no-remap net.fabricmc.fabric-loom
+# with no mappings. It pulls XaeroPlus's +forge flavor (1.20.2's common pulls +neoforge) and both JourneyMap API
+# generations, the loader-suffixless 1.9 SNAPSHOT and the 2.0 -common flavor, from jm.gserv.me and
+# maven.blamejared.com.
 common/build.gradle.kts
 
 # 1.20.1 is obfuscated, so the Fabric build applies fabric-loom with layered Mojang plus Parchment mappings, declares
@@ -612,10 +613,9 @@ fabric/build.gradle.kts
 # maven.blamejared.com beside jm.gserv.me.
 forge/build.gradle.kts
 
-# The catalog carries loom, spotless and mod-publish-plugin, the plugins 1.20.1's builds apply, and no moddev entry
-# (1.20.2's carries a moddev entry for its ModDevGradle-built common; dev's carries loom for fabric, moddev for common
-# and neoforge, and mod-publish-plugin for fabric and neoforge); the tool libraries match dev's except JSpecify,
-# which dev holds at the release Minecraft ships from 1.21.11 on.
+# The catalog carries loom, spotless and mod-publish-plugin and no moddev entry, since 1.20.1 ships no NeoForge
+# (dev's carries moddev for its neoforge subproject); the tool libraries match dev's except JSpecify, which dev holds
+# at the release Minecraft ships from 1.21.11 on.
 gradle/libs.versions.toml
 
 # Below 1.20.2 a proxy's backend switch does not end the download (no configuration phase signals it), so the rider

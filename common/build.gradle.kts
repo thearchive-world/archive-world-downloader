@@ -1,5 +1,5 @@
 plugins {
-    id("net.neoforged.gradle.vanilla") version "7.1.39"
+    id("fabric-loom")
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
@@ -16,13 +16,6 @@ spotless {
         trimTrailingWhitespace()
         endWithNewline()
     }
-}
-
-// NeoForm has no release below 1.20.2, so ModDevGradle Vanilla mode (which resolves the net.neoforged:neoform
-// coordinate) cannot target an older Minecraft. An implementation dependency is inherited by the test source set, so
-// the headless JUnit suite boots the vanilla registries against it with no extra wiring.
-dependencies {
-    implementation("net.minecraft:client:${property("minecraft_version")}")
 }
 
 // Scope is a fail-closed ALLOWLIST, never a package glob. A glob would auto-enroll every future IO/session class the
@@ -407,13 +400,27 @@ tasks.named("check") {
 }
 
 repositories {
+    maven("https://maven.parchmentmc.org") { content { includeGroup("org.parchmentmc.data") } }
     maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://jm.gserv.me/repository/maven-snapshots/") { content { includeGroup("info.journeymap") } }
     maven("https://maven.blamejared.com") { content { includeGroup("info.journeymap") } }
 }
 
+val parchmentMinecraft = providers.gradleProperty("parchment_minecraft_version")
+val parchmentMappings = providers.gradleProperty("parchment_mappings_version")
+
 dependencies {
-    // common is Mojmap here (NeoGradle vanilla), so it needs a flavor that names Minecraft's classes in Mojmap.
+    minecraft("com.mojang:minecraft:${property("minecraft_version")}")
+    mappings(loom.layered {
+        officialMojangMappings()
+        if (parchmentMinecraft.isPresent && parchmentMappings.isPresent) {
+            parchment("org.parchmentmc.data:parchment-${parchmentMinecraft.get()}:${parchmentMappings.get()}@zip")
+        }
+    })
+    compileOnly("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
+    testCompileOnly("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
+
+    // common is Mojmap here, so it needs a flavor that names Minecraft's classes in Mojmap.
     // XaeroPlus publishes no separate +neoforge-1.20.1 file.
     compileOnly("maven.modrinth:xaeroplus:${property("xaeroplus_version")}+forge-${property("minecraft_version")}")
 
