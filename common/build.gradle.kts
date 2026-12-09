@@ -1,5 +1,5 @@
 plugins {
-    id("net.neoforged.moddev")
+    id("net.fabricmc.fabric-loom")
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
@@ -17,26 +17,6 @@ spotless {
         endWithNewline()
     }
 }
-
-// Parchment param-name mappings are layered only on bands that publish them; a band with no Parchment
-// release (26.x) omits both properties and skips the parchment block below.
-val parchmentMinecraft = providers.gradleProperty("parchment_minecraft_version")
-val parchmentMappings = providers.gradleProperty("parchment_mappings_version")
-
-neoForge {
-    neoFormVersion = property("neoform_version") as String
-    if (parchmentMinecraft.isPresent && parchmentMappings.isPresent) {
-        parchment {
-            minecraftVersion = parchmentMinecraft.get()
-            mappingsVersion  = parchmentMappings.get()
-        }
-    }
-}
-
-// MDG Vanilla-mode puts net.minecraft.* (classes + bundled vanilla data) on the MAIN classpath;
-// addModdingDependenciesTo wires those same modding deps into the test source set so plain JUnit tests can boot vanilla
-// registries headlessly.
-neoForge.addModdingDependenciesTo(sourceSets["test"])
 
 // Scope is a fail-closed ALLOWLIST, never a package glob. A glob would auto-enroll every future IO/session class the
 // moment it lands.
@@ -427,7 +407,11 @@ repositories {
 }
 
 dependencies {
-    // common is ModDev, so pull the NeoForge (Mojmapped) flavor to match the classpath.
+    "minecraft"("com.mojang:minecraft:${property("minecraft_version")}")
+    compileOnly("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
+    testCompileOnly("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
+
+    // common compiles against Mojmap, so pull the NeoForge (Mojmapped) flavor to match the classpath.
     compileOnly("maven.modrinth:xaeroplus:${property("xaeroplus_version")}+neoforge-26.3")
 
     // The -common flavor is Mojmap-named, matching this classpath.
