@@ -416,6 +416,10 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlOutlineRenderSm
 # the mod dependencies through the mod* configurations and ships remapJar; 26.1 ships unobfuscated, so the 26.x build
 # applies the no-remap net.fabricmc.fabric-loom, plain configurations and the plain jar.
 fabric/build.gradle.kts
+# 1.21.11 is obfuscated, so its common build applies fabric-loom with layered Mojang plus Parchment mappings, as
+# its Fabric build does, and adds Parchment's repository; 26.1 ships unobfuscated, so the 26.x build applies the
+# no-remap net.fabricmc.fabric-loom with no mappings.
+common/build.gradle.kts
 
 # Deleted through 1.21.11: the file fixes this test drives arrive at 26.1.
 common/src/test/java/world/thearchive/wdl/adapter/OldDownloadUpgradeTest.java
