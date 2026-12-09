@@ -159,7 +159,7 @@ jobs:
           # order across parallel stdout.
           JARS=()
           LOADER_TASKS=()
-          for loader in fabric neoforge; do
+          for loader in fabric neoforge forge; do
             if grep -E '^[[:space:]]*include\(' settings.gradle.kts | grep -q "\"${loader}\""; then
               LOADER_TASKS+=(":${loader}:printProductionJar")
             fi
@@ -175,10 +175,10 @@ jobs:
               [ -e "$j" ] && JARS+=("$j")
             done
           fi
-          mapfile -t JARS < <(printf '%s\n' "${JARS[@]}" | sort)
           if [ "${#JARS[@]}" -eq 0 ]; then
             echo "::error::no production jars found (loaders: ${LOADER_TASKS[*]:-none}, forge island: $([ -f forge/gradlew ] && echo yes || echo no))"; exit 1
           fi
+          mapfile -t JARS < <(printf '%s\n' "${JARS[@]}" | sort)
           for j in "${JARS[@]}"; do
             [ -s "$j" ] || { echo "::error::production jar missing or empty: $j"; exit 1; }
           done
@@ -261,9 +261,8 @@ jobs:
           fi
           CHANGELOG="$(printf '%s\n\n%s\n' "$NOTES" "$(cat "$RECORD")")"
           export CHANGELOG
-          # Root loaders (fabric and/or neoforge) publish from the root build; skip it on a forge-only band, whose root
-          # includes no loader subproject and so has no publishMods task.
-          if grep -E '^[[:space:]]*include\(' settings.gradle.kts | grep -qE '"fabric"|"neoforge"'; then
+          # A band with only the forge/ island has no root publishMods task.
+          if grep -E '^[[:space:]]*include\(' settings.gradle.kts | grep -qE '"fabric"|"neoforge"|"forge"'; then
             ./gradlew publishMods
           fi
           if [ -f forge/gradlew ]; then ( cd forge && ./gradlew publishMods ); fi
