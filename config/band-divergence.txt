@@ -539,12 +539,12 @@ common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.j
 # ServerData.Type.OTHER.
 common/src/test/java/world/thearchive/wdl/adapter/ReportSourceMotdTest.java
 
-# Added against dev, which ships no Forge island: the island manifest declares loaderVersion [47,), Forge 47.x for
-# 1.20.1, where 1.20.2's declares [48,).
+# Added against dev, which ships no Forge: the manifest declares loaderVersion [47,), Forge 47.x for 1.20.1, where
+# 1.20.2's declares [48,).
 forge/src/main/resources/META-INF/mods.toml
 
-# Added against dev, which ships no Forge island: the island's pack_format is 15, Minecraft 1.20.1's resource pack
-# format, where 1.20.2's is 18.
+# Added against dev, which ships no Forge: the pack_format is 15, Minecraft 1.20.1's resource pack format, where
+# 1.20.2's is 18.
 forge/src/main/resources/pack.mcmeta
 
 # Below 1.21.5 the CompoundTag and ListTag accessors getCompound, getList and getString return the value, where from
@@ -583,14 +583,13 @@ common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 # ships only some of the loader trees; common's own root stays required and scanned.
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
-# The root includes common and fabric, the second loader being Forge, built by the island under forge/, where dev
-# includes common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
-# pluginManagement lists neither, where dev lists both.
+# This root includes common, fabric and forge, where dev includes common, fabric and neoforge. No plugin this band
+# applies resolves from NeoForged's or Parchment's Maven, so pluginManagement lists neither, where dev lists both.
 /settings.gradle.kts
 
-# The apply-false plugin block declares loom, spotless and mod-publish-plugin, the catalog-pinned plugins 1.20.1's
-# subprojects apply, and no moddev, since 1.20.1 ships no NeoForge (dev declares moddev for its neoforge subproject;
-# 1.20.2 also declares ForgeGradle 7 and Renamer for its forge subproject).
+# The apply-false plugin block declares the catalog-pinned loom, spotless and mod-publish-plugin that 1.20.1's
+# subprojects apply, plus ForgeGradle 7 and Renamer at the versions forge applies, and no moddev, since 1.20.1 ships no
+# NeoForge (dev declares moddev for its neoforge subproject and ships no Forge).
 /build.gradle.kts
 
 # 1.20.1 is obfuscated, so common applies fabric-loom with layered Mojang plus Parchment mappings, as its Fabric build
@@ -607,10 +606,9 @@ common/build.gradle.kts
 # unconditional. Against 1.20.2 it adds maven.blamejared.com and the 2.0 API's -fabric flavor for the v2 plugin.
 fabric/build.gradle.kts
 
-# Added against dev, which ships no Forge island: the island builds the Forge jar on ForgeGradle 7 with Renamer, a
-# Gradle 9.9.3 build with its own wrapper. Against 1.20.2 it pulls XaeroPlus's +forge flavor rather than +neoforge and
-# both JourneyMap API generations, the loader-suffixless 1.9 snapshot file and the 2.0 -forge flavor, adding
-# maven.blamejared.com beside jm.gserv.me.
+# Added against dev, which ships no Forge: the forge subproject builds the Forge jar on ForgeGradle 7 with Renamer.
+# Against 1.20.2 it pulls XaeroPlus's +forge flavor rather than +neoforge and both JourneyMap API generations, the
+# loader-suffixless 1.9 snapshot file and the 2.0 -forge flavor, adding maven.blamejared.com beside jm.gserv.me.
 forge/build.gradle.kts
 
 # The catalog carries loom, spotless and mod-publish-plugin and no moddev entry, since 1.20.1 ships no NeoForge
