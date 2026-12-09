@@ -1,5 +1,5 @@
 plugins {
-    id("fabric-loom")
+    alias(libs.plugins.loom)
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")

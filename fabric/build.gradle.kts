@@ -1,7 +1,7 @@
 import wdl.buildlogic.registerVerifyProductionJar
 
 plugins {
-    id("fabric-loom")
+    alias(libs.plugins.loom)
     alias(libs.plugins.mod.publish.plugin)
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
