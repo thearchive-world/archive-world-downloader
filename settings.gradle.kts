@@ -8,4 +8,4 @@ pluginManagement {
 
 rootProject.name = "wdl"
 
-include("common", "fabric")
+include("common", "fabric", "forge")

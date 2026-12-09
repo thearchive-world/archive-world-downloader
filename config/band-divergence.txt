@@ -559,8 +559,8 @@ common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 # the map keys).
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.java
 
-# Added against dev, which ships no Forge island: the island manifest declares loaderVersion [40,), Forge 40.x for
-# 1.18.2, where 1.19.4's declares [45,).
+# Added against dev, which ships no Forge: the manifest declares loaderVersion [40,), Forge 40.x for 1.18.2, where
+# 1.19.4's declares [45,).
 forge/src/main/resources/META-INF/mods.toml
 
 # 1.18.2's pause-menu anchor is geometry-only (AbstractPlatformBridge.lowestColumnButton), so this file carries
@@ -568,8 +568,8 @@ forge/src/main/resources/META-INF/mods.toml
 # and dev both widen.
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
-# Added against dev, which ships no Forge island: the island's pack_format is 8, Minecraft 1.18.2's resource pack
-# format, where 1.19.4's is 13.
+# Added against dev, which ships no Forge: the pack_format is 8, Minecraft 1.18.2's resource pack format, where
+# 1.19.4's is 13.
 forge/src/main/resources/pack.mcmeta
 
 # Below the 1.19 registry split the code-defined registries are static fields on Registry (Registry.ENTITY_TYPE),
@@ -614,7 +614,7 @@ common/src/main/java/world/thearchive/wdl/adapter/BookshelfSlots.java
 
 # Below 1.19 there is no Component.literal factory, so the view layer's literals use the TextComponent
 # constructor, and the acknowledged-literals map reflects 1.18.2's set. The loader-root loop is skip-if-absent,
-# since 1.18.2 ships fabric and the forge island but no neoforge; common's own root stays required and scanned.
+# since 1.18.2 ships fabric and forge but no neoforge; common's own root stays required and scanned.
 common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 
 # Deleted below 1.19, with the chiseled-bookshelf slot-mask helper it tests (BookshelfSlots), since
@@ -706,16 +706,16 @@ common/src/test/java/world/thearchive/wdl/adapter/RiddenMountContentsFoldTest.ja
 # Below 1.21.9 the keybind category key is key.categories.wdl.downloader, the key.categories.* shape KeyMapping uses
 # below 1.21.9 (1.21.9's KeyMapping.Category derives key.category.wdl.downloader), so the external-consumer set names
 # that key. The loader-root loop is skip-if-absent for a loader root rather than dev's hard assertTrue, since 1.18.2
-# ships fabric and the forge island but no neoforge; common's own root stays required and scanned.
+# ships fabric and forge but no neoforge; common's own root stays required and scanned.
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
-# This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
-# pluginManagement lists neither, where dev lists both.
+# This root includes common, fabric and forge, where dev includes common, fabric and neoforge. No plugin this band
+# applies resolves from NeoForged's or Parchment's Maven, so pluginManagement lists neither, where dev lists both.
 /settings.gradle.kts
 
-# The apply-false plugin block declares only the catalog-pinned plugins 1.18.2's subprojects apply, where dev declares
-# the set for common, fabric and neoforge.
+# The apply-false plugin block declares the catalog-pinned loom, spotless and mod-publish-plugin that 1.18.2's
+# subprojects apply, plus ForgeGradle 7 and Renamer at the versions forge applies, where dev declares the set for
+# common, fabric and neoforge.
 /build.gradle.kts
 
 # 1.18.2 is obfuscated, so common applies fabric-loom with layered Mojang plus Parchment mappings, as its Fabric build
@@ -733,11 +733,11 @@ common/build.gradle.kts
 # shipping no 1.18.x build.
 fabric/build.gradle.kts
 
-# Added against dev, which ships no Forge island: the island builds the Forge jar on ForgeGradle 7 with Renamer, a
-# Gradle 9.9.3 build with its own wrapper, pulling the loader-suffixless JourneyMap API snapshot file from jm.gserv.me.
-# Against 1.19.4 it drops the XaeroPlus +forge pin and with it the Modrinth repository (XaeroPlus ships no 1.18.x build)
-# and adds the compile-only LWJGL lines it shares with 1.17.1, since Minecraft lists its LWJGL per OS on these game
-# versions and the Mavenizer's compile variant carries no library restricted to some OSes.
+# Added against dev, which ships no Forge: the forge subproject builds the Forge jar on ForgeGradle 7 with Renamer,
+# pulling the loader-suffixless JourneyMap API snapshot file from jm.gserv.me. Against 1.19.4 it drops the XaeroPlus
+# +forge pin and with it the Modrinth repository (XaeroPlus ships no 1.18.x build) and adds the compile-only LWJGL
+# lines it shares with 1.17.1, since Minecraft lists its LWJGL per OS on these game versions and the Mavenizer's
+# compile variant carries no library restricted to some OSes.
 forge/build.gradle.kts
 
 # The catalog carries only the plugins 1.18.2's build applies, so it has no moddev entry (dev's carries loom,
