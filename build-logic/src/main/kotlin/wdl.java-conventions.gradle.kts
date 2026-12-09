@@ -62,16 +62,15 @@ if (javaToolchain < 21) {
 }
 
 // PITest forks the suite rather than only reading class files, so its launcher has to be one the tests themselves can
-// run on. On the Loom Java-8 bands that is the Java the build itself runs on, since the PITest release they pin is
-// not Java 8 bytecode. A classic-MCP band cannot use that launcher: legacy FML reaches
+// run on. From Minecraft 1.13 on that is the Java the build itself runs on, since the PITest release those bands pin
+// is not Java 8 bytecode. A band below 1.13 cannot use that launcher: its Forge, legacy FML, reaches
 // sun.reflect.ReflectionFactory.newFieldAccessor, which exists only on Java 8, so every test that bootstraps the
 // vanilla registries dies on a newer JVM. Those bands therefore run PITest on their own Java-8 toolchain, against a
-// Java-8 PITest release pinned in common/build.gradle.kts. mcp_mappings_version is the discriminator: only a
-// classic-MCP band sets it. The pitest task is selected by name off JavaExec (its actual supertype), not by the
-// PitestTask type, since the pitest plugin is never on build-logic's classpath.
+// Java-8 PITest release pinned in common/build.gradle.kts. The pitest task is selected by name off JavaExec (its actual
+// supertype), not by the PitestTask type, since the pitest plugin is never on build-logic's classpath.
 val bandJavaVersion = providers.gradleProperty("java_version").get().toInt()
 if (bandJavaVersion < 11) {
-    val pitestLauncher = if (providers.gradleProperty("mcp_mappings_version").isPresent) {
+    val pitestLauncher = if (providers.gradleProperty("minecraft_version").get().split('.')[1].toInt() < 13) {
         javaToolchains.launcherFor {
             languageVersion = JavaLanguageVersion.of(bandJavaVersion)
             vendor = JvmVendorSpec.ADOPTIUM
