@@ -133,7 +133,7 @@ jobs:
           # on an include line, so a comment line naming a loader cannot false-positive -- and never assert a
           # :<loader>:printProductionJar for a project this band does not include.
           LOADER_TASKS=()
-          for loader in fabric neoforge; do
+          for loader in fabric neoforge forge; do
             if grep -E '^[[:space:]]*include\(' settings.gradle.kts | grep -q "\"${loader}\""; then
               LOADER_TASKS+=(":${loader}:printProductionJar")
             fi
@@ -143,7 +143,7 @@ jobs:
           # compare, and a run that compares nothing must not read as a passing check.
           if [ -f forge/gradlew ]; then ISLAND=true; else ISLAND=false; fi
           if [ "${#LOADER_TASKS[@]}" -eq 0 ] && [ "$ISLAND" = false ]; then
-            echo "::error::nothing to compare: settings.gradle.kts includes no :fabric/:neoforge and there is no forge/ island"
+            echo "::error::nothing to compare: settings.gradle.kts includes no :fabric/:neoforge/:forge and there is no forge/ island"
             exit 1
           fi
           # Run 1's jars do not survive the clean rebuild, so each run's jars are copied aside as they are hashed;
@@ -153,7 +153,7 @@ jobs:
             while read -r _ jar; do cp "$jar" "repro-jars/$1/"; done < "$1.sha"
           }
           if [ "${#LOADER_TASKS[@]}" -eq 0 ]; then
-            echo "no loader subprojects on this band (settings.gradle.kts includes no :fabric/:neoforge), so the root"
+            echo "no loader subprojects on this band (settings.gradle.kts includes no :fabric/:neoforge/:forge), so the root"
             echo "build produces no production jar; the forge/ island's ship jar is compared below."
             # An island can configure against the root's outputs (the hand-rolled one reads the Minecraft classpath the
             # root's Loom resolved out of common/build), so the root is assembled once here even though it yields no jar
