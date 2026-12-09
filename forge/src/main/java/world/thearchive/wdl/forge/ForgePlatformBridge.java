@@ -183,8 +183,8 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     }
 
     /**
-     * True. The patched {@code MultiPlayerGameMode.performUseItemOn} posts {@code RightClickBlock} before its
-     * spectator return, and {@code ForgeHooks.onRightClickBlock} posts to the bus unconditionally.
+     * True. The patched {@code MultiPlayerGameMode.performUseItemOn} posts {@code RightClickBlock} before its spectator
+     * return, and {@code ForgeHooks.onRightClickBlock} posts to the bus unconditionally.
      */
     @Override
     public boolean observesSpectatorBlockClick() {
