@@ -118,7 +118,7 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
             }
             buildPauseMenuRow(event.getGui(), widgets, primaryLabelKey, primaryEnabled, onPrimary,
                     onConfig)
-                    .forEach(event::addWidget);
+                            .forEach(event::addWidget);
         });
     }
 
