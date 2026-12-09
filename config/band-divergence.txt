@@ -528,8 +528,19 @@ common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
 # This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge.
+# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
+# pluginManagement lists neither, where dev lists both.
 settings.gradle.kts
+
+# The apply-false plugin block declares loom, spotless and mod-publish-plugin, the catalog-pinned plugins 1.20.2's
+# subprojects apply, and no moddev, since 1.20.2 ships no NeoForge (1.20.4, the mint parent, and dev declare moddev for
+# their neoforge subprojects).
+/build.gradle.kts
+
+# The catalog carries loom, spotless and mod-publish-plugin and no moddev entry, since 1.20.2 ships no NeoForge
+# (1.20.4's, the mint parent's, and dev's carry moddev for their neoforge subprojects); the tool libraries match dev's
+# except JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on.
+gradle/libs.versions.toml
 
 # The journeymap_api_coordinate pin 1.20.2-1.9 is the 1.9 JourneyMap API generation, published on jm.gserv.me rather
 # than maven.blamejared.com, so common's compile-only pin is the journeymap-api coordinate with a -neoforge-SNAPSHOT

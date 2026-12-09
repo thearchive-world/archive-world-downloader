@@ -1,13 +1,11 @@
 [versions]
 loom = "1.19.7"
-moddev = "2.0.150"
 spotless = "8.12.0"
 errorprone-plugin = "5.2.0"
 mod-publish-plugin = "2.2.1"
 
 [plugins]
 loom = { id = "fabric-loom", version.ref = "loom" }
-moddev = { id = "net.neoforged.moddev", version.ref = "moddev" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 mod-publish-plugin = { id = "me.modmuss50.mod-publish-plugin", version.ref = "mod-publish-plugin" }
 
