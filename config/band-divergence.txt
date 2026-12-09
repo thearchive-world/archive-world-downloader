@@ -710,18 +710,19 @@ common/src/test/java/world/thearchive/wdl/adapter/RiddenMountContentsFoldTest.ja
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
 # This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge.
+# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
+# pluginManagement lists neither, where dev lists both.
 /settings.gradle.kts
 
 # The apply-false plugin block declares only the catalog-pinned plugins 1.18.2's subprojects apply, where dev declares
 # the set for common, fabric and neoforge.
 /build.gradle.kts
 
-# NeoForm has no 1.18.x release, so common builds on NeoGradle's vanilla plugin (net.neoforged.gradle.vanilla, versioned
-# inline) over the official client mappings, with net.minecraft:client as an implementation dependency and no Parchment
-# layer, where dev builds on ModDevGradle Vanilla mode over a neoform_version. It pulls the loader-suffixless 1.9
-# JourneyMap API SNAPSHOT from jm.gserv.me and no XaeroPlus API (XaeroPlus ships no 1.18.x build); against 1.19.4 it
-# drops the XaeroPlus +forge pin and the deleted BookshelfSlots from the PITest target-class list.
+# 1.18.2 is obfuscated, so common applies fabric-loom with layered Mojang plus Parchment mappings, as its Fabric build
+# does, and adds Parchment's repository, where dev (26.x, unobfuscated) applies the no-remap net.fabricmc.fabric-loom
+# with no mappings. It pulls the loader-suffixless 1.9 JourneyMap API SNAPSHOT from jm.gserv.me and no XaeroPlus API
+# (XaeroPlus ships no 1.18.x build); against 1.19.4 it drops the XaeroPlus +forge pin and the deleted BookshelfSlots
+# from the PITest target-class list.
 common/build.gradle.kts
 
 # 1.18.2 is obfuscated, so the Fabric build applies fabric-loom with layered Mojang plus Parchment mappings, the mod*
