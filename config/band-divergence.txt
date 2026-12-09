@@ -729,12 +729,12 @@ common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 # map keys); below 1.16 TestRegistries only runs the bootstrap.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.java
 
-# Added with the Forge island, which dev does not ship: the island's manifest carries loaderVersion [28,), Forge 28.x
-# for 1.14.4, versus the [31,) of 1.15.2.
+# Added with Forge, which dev does not ship: the Forge manifest carries loaderVersion [28,), Forge 28.x for 1.14.4,
+# versus the [31,) of 1.15.2.
 forge/src/main/resources/META-INF/mods.toml
 
-# Added with the island and absent from dev, which ships no forge/ tree: the island's resource pack_format is 4 for
-# 1.14.4 (DetectedVersion's packVersion), versus 1.15.2's 5.
+# Added with Forge and absent from dev, which ships no forge/ tree: the Forge resource pack_format is 4 for 1.14.4
+# (DetectedVersion's packVersion), versus 1.15.2's 5.
 forge/src/main/resources/pack.mcmeta
 
 # Below the 1.19 registry split the code-defined registries are static fields on Registry (Registry.ENTITY_TYPE), not
@@ -760,7 +760,7 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 # Below 1.16 there is no LevelResource, so the singleplayer save root is the storage source's base directory resolved
 # against the level id. Wdl also carries onClientDisconnect, the entry the MinecraftDisconnectMixin calls, and a
 # VersionAdapter fallback that reads the META-INF/services provider file directly when ServiceLoader finds none,
-# which the Forge 28 island resolves through (carried by 1.10.2 through 1.15.2). Below 1.15 the client level is
+# which Forge 28 resolves the adapter through (carried by 1.10.2 through 1.15.2). Below 1.15 the client level is
 # MultiPlayerLevel (renamed ClientLevel at 1.15). Java 8 form: no switch expressions (Java 14), ServiceLoader.findFirst
 # (Java 9), String.isBlank (Java 11) or List.of.
 common/src/main/java/world/thearchive/wdl/Wdl.java
@@ -816,7 +816,7 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 # band's radius and 0; below 1.16 TestRegistries only runs the bootstrap. Java 8 form: no Set.of.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatCuratedGameRulesTest.java
 
-# Added with the Forge island, which dev does not ship. Below 1.19 the Forge client-registration APIs differ: the config
+# Added with Forge, which dev does not ship. Below 1.19 the Forge client-registration APIs differ: the config
 # screen is an ExtensionPoint.CONFIGGUIFACTORY BiFunction at Forge 28, not the ConfigGuiHandler.ConfigGuiFactory record
 # added at 1.17 nor the ConfigScreenHandler added at 1.19; keys register through ClientRegistry.registerKeyBinding
 # (fml.client.registry at Forge 28) during FMLClientSetupEvent rather than the RegisterKeyMappingsEvent added at 1.19,
@@ -829,7 +829,7 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatCuratedGameRulesTest.j
 # position and face.
 forge/src/main/java/world/thearchive/wdl/forge/WdlForge.java
 
-# Added with the Forge island, which dev does not ship. Below 1.19 keys register through
+# Added with Forge, which dev does not ship. Below 1.19 keys register through
 # ClientRegistry.registerKeyBinding (fml.client.registry at Forge 28) during FMLClientSetupEvent rather than the
 # RegisterKeyMappingsEvent added at 1.19, deferred through DeferredWorkQueue.runLater since the setup event has no
 # enqueueWork at Forge 28; the screen-init event is GuiScreenEvent.InitGuiEvent.Post (getGui/addWidget) rather than the
@@ -1004,7 +1004,7 @@ common/src/test/java/world/thearchive/wdl/core/report/DownloadReportLogTest.java
 # SemVer.parse is unwrapped with Optional.get and the release/game-version lists are Guava ImmutableList.of.
 common/src/test/java/world/thearchive/wdl/core/update/LatestReleaseTest.java
 
-# Added with the Forge island, which dev does not ship. Below Forge 40 the world-render hook is RenderWorldLastEvent
+# Added with Forge, which dev does not ship. Below Forge 40 the world-render hook is RenderWorldLastEvent
 # (no render stage, no frustum), not the RenderLevelStageEvent added at 1.18.2; the outline draws on it and uses the
 # shared renderer's null-frustum path. Below 1.15 the event carries no matrix stack either and the shared cull owns
 # the Tesselator buffer begin and flush, so the registrar hands the renderer only the null frustum and flushes
@@ -1082,16 +1082,17 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 # constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
-# This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
-# pluginManagement lists neither, where dev lists both. The pattern also credits forge/settings.gradle.kts, the island
-# root that declares the Architectury Loom plugin repositories, added with the island and absent from dev.
+# This root includes common, fabric and forge, where dev includes common, fabric and neoforge. Its pluginManagement
+# lists Architectury's and Forge's Mavens for the Architectury Loom forge applies, which dev does not, and neither
+# NeoForged's nor Parchment's, which dev lists, since no plugin this band applies resolves from them.
 settings.gradle.kts
 
-# The apply-false plugin block declares only the catalog-pinned plugins a subproject on 1.14.4 applies, where dev
-# declares the set for common, fabric and neoforge. The pattern also credits the subproject scripts: common, fabric and
+# The apply-false plugin block declares spotless and mod-publish-plugin from the catalog and no Fabric Loom, where dev
+# also declares loom and moddev: Architectury Loom, which forge applies, is a Fabric Loom fork in the same
+# net.fabricmc.loom package, so a Fabric Loom on the root plugin classpath would shadow it there, and common and fabric
+# each declare Fabric Loom with its version instead. The pattern also credits the subproject scripts: common, fabric and
 # forge/build.gradle.kts pin the 1.x JourneyMap API (journeymap-api 1.14.4-1.5-SNAPSHOT from jm.gserv.me) where 1.16.5
-# pins the 2.0 API from blamejared, forge/build.gradle.kts is the Architectury Loom island build (added with the island,
+# pins the 2.0 API from blamejared, forge/build.gradle.kts builds the Forge jar on Architectury Loom (added with Forge,
 # absent from dev), and neoforge/build.gradle.kts is deleted with the loader. It also credits
 # build-logic/build.gradle.kts, which depends on the catalog's asm for the NullMarked rewrite wdl.nullness-conventions
 # runs below Java 11; dev's build-logic has no such dependency.
