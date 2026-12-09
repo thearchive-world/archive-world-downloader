@@ -1192,8 +1192,9 @@ build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 build-logic/src/main/kotlin/wdl.java-conventions.gradle.kts
 
 # This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge. The pattern also credits forge/settings.gradle.kts, the island root that declares the
-# Architectury Loom plugin repositories.
+# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
+# pluginManagement lists neither, where dev lists both. The pattern also credits forge/settings.gradle.kts, the island
+# root that declares the Architectury Loom plugin repositories.
 settings.gradle.kts
 
 # The apply-false plugin block declares only the catalog-pinned plugins a subproject on 1.16.5 applies, where dev
