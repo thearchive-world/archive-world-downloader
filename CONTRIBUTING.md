@@ -92,10 +92,10 @@ Gradle, so the configuration cache and the loader classpath are honored; the "Ru
 matters on a branch with a `neoforge` module, whose unit-test run boots the mod loader and behaves
 differently under IntelliJ's own test runner. After sync, a dev-client run appears for each loader
 module the branch has, with the `clientGameTest` run where the branch carries that tier. On a Fabric
-branch, run `./gradlew genSources` once for readable Minecraft sources; ModDevGradle attaches
-NeoForge's on import. EditorConfig is bundled and on, so IntelliJ takes indentation and import layout
-from `.editorconfig`; the full formatter is Spotless, so run `./gradlew spotlessApply` to match the
-style gate.
+branch, run `./gradlew genSources` once for readable Minecraft sources; a `neoforge` module gets
+none, since its build does not recompile Minecraft. EditorConfig is bundled and on, so IntelliJ
+takes indentation and import layout from `.editorconfig`; the full formatter is Spotless, so run
+`./gradlew spotlessApply` to match the style gate.
 
 **Recommended plugins (optional):** CheckStyle-IDEA, pointed at `config/checkstyle/checkstyle.xml`,
 shows the Checkstyle rules live; the rules are enforced in CI regardless. Minecraft Development adds
@@ -104,9 +104,9 @@ and unused key checks, which pairs with the `en_us.json` key parity the build en
 features are unused here.
 
 **Other IDEs:** Eclipse and Visual Studio Code import the same Gradle build and get their run
-configurations from the loader plugin each module uses (ModDevGradle attaches NeoForge sources on
-import). Style and lint are enforced by `./gradlew build` in any editor; to match the formatter
-locally run `./gradlew spotlessApply`. Visual Studio Code needs Microsoft's Extension Pack for Java.
+configurations from the loader plugin each module uses. Style and lint are enforced by
+`./gradlew build` in any editor; to match the formatter locally run `./gradlew spotlessApply`. Visual
+Studio Code needs Microsoft's Extension Pack for Java.
 The license header is the same two lines in every editor, and `./gradlew build` fails if a Java file
 is missing it.
 
