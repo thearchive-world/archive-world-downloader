@@ -486,12 +486,12 @@ common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 # the map keys).
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.java
 
-# Added against dev, which ships no Forge island: the island manifest declares loaderVersion [45,), Forge 45.x for
-# 1.19.4, where 1.20.1's declares [47,).
+# Added against dev, which ships no Forge: the manifest declares loaderVersion [45,), Forge 45.x for 1.19.4, where
+# 1.20.1's declares [47,).
 forge/src/main/resources/META-INF/mods.toml
 
-# Added against dev, which ships no Forge island: the island's pack_format is 13, Minecraft 1.19.4's resource pack
-# format, where 1.20.1's is 15.
+# Added against dev, which ships no Forge: the pack_format is 13, Minecraft 1.19.4's resource pack format, where
+# 1.20.1's is 15.
 forge/src/main/resources/pack.mcmeta
 
 # Below 1.21.5 the CompoundTag and ListTag accessors getCompound, getList and getString return the value, where from
@@ -521,22 +521,22 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 common/src/test/java/world/thearchive/wdl/adapter/RiddenMountContentsFoldTest.java
 
 # The loader-root loop is skip-if-absent for a loader root rather than dev's hard assertTrue, since 1.19.4 ships
-# fabric and the forge island but no neoforge; common's own root stays required and scanned.
+# fabric and forge but no neoforge; common's own root stays required and scanned.
 common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 
 # Below 1.21.9 the keybind category key is key.categories.wdl.downloader, the key.categories.* shape KeyMapping uses
 # below 1.21.9 (1.21.9's KeyMapping.Category derives key.category.wdl.downloader), so the external-consumer set names
 # that key. The loader-root loop is skip-if-absent for a loader root rather than dev's hard assertTrue, since 1.19.4
-# ships fabric and the forge island but no neoforge; common's own root stays required and scanned.
+# ships fabric and forge but no neoforge; common's own root stays required and scanned.
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
-# This root includes common and fabric: the second loader is Forge, built by the island under forge/; dev includes
-# common, fabric and neoforge. No plugin this band applies resolves from NeoForged's or Parchment's Maven, so
-# pluginManagement lists neither, where dev lists both.
+# This root includes common, fabric and forge, where dev includes common, fabric and neoforge. No plugin this band
+# applies resolves from NeoForged's or Parchment's Maven, so pluginManagement lists neither, where dev lists both.
 /settings.gradle.kts
 
-# The apply-false plugin block declares only the catalog-pinned plugins 1.19.4's subprojects apply, where dev declares
-# the set for common, fabric and neoforge.
+# The apply-false plugin block declares the catalog-pinned loom, spotless and mod-publish-plugin that 1.19.4's
+# subprojects apply, plus ForgeGradle 7 and Renamer at the versions forge applies, where dev declares the set for
+# common, fabric and neoforge.
 /build.gradle.kts
 
 # 1.19.4 is obfuscated, so common applies fabric-loom with layered Mojang plus Parchment mappings, as its Fabric build
@@ -554,10 +554,10 @@ common/build.gradle.kts
 # maven.blamejared.com, 1.19.4 binding one JourneyMap generation.
 fabric/build.gradle.kts
 
-# Added against dev, which ships no Forge island: the island builds the Forge jar on ForgeGradle 7 with Renamer, a
-# Gradle 9.9.3 build with its own wrapper, pulling XaeroPlus's +forge flavor and the loader-suffixless 1.9 JourneyMap
-# API snapshot file from jm.gserv.me. Against 1.20.1 it drops the 2.0 generation's -forge flavor and
-# maven.blamejared.com, 1.19.4 binding one JourneyMap generation.
+# Added against dev, which ships no Forge: the forge subproject builds the Forge jar on ForgeGradle 7 with Renamer,
+# pulling XaeroPlus's +forge flavor and the loader-suffixless 1.9 JourneyMap API snapshot file from jm.gserv.me.
+# Against 1.20.1 it drops the 2.0 generation's -forge flavor and maven.blamejared.com, 1.19.4 binding one JourneyMap
+# generation.
 forge/build.gradle.kts
 
 # The catalog carries only the plugins 1.19.4's build applies, so it has no moddev entry (dev's carries loom,
