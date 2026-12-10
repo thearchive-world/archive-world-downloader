@@ -25,8 +25,8 @@
 # the resource reload, so the 26.x bootstrap also runs the DataComponentInitializers.
 common/src/test/java/world/thearchive/wdl/testsupport/TestRegistries.java
 
-# Below 1.21.4 the Fabric client game test API is unavailable, so client_gametest is false in gradle.properties
-# and this build script gates the automated capture-verification tier behind that flag.
+# Below 1.21.4 the Fabric client game test API is unavailable, so this build script creates no gametest source set and
+# no clientGameTest run.
 fabric/build.gradle.kts
 
 # 1.21.3's Fabric API draws the HUD overlay through HudRenderCallback, unconditionally after the whole vanilla HUD;
@@ -40,8 +40,8 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricClient.java
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 
 # Deleted: the client game tests dev carries under fabric/src/gametest/. fabric-client-gametest-api-v1 first shipped
-# at Minecraft 1.21.4; below it client_gametest=false in gradle.properties leaves the gametest source set uncreated
-# and its run unregistered, so nothing compiles the tree.
+# at Minecraft 1.21.4, so below it the Fabric build script creates no gametest source set and nothing compiles the
+# tree.
 fabric/src/gametest/
 
 # Below 1.21.4 the abstract Level declares no dragonParts(), which 1.21.4 added; the stub otherwise carries the 1.21.4
