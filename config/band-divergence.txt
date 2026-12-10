@@ -1121,9 +1121,10 @@ gradle/libs.versions.toml
 # which the Forge-only 1.13.2 root includes, and forge merges common by direct path.
 build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 
-# The deep-band era of the workflow: the Forge island's own build step, a Forge artifact upload, and per-loader upload
-# gates where dev uploads its Fabric and NeoForge jars ungated. Against 1.14.4's form the Fabric upload is gated on a
-# Fabric jar existing, 1.13.2 building none.
+# The deep-band era of the workflow: a Forge artifact upload and per-loader upload gates where dev uploads its Fabric
+# and NeoForge jars ungated. Against 1.14.4's form the Fabric upload is gated on a Fabric jar existing, 1.13.2 building
+# none, and the build retries once after wiping the .gradle/unimined caches when it fails before any :common or :forge
+# task, Unimined downloading Minecraft and Forge before either runs one.
 .github/workflows/ci.yml
 
 # 1.13.2 has no fox (Fox arrives at 1.14.4), so the sink saves no trust list and its Javadoc names the owner alone.

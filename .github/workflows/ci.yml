@@ -124,13 +124,28 @@ jobs:
           cache-provider: basic
 
       - name: Build (source-merge gate) + core invariant + headless suite
-        run: ./gradlew build --stacktrace
+        # Unimined downloads and patches Minecraft and Forge while Gradle configures :common and :forge, before either
+        # runs a task. A failure with one of their tasks in the log is therefore reported as-is: the cache wipe below
+        # cannot fix it, and a retry would double the failing run's time.
+        id: build
+        run: |
+          set +e
+          ./gradlew build --stacktrace 2>&1 | tee /tmp/build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" != "0" ] && ! grep -qE '^> Task :(common|forge):' /tmp/build.log; then
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$status"
 
-      # The Forge jar on the deep bands is a separate island build (forge/) with its own wrapper, which the root build
-      # above does not reach.
-      - name: Build the Forge island (deep bands only)
-        if: hashFiles('forge/gradlew') != ''
-        run: cd forge && ./gradlew build --stacktrace
+      - name: Wipe the Unimined cache after a failed provision
+        if: steps.build.outputs.retry == 'true'
+        run: rm -rf .gradle/unimined common/.gradle/unimined forge/.gradle/unimined
+
+      - name: Retry the build after the cache wipe
+        if: steps.build.outputs.retry == 'true'
+        run: ./gradlew build --stacktrace
 
       # Exclude the sources / dev jars so the artifact carries only the production jar.
       - name: Upload Fabric artifact
