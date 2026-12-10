@@ -30,7 +30,9 @@ import world.thearchive.wdl.client.WdlToastOverlay;
  * reads {@code dependencies} from the annotation too unless mcmod.info opts a mod into
  * {@code useDependencyInformation}, which this one does not.
  */
-@Mod(modid = "wdl", useMetadata = true, guiFactory = "world.thearchive.wdl.forge.ForgeConfigGuiFactory", dependencies = "required-after:Forge@[12.18.0.2001,);", acceptedMinecraftVersions = "[1.10.2]")
+@Mod(modid = "wdl", useMetadata = true, guiFactory = "world.thearchive.wdl.forge.ForgeConfigGuiFactory",
+        // The floor repeats forge_version_min, which an annotation cannot read; checkForgeFloor compares the two.
+        dependencies = "required-after:Forge@[12.18.0.2001,);", acceptedMinecraftVersions = "[1.10.2]")
 public final class WdlForge {
     private boolean teeConnected;
 

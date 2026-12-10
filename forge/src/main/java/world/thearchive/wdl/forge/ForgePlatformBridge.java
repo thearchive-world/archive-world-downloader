@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiDownloadTerrain;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -51,10 +53,7 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     private final List<Runnable> levelTeardownCallbacks = new ArrayList<>();
     private final SaveWaitGate<GuiScreen> saveWait = new SaveWaitGate<>();
     private boolean connected;
-    private @Nullable Supplier<String> primaryLabelKey;
-    private @Nullable BooleanSupplier primaryEnabled;
-    private @Nullable Runnable onPrimary;
-    private @Nullable Runnable onConfig;
+    private @Nullable UnaryOperator<List<GuiButton>> pauseMenuRow;
     private @Nullable WdlSaveWaitScreen saveWaitScreen;
 
     ForgePlatformBridge() {
@@ -103,19 +102,15 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     @Override
     public void addPauseMenuButtons(Supplier<String> primaryLabelKey, BooleanSupplier primaryEnabled,
             Runnable onPrimary, Runnable onConfig) {
-        this.primaryLabelKey = primaryLabelKey;
-        this.primaryEnabled = primaryEnabled;
-        this.onPrimary = onPrimary;
-        this.onConfig = onConfig;
+        pauseMenuRow = widgets -> buildPauseMenuRow(widgets, primaryLabelKey, primaryEnabled, onPrimary, onConfig);
     }
 
     @SubscribeEvent
     public void onInitGuiPost(GuiScreenEvent.InitGuiEvent.Post event) {
-        if (primaryLabelKey == null || !(event.getGui() instanceof GuiIngameMenu)) {
+        if (pauseMenuRow == null || !(event.getGui() instanceof GuiIngameMenu)) {
             return;
         }
-        buildPauseMenuRow(event.getButtonList(), primaryLabelKey, primaryEnabled, onPrimary, onConfig)
-                .forEach(event.getButtonList()::add);
+        pauseMenuRow.apply(event.getButtonList()).forEach(event.getButtonList()::add);
     }
 
     @SubscribeEvent
