@@ -71,15 +71,11 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerCaptureTest.java
 # use those two; 26.3 widened both to int and added total_brew_time and total_fuel, asserted the same way.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
 
-# 26.2 presses keys by GLFW code and rebinds through InputConstants.Type.KEYSYM; 26.3 replaced GLFW with SDL, so
-# the codes are InputConstants.KEY_F13 and KEY_END and the type is KEYBOARD.
+# 26.2 rebinds a key through InputConstants.Type.KEYSYM; 26.3 replaced GLFW with SDL, so the type is KEYBOARD.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/RestoreFlowTest.java
 # 26.2 writes every block-state palette entry as a compound keyed by Name; 26.3 writes a default state as the bare
 # block id and keys any other state by id, so the reader takes both shapes.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/CaptureReadback.java
-# 26.2 clicks with the GLFW mouse-button code; 26.3 replaced GLFW with SDL, so the code is
-# InputConstants.MOUSE_BUTTON_LEFT.
-fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/ScreenDriver.java
 # 26.2 registers the keybind with InputConstants.Type.KEYSYM and a GLFW key code; 26.3 replaced GLFW with SDL, so
 # the mapping takes InputConstants.UNKNOWN's value as a keyboard key.
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
