@@ -42,8 +42,8 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricClient.java
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 
 # Deleted: the client game tests dev carries under fabric/src/gametest/. fabric-client-gametest-api-v1 first shipped
-# at Minecraft 1.21.4; below it client_gametest=false in gradle.properties leaves the gametest source set uncreated
-# and its run unregistered, so nothing compiles the tree.
+# at Minecraft 1.21.4, so below it the Fabric build script creates no gametest source set and nothing compiles the
+# tree.
 fabric/src/gametest/
 
 # Below the 1.21.2 chunk-serialization cut vanilla has no SerializableChunkData.SectionData record, so this
@@ -547,11 +547,11 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 common/build.gradle.kts
 
 # 1.19.4 is obfuscated, so the Fabric build applies fabric-loom with layered Mojang plus Parchment mappings, the mod*
-# configurations and remapJar, gates the client gametest tier behind client_gametest (false at 1.19.4) and pins the 1.9
-# JourneyMap API as journeymap-api:<coordinate>-fabric-SNAPSHOT from jm.gserv.me, where dev (26.x, unobfuscated)
-# applies the no-remap net.fabricmc.fabric-loom, plain configurations, the plain jar, the tier unconditional and
-# journeymap-api-fabric from maven.blamejared.com. Against 1.20.1 it drops the 2.0 generation's -fabric flavor and
-# maven.blamejared.com, 1.19.4 binding one JourneyMap generation.
+# configurations and remapJar, creates no client gametest tier and pins the 1.9 JourneyMap API as
+# journeymap-api:<coordinate>-fabric-SNAPSHOT from jm.gserv.me, where dev (26.x, unobfuscated) applies the no-remap
+# net.fabricmc.fabric-loom, plain configurations, the plain jar, the tier and journeymap-api-fabric from
+# maven.blamejared.com. Against 1.20.1 it drops the 2.0 generation's -fabric flavor and maven.blamejared.com, 1.19.4
+# binding one JourneyMap generation.
 fabric/build.gradle.kts
 
 # Added against dev, which ships no Forge: the forge subproject builds the Forge jar on ForgeGradle 7 with Renamer,
