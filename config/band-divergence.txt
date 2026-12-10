@@ -57,7 +57,7 @@ common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # NBTTagCompound.
 common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 
-# Below 1.21.2 the entity position wire is the absolute-only teleport packet (SPacketEntityTeleport below 1.13) with
+# Below 1.21.2 the entity position wire is the absolute-only teleport packet (SPacketEntityTeleport below 1.14) with
 # byte-encoded rotations the capture decodes. Below 1.13 there is no EntityType: the spawn is split across
 # SPacketSpawnObject, SPacketSpawnMob, SPacketSpawnPainting and SPacketSpawnExperienceOrb, discrimination runs on the
 # spawn-object type id and EntityList, reconstruction goes through EntityList.createEntityByID and
@@ -116,7 +116,7 @@ common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 common/src/test/java/world/thearchive/wdl/adapter/RecaptureRearmTest.java
 
 # Below 1.12 there is no vanilla toast host (net.minecraft.client.gui.toasts arrives at 1.12 with Minecraft.getToastGui,
-# getToasts from 1.13 through 1.21.1, getToastManager from 1.21.2 through 26.1 and Gui.toastManager at 26.2), so both
+# getToasts from 1.14.4 through 1.21.1, getToastManager from 1.21.2 through 26.1 and Gui.toastManager at 26.2), so both
 # toast streams go to the mod's own WdlToastOverlay.show, the job-done body and the refusal alike. Below 1.13 there is
 # no Brigadier: the /wdl command is a CommandBase (execute and getTabCompletions over an ICommandSender) the loader
 # registers, not a LiteralArgumentBuilder tree; the pause-menu row is GuiButton subclasses dispatched through the
@@ -125,7 +125,7 @@ common/src/test/java/world/thearchive/wdl/adapter/RecaptureRearmTest.java
 # TextComponentString and TextComponentTranslation with Style.setColor(TextFormatting), and the nearest-named-color
 # quantizer recomputes each color's RGB from getColorIndex, TextFormatting exposing no RGB accessor. isConnectionClosed
 # reads the play connection's NetworkManager.isChannelOpen the way PlayerControllerMP does, beside isRemoteWorld; the
-# saves directory is mcDataDir/saves, there being no LevelStorageSource below 1.13. Below 1.11 GuiButton's position
+# saves directory is mcDataDir/saves, there being no LevelStorageSource below 1.14. Below 1.11 GuiButton's position
 # fields are xPosition and yPosition rather than x and y, the font renderer is Minecraft.fontRendererObj rather than
 # fontRenderer, and sendStatusMessage takes the component alone with no action-bar boolean.
 common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
@@ -191,8 +191,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatWorldOutputTest.java
 
 # The headless entity double overrides the three abstract Entity members below 1.13, entityInit, readEntityFromNBT and
 # writeEntityToNBT, where dev's overrides hurtServer, defineSynchedData and the addAdditionalSaveData pair, and the seat
-# helper sets the ride link by reflection on the ridingEntity and riddenByEntities fields, named vehicle and passengers
-# from 1.13 up.
+# helper sets the ride link by reflection on the ridingEntity and riddenByEntities fields, the second named passengers
+# from 1.13.2 up and the first vehicle from 1.14.4 up.
 common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 
 # The headless entity doubles override the abstract entityInit of Entity below 1.13 rather than hurt or
@@ -219,7 +219,7 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLockableCont
 # id is the unnamespaced Pig.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkRootVehicleTest.java
 
-# Below 1.13 there is no EntityType, so a mob type is its EntityList registry name and the slot is the classic
+# Below 1.13 there is no EntityType, so a mob type is its EntityList registry name; below 1.14 the slot is the classic
 # EntityEquipmentSlot; the drowned's trident and the 1.14 raid-captain banner carve-out are absent and dropped from the
 # pinned table, and the geared mobs are real EntityZombie, EntitySkeleton and EntityPig instances built over the
 # HeadlessLevel. Below 1.11 the name is the bare unnamespaced String (Zombie, PigZombie) and the skeleton variants are
@@ -239,9 +239,9 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/MountArmorCaptureTest.jav
 common/src/test/java/world/thearchive/wdl/adapter/impl/SaddleCaptureTest.java
 
 # Below the 1.21 update the HUD render callback carries a float partial tick rather than a DeltaTracker, so the
-# overlay's render entry point takes a float. Below 1.13 the client types are classic MCP: the text goes through
-# FontRenderer, the peek key through KeyBinding.isPressed and isKeyDown, the flattened strings through
-# ITextComponent.getUnformattedText, and the math through MathHelper; below 1.11 the font renderer is
+# overlay's render entry point takes a float. Below 1.14 the client types are classic MCP: the text goes through
+# FontRenderer, the peek key through KeyBinding.isPressed and isKeyDown, and the math through MathHelper; below 1.13 the
+# flattened strings go through ITextComponent.getUnformattedText; below 1.11 the font renderer is
 # Minecraft.fontRendererObj rather than fontRenderer.
 common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 
@@ -252,7 +252,7 @@ common/src/main/java/world/thearchive/wdl/client/WdlCycleButton.java
 
 # Below 1.20 there is no FaviconTexture, so the draw seam's blitFavicon takes the world icon's registered
 # ResourceLocation rather than dev's FaviconTexture handle; the draw surface itself (GuiGraphics from 1.20 through
-# 1.21.11, GuiGraphicsExtractor from 26.1) is reimplemented in the plug. Below 1.13 the text types are classic MCP, so
+# 1.21.11, GuiGraphicsExtractor from 26.1) is reimplemented in the plug. Below 1.14 the text types are classic MCP, so
 # the seam names FontRenderer and ITextComponent rather than Font and Component.
 common/src/main/java/world/thearchive/wdl/adapter/RenderSurface.java
 
@@ -460,9 +460,9 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineDrawSet.java
 # than a LevelData, and the prior-player read is an NBTTagCompound.
 common/src/main/java/world/thearchive/wdl/adapter/LevelDataWriter.java
 
-# Below 1.13 the field types are the classic net.minecraft.world.DimensionType, GameType and EnumDifficulty (Difficulty
-# from 1.13 up) with an NBTTagCompound tag and a net.minecraft.util.math.BlockPos, rather than the Mojmap
-# dimension.DimensionType, level.GameType, Difficulty, CompoundTag and core.BlockPos.
+# Below 1.14 the field types are the classic GameType and EnumDifficulty with an NBTTagCompound tag and a
+# net.minecraft.util.math.BlockPos, rather than the Mojmap level.GameType, Difficulty, CompoundTag and core.BlockPos;
+# below 1.13 the dimension is net.minecraft.world.DimensionType rather than the Mojmap dimension.DimensionType.
 common/src/main/java/world/thearchive/wdl/adapter/CapturedPlayer.java
 
 # Below 1.13 the local player is serialized through EntityPlayer.writeToNBT(NBTTagCompound), the call
@@ -548,7 +548,7 @@ common/src/main/java/world/thearchive/wdl/adapter/MapSink.java
 
 # Below 1.20.5 there is no BundleContents component, so the bundle-contents leg of dev's change signal (a third per-slot
 # snapshot compared by reference) is absent: the signal compares each slot's stack identity and count alone and reads no
-# tag. Below 1.13 the slot stack is read through the classic Slot.getStack and ItemStack is
+# tag. Below 1.14 the slot stack is read through the classic Slot.getStack and ItemStack is
 # net.minecraft.item.ItemStack; below 1.11 an empty slot holds null rather than ItemStack.EMPTY and the count is the
 # stackSize field, so the count is read through a null-tolerant countOf.
 common/src/main/java/world/thearchive/wdl/adapter/MenuChangeTracker.java
@@ -601,8 +601,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityMergeTest.java
 # IBlockState. Below 1.11 there is no shulker box, so the placed-shulker confirm cases are dropped and the placed block
 # under test is a Blocks.CHEST, there is no NonNullList, so the holders are ItemStack arrays, and the beehive (1.15)
 # and chiseled-bookshelf (1.19.4) cases dev carries are absent.
-# Below 1.13 a test clicks the ItemBlockSpecial items, which are BlockItem from 1.13, through recordPlace, in a
-# WorldClient and EntityPlayerSP subclass.
+# Below 1.13 a test clicks the ItemBlockSpecial items, which extend ItemBlock at 1.13.2 and BlockItem from 1.14.4,
+# through recordPlace, in a WorldClient and EntityPlayerSP subclass.
 common/src/test/java/world/thearchive/wdl/adapter/InteractionStashMergeTest.java
 
 # Below 1.20.5 an item's data lives in its tag rather than a components map: the lodestone target is the raw
@@ -646,7 +646,7 @@ common/src/test/java/world/thearchive/wdl/adapter/LecternStashMergeTest.java
 # ResourceKey.
 common/src/test/java/world/thearchive/wdl/adapter/MapSinkRoundTripTest.java
 
-# Below 1.17 there is no bundle item, so dev's bundle-contents mutation case is absent; below 1.13 the slots sit over an
+# Below 1.17 there is no bundle item, so dev's bundle-contents mutation case is absent; below 1.14 the slots sit over an
 # InventoryBasic (setInventorySlotContents, getSizeInventory) named by a TextComponentString rather than a
 # SimpleContainer, the registries are bootstrapped through TestRegistries.bootstrap, and below 1.11 a count is written
 # to the stackSize field rather than through setCount.
@@ -714,10 +714,11 @@ common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 # form.
 common/src/main/java/world/thearchive/wdl/adapter/MapDataWriter.java
 
-# Below 1.13 there is no Screen or ConfirmScreen, so the resume confirms are the classic GuiYesNo built with
-# plain-string title, message and labels through ITextComponent.getFormattedText and getUnformattedText, the amber
-# styling riding the section codes getFormattedText emits from a TextFormatting color; and the vanilla gui.proceed key
-# is a 1.13 addition, so the Continue verb resolves through the wdl-owned wdl.screen.downloads.proceed_action key.
+# Below 1.14 there is no Screen or ConfirmScreen, so the resume confirms are the classic GuiYesNo built with
+# plain-string title, message and labels through ITextComponent.getFormattedText and, below 1.13, getUnformattedText
+# (getString at 1.13.2), the amber styling riding the section codes getFormattedText emits from a TextFormatting color;
+# and the vanilla gui.proceed key is a 1.13 addition, so the Continue verb resolves through the wdl-owned
+# wdl.screen.downloads.proceed_action key.
 common/src/main/java/world/thearchive/wdl/client/ResumeConfirm.java
 
 # Below 1.20.3 there is no Crafter menu or block entity, so the crafter capture tests are dropped; the tags are classic
@@ -757,7 +758,7 @@ common/src/test/java/world/thearchive/wdl/adapter/MapIdCountsShapeTest.java
 # non-map item's Damage field is left untouched; below 1.11 the nesting item is a chest, there being no shulker box.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerMapCollectionTest.java
 
-# Below 1.13 the write-task test reads the written map back through classic CompressedStreamTools rather than NbtIo,
+# Below 1.14 the write-task test reads the written map back through classic CompressedStreamTools rather than NbtIo,
 # over NBTTagCompound.
 common/src/test/java/world/thearchive/wdl/adapter/MapWriteTaskTest.java
 
@@ -767,14 +768,14 @@ common/src/test/java/world/thearchive/wdl/adapter/MapWriteTaskTest.java
 common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 
 # Below 1.20.2 there is no configuration phase, so the tee never observes a start-configuration packet and the
-# backend-transfer signal (signalTransfer, consumeTransferSignal) stays wired but is never raised. Below 1.13 the packet
+# backend-transfer signal (signalTransfer, consumeTransferSignal) stays wired but is never raised. Below 1.14 the packet
 # types are classic MCP: the connection is NetworkManager, the relative-move packet is SPacketEntity, whose int deltas
 # the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the client's
 # settings packet that restarts the stay-put wait is CPacketClientSettings, the entity-event packet is
 # SPacketEntityStatus with its event number read through getOpCode, and the removal packet is SPacketDestroyEntities.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
-# Below 1.13 the shared mount-menu read names the classic net.minecraft.entity.Entity and
+# Below 1.14 the shared mount-menu read names the classic net.minecraft.entity.Entity and
 # net.minecraft.inventory.Container rather than the Mojmap world.entity.Entity and
 # world.inventory.AbstractContainerMenu.
 common/src/main/java/world/thearchive/wdl/adapter/MountMenuReader.java
@@ -786,8 +787,7 @@ common/src/main/java/world/thearchive/wdl/adapter/MountMenuReader.java
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.java
 
 # Added, absent from dev: the legacy JSON mod manifest FML reads below the Forge 25 (1.13.2) TOML floor, its version
-# token expanded by the island's processResources, where 1.13.2's island ships META-INF/mods.toml and dev no Forge
-# island at all.
+# token expanded by forge's processResources, where 1.13.2 ships META-INF/mods.toml and dev no Forge at all.
 forge/src/main/resources/mcmod.info
 
 # Absent from dev: the Forge tee reads the connection's pipeline through NetworkManager.channel(), a public getter
@@ -820,18 +820,18 @@ forge/src/main/java/world/thearchive/wdl/forge/ForgeConfigGuiFactory.java
 
 # Added on 1.10.2, absent from dev and 1.11.2: the screen class the config-gui factory answers with. Forge 12.18's
 # GuiModList opens mainConfigGuiClass through a public (GuiScreen) constructor and the shared WdlSettingsScreen is
-# final with a five-argument one, so this island-local GuiScreen takes the parent screen and hands over to
-# Wdl.createSettingsScreen in initGui; Forge 13.20's createConfigGui hands the mods list a screen instance directly.
+# final with a five-argument one, so this GuiScreen takes the parent screen and hands over to Wdl.createSettingsScreen
+# in initGui; Forge 13.20's createConfigGui hands the mods list a screen instance directly.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConfigGuiTrampoline.java
 
-# Absent from dev: the island's resource pack.mcmeta, whose pack_format is 2 at 1.10.2, the one value
-# ResourcePackListEntry accepts (3 at 1.11.2, 4 at 1.13.2).
+# Absent from dev: the Forge resource pack.mcmeta, whose pack_format is 2 at 1.10.2, the one value ResourcePackListEntry
+# accepts (3 at 1.11.2, 4 at 1.13.2).
 forge/src/main/resources/pack.mcmeta
 
-# Absent from dev: the island's reobf fixtures. Below 1.13 Unimined reobfuscates the shipped jar MCP to searge natively
-# (defaultRemapJar), so a wrong compiled Minecraft reference cannot compile and the fixtures instead carry reflective
-# SRG-shaped string literals that checkReobfNegative resolves against the pinned mcp srg joined.srg oracle (mcp_config's
-# joined.tsrg at 1.12.2 and 1.13.2), where 1.13.2's fixtures reference Mojmap members.
+# Absent from dev: the Forge reobf fixtures. checkShipJar looks up the shipped jar's searge-shaped string literals, so
+# the fixtures carry such literals, which checkReobfNegative resolves against the pinned mcp srg joined.srg oracle
+# (mcp_config's joined.tsrg at 1.12.2 and 1.13.2). 1.13.2's checkReobf looks for members left un-reobfuscated, so its
+# fixtures name Minecraft members by MCP name.
 forge/src/reobftest/**
 
 # Below 1.13 there is no EntityType or unified Registry: the villager profession is the classic int getProfession,
@@ -845,9 +845,8 @@ common/src/main/java/world/thearchive/wdl/adapter/OpenClickTracker.java
 
 # At 1.19 and below there is no chiseled bookshelf (ChiseledBookShelfBlock is present from 1.19.4's tree), so the
 # per-chunk bookshelf-occupancy producer is dropped and the read-merge composer passes an empty occupancy map
-# (ChunkMerge.occupancyMap), the per-slot union staying as unused code. Below 1.13 BlockPos and ChunkPos are the
-# classic net.minecraft.util.math types, a packed position unpacks through BlockPos.fromLong, and the tags are
-# NBTTagCompound.
+# (ChunkMerge.occupancyMap), the per-slot union staying as unused code. Below 1.14 BlockPos and ChunkPos are the classic
+# net.minecraft.util.math types, a packed position unpacks through BlockPos.fromLong, and the tags are NBTTagCompound.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkFlushPlan.java
 
 # Below 1.17 the merge folds into the in-chunk Level.Entities rather than a separate entities region, its Entities
@@ -868,7 +867,7 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 common/src/main/java/world/thearchive/wdl/Wdl.java
 
 # Below 1.13 the resume and confirm flow names the classic Minecraft API: Minecraft.getMinecraft, displayGuiScreen for
-# the confirm screens (setScreen from 1.13 up), and the saves directory resolved as mcDataDir/saves, there being no
+# the confirm screens (setScreen from 1.14.4 up), and the saves directory resolved as mcDataDir/saves, there being no
 # LevelStorageSource.
 common/src/main/java/world/thearchive/wdl/ResumeFlow.java
 
@@ -886,7 +885,7 @@ common/src/main/java/world/thearchive/wdl/compat/xaeroplus/package-info.java
 # MC-free core bookshelf helpers (CapturedContainers, OutlineClassifier.classifyBookshelf) stay byte-identical.
 common/src/main/java/world/thearchive/wdl/adapter/BookshelfSlots.java
 
-# The view-layer literal inventory is band-specific: below 1.13 the GUI writes user-facing strings through the new
+# The view-layer literal inventory is band-specific: below 1.14 the GUI writes user-facing strings through the new
 # TextComponentString(...) constructor rather than Component.literal, so the needle and the acknowledged-literals map
 # (including the empty no-phase HUD placeholder in WdlHudOverlay) reflect the 1.10.2 set. The loader-root loop is
 # skip-if-absent for a loader root rather than dev's hard assertTrue, since 1.10.2 ships neither a fabric nor a
@@ -1033,7 +1032,7 @@ common/src/main/java/world/thearchive/wdl/adapter/PlayerProgressWriter.java
 common/src/main/java/world/thearchive/wdl/adapter/ContainerSkipHint.java
 
 # LogUtils is a 1.18.2 addition and slf4j enters the library set at 1.17, so the logger is log4j2's LogManager. Below
-# 1.13 the line pass uses the classic fixed-function render forms: the shared Tessellator buffer begun on
+# 1.14 the line pass uses the classic fixed-function render forms: the shared Tessellator buffer begun on
 # DefaultVertexFormats.POSITION_COLOR, GlStateManager blend, texture and line-width state, an ICamera frustum, and the
 # camera interpolation read from the classic lastTickPosX, lastTickPosY, lastTickPosZ and posX, posY, posZ fields with
 # getRenderViewEntity and getRenderPartialTicks; the draw set is walked through long2ObjectEntrySet().iterator(), the
@@ -1221,13 +1220,13 @@ common/src/main/java/world/thearchive/wdl/adapter/NbtElements.java
 # out-of-range index with below 1.14.
 common/src/test/java/world/thearchive/wdl/adapter/NbtElementsTest.java
 
-# Below 1.13 the chunk-codec seam names the classic Chunk and NBTTagCompound rather than LevelChunk and CompoundTag; the
-# encode contract stays the shared seam over the pre-Flattening numeric section shape the plug writes.
+# Below 1.14 the chunk-codec seam names the classic Chunk and NBTTagCompound rather than LevelChunk and CompoundTag; the
+# encode contract stays the shared seam over the numeric section shape the plug writes below 1.13.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkCodec.java
 
 # Absent from dev, present at 1.13.2 and below: the section-coordinate long packing the outline draw set keys its
 # buckets by, replacing SectionPos (a 1.14.4 class), shared by the producer and the per-band renderer so the encode and
-# decode cannot drift; below 1.13 the block-to-section step round-trips through BlockPos.toLong and BlockPos.fromLong.
+# decode cannot drift; below 1.14 the block-to-section step round-trips through BlockPos.toLong and BlockPos.fromLong.
 common/src/main/java/world/thearchive/wdl/adapter/SectionKey.java
 
 # Absent from dev, present at 1.14.4 and below as the synchronous region store where 1.15 brought IOWorker: below 1.14
@@ -1236,57 +1235,57 @@ common/src/main/java/world/thearchive/wdl/adapter/SectionKey.java
 # CompressedStreamTools rather than NbtIo; below 1.11 ChunkPos names its fields chunkXPos and chunkZPos.
 common/src/main/java/world/thearchive/wdl/adapter/WdlRegionStorage.java
 
-# Below 1.13 the container-capture seam names the classic NBTTagCompound and net.minecraft.item.ItemStack rather than
+# Below 1.14 the container-capture seam names the classic NBTTagCompound and net.minecraft.item.ItemStack rather than
 # CompoundTag and the Mojmap ItemStack, and below 1.11 there is no NonNullList, so captureItems takes an ItemStack array
 # whose empty slot is null; the on-disk Items shape underneath is unchanged.
 common/src/main/java/world/thearchive/wdl/adapter/ContainerSink.java
 
-# Below 1.13 the entity-capture seam names the classic net.minecraft.entity.Entity, NBTTagCompound and
+# Below 1.14 the entity-capture seam names the classic net.minecraft.entity.Entity, NBTTagCompound and
 # net.minecraft.util.math.ChunkPos rather than the Mojmap Entity, CompoundTag and ChunkPos; the entities carrier shape
 # is unchanged.
 common/src/main/java/world/thearchive/wdl/adapter/EntitySink.java
 
-# Below 1.13 the per-tick entity buffer names the classic NBTTagCompound and net.minecraft.util.math.ChunkPos rather
+# Below 1.14 the per-tick entity buffer names the classic NBTTagCompound and net.minecraft.util.math.ChunkPos rather
 # than CompoundTag and the Mojmap ChunkPos.
 common/src/main/java/world/thearchive/wdl/adapter/EntityBuffer.java
 
-# Below 1.13 the equipment payload names the classic EntityEquipmentSlot (net.minecraft.inventory) and
+# Below 1.14 the equipment payload names the classic EntityEquipmentSlot (net.minecraft.inventory) and
 # net.minecraft.item.ItemStack rather than EquipmentSlot and the Mojmap ItemStack.
 common/src/main/java/world/thearchive/wdl/adapter/EquipmentEntry.java
 
-# Below 1.13 the lectern seam names the classic NBTTagCompound and net.minecraft.item.ItemStack; the lectern is a 1.14
+# Below 1.14 the lectern seam names the classic NBTTagCompound and net.minecraft.item.ItemStack; the lectern is a 1.14
 # block, so below it the axis is a compiling no-op behind the band-stable SPI, a documented limit.
 common/src/main/java/world/thearchive/wdl/adapter/LecternSink.java
 
-# Below 1.13 the injected rim-primitive interface names the classic box type AxisAlignedBB rather than AABB.
+# Below 1.14 the injected rim-primitive interface names the classic box type AxisAlignedBB rather than AABB.
 common/src/main/java/world/thearchive/wdl/adapter/RimRenderer.java
 
-# Below 1.13 the per-frame outline context names the classic render types: the shared line buffer is
-# net.minecraft.client.renderer.VertexBuffer (the class 1.12's mappings call BufferBuilder), the frustum is ICamera
-# rather than a Culler, and the camera position is a Vec3d.
+# Below 1.14 the per-frame outline context names the classic render types: the frustum is ICamera rather than a Culler
+# and the camera position a Vec3d. Below 1.12 the shared line buffer is net.minecraft.client.renderer.VertexBuffer, the
+# class 1.12's mappings call BufferBuilder.
 common/src/main/java/world/thearchive/wdl/adapter/OutlineRenderContext.java
 
-# Below 1.13 the rim holder names the classic box type AxisAlignedBB and, BlockPos having no static getX, getY and
+# Below 1.14 the rim holder names the classic box type AxisAlignedBB and, BlockPos having no static getX, getY and
 # getZ(long) unpackers (1.14.4), unpacks each packed cell through BlockPos.fromLong and reads it off the instance.
 common/src/main/java/world/thearchive/wdl/adapter/OutlineRim.java
 
-# Below 1.13 the shared text helper measures against the classic FontRenderer (getStringWidth) rather than Font.width.
+# Below 1.14 the shared text helper measures against the classic FontRenderer (getStringWidth) rather than Font.width.
 common/src/main/java/world/thearchive/wdl/client/ClientText.java
 
-# Below 1.13 there is no Screen or ConfirmScreen, so the delayed confirm extends the classic GuiYesNo (the six-argument
-# constructor taking a GuiYesNoCallback, and setButtonDelay), applies its amber title through
-# ITextComponent.getFormattedText, and takes a java.util.function.Consumer<Boolean> callback, the fastutil 7.0.12
-# Minecraft 1.10.2 ships having no BooleanConsumer; its drawScreen also draws WdlToastOverlay, there being no vanilla
-# toast host below 1.12.
+# Below 1.14 there is no Screen or ConfirmScreen, so the delayed confirm extends the classic GuiYesNo (the six-argument
+# constructor taking a GuiYesNoCallback, and setButtonDelay) and applies its amber title through
+# ITextComponent.getFormattedText. Below 1.13 it takes a java.util.function.Consumer<Boolean> callback, the fastutil
+# 7.0.12 Minecraft 1.10.2 ships having no BooleanConsumer; its drawScreen also draws WdlToastOverlay, there being no
+# vanilla toast host below 1.12.
 common/src/main/java/world/thearchive/wdl/client/WdlCaptureDisableConfirmScreen.java
 
 # The loader-root loop is skip-if-absent for a loader root rather than dev's hard assertTrue, since 1.10.2 ships
 # neither a fabric nor a neoforge tree; common's own root stays required and scanned. key.wdl.peek_hud is enrolled as
-# an external consumer, the island's WdlForge constructing it outside the scanned roots, and the keys the screens
-# below 1.13 never reach (two button tooltips, two screen titles, a text field's message, and the downloads list
-# narration, there being no NarratorChatListener below 1.12) sit in BAND_DROPPED_KEYS with their en_us strings kept so
-# the catalog matches dev's. The file also carries the Java 8 forms the test tree uses throughout (Guava immutable
-# collections, Paths.get).
+# an external consumer, forge's WdlForge constructing it outside the scanned roots, and the keys the screens below 1.13
+# never reach (two button tooltips, two screen titles, a text field's message, and the downloads list narration, there
+# being no NarratorChatListener below 1.12) sit in BAND_DROPPED_KEYS with their en_us strings kept so the catalog
+# matches dev's. The file also carries the Java 8 forms the test tree uses throughout (Guava immutable collections,
+# Paths.get).
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
 # Added, absent from dev: the boot smoke test of the bootsmoke source set common/build.gradle.kts declares. It runs
@@ -1297,12 +1296,12 @@ common/src/bootsmoke/java/world/thearchive/wdl/bootsmoke/BootSmokeTest.java
 # Added, absent from dev: the NullMarked package marker of the bootsmoke source set.
 common/src/bootsmoke/java/world/thearchive/wdl/bootsmoke/package-info.java
 
-# Below 1.13 the per-tick entity-buffer test names the classic NBTTagCompound and net.minecraft.util.math.ChunkPos,
+# Below 1.14 the per-tick entity-buffer test names the classic NBTTagCompound and net.minecraft.util.math.ChunkPos,
 # mirroring EntityBuffer, and below 1.11 its fixture tags are stamped with registered entity ids rather than free
 # marker strings, EntityFixtures refusing a name EntityList does not register.
 common/src/test/java/world/thearchive/wdl/adapter/EntityBufferTest.java
 
-# Below 1.13 the passenger-walk test names the classic NBTTagCompound rather than CompoundTag, mirroring EntityTreeWalk,
+# Below 1.14 the passenger-walk test names the classic NBTTagCompound rather than CompoundTag, mirroring EntityTreeWalk,
 # and below 1.11 the fixture ids are the unnamespaced EntityHorse and MinecartRideable.
 common/src/test/java/world/thearchive/wdl/adapter/EntityTreeWalkTest.java
 
@@ -1310,8 +1309,9 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityTreeWalkTest.java
 # DimensionType.OVERWORLD rather than a registry-keyed dimension.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionCompletionRecordTest.java
 
-# Below 1.13 the captured player's field types are the classic DimensionType.OVERWORLD, GameType, EnumDifficulty,
-# NBTTagCompound and BlockPos.ORIGIN, so the fail-soft test builds its captured player from those.
+# Below 1.14 the captured player's field types are the classic GameType, EnumDifficulty, NBTTagCompound and
+# BlockPos.ORIGIN, and below 1.13 its dimension is net.minecraft.world's DimensionType.OVERWORLD, so the fail-soft test
+# builds its captured player from those.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
 
 # Below 1.13 DimensionType is the classic three-constant net.minecraft.world enum, so the finish-loss-line test feeds
@@ -1358,11 +1358,11 @@ common/src/test/java/world/thearchive/wdl/adapter/MapIdRemapTest.java
 # getTag rather than put, contains, getList and get), so the NBT-merge test names those, mirroring NbtMerge.
 common/src/test/java/world/thearchive/wdl/adapter/NbtMergeTest.java
 
-# Below 1.13 a block outline is the classic box type AxisAlignedBB rather than AABB, so the draw-set test builds its
+# Below 1.14 a block outline is the classic box type AxisAlignedBB rather than AABB, so the draw-set test builds its
 # rims from AxisAlignedBB, mirroring OutlineRim.
 common/src/test/java/world/thearchive/wdl/adapter/OutlineDrawSetTest.java
 
-# Below 1.13 a rim box is the classic net.minecraft.util.math.AxisAlignedBB rather than AABB, so the outline-tracker
+# Below 1.14 a rim box is the classic net.minecraft.util.math.AxisAlignedBB rather than AABB, so the outline-tracker
 # test names AxisAlignedBB, mirroring OutlineTracker; below 1.11 the chested-rim case is named for a mount rather than
 # a llama, there being none.
 common/src/test/java/world/thearchive/wdl/adapter/OutlineTrackerTest.java
@@ -1373,7 +1373,7 @@ common/src/test/java/world/thearchive/wdl/adapter/OutlineTrackerTest.java
 # ItemStack array rather than a NonNullList.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerCaptureAliasTest.java
 
-# Absent from dev, present at 1.13.2 and below with the SectionKey it tests: below 1.13 the packed block key is built
+# Absent from dev, present at 1.13.2 and below with the SectionKey it tests: below 1.14 the packed block key is built
 # with the classic BlockPos.toLong rather than a core-package asLong.
 common/src/test/java/world/thearchive/wdl/adapter/SectionKeyTest.java
 
@@ -1396,9 +1396,9 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedProgress.java
 # Added at 1.11.2, absent from dev and 1.12.2: below 1.12 there is no vanilla toast host
 # (net.minecraft.client.gui.toasts arrives at 1.12), so this tray draws both notification streams itself through
 # FontRenderer and the RenderSurface seam: three top-right slots, the refusal deduplication a vanilla toast id gives
-# from 1.12 up (the SystemToast.Type enum at 1.12.2, SystemToastIds from 1.13 through 1.20.2 and the SystemToastId class
-# at 1.20.4 and dev), drawn by the HUD pass or screen. Below 1.11 the font renderer is Minecraft.fontRendererObj rather
-# than fontRenderer.
+# from 1.12 up (the SystemToast.Type enum at 1.12.2 and 1.13.2, SystemToastIds from 1.14.4 through 1.20.2 and the
+# SystemToastId class at 1.20.4 and dev), drawn by the HUD pass or screen. Below 1.11 the font renderer is
+# Minecraft.fontRendererObj rather than fontRenderer.
 common/src/main/java/world/thearchive/wdl/client/WdlToastOverlay.java
 
 # Below 1.12 the pitest allowlist has no AdvancementSnapshot entry, that class being absent with the advancements it
@@ -1420,14 +1420,12 @@ common/src/test/java/world/thearchive/wdl/testsupport/LogCapture.java
 # .gradle/unimined caches when a build fails before compileJava.
 .github/workflows/ci.yml
 
-# The byte-reproducibility job reads the loader set off settings.gradle.kts's include lines and skips the root
-# byte-diff on a root that includes no fabric or neoforge subproject, as the Forge-only 1.10.2 root does not, where
-# dev's job byte-diffs the two loader jars unconditionally; a second arm builds the forge/ island twice and
-# byte-diffs its modJar, which dev has no island to compare.
+# The byte-reproducibility job reads the loader set off settings.gradle.kts's include lines, since the 1.10.2 root
+# includes forge alone, where dev's job byte-diffs the fabric and neoforge jars unconditionally.
 .github/workflows/reproducibility.yml
 
 # Added, absent from dev: the Apache 2.0 license text. Minecraft 1.10.2 ships a 355-class trimmed cut of fastutil 7.0.12
-# lacking nine of the types the mod binds, so the Forge island bundles those classes into the ship jar and copies this
+# lacking nine of the types the mod binds, so the Forge build bundles those classes into the ship jar and copies this
 # text beside them as META-INF/APACHE-2.0-fastutil.txt, fastutil's jar carrying no NOTICE file.
 APACHE-2.0.txt
 
@@ -1492,30 +1490,25 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
-# The root includes only common, 1.10.2 being Forge-only with its jar built by the island under forge/, where dev
-# includes common, fabric and neoforge; its pluginManagement resolves the Unimined plugin from WagYourTail's mavens and
-# the Forge loader and universal jars from MinecraftForge's, in place of the fabricmc, neoforged and parchment ones, and
-# excludes log4j from the plugin portal. Against 1.13.2's it carries no tools/mojmap-bridge included build, 1.10.2
-# building on classic MCP names with no Mojmap bridge to generate.
+# This root includes common and forge, since 1.10.2 is Forge-only, where dev includes common, fabric and neoforge. Its
+# pluginManagement lists Forge's and Unimined's Mavens for the Unimined both apply, which dev does not, and excludes
+# log4j from the plugin portal; it lists neither Fabric's, NeoForged's nor Parchment's, which dev lists, since no plugin
+# 1.10.2 applies resolves from them.
 /settings.gradle.kts
 
-# Absent from dev: the island's settings. Below 1.13 the island resolves the Unimined plugin from WagYourTail's mavens
-# and Forge from MinecraftForge's, excluding log4j from the plugin portal, where 1.13.2's plain-java island declares no
-# plugin repositories.
-forge/settings.gradle.kts
-
-# The apply-false plugin block declares only the catalog-pinned Spotless plugin, the one a subproject of the Forge-only
-# 1.10.2 root applies, where dev declares the set for common, fabric and neoforge (loom, moddev and mod-publish-plugin
-# too).
+# The apply-false plugin block declares unimined, which common and forge apply, beside spotless and mod-publish-plugin,
+# where dev declares loom and moddev for common, fabric and neoforge. Its buildscript block, which dev's root does not
+# have, raises the ASM Unimined puts on the root plugin classpath to the catalog's, the release forge's remapJar and jar
+# scans run on.
 /build.gradle.kts
 
-# No NeoForm, NeoGradle or Mojang mapping exists for 1.10.2, so common builds on Unimined over the classic MCP mappings
-# with the Forge loader in view (defaultRemapJar off, a bootsmoke source set, the 1.x journeymap-api from Maven Central,
-# the untrimmed fastutil 7.0.12 on the compile classpath, javac's -Xmaxerrs raised), where dev builds on ModDevGradle;
-# the PITest mutation allowlist also enrolls NbtElements, the tag-list view 1.10.2 alone carries.
+# Mojang published no official mappings for 1.10.2, so common builds on Unimined with MCP names and the Forge loader in
+# view (defaultRemapJar off, a bootsmoke source set, the 1.x journeymap-api from Maven Central, the untrimmed fastutil
+# 7.0.12 on the compile classpath, javac's -Xmaxerrs raised), where dev builds on Fabric Loom with Mojang's; the PITest
+# mutation allowlist also enrolls NbtElements, the tag-list view 1.10.2 alone carries.
 common/build.gradle.kts
 
-# Absent from dev: the island build, provisioning Forge 12.18 through Unimined's minecraftForge loader, reobfuscating
+# Absent from dev: the Forge build, provisioning Forge 12.18 through Unimined's minecraftForge loader, reobfuscating
 # natively (defaultRemapJar) against the mcp srg zip's joined.srg oracle (2980 classes and 18354 members at 1.10.2,
 # mcp_config's joined.tsrg at 1.12.2 and 1.13.2), and bundling the fastutil 7.0.12 classes the trimmed cut Minecraft
 # 1.10.2 ships lacks, gated by checkFastutilBundle. Below 1.11 the shipped lang files carry an uppercase region
@@ -1524,15 +1517,15 @@ common/build.gradle.kts
 # (Forge below 1.11, forge at 1.11.2) rather than assuming the lowercase id.
 forge/build.gradle.kts
 
-# The catalog's plugin block carries Spotless alone, the one plugin a subproject of the Forge-only 1.10.2 root applies,
-# so it has no loom, moddev or mod-publish-plugin entry (dev's carries the three for its fabric and neoforge
-# subprojects; 1.13.2's keeps loom for its Loom-built common); the tool libraries match dev's except JSpecify, which dev
-# holds at the release Minecraft ships from 1.21.11 on, and the JUnit BOM, on the 5 line because the tests run on Java
-# 8; asm, which dev lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11.
+# The catalog carries only the plugins some subproject of the Forge-only 1.10.2 root applies, so it has unimined in
+# place of dev's loom and moddev; the tool libraries match dev's except JSpecify, which dev holds at the release
+# Minecraft ships from 1.21.11 on, and the JUnit BOM, on the 5 line because the tests run on Java 8; asm, which dev
+# lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11, and asm-commons what raises the ASM on
+# the root plugin classpath.
 gradle/libs.versions.toml
 
 # Deleted: the source-merge consumer plugin's only appliers are dev's fabric and neoforge subprojects, neither of which
-# the Forge-only 1.10.2 root includes, and the island merges common by direct path.
+# the Forge-only 1.10.2 root includes, and forge merges common by direct path.
 build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 
 # Below 1.11 an entity id is its unnamespaced EntityList registry name (Wolf, Boat, MinecartRideable, Item), so the

@@ -1,5 +1,5 @@
 plugins {
-    id("xyz.wagyourtail.unimined") version "1.4.1"
+    alias(libs.plugins.unimined)
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
@@ -18,8 +18,7 @@ spotless {
     }
 }
 
-// This band predates the Mojmap floor NeoForm/ModDevGradle and NeoGradle vanilla can target, and Mojang's own official
-// mappings too (Mojang has published none before 1.14.4).
+// Mojang has published no official mappings below Minecraft 1.14.4, so this band compiles on MCP names.
 val minecraftVersion = providers.gradleProperty("minecraft_version").get()
 val mcpMappingsChannel = providers.gradleProperty("mcp_mappings_channel").get()
 val mcpMappingsVersion = providers.gradleProperty("mcp_mappings_version").get()
