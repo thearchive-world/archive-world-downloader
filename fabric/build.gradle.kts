@@ -89,8 +89,6 @@ dependencies {
     modCompileOnly("maven.modrinth:modmenu:${property("modmenu_version")}")
 
     modCompileOnly("info.journeymap:journeymap-api-fabric:${property("journeymap_api_coordinate")}")
-
-    "gametestCompileOnly"(libs.jspecify)
 }
 
 tasks.named<ProcessResources>("processResources") {
