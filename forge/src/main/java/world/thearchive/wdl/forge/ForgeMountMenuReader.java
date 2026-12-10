@@ -17,8 +17,8 @@ import world.thearchive.wdl.adapter.MountMenuReader;
  * (MCP) name with its production (searge) name.
  */
 final class ForgeMountMenuReader extends MountMenuReader {
-    private static final Field HORSE_FIELD =
-            ReflectionHelper.findField(ContainerHorseInventory.class, "theHorse", "field_111242_f");
+    private static final Field HORSE_FIELD = ReflectionHelper.findField(ContainerHorseInventory.class, "theHorse",
+            "field_111242_f");
 
     @Override
     protected @Nullable Entity mount(Container menu) {

@@ -5,7 +5,6 @@ package world.thearchive.wdl.reobftest;
 
 // Negative reobf fixture. Its literal is SRG-shaped but names no real 1.10.2 member.
 public final class ReobfNegativeFixture {
-
     private ReobfNegativeFixture() {}
 
     public static final String BOGUS_FIELD_SEARGE_ID = "field_00000000_zz";
