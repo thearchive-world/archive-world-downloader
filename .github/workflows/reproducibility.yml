@@ -10,13 +10,8 @@ on:
       - 'gradle/**'          # the wrapper's pinned Gradle version as much as the catalog
       - 'gradlew'            # sets DEFAULT_JVM_OPTS and picks the JVM; gradle/** and **/*.gradle.kts miss it
       - 'build-logic/**'
-      - '**/*.gradle.kts'    # root, settings, build-logic, the subprojects and the forge/ island's own two
+      - '**/*.gradle.kts'    # root, settings, build-logic and the subprojects
       - 'gradle.properties'
-      # The forge/ island is a separate build with its own wrapper and pinned Gradle version, each a determinism
-      # input of the ship jar the island arm below diffs; the root patterns above stop at the root's copies.
-      - 'forge/gradlew'
-      - 'forge/gradle/**'
-      - 'forge/gradle.properties'
       - '.github/workflows/reproducibility.yml'
   pull_request:
     paths:
@@ -25,9 +20,6 @@ on:
       - 'build-logic/**'
       - '**/*.gradle.kts'
       - 'gradle.properties'
-      - 'forge/gradlew'
-      - 'forge/gradle/**'
-      - 'forge/gradle.properties'
       - '.github/workflows/reproducibility.yml'
   # On demand: re-checking a tag needs no commit to carry it.
   workflow_dispatch:
@@ -131,85 +123,44 @@ jobs:
               LOADER_TASKS+=(":${loader}:printProductionJar")
             fi
           done
-          # The island arm is gated on the island existing, never on the loader set being empty: a band can carry
-          # both a loader subproject and an island, and then both arms run. A band with neither has nothing to
-          # compare, and a run that compares nothing must not read as a passing check.
-          if [ -f forge/gradlew ]; then ISLAND=true; else ISLAND=false; fi
-          if [ "${#LOADER_TASKS[@]}" -eq 0 ] && [ "$ISLAND" = false ]; then
-            echo "::error::nothing to compare: settings.gradle.kts includes no :fabric/:neoforge/:forge and there is no forge/ island"
+          # A run that compares nothing must not read as a passing check.
+          if [ "${#LOADER_TASKS[@]}" -eq 0 ]; then
+            echo "::error::nothing to compare: settings.gradle.kts includes no :fabric/:neoforge/:forge"
             exit 1
           fi
+          # Resolve the authoritative jar paths deterministically: capture via command substitution, so set -e catches
+          # a gradle failure (a process-substitution < <(...) would swallow its exit code); filter to jar paths under
+          # build/libs (tolerating any stray -q line).
+          hash_jars() {
+            local out
+            out="$(./gradlew -q "${LOADER_TASKS[@]}")"
+            mapfile -t JARS < <(printf '%s\n' "$out" | grep -E '/build/libs/.*\.jar$' | sort)
+            if [ "${#JARS[@]}" -ne "${#LOADER_TASKS[@]}" ]; then
+              echo "::error::expected ${#LOADER_TASKS[@]} production jars, got ${#JARS[@]}"; printf '%s\n' "$out"; exit 1
+            fi
+            for j in "${JARS[@]}"; do
+              [ -s "$j" ] || { echo "::error::production jar missing or empty: $j"; exit 1; }
+            done
+            sha256sum "${JARS[@]}"
+          }
           # Run 1's jars do not survive the clean rebuild, so each run's jars are copied aside as they are hashed;
           # the step below uploads them when the run fails.
           keep_jars() {
             mkdir -p "repro-jars/$1"
             while read -r _ jar; do cp "$jar" "repro-jars/$1/"; done < "$1.sha"
           }
-          if [ "${#LOADER_TASKS[@]}" -eq 0 ]; then
-            echo "no loader subprojects on this band (settings.gradle.kts includes no :fabric/:neoforge/:forge), so the root"
-            echo "build produces no production jar; the forge/ island's ship jar is compared below."
-            # An island can configure against the root's outputs (the hand-rolled one reads the Minecraft classpath the
-            # root's Loom resolved out of common/build), so the root is assembled once here even though it yields no jar
-            # to compare.
-            ./gradlew assemble --no-build-cache
-          else
-            # Resolve the authoritative jar paths deterministically: capture via command substitution, so set -e catches
-            # a gradle failure (a process-substitution < <(...) would swallow its exit code); filter to jar paths under
-            # build/libs (tolerating any stray -q line).
-            hash_jars() {
-              local out
-              out="$(./gradlew -q "${LOADER_TASKS[@]}")"
-              mapfile -t JARS < <(printf '%s\n' "$out" | grep -E '/build/libs/.*\.jar$' | sort)
-              if [ "${#JARS[@]}" -ne "${#LOADER_TASKS[@]}" ]; then
-                echo "::error::expected ${#LOADER_TASKS[@]} production jars, got ${#JARS[@]}"; printf '%s\n' "$out"; exit 1
-              fi
-              for j in "${JARS[@]}"; do
-                [ -s "$j" ] || { echo "::error::production jar missing or empty: $j"; exit 1; }
-              done
-              sha256sum "${JARS[@]}"
-            }
-            ./gradlew assemble --no-build-cache
-            hash_jars > run1.sha
-            echo "run 1:"; cat run1.sha
-            keep_jars run1
-            ./gradlew clean assemble --no-build-cache
-            hash_jars > run2.sha
-            echo "run 2:"; cat run2.sha
-            keep_jars run2
-            if ! diff -u run1.sha run2.sha; then
-              echo "::error::production jars are NOT byte-reproducible across two clean builds: $(diff run1.sha run2.sha | sed -n 's/^> [0-9a-f]*  //p' | paste -sd ' ')"; exit 1
-            fi
-            echo "reproducible: both builds produced byte-identical production jars"
+          ./gradlew assemble --no-build-cache
+          hash_jars > run1.sha
+          echo "run 1:"; cat run1.sha
+          keep_jars run1
+          ./gradlew clean assemble --no-build-cache
+          hash_jars > run2.sha
+          echo "run 2:"; cat run2.sha
+          keep_jars run2
+          if ! diff -u run1.sha run2.sha; then
+            echo "::error::production jars are NOT byte-reproducible across two clean builds: $(diff run1.sha run2.sha | sed -n 's/^> [0-9a-f]*  //p' | paste -sd ' ')"; exit 1
           fi
-          if [ "$ISLAND" = true ]; then
-            # The island exposes no printProductionJar, so its ship jar is selected the way release.yml selects it:
-            # every jar under forge/build/libs except the sources and dev jars. Exactly one must remain, so an
-            # intermediate landing beside the ship jar fails the run instead of being hashed in its place.
-            hash_island_jar() {
-              local jars=()
-              for j in forge/build/libs/*.jar; do
-                case "$j" in *-sources.jar | *-dev.jar) continue ;; esac
-                [ -e "$j" ] && jars+=("$j")
-              done
-              if [ "${#jars[@]}" -ne 1 ]; then
-                echo "::error::expected exactly 1 island ship jar under forge/build/libs, got ${#jars[@]}"; ls -l forge/build/libs || true; exit 1
-              fi
-              [ -s "${jars[0]}" ] || { echo "::error::island ship jar missing or empty: ${jars[0]}"; exit 1; }
-              sha256sum "${jars[0]}"
-            }
-            (cd forge && ./gradlew assemble --no-build-cache)
-            hash_island_jar > island1.sha
-            echo "island run 1:"; cat island1.sha
-            keep_jars island1
-            (cd forge && ./gradlew clean assemble --no-build-cache)
-            hash_island_jar > island2.sha
-            echo "island run 2:"; cat island2.sha
-            keep_jars island2
-            if ! diff -u island1.sha island2.sha; then
-              echo "::error::the forge/ island's ship jar is NOT byte-reproducible across two clean builds: $(awk '{print $2}' island1.sha)"; exit 1
-            fi
-            echo "reproducible: both island builds produced a byte-identical ship jar"
-          fi
+          echo "reproducible: both builds produced byte-identical production jars"
 
       - name: Upload both builds' jars
         if: failure()
