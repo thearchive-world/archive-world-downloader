@@ -20,25 +20,25 @@ import world.thearchive.wdl.adapter.ConnectionTee;
 import world.thearchive.wdl.adapter.impl.MobDataIds;
 
 final class ForgeConnectionTee extends ConnectionTee {
-    private static final Field ENTITY_ID_FIELD =
-            ReflectionHelper.findField(SPacketEntity.class, "entityId", "field_149074_a");
+    private static final Field ENTITY_ID_FIELD = ReflectionHelper.findField(SPacketEntity.class, "entityId",
+            "field_149074_a");
 
-    private static final Field EVENT_ENTITY_ID_FIELD =
-            ReflectionHelper.findField(SPacketEntityStatus.class, "entityId", "field_149164_a");
+    private static final Field EVENT_ENTITY_ID_FIELD = ReflectionHelper.findField(SPacketEntityStatus.class, "entityId",
+            "field_149164_a");
 
-    private static final Field HEALTH_FIELD =
-            ReflectionHelper.findField(EntityLivingBase.class, "HEALTH", "field_184632_c");
+    private static final Field HEALTH_FIELD = ReflectionHelper.findField(EntityLivingBase.class, "HEALTH",
+            "field_184632_c");
 
     private static final Field ITEM_FIELD = ReflectionHelper.findField(EntityItem.class, "ITEM", "field_184533_c");
 
-    private static final Field CUSTOM_NAME_FIELD =
-            ReflectionHelper.findField(Entity.class, "CUSTOM_NAME", "field_184242_az");
+    private static final Field CUSTOM_NAME_FIELD = ReflectionHelper.findField(Entity.class, "CUSTOM_NAME",
+            "field_184242_az");
 
-    private static final Field CARRIED_BLOCK_FIELD =
-            ReflectionHelper.findField(EntityEnderman.class, "CARRIED_BLOCK", "field_184718_bv");
+    private static final Field CARRIED_BLOCK_FIELD = ReflectionHelper.findField(EntityEnderman.class, "CARRIED_BLOCK",
+            "field_184718_bv");
 
-    private static final Field DAMAGE_FIELD =
-            ReflectionHelper.findField(ItemStack.class, "itemDamage", "field_77991_e");
+    private static final Field DAMAGE_FIELD = ReflectionHelper.findField(ItemStack.class, "itemDamage",
+            "field_77991_e");
 
     private final int healthDataId = dataId(HEALTH_FIELD, "health");
 

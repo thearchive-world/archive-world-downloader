@@ -5,7 +5,6 @@ package world.thearchive.wdl.reobftest;
 
 // This literal names net/minecraft/entity/Entity's "world" field (MCP name) under its real 1.12.2 searge id.
 public final class ReobfFixture {
-
     private ReobfFixture() {}
 
     public static final String WORLD_FIELD_SEARGE_ID = "field_70170_p";
