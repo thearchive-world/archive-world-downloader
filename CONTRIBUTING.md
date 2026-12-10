@@ -28,21 +28,17 @@ Automatic toolchain provisioning is deliberately off
 the build always uses JDKs you installed and trust rather than silently fetching one. If a JDK it
 needs is not on your machine, the build stops with an error: install that JDK and rerun.
 
-The one exception is the Mavenizer, which ForgeGradle 7 runs to prepare Minecraft for the `forge/`
-build of 1.17.1 to 1.20.2. It looks for a JDK of each major it runs a tool or a compile on (8, and
+The one exception is the Mavenizer, which ForgeGradle 7 runs to prepare Minecraft for the `forge`
+module of 1.17.1 to 1.20.2. It looks for a JDK of each major it runs a tool or a compile on (8, and
 the branch's `java_version`), and downloads one only when it finds none of that major. It finds a JDK
 that `JAVA_HOME` or another `JAVA_HOME*` variable (such as `JAVA_HOME_8_X64`) names, and one under
 `/usr/lib/jvm` or SDKMAN's `~/.sdkman/candidates/java`. To keep it from downloading, have a Temurin
 of each of those majors in one of those places. Among several Temurin JDKs of one major it takes the
 oldest, which can be a copy it downloaded on an earlier run.
 
-Every `gradle-daemon-jvm.properties` a branch carries (the root's, and those under `forge/` and
-`tools/mojmap-bridge/` where the branch has them) pins that Gradle build to Java 25, the build JDK's
-major. A branch whose `gradle.properties` sets `neoform_version` also needs a Temurin 21:
-ModDevGradle runs NeoForm on it up to Minecraft 1.21.11, and downloads the game's assets with it on
-every version.
+`gradle/gradle-daemon-jvm.properties` pins the Gradle daemon to Java 25, the build JDK's major.
 
-The Gradle toolchains and the daemon pins name a major version, not the patch, so Gradle may pick
+The Gradle toolchains and the daemon pin name a major version, not the patch, so Gradle may pick
 another build of that major. For a release after 1.3.0, a byte-identical rebuild of a published jar
 needs the exact build that `java_build_version` names in the `gradle.properties` of the release's
 tag, and no other JDK of that major on your machine: that JDK compiles the jar and runs the Gradle
@@ -56,46 +52,42 @@ ran on a Java 17 or 21 whose exact build no file records.
 ./gradlew build
 ```
 
-This compiles `common` and whichever root loader modules the branch ships, runs the checks
-(Checkstyle, Spotless, NullAway, doclint reference checks, the license-header check, and the `core`
-invariants), and produces those loaders' jars under `<loader>/build/libs`. A branch that ships Forge
-builds it separately with `cd forge && ./gradlew build`, which puts its jar under
-`forge/build/libs`: the one without a `-dev` or `-sources` suffix is the jar that ships.
+This compiles `common` and whichever loader modules the branch ships, runs the checks (Checkstyle,
+Spotless, NullAway, doclint reference checks, the license-header check, and the `core` invariants),
+and produces those loaders' jars under `<loader>/build/libs`. On a branch with Forge, the jar in
+`forge/build/libs` without a `-dev` or `-sources` suffix is the one that ships.
 
 ## Running a development client
 
-Each root loader module exposes a dev client run that launches Minecraft with the mod loaded, for manual
-testing:
+The `fabric` and `neoforge` modules each expose a dev client run that launches Minecraft with the
+mod loaded, for manual testing:
 
 ```console
 ./gradlew :fabric:runClient
 ./gradlew :neoforge:runClient
 ```
 
-Run the task for a loader the branch ships. On a branch with Forge, the island is its own Gradle
-build: where it declares a `runClient` task, run it from inside `forge/` with the island's own
-wrapper.
+Run the task for a loader the branch ships. The `forge` module has the task too
+(`./gradlew :forge:runClient`) on Minecraft 1.16.5 and older, and has none on 1.17.1 to 1.20.2.
 
 ## Developer setup
 
 Any editor works; the build is driven by Gradle, not an IDE. IntelliJ IDEA is the reference setup.
 
 **IntelliJ IDEA:** open the repository folder and trust the Gradle project; it imports `common`
-together with the root loader modules this branch ships, `fabric` and `neoforge` where it has them.
-A branch that ships Forge keeps it in `forge/`, a separate Gradle build with its own wrapper, so
-open that folder as its own project rather than expecting the root sync to find it. Use a recent
-version, since older IntelliJ may fail to sync the Gradle version your branch pins or to honor its
-configuration cache. IntelliJ IDEA 2025.1 or newer takes the Gradle JVM from
-`gradle/gradle-daemon-jvm.properties` and shows it under Gradle JVM Criteria. Under Settings, Build,
-Execution, Deployment, Build Tools, Gradle, set both "Build and run using" and "Run tests using" to
-Gradle, so the configuration cache and the loader classpath are honored; the "Run tests using" choice
-matters on a branch with a `neoforge` module, whose unit-test run boots the mod loader and behaves
-differently under IntelliJ's own test runner. After sync, a dev-client run appears for each loader
-module the branch has, with the `clientGameTest` run where the branch carries that tier. On a Fabric
-branch, run `./gradlew genSources` once for readable Minecraft sources; a `neoforge` module gets
-none, since its build does not recompile Minecraft. EditorConfig is bundled and on, so IntelliJ
-takes indentation and import layout from `.editorconfig`; the full formatter is Spotless, so run
-`./gradlew spotlessApply` to match the style gate.
+together with the loader modules this branch ships. Use a recent version, since older IntelliJ may
+fail to sync the Gradle version your branch pins or to honor its configuration cache. IntelliJ IDEA
+2025.1 or newer takes the Gradle JVM from `gradle/gradle-daemon-jvm.properties` and shows it under
+Gradle JVM Criteria. Under Settings, Build, Execution, Deployment, Build Tools, Gradle, set both
+"Build and run using" and "Run tests using" to Gradle, so the configuration cache and the loader
+classpath are honored; the "Run tests using" choice matters on a branch with a `neoforge` module,
+whose unit-test run boots the mod loader and behaves differently under IntelliJ's own test runner.
+After sync, a dev-client run appears for each loader module that has one, with the `clientGameTest`
+run where the branch carries that tier. On a Fabric branch, run `./gradlew genSources` once for
+readable Minecraft sources; a `neoforge` module gets none, since its build does not recompile
+Minecraft. EditorConfig is bundled and on, so IntelliJ takes indentation and import layout from
+`.editorconfig`; the full formatter is Spotless, so run `./gradlew spotlessApply` to match the style
+gate.
 
 **Recommended plugins (optional):** CheckStyle-IDEA, pointed at `config/checkstyle/checkstyle.xml`,
 shows the Checkstyle rules live; the rules are enforced in CI regardless. Minecraft Development adds
@@ -115,9 +107,8 @@ is missing it.
 The mod is `common` plus a thin module per loader:
 
 - `common` holds the shared, loader-independent code, which is most of the mod.
-- `fabric` and `neoforge` are the thin per-loader entry points, on the branches that ship them.
-- `forge` is the same thing for Forge, but a separate Gradle build with its own wrapper rather
-  than a subproject.
+- `fabric`, `neoforge` and `forge` are the thin per-loader entry points, on the branches that ship
+  them.
 
 Inside `common`, one internal boundary is load-bearing and enforced by the build:
 
@@ -146,8 +137,8 @@ repository is the source of truth: `.editorconfig` at the root, `config/checksty
 
 A few conventions the tools do not check:
 
-- **Naming and prose:** match the surrounding code and the Mojang-mapping naming style, and use
-  American English.
+- **Naming and prose:** match the surrounding code and the names of the mappings the branch compiles
+  against (Mojang's, or MCP's below Minecraft 1.14.4), and use American English.
 - **Nullness:** non-null is the default, set per package by `@NullMarked` (JSpecify); annotate only
   the exceptions `@Nullable`. Do not use `@NotNull`, `@Nonnull`, or `@NonNull`.
 - **Comments:** keep them minimal and explain why, not what.
