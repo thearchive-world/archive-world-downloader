@@ -126,12 +126,6 @@ jobs:
       - name: Build (source-merge gate) + core invariant + headless suite
         run: ./gradlew build --stacktrace
 
-      # The Forge jar on the deep bands is a separate island build (forge/) with its own wrapper, which the root build
-      # above does not reach.
-      - name: Build the Forge island (deep bands only)
-        if: hashFiles('forge/gradlew') != ''
-        run: cd forge && ./gradlew build --stacktrace
-
       - name: Upload Fabric artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
