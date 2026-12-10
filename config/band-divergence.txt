@@ -43,8 +43,8 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricClient.java
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 
 # Deleted: the client game tests dev carries under fabric/src/gametest/. fabric-client-gametest-api-v1 first shipped
-# at Minecraft 1.21.4; below it client_gametest=false in gradle.properties leaves the gametest source set uncreated
-# and its run unregistered, so nothing compiles the tree.
+# at Minecraft 1.21.4, so below it the Fabric build script creates no gametest source set and nothing compiles the
+# tree.
 fabric/src/gametest/
 
 # Below the 1.21.2 chunk-serialization cut vanilla has no SerializableChunkData.SectionData record, so the
@@ -600,10 +600,10 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 common/build.gradle.kts
 
 # 1.20.1 is obfuscated, so the Fabric build applies fabric-loom with layered Mojang plus Parchment mappings, declares
-# the mod dependencies through the mod* configurations and ships remapJar, and gates the client gametest tier behind
-# client_gametest (false at 1.20.1, whose Fabric API predates fabric-client-gametest-api-v1); 26.x ships unobfuscated,
-# so dev's build applies the no-remap net.fabricmc.fabric-loom, plain configurations and the plain jar with the tier
-# unconditional. Against 1.20.2 it adds maven.blamejared.com and the 2.0 API's -fabric flavor for the v2 plugin.
+# the mod dependencies through the mod* configurations, ships remapJar and creates no client gametest tier, its Fabric
+# API having no fabric-client-gametest-api-v1; 26.x ships unobfuscated, so dev's build applies the no-remap
+# net.fabricmc.fabric-loom, plain configurations and the plain jar, and creates the tier. Against 1.20.2 it adds
+# maven.blamejared.com and the 2.0 API's -fabric flavor for the v2 plugin.
 fabric/build.gradle.kts
 
 # Added against dev, which ships no Forge: the forge subproject builds the Forge jar on ForgeGradle 7 with Renamer.
