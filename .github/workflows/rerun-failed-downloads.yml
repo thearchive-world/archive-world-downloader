@@ -1,0 +1,57 @@
+name: Rerun failed downloads
+
+on:
+  workflow_run:
+    # Matched by name: a workflow renamed without this list is silently no longer rerun. Release is left out because a
+    # second run could publish a jar twice.
+    workflows:
+      - CI
+      - Capture verification (Fabric)
+      - Mutation testing (common)
+      - Reproducibility
+    types: [completed]
+
+permissions:
+  actions: write    # read the failed run's log and rerun it
+  contents: read    # read the branch's newest commit
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rerun:
+    # The attempt limit is all that stops a run that keeps failing from being rerun again and again.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.run_attempt <= 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Rerun the failed job if a download failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # The log can lag behind the end of the run.
+          for _ in 1 2 3 4 5 6; do
+            if gh run view "$RUN_ID" --attempt "$ATTEMPT" --log-failed > failed.log && [ -s failed.log ]; then break; fi
+            sleep 20
+          done
+          [ -s failed.log ] || { echo "::error::no log for run $RUN_ID: not rerun"; exit 1; }
+          if ! grep -aE -m1 "Could not (GET|HEAD) 'https?://|loom\.util\.download\.DownloadException" failed.log; then
+            echo "no download error in the failed job's log: not rerun"; exit 0
+          fi
+          # Rerunning an older commit's run would cancel the newer commit's run in the same concurrency group. Checked
+          # last, so that a push has the least time to slip in between.
+          tip="$(gh api "repos/$GH_REPO/git/ref/heads/$HEAD_BRANCH" --jq .object.sha)"
+          if [ "$tip" != "$HEAD_SHA" ]; then
+            echo "$HEAD_BRANCH has moved to $tip: not rerun"; exit 0
+          fi
+          gh run rerun "$RUN_ID" --failed
