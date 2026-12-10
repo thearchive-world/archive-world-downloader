@@ -12,4 +12,4 @@ pluginManagement {
 
 rootProject.name = "wdl"
 
-include("common")
+include("common", "forge")
