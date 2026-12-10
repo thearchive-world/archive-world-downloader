@@ -65,7 +65,7 @@ class LangKeyCoverageTest {
             "wdl.settings.tab.",
             "wdl.settings.value.");
 
-    // key.wdl.peek_hud is constructed in the forge/ island (WdlForge), outside this test's PRODUCTION_ROOTS.
+    // key.wdl.peek_hud is constructed in forge's WdlForge, outside this test's PRODUCTION_ROOTS.
     private static final Set<String> EXTERNAL_CONSUMERS = ImmutableSet.of(
             "key.categories.wdl.downloader",
             "key.wdl.peek_hud",
@@ -117,7 +117,7 @@ class LangKeyCoverageTest {
         }
         assertEquals(ImmutableSet.of(), missing,
                 "Production names a translation key en_us does not carry. Minecraft renders a\n"
-                        + "missing key as the raw key string, and a tooltip behind I18n.exists renders\n"
+                        + "missing key as the raw key string, and a tooltip behind I18n.hasKey renders\n"
                         + "nothing at all. Add the English string to en_us and mirror it across every\n"
                         + "locale, or, if the literal is a stem, enroll it: COMPLETED_STEMS with every\n"
                         + "suffix its call site appends, or DELEGATED_STEMS if SettingsLangTest derives\n"

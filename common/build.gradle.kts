@@ -1,21 +1,5 @@
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
-import org.objectweb.asm.AnnotationVisitor
-import org.objectweb.asm.ClassReader
-import org.objectweb.asm.ClassVisitor
-import org.objectweb.asm.ClassWriter
-import org.objectweb.asm.FieldVisitor
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
-
-buildscript {
-    repositories { mavenCentral() }
-    dependencies { classpath("org.ow2.asm:asm:9.11.1") }
-}
-
 plugins {
-    alias(libs.plugins.loom)
+    alias(libs.plugins.unimined)
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
@@ -34,27 +18,24 @@ spotless {
     }
 }
 
-// This band predates the Mojmap floor NeoForm/ModDevGradle and NeoGradle vanilla can target (NeoForm has no pre-1.20.2
-// release), so neither resolves official Mojang mappings for 1.13.2.
-loom {
-    // Legacy Fabric hosts intermediary for the pre-1.14 versions the modern Fabric maven does not.
-    intermediaryUrl.set("https://maven.legacyfabric.net/net/legacyfabric/intermediary/%1\$s/intermediary-%1\$s-v2.jar")
-}
-
-// remapJar's Mojmap -> intermediary direction cannot even run: tiny-remapper hits unfixable conflicts (over Minecraft's
-// own members, never WDL code), so leaving it wired into build would fail assemble for an artifact nobody uses.
-tasks.matching { it.name == "remapJar" || it.name == "remapSourcesJar" }.configureEach {
-    enabled = false
+// Mojang has published no official mappings below Minecraft 1.14.4, so this band compiles on MCP names.
+unimined.useGlobalCache = false
+unimined.minecraft {
+    version = providers.gradleProperty("minecraft_version").get()
+    mappings {
+        searge()
+        mcp(
+            providers.gradleProperty("mcp_mappings_channel").get(),
+            providers.gradleProperty("mcp_mappings_version").get(),
+        )
+    }
+    defaultRemapJar = false
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:${property("minecraft_version")}")
-    // Loom resolves mappings(files(...)) at CONFIGURATION time, before any task can run, so no task edge in
-    // this build can produce the jar in time. settings.gradle.kts runs genBridge during settings evaluation
-    // instead, which is what actually puts the jar on disk before this line.
-    mappings(
-        files(rootProject.file("tools/mojmap-bridge/build/bridge/intermediary-mojmap.jar"))
-    )
+    // Unimined wires its provisioned Minecraft jar (plus every library it pulls in) onto main's own classpath only,
+    // never test's, so compileTestJava and the runtime test classpath alike see none of it until this line.
+    testImplementation(files(sourceSets.main.get().compileClasspath))
 }
 
 // Scope is a fail-closed ALLOWLIST, never a package glob. A glob would auto-enroll every future IO/session class the
@@ -145,10 +126,8 @@ pitest {
 
     // This is NOT the plugin default, which mirrors targetClasses. The *Test suffix is load-bearing, not decoration:
     // PIT loads every non-abstract class this glob matches to discover its test units, and a bare
-    // world.thearchive.wdl.* also matches production classes. A production class that names a compile-only type (the
-    // compat/ bindings name JourneyMap API types absent at test runtime) then throws NoClassDefFoundError during
-    // discovery, which PIT counts as a non-green baseline and aborts the whole run. Anchoring on *Test keeps the
-    // discovery set to actual test classes (all of ours end in Test; no production class does).
+    // world.thearchive.wdl.* also matches production classes. Anchoring on *Test keeps the discovery set to actual test
+    // classes (all of ours end in Test; no production class does).
     targetTests.set(listOf("world.thearchive.wdl.*Test"))
 
     // All five method names are unique across the targetClasses, so the name globs hit only the intended methods. Never
@@ -428,141 +407,8 @@ tasks.named("check") {
 repositories {
     maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://jm.gserv.me/repository/maven-snapshots/") { content { includeGroup("info.journeymap") } }
-    maven("https://maven.legacyfabric.net/")
 }
 
 dependencies {
     compileOnly("info.journeymap:journeymap-api:${property("journeymap_api_coordinate")}-SNAPSHOT")
-}
-
-// Loom's merge stamps @Environment(EnvType.CLIENT) on every client class and on the client-only members of shared
-// classes (and EnvironmentInterfaces on the two chest block entities), and no fabric-loader, which defines EnvType,
-// sits on any classpath of this Forge-only band, so javac and javadoc each warn unknown enum constant once per class
-// they read, up to the hundred-warning cap.
-abstract class StripMinecraftAnnotations : DefaultTask() {
-    private val fabricEnvironmentAnnotations = setOf(
-        "Lnet/fabricmc/api/Environment;",
-        "Lnet/fabricmc/api/EnvironmentInterface;",
-        "Lnet/fabricmc/api/EnvironmentInterfaces;",
-    )
-
-    @get:InputFiles
-    abstract val inputJars: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun strip() {
-        val outDir = outputDir.get().asFile
-        outDir.mkdirs()
-        outDir.listFiles()?.forEach { it.delete() }
-        for (jar in inputJars.files) {
-            val target = outDir.resolve(jar.nameWithoutExtension + "-stripped.jar")
-            ZipInputStream(jar.inputStream().buffered()).use { zin ->
-                ZipOutputStream(target.outputStream().buffered()).use { zout ->
-                    var entry = zin.nextEntry
-                    while (entry != null) {
-                        val bytes = zin.readBytes()
-                        val transformed = if (entry.name.endsWith(".class")) stripClass(bytes) else bytes
-                        zout.putNextEntry(ZipEntry(entry.name))
-                        zout.write(transformed)
-                        zout.closeEntry()
-                        entry = zin.nextEntry
-                    }
-                }
-            }
-            logger.lifecycle("stripped annotations from ${jar.name} -> ${target.name}")
-        }
-    }
-
-    private fun stripClass(bytes: ByteArray): ByteArray {
-        val reader = ClassReader(bytes)
-        val writer = ClassWriter(0)
-        reader.accept(object : ClassVisitor(Opcodes.ASM9, writer) {
-            override fun visitAnnotation(descriptor: String?, visible: Boolean): AnnotationVisitor? =
-                if (descriptor in fabricEnvironmentAnnotations) null else super.visitAnnotation(descriptor, visible)
-
-            override fun visitField(
-                access: Int,
-                name: String?,
-                descriptor: String?,
-                signature: String?,
-                value: Any?,
-            ): FieldVisitor? {
-                val delegate = super.visitField(access, name, descriptor, signature, value) ?: return null
-                return object : FieldVisitor(Opcodes.ASM9, delegate) {
-                    override fun visitAnnotation(descriptor: String?, visible: Boolean): AnnotationVisitor? =
-                        if (descriptor in fabricEnvironmentAnnotations) null else super.visitAnnotation(descriptor, visible)
-                }
-            }
-
-            override fun visitMethod(
-                access: Int,
-                name: String?,
-                descriptor: String?,
-                signature: String?,
-                exceptions: Array<out String>?,
-            ): MethodVisitor? {
-                val delegate = super.visitMethod(access, name, descriptor, signature, exceptions) ?: return null
-                return object : MethodVisitor(Opcodes.ASM9, delegate) {
-                    override fun visitAnnotation(descriptor: String?, visible: Boolean): AnnotationVisitor? =
-                        if (descriptor in fabricEnvironmentAnnotations) null else super.visitAnnotation(descriptor, visible)
-
-                    override fun visitAnnotableParameterCount(parameterCount: Int, visible: Boolean) {}
-
-                    override fun visitParameterAnnotation(parameter: Int, descriptor: String?, visible: Boolean): AnnotationVisitor? = null
-                }
-            }
-        }, 0)
-        return writer.toByteArray()
-    }
-}
-
-val strippedMinecraftDir = layout.buildDirectory.dir("stripped-minecraft").get().asFile
-
-val stripMinecraftAnnotations = tasks.register<StripMinecraftAnnotations>("stripMinecraftAnnotations") {
-    inputJars.from(sourceSets["main"].compileClasspath.filter { it.name.startsWith("minecraft-") })
-    outputDir.set(strippedMinecraftDir)
-}
-
-val strippedMinecraft = fileTree(strippedMinecraftDir) { include("**/*.jar") }.builtBy(stripMinecraftAnnotations)
-
-tasks.named<JavaCompile>("compileJava") {
-    classpath = sourceSets["main"].compileClasspath.filter { !it.name.startsWith("minecraft-") } + strippedMinecraft
-}
-tasks.named<JavaCompile>("compileTestJava") {
-    classpath = sourceSets["test"].compileClasspath.filter { !it.name.startsWith("minecraft-") } + strippedMinecraft
-}
-tasks.named<Javadoc>("javadoc") {
-    classpath = sourceSets["main"].output + sourceSets["main"].compileClasspath.filter { !it.name.startsWith("minecraft-") } + strippedMinecraft
-}
-
-abstract class WriteIslandClasspath : DefaultTask() {
-    @get:InputFiles
-    abstract val libraries: ConfigurableFileCollection
-
-    @get:InputFiles
-    abstract val stripped: ConfigurableFileCollection
-
-    @get:OutputFile
-    abstract val outputFile: RegularFileProperty
-
-    @TaskAction
-    fun write() {
-        val entries = (libraries.files + stripped.files).map { it.absolutePath }
-        outputFile.get().asFile.writeText(entries.joinToString("\n"))
-    }
-}
-
-val writeIslandClasspath = tasks.register<WriteIslandClasspath>("writeIslandClasspath") {
-    libraries.from(sourceSets["main"].compileClasspath.filter { !it.name.startsWith("minecraft-") })
-    stripped.from(strippedMinecraft)
-    outputFile.set(layout.buildDirectory.file("island-classpath.txt"))
-}
-
-// The island build reads island-classpath.txt from a separate, later invocation, so it only needs a producer
-// edge somewhere in the root build's own lifecycle; assemble is what `./gradlew build` at the root runs.
-tasks.named("assemble") {
-    dependsOn(writeIslandClasspath)
 }

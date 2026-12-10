@@ -666,17 +666,13 @@ common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 # the map keys).
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.java
 
-# The Forge island's manifest carries loaderVersion [25,), Forge 25.x for 1.13.2, versus the [28,) of the 1.14.4 mint
+# The Forge manifest carries loaderVersion [25,), Forge 25.x for 1.13.2, versus the [28,) of the 1.14.4 mint
 # parent, and sets ordering NONE on both dependencies where 1.14.4's are AFTER; on the minecraft dependency,
 # ModSorter.addDependency in the Forge build forge_version pins puts an AFTER edge on the target's owning mod file, and
 # the loader's own minecraft mod info has none, so Guava's putEdge NPEs. Absent from dev.
 forge/src/main/resources/META-INF/mods.toml
 
-# Absent from dev: the island's own gradle.properties. At 1.13.2 it carries the JVM args alone, the hand-rolled island
-# having no Architectury Loom and so no loom.platform switch (1.14.4's island sets loom.platform=forge).
-forge/gradle.properties
-
-# Absent from dev: the island's access transformer in the classic SRG member scheme with 1.13.2's SRG class names
+# Absent from dev: the Forge access transformer in the classic SRG member scheme with 1.13.2's SRG class names
 # (NetworkManager, SPacketEntity, SPacketEntityStatus, EntityLivingBase, EntityItem, Entity, EntityEnderman,
 # AbstractFish, ContainerHorseInventory), widening the NetworkManager channel, the move and entity-event packets' entity
 # ids, the data ids of the living entity's health, the item entity's item, the custom name, the enderman's carried block
@@ -695,24 +691,19 @@ forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 # one member MountMenuReader needs that 1.13.2 exposes no getter for. Absent from dev.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeMountMenuReader.java
 
-# Absent from dev: the hand-rolled Forge island build (no ForgeGradle, no Architectury Loom, which 1.14.4's island
-# applies) compiling common's source against the classpath the root's writeIslandClasspath publishes, widening the
-# access-transformer members (widenForCompile), reobfuscating to 1.13.2 SRG (reobfJar, checkReobf), packaging modJar.
+# Absent from dev, which ships no Forge: the Forge build, on Unimined with MCP names where 1.14.4's applies Architectury
+# Loom. Unimined reads the access transformer in MCP names, so the script writes it an MCP-named copy of the SRG-named
+# one that ships; its remapJar reobfuscates to 1.13.2 SRG, checkReobf and checkShipJar hold the result to the searge
+# names of the pinned mcp_config, and modJar packages the shipped jar.
 forge/build.gradle.kts
-
-# Absent from dev: the island's settings. At 1.13.2 the island is a plain-java build with no Loom, so it declares no
-# plugin repositories, where 1.14.4's island resolves Architectury Loom from the Architectury, Fabric and Forge
-# Mavens.
-forge/settings.gradle.kts
 
 # The resource pack_format tracks the Minecraft version: 4 for 1.13.2 (PackCompatibility.func_198969_a, which MCP leaves
 # unnamed, accepts only 4 at 1.13.2, treating 3 and under as too old and 5 and up as too new).
 forge/src/main/resources/pack.mcmeta
 
-# The reobf pass/negative fixtures: a build-support source set of the 1.13.2 island that compiles a small MCP-named
-# fixture, kept separate from the real merged-main reobf path. checkReobfNegative scans this fixture to prove checkReobf
-# fires on a known-dirty input; reobfJar itself reobfuscates the real merged-main island output (Mojmap to 1.13.2 SRG).
-# Absent from dev, which carries no hand-rolled Forge reobf island.
+# The reobf fixtures: a build-support source set of forge that compiles a small MCP-named fixture against vanilla
+# Minecraft, kept apart from the sources the mod ships. checkReobfNegative scans it un-reobfuscated to prove checkReobf
+# fires on a known-dirty input. Absent from dev, which ships no Forge.
 forge/src/reobftest/**
 
 # Deleted: the whole Fabric tree (the loader entry points, the platform bridge, the loader metadata and the
@@ -1091,7 +1082,7 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # Below 1.21.9 the keybind category key is key.categories.wdl.downloader, vanilla's key.categories.* shape, so the
 # external-consumer set names that key. The loader-root loop is skip-if-absent for a loader root rather than dev's
 # hard assertTrue, since 1.13.2 ships neither root loader tree; common's own root stays required and scanned.
-# key.wdl.peek_hud is enrolled as an external consumer, since the island's WdlForge constructs it outside the
+# key.wdl.peek_hud is enrolled as an external consumer, since forge's WdlForge constructs it outside the
 # scanned roots. Keys the 1.13.2 screens never reach (two button tooltips, two screen titles, a text field's
 # narration message) sit in BAND_DROPPED_KEYS, their en_us strings kept so the catalog matches dev's.
 # The file also carries the Java 8 forms the test tree uses throughout (Guava immutable collections, Paths.get).
@@ -1102,43 +1093,38 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 # constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
-# The root includes only common: 1.13.2 is Forge-only, its jar built by the island under forge/; dev includes common,
-# fabric and neoforge. It also includes the tools/mojmap-bridge build, which composes the intermediary-to-Mojmap mapping
-# jar common's Loom toolchain consumes below the Mojmap floor, and a value source that generates that jar through the
-# bridge build's own wrapper at settings evaluation, since Loom reads it while configuring common and no task edge can
-# produce it in time.
+# This root includes common and forge, since 1.13.2 is Forge-only, where dev includes common, fabric and neoforge. Its
+# pluginManagement lists Forge's and Unimined's Mavens for the Unimined both apply, which dev does not, and excludes
+# log4j from the plugin portal; it lists neither Fabric's, NeoForged's nor Parchment's, which dev lists, since no plugin
+# this band applies resolves from them.
 /settings.gradle.kts
 
-# The apply-false plugin block declares only the catalog-pinned plugins a subproject of the Forge-only 1.13.2 root
-# applies, where dev declares the set for common, fabric and neoforge.
+# The apply-false plugin block declares unimined, which common and forge apply, beside spotless and mod-publish-plugin,
+# where dev declares loom and moddev for common, fabric and neoforge. Its buildscript block, which dev's root does not
+# have, raises the ASM Unimined puts on the root plugin classpath to the catalog's, whose Remapper constructor
+# forge/build.gradle.kts's checkReobf calls.
 /build.gradle.kts
 
-# No NeoForm or NeoGradle vanilla release exists for 1.13.2, so common builds on Fabric Loom in vanilla mode over
-# Legacy Fabric's intermediary and the tools/mojmap-bridge mapping (NeoGradle vanilla on 1.14.4, ModDevGradle on dev):
-# remap tasks off, the merged jar stripped of its malformed parameter annotations and of Loom's EnvType markers for
-# javac at release 8 and javadoc, writeIslandClasspath, no commonJava.
+# Mojang published no official mappings for 1.13.2, so common builds on Unimined with MCP names over vanilla Minecraft,
+# where 1.14.4 and dev build on Fabric Loom with Mojang's: no remap jar, the test source set fed main's compile
+# classpath, no commonJava, and SectionKey in the PIT allowlist.
 common/build.gradle.kts
 
-# The catalog carries only the plugins some build of the Forge-only 1.13.2 root applies, so it has no moddev or
-# mod-publish-plugin entry (dev's carries loom, moddev and mod-publish-plugin for its fabric and neoforge subprojects);
-# the tool libraries match dev's except JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on, and
-# the JUnit BOM, on the 5 line because the tests run on Java 8; asm, which dev lacks, is what build-logic rewrites
-# JSpecify's NullMarked with below Java 11.
+# The catalog carries only the plugins some subproject of the Forge-only 1.13.2 root applies, so it has unimined in
+# place of dev's loom and moddev; the tool libraries match dev's except JSpecify, which dev holds at the release
+# Minecraft ships from 1.21.11 on, and the JUnit BOM, on the 5 line because the tests run on Java 8; asm, which dev
+# lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11, and asm-commons what forge's checkReobf
+# reads the reobfuscated jar with.
 gradle/libs.versions.toml
 
 # Deleted: the source-merge consumer plugin's only appliers were the fabric and neoforge subprojects, neither of
-# which the Forge-only 1.13.2 root includes, and the island merges common by direct path.
+# which the Forge-only 1.13.2 root includes, and forge merges common by direct path.
 build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 
 # The deep-band era of the workflow: the Forge island's own build step, a Forge artifact upload, and per-loader upload
 # gates where dev uploads its Fabric and NeoForge jars ungated. Against 1.14.4's form the Fabric upload is gated on a
 # Fabric jar existing, 1.13.2 building none.
 .github/workflows/ci.yml
-
-# Added at 1.13.2, absent from dev and 1.14.4: the tools/mojmap-bridge included build (its own wrapper, build
-# scripts and generator source) that composes the intermediary-to-Mojmap mapping jar common's Loom toolchain
-# consumes below the Mojmap floor, generated at settings evaluation through that wrapper.
-tools/
 
 # 1.13.2 has no fox (Fox arrives at 1.14.4), so the sink saves no trust list and its Javadoc names the owner alone.
 common/src/main/java/world/thearchive/wdl/adapter/EntitySink.java
