@@ -40,8 +40,8 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricClient.java
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 
 # Deleted: the client game tests dev carries under fabric/src/gametest/. fabric-client-gametest-api-v1 first shipped
-# at Minecraft 1.21.4; below it client_gametest=false in gradle.properties leaves the gametest source set uncreated
-# and its run unregistered, so nothing compiles the tree.
+# at Minecraft 1.21.4, so below it the Fabric build script creates no gametest source set and nothing compiles the
+# tree.
 fabric/src/gametest/
 
 # Below the 1.21.2 chunk-serialization cut vanilla has no SerializableChunkData.SectionData record, so this
