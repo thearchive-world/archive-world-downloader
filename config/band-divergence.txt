@@ -1358,9 +1358,9 @@ gradle/libs.versions.toml
 # the Forge-only 1.11.2 root includes, and forge merges common by direct path.
 build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 
-# The deep-band era of the workflow: the Forge island's own build step, a Forge artifact upload, and per-loader upload
-# gates where dev uploads its jars ungated; against 1.13.2's the root and island builds each retry once after wiping the
-# .gradle/unimined caches when a build fails before compileJava.
+# The deep-band era of the workflow, as on 1.13.2: a Forge artifact upload and per-loader upload gates where dev uploads
+# its jars ungated, and one retry after wiping the .gradle/unimined caches when the build fails before any :common or
+# :forge task.
 .github/workflows/ci.yml
 
 # The byte-reproducibility job reads the loader set off settings.gradle.kts's include lines, since the 1.11.2 root
