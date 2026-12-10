@@ -414,7 +414,9 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlOutlineRenderSm
 
 # 1.21.11 is obfuscated, so its Fabric build applies fabric-loom with layered Mojang plus Parchment mappings, declares
 # the mod dependencies through the mod* configurations and ships remapJar; 26.1 ships unobfuscated, so the 26.x build
-# applies the no-remap net.fabricmc.fabric-loom, plain configurations and the plain jar.
+# applies the no-remap net.fabricmc.fabric-loom, plain configurations and the plain jar. 1.21.11's Fabric API runs the
+# client game test network synchronizer unless a property turns it off, which this script sets; 26.1.2's leaves it off
+# by default.
 fabric/build.gradle.kts
 # 1.21.11 is obfuscated, so its common build applies fabric-loom with layered Mojang plus Parchment mappings, as
 # its Fabric build does, and adds Parchment's repository; 26.1 ships unobfuscated, so the 26.x build applies the
