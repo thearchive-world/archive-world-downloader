@@ -553,14 +553,12 @@ common/build.gradle.kts
 # journeymap-api-fabric from maven.blamejared.com.
 fabric/build.gradle.kts
 
-# Adds the Forge island's own CI build step, run only when a band carries a forge/gradlew wrapper, since that island is
-# a separate Gradle build the root build does not reach. Makes the NeoForge artifact upload conditional on its jar
-# existing and adds a matching Forge upload, since 1.20.2 ships Forge instead.
+# Makes the NeoForge artifact upload conditional on its jar existing and adds a matching Forge upload, since 1.20.2
+# ships Forge instead.
 .github/workflows/ci.yml
 
 # Reads the loader set from settings.gradle.kts's include statements rather than assuming exactly two, since 1.20.2
-# includes fabric and forge where dev includes fabric and neoforge; the byte-diff runs on those two jars, and a second
-# arm builds the forge/ island twice and byte-diffs its ship jar, which dev's job has no island to compare.
+# includes fabric and forge where dev includes fabric and neoforge; the byte-diff runs on those two jars.
 .github/workflows/reproducibility.yml
 
 # Below 1.20.3 there is no crafter, so the scalar carry-forward's note names the brewing stand's keys alone.
