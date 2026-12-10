@@ -55,26 +55,19 @@ jobs:
           fi
           # Every JDK a build on this branch asks for is installed, each major once, and Gradle sees only these. The
           # test JDK and the build JDK come at the exact builds gradle.properties names, so the tests, the compiler
-          # and every pinned daemon run on those builds rather than whichever patch of their majors the runner image
+          # and the pinned daemon run on those builds rather than whichever patch of their majors the runner image
           # carries. The rest are bare majors: the language target's own JDK where it differs, since ForgeGradle runs
-          # its MCP steps on the Minecraft version's JDK whatever the project compiles with; a Java 21 wherever
-          # gradle.properties sets neoform_version, since ModDevGradle runs NeoForm on it up to Minecraft 1.21.11 and
-          # downloads the game's assets with it on every version; and a Java 8 wherever there is a forge/ project,
-          # since ForgeGradle 7's Mavenizer runs most of its tools on it on 1.17.1 to 1.20.2. The build JDK is
-          # installed last and so becomes JAVA_HOME, which starts every Gradle client.
+          # its MCP steps on the Minecraft version's JDK whatever the project compiles with; and a Java 8 wherever
+          # there is a forge/ project, since ForgeGradle 7's Mavenizer runs most of its tools on it on 1.17.1 to
+          # 1.20.2. The build JDK is installed last and so becomes JAVA_HOME, which starts every Gradle client.
           target="$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')"
           wanted="$test $target"
-          for pin in gradle/gradle-daemon-jvm.properties forge/gradle/gradle-daemon-jvm.properties \
-            tools/mojmap-bridge/gradle/gradle-daemon-jvm.properties; do
-            if [ -f "$pin" ]; then
-              pinned="$(sed -n 's/^toolchainVersion=//p' "$pin" | tr -d '[:space:]')"
-              if [ "$pinned" != "$major" ]; then
-                echo "$pin asks for toolchainVersion=$pinned, not java_build_version's major $major" >&2
-                exit 1
-              fi
-            fi
-          done
-          if grep -q '^neoform_version=' gradle.properties; then wanted="$wanted 21"; fi
+          pin=gradle/gradle-daemon-jvm.properties
+          pinned="$(sed -n 's/^toolchainVersion=//p' "$pin" | tr -d '[:space:]')"
+          if [ "$pinned" != "$major" ]; then
+            echo "$pin asks for toolchainVersion=$pinned, not java_build_version's major $major" >&2
+            exit 1
+          fi
           if [ -d forge ]; then wanted="$wanted 8"; fi
           # The build JDK's major is reserved for the build JDK, and of every other major the first entry wins, so the
           # exact test JDK leads wanted to beat a bare entry of its major.
@@ -127,8 +120,8 @@ jobs:
           if grep -E '^[[:space:]]*include\(' settings.gradle.kts | grep -q '"fabric"'; then
             BUILT=$(./gradlew -q :fabric:printVersion | sed -n 's/^PROJECT_VERSION=//p')
           else
-            # Forge-only band: no :fabric project. The built version is mod_version+minecraft_version, the same
-            # build-metadata string the forge island names its jar from.
+            # Forge-only band: no :fabric project. The built version is mod_version+minecraft_version, the version
+            # the build gives every project.
             BUILT="$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '[:space:]')+$(sed -n 's/^minecraft_version=//p' gradle.properties | tr -d '[:space:]')"
           fi
           echo "pushed tag: ${REF_NAME}"
@@ -144,12 +137,6 @@ jobs:
         # cannot change. The build cache keys a compile on its compiler's Java major alone, so a cached class could
         # come from another build of that Java than the one the record names.
         run: ./gradlew build -Pmint_parent= --no-build-cache --stacktrace
-
-      # The forge/ island is a separate Gradle build the root build above does not reach. Build it only on the bands
-      # that carry one, so its jar exists for the resolve / publish / upload steps below.
-      - name: Build the Forge island (deep bands only)
-        if: hashFiles('forge/gradlew') != ''
-        run: cd forge && ./gradlew build --no-build-cache --stacktrace
 
       - name: Resolve authoritative production-jar paths
         id: jars
@@ -169,14 +156,8 @@ jobs:
             mapfile -t root_jars < <(printf '%s\n' "$out" | grep -E '/build/libs/.*\.jar$')
             JARS+=("${root_jars[@]}")
           fi
-          if [ -f forge/gradlew ]; then
-            for j in forge/build/libs/*.jar; do
-              case "$j" in *-sources.jar | *-dev.jar) continue ;; esac
-              [ -e "$j" ] && JARS+=("$j")
-            done
-          fi
           if [ "${#JARS[@]}" -eq 0 ]; then
-            echo "::error::no production jars found (loaders: ${LOADER_TASKS[*]:-none}, forge island: $([ -f forge/gradlew ] && echo yes || echo no))"; exit 1
+            echo "::error::no production jars found (loaders: ${LOADER_TASKS[*]:-none})"; exit 1
           fi
           mapfile -t JARS < <(printf '%s\n' "${JARS[@]}" | sort)
           for j in "${JARS[@]}"; do
@@ -261,11 +242,7 @@ jobs:
           fi
           CHANGELOG="$(printf '%s\n\n%s\n' "$NOTES" "$(cat "$RECORD")")"
           export CHANGELOG
-          # A band with only the forge/ island has no root publishMods task.
-          if grep -E '^[[:space:]]*include\(' settings.gradle.kts | grep -qE '"fabric"|"neoforge"|"forge"'; then
-            ./gradlew publishMods
-          fi
-          if [ -f forge/gradlew ]; then ( cd forge && ./gradlew publishMods ); fi
+          ./gradlew publishMods
 
       # --clobber makes a re-push idempotent. Not gated on PUBLISH_DRY_RUN: a draft is invisible and deletable, safe
       # even in a dry run, while the irreversible platform uploads are what dry-run protects.
