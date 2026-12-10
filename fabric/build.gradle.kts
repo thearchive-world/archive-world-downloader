@@ -91,7 +91,6 @@ tasks.named<ProcessResources>("processResources") {
         "java_version" to project.property("java_version").toString(),
         "fabric_loader_version_min" to project.property("fabric_loader_version_min").toString(),
         "modrinth_id" to project.property("modrinth_id").toString(),
-        "mod_id" to project.property("mod_id").toString(),
     )
     inputs.properties(tokens)
     filesMatching("fabric.mod.json") { expand(tokens) }
