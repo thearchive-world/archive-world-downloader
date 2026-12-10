@@ -61,13 +61,9 @@ spotless {
 }
 
 repositories {
-    maven("https://maven.parchmentmc.org")
     maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://maven.blamejared.com") { content { includeGroup("info.journeymap") } }
 }
-
-val parchmentMinecraft = providers.gradleProperty("parchment_minecraft_version")
-val parchmentMappings = providers.gradleProperty("parchment_mappings_version")
 
 dependencies {
     "minecraft"("com.mojang:minecraft:${property("minecraft_version")}")
