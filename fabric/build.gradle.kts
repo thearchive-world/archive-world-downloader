@@ -18,35 +18,6 @@ loom {
     accessWidenerPath.set(file("src/main/resources/wdl.accesswidener"))
 }
 
-// This band's Minecraft version predates the Fabric client game test framework (fabric-client-gametest-api-v1, first
-// shipped at 1.21.4), so the capture-verification tier is gated off here via client_gametest=false in
-// gradle.properties.
-val clientGameTest = providers.gradleProperty("client_gametest").map(String::toBoolean).getOrElse(true)
-
-if (clientGameTest) {
-    fabricApi {
-        configureTests {
-            createSourceSet = true
-            modId = "wdl-gametest"
-            enableGameTests = false
-            enableClientGameTests = true
-            eula = true
-        }
-    }
-}
-
-// configureEach so it applies whenever the clientGameTest run is registered.
-loom {
-    runs {
-        configureEach {
-            if (name == "clientGameTest") {
-                @Suppress("DEPRECATION")
-                vmArg("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
-            }
-        }
-    }
-}
-
 // Spotless is applied per-subproject, not via build-logic: loaded from the included build, its Eclipse JDT formatter
 // fails intermittently under the configuration cache + build cache + parallel execution, while from the root
 // buildscript classpath it is stable.
@@ -85,12 +56,6 @@ dependencies {
     modCompileOnly("maven.modrinth:modmenu:${property("modmenu_version")}")
 
     modCompileOnly("info.journeymap:journeymap-api-fabric:${property("journeymap_api_coordinate")}")
-
-    // Guarded on clientGameTest: the gametestCompileOnly configuration exists only when the source set is created
-    // above.
-    if (clientGameTest) {
-        "gametestCompileOnly"(libs.jspecify)
-    }
 }
 
 tasks.named<ProcessResources>("processResources") {
