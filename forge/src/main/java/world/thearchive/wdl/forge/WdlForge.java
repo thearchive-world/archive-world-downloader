@@ -41,7 +41,7 @@ public final class WdlForge {
         // false; the press path itself already resolves this registration.
         ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.CONFIGGUIFACTORY,
                 () -> (minecraft, modListScreen) -> Wdl.createSettingsScreen(modListScreen));
-        boolean[] teeConnected = {false};
+        boolean[] teeConnected = { false };
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent tick) -> {
             if (tick.phase != TickEvent.Phase.END) {
                 return;

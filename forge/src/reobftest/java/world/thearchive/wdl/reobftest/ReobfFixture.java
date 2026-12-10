@@ -7,7 +7,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.BlockPos;
 
 public final class ReobfFixture {
-
     private ReobfFixture() {}
 
     public static NBTTagCompound encode(BlockPos pos) {

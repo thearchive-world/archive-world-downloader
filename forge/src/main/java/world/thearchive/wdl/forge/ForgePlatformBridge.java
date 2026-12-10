@@ -157,7 +157,7 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
      * connection edge does not.
      */
     private void onConnectionEdge(boolean fireOnConnect, Runnable callback) {
-        boolean[] connected = {false};
+        boolean[] connected = { false };
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent tick) -> {
             if (tick.phase != TickEvent.Phase.END) {
                 return;

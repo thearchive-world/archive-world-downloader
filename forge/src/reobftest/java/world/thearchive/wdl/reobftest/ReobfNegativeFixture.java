@@ -10,7 +10,6 @@ import net.minecraft.util.math.RayTraceResult;
 // Negative reobf fixture. Its compiled bytecode carries MCP member names in the constant pool (putString, putInt, down
 // and the field RayTraceResult.type), where a reobfuscated class carries searge ids.
 public final class ReobfNegativeFixture {
-
     private ReobfNegativeFixture() {}
 
     public static NBTTagCompound write(BlockPos pos) {
