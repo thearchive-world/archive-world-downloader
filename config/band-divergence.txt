@@ -42,8 +42,8 @@ fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 fabric/src/main/resources/fabric.mod.json
 
 # Deleted: the client game tests dev carries under fabric/src/gametest/. fabric-client-gametest-api-v1 first shipped
-# at Minecraft 1.21.4; below it client_gametest=false in gradle.properties leaves the gametest source set uncreated
-# and its run unregistered, so nothing compiles the tree.
+# at Minecraft 1.21.4, so below it the Fabric build script creates no gametest source set and nothing compiles the
+# tree.
 fabric/src/gametest/
 
 # Below the 1.21.2 chunk-serialization cut vanilla has no SerializableChunkData.SectionData record, so this
@@ -773,11 +773,11 @@ settings.gradle.kts
 /build.gradle.kts
 
 # 1.17.1 is obfuscated, so the Fabric build applies fabric-loom with layered Mojang plus Parchment mappings, the mod*
-# configurations and remapJar, and gates the client gametest tier behind client_gametest (false at 1.17.1), where dev
-# (26.x, unobfuscated) applies the no-remap net.fabricmc.fabric-loom, plain configurations, the plain jar, the tier
-# unconditional and journeymap-api-fabric from maven.blamejared.com. It compiles against the loader-suffixless 1.8
-# JourneyMap API SNAPSHOT from jm.gserv.me through compileOnly, where 1.18.2 takes the 1.9 -fabric SNAPSHOT through
-# modCompileOnly, JourneyMap publishing no Fabric build for 1.17.1.
+# configurations and remapJar, and creates no client gametest tier, where dev (26.x, unobfuscated) applies the no-remap
+# net.fabricmc.fabric-loom, plain configurations, the plain jar, the tier and journeymap-api-fabric from
+# maven.blamejared.com. It compiles against the loader-suffixless 1.8 JourneyMap API SNAPSHOT from jm.gserv.me through
+# compileOnly, where 1.18.2 takes the 1.9 -fabric SNAPSHOT through modCompileOnly, JourneyMap publishing no Fabric
+# build for 1.17.1.
 fabric/build.gradle.kts
 
 # The catalog carries only the plugins some build on 1.17.1 applies, so it has no moddev
