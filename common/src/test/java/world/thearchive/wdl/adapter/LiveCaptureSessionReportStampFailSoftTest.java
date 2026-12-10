@@ -17,10 +17,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.storage.LevelStorageSource;
-import net.minecraft.world.level.storage.class_99;
+import net.minecraft.util.datafix.DataFixesManager;
+import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.world.storage.ISaveFormat;
+import net.minecraft.world.storage.SaveFormatOld;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -50,7 +50,7 @@ class LiveCaptureSessionReportStampFailSoftTest {
     void aThrowingStampFinalizesTheSaveThoughTheReportIsLost(@TempDir Path saves, @TempDir Path configDirectory)
             throws Exception {
         LiveCaptureSession session = session(configDirectory);
-        LevelStorageSource source = new class_99(saves, saves.resolve("backups"), DataFixers.getDataFixer());
+        ISaveFormat source = new SaveFormatOld(saves, saves.resolve("backups"), DataFixesManager.getDataFixer());
 
         AtomicBoolean stamped = new AtomicBoolean();
         AsyncSaveWriter writer = session.openWorld(source, saves, saveRoot -> {
@@ -133,7 +133,7 @@ class LiveCaptureSessionReportStampFailSoftTest {
         assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,

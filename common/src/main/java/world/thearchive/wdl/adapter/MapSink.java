@@ -3,12 +3,12 @@
 
 package world.thearchive.wdl.adapter;
 
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.world.storage.MapData;
 
 public interface MapSink {
     /**
-     * Serialize {@code saved} into the inner {@code "data"} {@link Tag} of the map's save file.
+     * Serialize {@code saved} into the inner {@code "data"} {@link INBTBase} of the map's save file.
      */
-    Tag serializeMap(MapItemSavedData saved);
+    INBTBase serializeMap(MapData saved);
 }

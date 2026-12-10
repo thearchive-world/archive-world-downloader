@@ -4,8 +4,8 @@
 package world.thearchive.wdl.adapter;
 
 import java.util.function.IntUnaryOperator;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 
 /**
  * With map id remapping on, the rewrite is <em>not</em> idempotent: a second pass would read an already-written archive
@@ -14,18 +14,18 @@ import net.minecraft.nbt.ListTag;
 final class MapIdRemap {
     private MapIdRemap() {}
 
-    public static void remapFromItemList(CompoundTag holder, String listKey, IntUnaryOperator resolver) {
-        if (holder.get(listKey) instanceof ListTag) {
-            ListTag list = (ListTag) holder.get(listKey);
+    public static void remapFromItemList(NBTTagCompound holder, String listKey, IntUnaryOperator resolver) {
+        if (holder.get(listKey) instanceof NBTTagList) {
+            NBTTagList list = (NBTTagList) holder.get(listKey);
             ItemTreeWalk.walkList(list, tag -> remapMapId(tag, resolver));
         }
     }
 
-    public static void remapItem(CompoundTag item, IntUnaryOperator resolver) {
+    public static void remapItem(NBTTagCompound item, IntUnaryOperator resolver) {
         ItemTreeWalk.walkItem(item, tag -> remapMapId(tag, resolver));
     }
 
-    private static void remapMapId(CompoundTag tag, IntUnaryOperator resolver) {
+    private static void remapMapId(NBTTagCompound tag, IntUnaryOperator resolver) {
         if (tag.contains("map", 99)) {
             int old = tag.getInt("map");
             int mapped = resolver.applyAsInt(old);

@@ -6,13 +6,13 @@ package world.thearchive.wdl.adapter.impl;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.MultiPlayerGameMode;
-import net.minecraft.client.multiplayer.MultiPlayerLevel;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameType;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.multiplayer.PlayerControllerMP;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.GameType;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.SeededMob;
@@ -27,15 +27,15 @@ public final class GameReads {
      * the game holds no level, so that a read that found nothing to read is no start.
      */
     public static List<SeededMob> mobsInView(Minecraft minecraft) {
-        MultiPlayerLevel level = minecraft.level;
+        WorldClient level = minecraft.world;
         if (level == null) {
             throw new IllegalStateException("the game holds no level to read the mobs in view from");
         }
         List<SeededMob> mobs = new ArrayList<>();
-        for (Entity entity : level.field_4541) {
+        for (Entity entity : level.loadedEntityList) {
             EntityType<?> type = entity.getType();
             if (DespawningMobs.listed(type) && type != EntityType.BAT && !entity.removed) {
-                mobs.add(new SeededMob(entity.getId(), entity.getUUID()));
+                mobs.add(new SeededMob(entity.getEntityId(), entity.getUniqueID()));
             }
         }
         return mobs;
@@ -51,22 +51,22 @@ public final class GameReads {
         if (root == null) {
             poll.noPlayer();
         } else {
-            poll.player(root.x, root.y, root.z);
+            poll.player(root.posX, root.posY, root.posZ);
         }
     }
 
     private static @Nullable Entity followedRoot(Minecraft minecraft) {
-        LocalPlayer player = minecraft.player;
-        MultiPlayerLevel level = minecraft.level;
+        EntityPlayerSP player = minecraft.player;
+        WorldClient level = minecraft.world;
         if (player == null || level == null) {
             return null;
         }
-        MultiPlayerGameMode gameMode = minecraft.gameMode;
-        if (gameMode == null || player.getHealth() <= 0.0F || gameMode.getPlayerMode() == GameType.SPECTATOR) {
+        PlayerControllerMP gameMode = minecraft.playerController;
+        if (gameMode == null || player.getHealth() <= 0.0F || gameMode.getCurrentGameType() == GameType.SPECTATOR) {
             return null;
         }
-        Entity root = player.getRootVehicle();
-        if (root != player && root instanceof Player) {
+        Entity root = player.getLowestRidingEntity();
+        if (root != player && root instanceof EntityPlayer) {
             return null;
         }
         return root;

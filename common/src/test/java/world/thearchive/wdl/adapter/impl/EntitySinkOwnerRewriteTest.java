@@ -9,11 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.Wolf;
-import net.minecraft.world.entity.vehicle.Boat;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityBoat;
+import net.minecraft.entity.passive.EntityWolf;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.ChunkPos;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -36,32 +36,32 @@ class EntitySinkOwnerRewriteTest {
         TestRegistries.bootstrap();
     }
 
-    private static Wolf petOwnedByTheServerId() {
-        Wolf wolf = new Wolf(HeadlessLevel.get());
-        wolf.setTame(true);
-        wolf.setOwnerUUID(SERVER);
+    private static EntityWolf petOwnedByTheServerId() {
+        EntityWolf wolf = new EntityWolf(HeadlessLevel.get());
+        wolf.setTamed(true);
+        wolf.setOwnerId(SERVER);
         return wolf;
     }
 
-    private static Boat boatCarrying(Wolf pet) {
-        Boat boat = new Boat(HeadlessLevel.get());
+    private static EntityBoat boatCarrying(EntityWolf pet) {
+        EntityBoat boat = new EntityBoat(HeadlessLevel.get());
         assertTrue(pet.startRiding(boat, true), "precondition: the pet rides the boat");
         return boat;
     }
 
-    private static CompoundTag onlyEntity(@Nullable CompoundTag envelope) {
+    private static NBTTagCompound onlyEntity(@Nullable NBTTagCompound envelope) {
         assertNotNull(envelope);
         return envelope.getList("Entities", 10).getCompound(0);
     }
 
-    private static CompoundTag firstPassenger(@Nullable CompoundTag vehicle) {
+    private static NBTTagCompound firstPassenger(@Nullable NBTTagCompound vehicle) {
         assertNotNull(vehicle);
         return vehicle.getList("Passengers", 10).getCompound(0);
     }
 
     @Test
     void aChunkPetOwnedByTheServerIdSavesWithTheSingleplayerId() {
-        CompoundTag saved = onlyEntity(sink.encodeChunk(ImmutableList.<Entity>of(petOwnedByTheServerId()),
+        NBTTagCompound saved = onlyEntity(sink.encodeChunk(ImmutableList.<Entity>of(petOwnedByTheServerId()),
                 new ChunkPos(0, 0), false, IDS));
 
         assertEquals(SINGLEPLAYER.toString(), saved.getString("OwnerUUID"));
@@ -69,18 +69,18 @@ class EntitySinkOwnerRewriteTest {
 
     @Test
     void aPetRidingTheRootVehicleSavesWithTheSingleplayerId() {
-        Boat boat = boatCarrying(petOwnedByTheServerId());
+        EntityBoat boat = boatCarrying(petOwnedByTheServerId());
 
-        CompoundTag saved = firstPassenger(sink.captureRootVehicle(boat, false, IDS));
+        NBTTagCompound saved = firstPassenger(sink.captureRootVehicle(boat, false, IDS));
 
         assertEquals(SINGLEPLAYER.toString(), saved.getString("OwnerUUID"));
     }
 
     @Test
     void noIdsSaveTheOwnerAsCaptured() {
-        CompoundTag chunkPet = onlyEntity(sink.encodeChunk(ImmutableList.<Entity>of(petOwnedByTheServerId()),
+        NBTTagCompound chunkPet = onlyEntity(sink.encodeChunk(ImmutableList.<Entity>of(petOwnedByTheServerId()),
                 new ChunkPos(0, 0), false, null));
-        CompoundTag riddenPet = firstPassenger(
+        NBTTagCompound riddenPet = firstPassenger(
                 sink.captureRootVehicle(boatCarrying(petOwnedByTheServerId()), false, null));
 
         assertEquals(SERVER.toString(), chunkPet.getString("OwnerUUID"));

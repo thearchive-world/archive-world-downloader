@@ -9,8 +9,8 @@ import static world.thearchive.wdl.testsupport.EntityFixtures.entityCarrying;
 import static world.thearchive.wdl.testsupport.EntityFixtures.entityTag;
 
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTUtil;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.PlayerIds;
@@ -23,25 +23,25 @@ class PlayerIdRewriteTest {
 
     private static final PlayerIds IDS = new PlayerIds(SERVER, SINGLEPLAYER);
 
-    private static CompoundTag petOwnedBy(String owner) {
-        CompoundTag pet = entity("minecraft:wolf", PET);
+    private static NBTTagCompound petOwnedBy(String owner) {
+        NBTTagCompound pet = entity("minecraft:wolf", PET);
         pet.putString("OwnerUUID", owner);
         return pet;
     }
 
     @Test
     void aPetOwnedByTheServerIdGetsTheSingleplayerId() {
-        CompoundTag pet = petOwnedBy(SERVER.toString());
+        NBTTagCompound pet = petOwnedBy(SERVER.toString());
 
         PlayerIdRewrite.apply(pet, IDS);
 
         assertEquals(SINGLEPLAYER.toString(), pet.getString("OwnerUUID"));
-        assertEquals(PET, pet.getUUID("UUID"));
+        assertEquals(PET, pet.getUniqueId("UUID"));
     }
 
     @Test
     void anotherPlayersOwnerIsKept() {
-        CompoundTag pet = petOwnedBy(OTHER.toString());
+        NBTTagCompound pet = petOwnedBy(OTHER.toString());
 
         PlayerIdRewrite.apply(pet, IDS);
 
@@ -50,8 +50,8 @@ class PlayerIdRewriteTest {
 
     @Test
     void equalIdsChangeNothing() {
-        CompoundTag pet = petOwnedBy(SERVER.toString());
-        CompoundTag before = pet.copy();
+        NBTTagCompound pet = petOwnedBy(SERVER.toString());
+        NBTTagCompound before = pet.copy();
 
         PlayerIdRewrite.apply(pet, new PlayerIds(SERVER, UUID.fromString(SERVER.toString())));
 
@@ -60,8 +60,8 @@ class PlayerIdRewriteTest {
 
     @Test
     void anUntamedEmptyOwnerIsLeftAlone() {
-        CompoundTag pet = petOwnedBy("");
-        CompoundTag before = pet.copy();
+        NBTTagCompound pet = petOwnedBy("");
+        NBTTagCompound before = pet.copy();
 
         PlayerIdRewrite.apply(pet, IDS);
 
@@ -70,9 +70,9 @@ class PlayerIdRewriteTest {
 
     @Test
     void anOwnerOfAnotherTypeIsLeftAlone() {
-        CompoundTag pet = entity("minecraft:wolf", PET);
-        pet.put("OwnerUUID", NbtUtils.createUUIDTag(SERVER));
-        CompoundTag before = pet.copy();
+        NBTTagCompound pet = entity("minecraft:wolf", PET);
+        pet.put("OwnerUUID", NBTUtil.writeUniqueId(SERVER));
+        NBTTagCompound before = pet.copy();
 
         PlayerIdRewrite.apply(pet, IDS);
 
@@ -81,25 +81,25 @@ class PlayerIdRewriteTest {
 
     @Test
     void aPetTwoLevelsDownIsRewritten() {
-        CompoundTag pet = petOwnedBy(SERVER.toString());
-        CompoundTag boat = entityCarrying(entityTag("minecraft:boat"),
+        NBTTagCompound pet = petOwnedBy(SERVER.toString());
+        NBTTagCompound boat = entityCarrying(entityTag("minecraft:boat"),
                 entityCarrying(entityTag("minecraft:minecart"), pet));
 
         PlayerIdRewrite.apply(boat, IDS);
 
-        CompoundTag saved = boat.getList("Passengers", 10).getCompound(0)
+        NBTTagCompound saved = boat.getList("Passengers", 10).getCompound(0)
                 .getList("Passengers", 10).getCompound(0);
         assertEquals(SINGLEPLAYER.toString(), saved.getString("OwnerUUID"));
     }
 
     @Test
     void aServerIdUnderAnotherKeyIsLeftAlone() {
-        CompoundTag pet = entity("minecraft:wolf", PET);
+        NBTTagCompound pet = entity("minecraft:wolf", PET);
         pet.putString("Owner", SERVER.toString());
-        CompoundTag item = entityTag("minecraft:item");
-        item.put("Owner", NbtUtils.createUUIDTag(SERVER));
-        CompoundTag petBefore = pet.copy();
-        CompoundTag itemBefore = item.copy();
+        NBTTagCompound item = entityTag("minecraft:item");
+        item.put("Owner", NBTUtil.writeUniqueId(SERVER));
+        NBTTagCompound petBefore = pet.copy();
+        NBTTagCompound itemBefore = item.copy();
 
         PlayerIdRewrite.apply(pet, IDS);
         PlayerIdRewrite.apply(item, IDS);

@@ -14,7 +14,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.dimension.DimensionType;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -107,7 +107,7 @@ public final class WorldPathsImpl implements WorldPaths {
     }
 
     private Path dimensionRoot(DimensionType dimension) {
-        return dimension.getStorageFolder(saveRoot.toFile()).toPath();
+        return dimension.getDirectory(saveRoot.toFile()).toPath();
     }
 
     private static Path ensureDirectory(Path directory) {

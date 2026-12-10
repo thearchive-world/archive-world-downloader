@@ -32,37 +32,37 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-import net.minecraft.core.NonNullList;
-import net.minecraft.core.Registry;
-import net.minecraft.network.Connection;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.ChatType;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
-import net.minecraft.network.protocol.game.ClientboundChatPacket;
-import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
-import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
-import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
-import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
-import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
-import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
-import net.minecraft.network.protocol.game.ServerboundClientInformationPacket;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.entity.EntityType;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.Container;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.EnumPacketDirection;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.play.client.CPacketClientSettings;
+import net.minecraft.network.play.client.CPacketEntityAction;
+import net.minecraft.network.play.client.CPacketPlayer;
+import net.minecraft.network.play.server.SPacketChat;
+import net.minecraft.network.play.server.SPacketCollectItem;
+import net.minecraft.network.play.server.SPacketDestroyEntities;
+import net.minecraft.network.play.server.SPacketEntity;
+import net.minecraft.network.play.server.SPacketEntityMetadata;
+import net.minecraft.network.play.server.SPacketEntityStatus;
+import net.minecraft.network.play.server.SPacketSetSlot;
+import net.minecraft.network.play.server.SPacketSpawnMob;
+import net.minecraft.network.play.server.SPacketSpawnObject;
+import net.minecraft.network.play.server.SPacketTimeUpdate;
+import net.minecraft.network.play.server.SPacketWindowItems;
+import net.minecraft.network.play.server.SPacketWindowProperty;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.util.text.ChatType;
+import net.minecraft.util.text.TextComponentString;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -104,8 +104,8 @@ class ConnectionTeeTest {
     void anEntityEventReachesTheHeldRecord() {
         EntityPacketCapture capture = capture();
         holdZombie(capture, 1, 0.0f);
-        ClientboundEntityEventPacket death = entityEvent(1, (byte) 3);
-        ClientboundRemoveEntitiesPacket removal = new ClientboundRemoveEntitiesPacket(1);
+        SPacketEntityStatus death = entityEvent(1, (byte) 3);
+        SPacketDestroyEntities removal = new SPacketDestroyEntities(1);
         EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
 
         runWhileActive(capture, () -> {
@@ -124,7 +124,7 @@ class ConnectionTeeTest {
         EntityPacketCapture capture = capture();
         holdZombie(capture, 1, 0.0f);
         capture.onEntityEvent(1, (byte) 3);
-        ClientboundRemoveEntitiesPacket removal = new ClientboundRemoveEntitiesPacket(1);
+        SPacketDestroyEntities removal = new SPacketDestroyEntities(1);
         EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
 
         runWhileActive(capture, () -> channel.writeInbound(removal));
@@ -137,10 +137,10 @@ class ConnectionTeeTest {
     @Test
     void aThrowingStepStillDeliversThePacket() {
         EntityPacketCapture capture = capture();
-        ClientboundEntityEventPacket event = entityEvent(1, (byte) 3);
+        SPacketEntityStatus event = entityEvent(1, (byte) 3);
         EmbeddedChannel channel = new EmbeddedChannel(new TestTee() {
             @Override
-            protected int entityId(ClientboundEntityEventPacket packet) {
+            protected int entityId(SPacketEntityStatus packet) {
                 throw new LinkageError("a step of the tee's own that fails");
             }
         });
@@ -164,7 +164,7 @@ class ConnectionTeeTest {
         });
 
         try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
-            runWhileActive(capture, () -> channel.writeInbound(new ClientboundRemoveEntitiesPacket(1)));
+            runWhileActive(capture, () -> channel.writeInbound(new SPacketDestroyEntities(1)));
 
             // Headless, the range sampler's read of the client singleton throws a NullPointerException, which the
             // routing catch logs; had the range sampler not run, the routing catch would have logged the removal arm's
@@ -183,12 +183,12 @@ class ConnectionTeeTest {
         EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
 
         runWhileActive(capture, () -> {
-            channel.writeInbound(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 1));
-            channel.writeInbound(new ClientboundContainerSetSlotPacket(0, 36, new ItemStack(Items.DIAMOND)));
-            channel.writeInbound(new ClientboundContainerSetContentPacket(0,
-                    NonNullList.of(ItemStack.EMPTY, new ItemStack(Items.DIAMOND))));
-            channel.writeInbound(new ClientboundContainerSetSlotPacket(-1, -1, ItemStack.EMPTY));
-            channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+            channel.writeInbound(new SPacketCollectItem(7, DOWNLOADER, 1));
+            channel.writeInbound(new SPacketSetSlot(0, 36, new ItemStack(Items.DIAMOND)));
+            channel.writeInbound(new SPacketWindowItems(0,
+                    NonNullList.from(ItemStack.EMPTY, new ItemStack(Items.DIAMOND))));
+            channel.writeInbound(new SPacketSetSlot(-1, -1, ItemStack.EMPTY));
+            channel.writeInbound(new SPacketDestroyEntities(7));
         });
         capture.removalPoll().run();
 
@@ -201,17 +201,17 @@ class ConnectionTeeTest {
     @Test
     void anyOtherPacketBetweenEndsIt() {
         List<Packet<?>> between = ImmutableList.of(
-                new ClientboundChatPacket(new TextComponent("hello"), ChatType.SYSTEM),
-                new ClientboundContainerSetDataPacket(0, 0, 100));
+                new SPacketChat(new TextComponentString("hello"), ChatType.SYSTEM),
+                new SPacketWindowProperty(0, 0, 100));
         for (Packet<?> other : between) {
             EntityPacketCapture capture = capture();
             hold(capture, 7, 2);
             EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
 
             runWhileActive(capture, () -> {
-                channel.writeInbound(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 1));
+                channel.writeInbound(new SPacketCollectItem(7, DOWNLOADER, 1));
                 channel.writeInbound(other);
-                channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+                channel.writeInbound(new SPacketDestroyEntities(7));
             });
             capture.removalPoll().run();
 
@@ -229,9 +229,9 @@ class ConnectionTeeTest {
 
         runWhileActive(capture, () -> {
             channel.writeInbound(itemData(7, 10));
-            channel.writeInbound(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 7));
-            channel.writeInbound(new ClientboundChatPacket(new TextComponent("hello"), ChatType.SYSTEM));
-            channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+            channel.writeInbound(new SPacketCollectItem(7, DOWNLOADER, 7));
+            channel.writeInbound(new SPacketChat(new TextComponentString("hello"), ChatType.SYSTEM));
+            channel.writeInbound(new SPacketDestroyEntities(7));
         });
         capture.removalPoll().run();
 
@@ -279,9 +279,9 @@ class ConnectionTeeTest {
         });
 
         runWhileActive(capture, () -> {
-            channel.writeInbound(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 1));
-            channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
-            channel.writeInbound(new ClientboundRemoveEntitiesPacket(7));
+            channel.writeInbound(new SPacketCollectItem(7, DOWNLOADER, 1));
+            channel.writeInbound(new SPacketDestroyEntities(7));
+            channel.writeInbound(new SPacketDestroyEntities(7));
         });
         capture.removalPoll().run();
 
@@ -298,8 +298,8 @@ class ConnectionTeeTest {
         EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
 
         runWhileActive(capture, () -> {
-            channel.writeInbound(new ClientboundTakeItemEntityPacket(2, DOWNLOADER, 1));
-            channel.writeInbound(new ClientboundRemoveEntitiesPacket(1, 2));
+            channel.writeInbound(new SPacketCollectItem(2, DOWNLOADER, 1));
+            channel.writeInbound(new SPacketDestroyEntities(1, 2));
         });
         capture.removalPoll().run();
 
@@ -321,7 +321,7 @@ class ConnectionTeeTest {
         };
         EmbeddedChannel channel = new EmbeddedChannel(tee);
 
-        runWhileActive(capture, () -> channel.writeInbound(new ClientboundRemoveEntitiesPacket(2)));
+        runWhileActive(capture, () -> channel.writeInbound(new SPacketDestroyEntities(2)));
         capture.removalPoll().run();
 
         assertEquals(ImmutableList.of(true), heldAtQueue,
@@ -339,7 +339,7 @@ class ConnectionTeeTest {
         MarkerTee tee = new MarkerTee();
         EmbeddedChannel channel = new EmbeddedChannel(tee);
 
-        runWhileActive(capture, () -> channel.writeInbound(new ClientboundRemoveEntitiesPacket(1, 2, 3)));
+        runWhileActive(capture, () -> channel.writeInbound(new SPacketDestroyEntities(1, 2, 3)));
         capture.removalPoll().run();
 
         assertEquals(1, tee.queued.size(), "one marker for the whole packet");
@@ -367,7 +367,7 @@ class ConnectionTeeTest {
         MarkerTee tee = new MarkerTee();
         tee.queueFailure = ownFailure;
         EmbeddedChannel channel = new EmbeddedChannel(tee);
-        ClientboundRemoveEntitiesPacket removal = new ClientboundRemoveEntitiesPacket(1, 2);
+        SPacketDestroyEntities removal = new SPacketDestroyEntities(1, 2);
 
         try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
             runWhileActive(capture, () -> channel.writeInbound(removal));
@@ -394,7 +394,7 @@ class ConnectionTeeTest {
         holdAt(capture, 2, 0.5, 64.0, 0.5);
         MarkerTee tee = new MarkerTee();
         EmbeddedChannel channel = new EmbeddedChannel(tee);
-        ClientboundRemoveEntitiesPacket removal = new ClientboundRemoveEntitiesPacket(2);
+        SPacketDestroyEntities removal = new SPacketDestroyEntities(2);
 
         runWhileActive(capture, () -> channel.writeInbound(removal));
 
@@ -412,7 +412,7 @@ class ConnectionTeeTest {
         runWhileActive(capture, () -> {
             channel.writeInbound(itemData(7, 1, false));
             channel.writeInbound(itemData(8, 1, true));
-            channel.writeInbound(new ClientboundRemoveEntitiesPacket(8));
+            channel.writeInbound(new SPacketDestroyEntities(8));
             channel.writeInbound(itemData(7, 2, true));
         });
         capture.removalPoll().run();
@@ -435,7 +435,7 @@ class ConnectionTeeTest {
             seeded.publishSeeds(ImmutableList.of(seedAt(5, 0.5, 64.0, 0.5)), null);
             return true;
         };
-        ClientboundChatPacket first = chat();
+        SPacketChat first = chat();
         capture.requestSeeds();
 
         runWhileActive(capture, () -> {
@@ -462,7 +462,7 @@ class ConnectionTeeTest {
             }
             return queued;
         };
-        ClientboundChatPacket first = chat();
+        SPacketChat first = chat();
         capture.requestSeeds();
 
         runWhileActive(capture, () -> {
@@ -502,7 +502,7 @@ class ConnectionTeeTest {
             assertEquals(1, log.count(), "the failed queueing is logged");
             assertSame(failure, log.thrown(0));
         }
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(1), HEALTH, MOB_DATA_IDS, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, null));
         capture.removalPoll().run();
 
         assertFalse(capture.tracks(1), "the end event of the packet whose seed task failed was still routed");
@@ -526,7 +526,7 @@ class ConnectionTeeTest {
         tee.queueFailure = new IllegalStateException("the marker could not be queued");
         EmbeddedChannel channel = new EmbeddedChannel(tee);
 
-        runWhileActive(capture, () -> channel.writeInbound(new ClientboundRemoveEntitiesPacket(1)));
+        runWhileActive(capture, () -> channel.writeInbound(new SPacketDestroyEntities(1)));
         EntityStreamEvent event = tee.queued.get(0).get(0);
 
         assertEquals(EntityStreamEvent.HOPPER_NONE, event.hopper(), "given up although its cart wait was open");
@@ -541,7 +541,7 @@ class ConnectionTeeTest {
 
     @Test
     void anotherOutboundPacketRestartsNothing() {
-        assertFalse(keptAfterWriting(new ServerboundMovePlayerPacket.class_696(0.5, 64.0, 0.5, true)),
+        assertFalse(keptAfterWriting(new CPacketPlayer.Position(0.5, 64.0, 0.5, true)),
                 "a movement packet restarts nothing, so the same steps drop the zombie");
     }
 
@@ -554,7 +554,7 @@ class ConnectionTeeTest {
                 throw failure;
             }
         });
-        ServerboundClientInformationPacket settings = settingsPacket();
+        CPacketClientSettings settings = settingsPacket();
 
         try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
             assertDoesNotThrow(() -> channel.writeOutbound(settings), "no failure of the tee's own stops the write");
@@ -569,7 +569,7 @@ class ConnectionTeeTest {
     void aSettingsPacketWithNoActiveCaptureIsWritten() {
         assertNull(EntityPacketCapture.active(), "precondition: no capture is active");
         EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
-        ServerboundClientInformationPacket settings = settingsPacket();
+        CPacketClientSettings settings = settingsPacket();
 
         try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
             channel.writeOutbound(settings);
@@ -585,7 +585,7 @@ class ConnectionTeeTest {
         requested.setAccessible(true);
         requested.setBoolean(null, false);
         EmbeddedChannel channel = new EmbeddedChannel(new TestTee());
-        ServerboundPlayerCommandPacket command = openInventory(DOWNLOADER);
+        CPacketEntityAction command = openInventory(DOWNLOADER);
         try {
             channel.writeOutbound(command);
 
@@ -600,30 +600,30 @@ class ConnectionTeeTest {
     void anEmbeddedChannelIsPlaybackChannel() {
         assertTrue(ConnectionTee.isPlayback(new EmbeddedChannel()), "a playback connection is built on one");
 
-        new ChannelTee(new EmbeddedChannel()).installInto(new Connection(PacketFlow.CLIENTBOUND));
+        new ChannelTee(new EmbeddedChannel()).installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
 
         assertTrue(ConnectionTee.playbackChannel(), "the install records it");
     }
 
     @Test
     void aLocalChannelIsNot() {
-        new ChannelTee(new EmbeddedChannel()).installInto(new Connection(PacketFlow.CLIENTBOUND));
+        new ChannelTee(new EmbeddedChannel()).installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
         assertTrue(ConnectionTee.playbackChannel(), "precondition: the last install was on a playback channel");
 
         assertFalse(ConnectionTee.isPlayback(new LocalChannel()), "the integrated server's channel is no playback");
 
-        new ChannelTee(new LocalChannel()).installInto(new Connection(PacketFlow.CLIENTBOUND));
+        new ChannelTee(new LocalChannel()).installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
 
         assertFalse(ConnectionTee.playbackChannel(), "the last install records its own channel");
     }
 
     @Test
     void anInstallThatThrowsBeforeItHasTheChannelRecordsNoPlayback() {
-        new ChannelTee(new EmbeddedChannel()).installInto(new Connection(PacketFlow.CLIENTBOUND));
+        new ChannelTee(new EmbeddedChannel()).installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
         assertTrue(ConnectionTee.playbackChannel(), "precondition: the last install was on a playback channel");
 
         try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
-            new TestTee().installInto(new Connection(PacketFlow.CLIENTBOUND));
+            new TestTee().installInto(new NetworkManager(EnumPacketDirection.CLIENTBOUND));
 
             assertEquals(1, log.count(), "the failed install is logged");
         }
@@ -636,7 +636,7 @@ class ConnectionTeeTest {
         ContentsSignal signal = new ContentsSignal(client.reads);
         ContentsTee tee = new ContentsTee(client.queue, new Accepts(true));
         EmbeddedChannel channel = new EmbeddedChannel(tee, client);
-        ClientboundContainerSetContentPacket contents = contents(7);
+        SPacketWindowItems contents = contents(7);
 
         ContentsSignalTest.whileActive(signal, () -> {
             channel.writeInbound(contents);
@@ -664,7 +664,7 @@ class ConnectionTeeTest {
         }
         tee.acceptingCalls = 0;
         tee.scheduleCalls = 0;
-        ClientboundContainerSetContentPacket contents = contents(7);
+        SPacketWindowItems contents = contents(7);
 
         try (LogCapture log = LogCapture.attach(ConnectionTee.class.getName())) {
             channel.writeInbound(contents);
@@ -684,7 +684,7 @@ class ConnectionTeeTest {
         ContentsSignal signal = new ContentsSignal(client.reads);
         ContentsTee tee = new ContentsTee(client.queue, null);
         EmbeddedChannel channel = new EmbeddedChannel(tee, client);
-        ClientboundContainerSetContentPacket contents = contents(7);
+        SPacketWindowItems contents = contents(7);
 
         ContentsSignalTest.whileActive(signal, () -> channel.writeInbound(contents));
 
@@ -728,7 +728,7 @@ class ConnectionTeeTest {
         ContentsTee tee = new ContentsTee(client.queue, new Accepts(true));
         tee.scheduleFailure = scheduleFailure;
         EmbeddedChannel channel = new EmbeddedChannel(tee, client);
-        ClientboundContainerSetContentPacket contents = contents(7);
+        SPacketWindowItems contents = contents(7);
 
         ContentsSignalTest.whileActive(signal, () -> assertDoesNotThrow(() -> channel.writeInbound(contents),
                 "a marker that cannot be queued leaves the channel read"));
@@ -744,7 +744,7 @@ class ConnectionTeeTest {
 
         runWhileActive(capture, () -> channel.writeOutbound(message));
         assertSame(message, channel.readOutbound(), "the tee writes the packet on");
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH, MOB_DATA_IDS, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(7), HEALTH, MOB_DATA_IDS, null));
         times(capture, last);
 
         boolean kept = capture.tracks(7);
@@ -766,7 +766,7 @@ class ConnectionTeeTest {
         capture.adoptSeeds();
         long time = 1000L;
         for (; time <= 2820L; time += 20L) {
-            capture.accept(new ClientboundSetTimePacket(time, 0L, true), IntSets.EMPTY_SET);
+            capture.accept(new SPacketTimeUpdate(time, 0L, true), IntSets.EMPTY_SET);
             run(capture);
         }
         return time - 20L;
@@ -775,7 +775,7 @@ class ConnectionTeeTest {
     /** Lets the hold and settle runs pass for a removal after {@code last}. */
     private static void times(EntityPacketCapture capture, long last) {
         for (long time = last + 20L; time <= last + 120L; time += 20L) {
-            capture.accept(new ClientboundSetTimePacket(time, 0L, true), IntSets.EMPTY_SET);
+            capture.accept(new SPacketTimeUpdate(time, 0L, true), IntSets.EMPTY_SET);
             run(capture);
         }
         for (int i = 0; i < SETTLE_RUNS; i++) {
@@ -783,16 +783,16 @@ class ConnectionTeeTest {
         }
     }
 
-    private static ServerboundClientInformationPacket settingsPacket() {
-        return new ServerboundClientInformationPacket();
+    private static CPacketClientSettings settingsPacket() {
+        return new CPacketClientSettings();
     }
 
-    private static ServerboundPlayerCommandPacket openInventory(int playerId) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    private static CPacketEntityAction openInventory(int playerId) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
         buffer.writeVarInt(playerId);
-        buffer.writeEnum(ServerboundPlayerCommandPacket.Action.OPEN_INVENTORY);
+        buffer.writeEnumValue(CPacketEntityAction.Action.OPEN_INVENTORY);
         buffer.writeVarInt(0);
-        return decoded(new ServerboundPlayerCommandPacket(), buffer);
+        return decoded(new CPacketEntityAction(), buffer);
     }
 
     /** A tee installed on {@code installedOn}, whose pipeline has no packet handler, so the install adds nothing. */
@@ -804,41 +804,41 @@ class ConnectionTeeTest {
         }
 
         @Override
-        protected Channel channel(Connection connection) {
+        protected Channel channel(NetworkManager connection) {
             return installedOn;
         }
     }
 
     private static class TestTee extends ConnectionTee {
         @Override
-        protected Channel channel(Connection connection) {
+        protected Channel channel(NetworkManager connection) {
             throw new UnsupportedOperationException("the test tee has no channel");
         }
 
         @Override
-        protected int entityId(ClientboundMoveEntityPacket move) {
+        protected int entityId(SPacketEntity move) {
             throw new UnsupportedOperationException("no move packet is sent to the test tee");
         }
 
         @Override
-        protected short moveDeltaX(ClientboundMoveEntityPacket move) {
+        protected short moveDeltaX(SPacketEntity move) {
             throw new UnsupportedOperationException("no move packet is sent to the test tee");
         }
 
         @Override
-        protected short moveDeltaY(ClientboundMoveEntityPacket move) {
+        protected short moveDeltaY(SPacketEntity move) {
             throw new UnsupportedOperationException("no move packet is sent to the test tee");
         }
 
         @Override
-        protected short moveDeltaZ(ClientboundMoveEntityPacket move) {
+        protected short moveDeltaZ(SPacketEntity move) {
             throw new UnsupportedOperationException("no move packet is sent to the test tee");
         }
 
         @Override
-        protected int entityId(ClientboundEntityEventPacket event) {
+        protected int entityId(SPacketEntityStatus event) {
             try {
-                Field entityId = ClientboundEntityEventPacket.class.getDeclaredField("entityId");
+                Field entityId = SPacketEntityStatus.class.getDeclaredField("entityId");
                 entityId.setAccessible(true);
                 return entityId.getInt(event);
             } catch (ReflectiveOperationException e) {
@@ -890,9 +890,9 @@ class ConnectionTeeTest {
         private Predicate<EntityPacketCapture> schedule = seeded -> true;
 
         @Override
-        protected int entityId(ClientboundMoveEntityPacket move) {
+        protected int entityId(SPacketEntity move) {
             try {
-                Field entityId = ClientboundMoveEntityPacket.class.getDeclaredField("entityId");
+                Field entityId = SPacketEntity.class.getDeclaredField("entityId");
                 entityId.setAccessible(true);
                 return entityId.getInt(move);
             } catch (ReflectiveOperationException e) {
@@ -943,19 +943,19 @@ class ConnectionTeeTest {
     private static final class ContentsClient extends ChannelInboundHandlerAdapter {
         private final List<Runnable> queue = new ArrayList<>();
         private final ContentsSignalTest.OpenMenu reads = new ContentsSignalTest.OpenMenu();
-        private final List<AbstractContainerMenu> set = new ArrayList<>();
+        private final List<Container> set = new ArrayList<>();
 
         @Override
         public void channelRead(ChannelHandlerContext context, Object message) {
-            if (message instanceof ClientboundContainerSetContentPacket) {
-                queueHandler((ClientboundContainerSetContentPacket) message);
+            if (message instanceof SPacketWindowItems) {
+                queueHandler((SPacketWindowItems) message);
             }
             context.fireChannelRead(message);
         }
 
-        private void queueHandler(ClientboundContainerSetContentPacket contents) {
+        private void queueHandler(SPacketWindowItems contents) {
             queue.add(() -> {
-                AbstractContainerMenu menu = MenuFixtures.menu(contents.getContainerId());
+                Container menu = MenuFixtures.menu(contents.getWindowId());
                 reads.menu = menu;
                 set.add(menu);
             });
@@ -968,7 +968,7 @@ class ConnectionTeeTest {
             queue.clear();
         }
 
-        AbstractContainerMenu lastSet() {
+        Container lastSet() {
             assertFalse(set.isEmpty(), "precondition: the client's handler ran and opened a menu");
             return set.get(set.size() - 1);
         }
@@ -1003,17 +1003,17 @@ class ConnectionTeeTest {
         }
     }
 
-    private static ClientboundContainerSetContentPacket contents(int containerId) {
-        return new ClientboundContainerSetContentPacket(containerId,
-                NonNullList.of(ItemStack.EMPTY, new ItemStack(Items.DIAMOND)));
+    private static SPacketWindowItems contents(int containerId) {
+        return new SPacketWindowItems(containerId,
+                NonNullList.from(ItemStack.EMPTY, new ItemStack(Items.DIAMOND)));
     }
 
     private static void holdZombie(EntityPacketCapture capture, int id, float health) {
         UUID uuid = new UUID(1, id);
-        FriendlyByteBuf spawn = new FriendlyByteBuf(Unpooled.buffer());
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
         spawn.writeVarInt(id);
-        spawn.writeUUID(uuid);
-        spawn.writeVarInt(Registry.ENTITY_TYPE.getId(EntityType.ZOMBIE));
+        spawn.writeUniqueId(uuid);
+        spawn.writeVarInt(IRegistry.ENTITY_TYPE.getId(EntityType.ZOMBIE));
         spawn.writeDouble(0.0);
         spawn.writeDouble(64.0);
         spawn.writeDouble(0.0);
@@ -1025,23 +1025,23 @@ class ConnectionTeeTest {
         spawn.writeShort(0);
         spawn.writeByte(255);
         capture.spawn(id, uuid, ChunkPos.asLong(0, 0), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
-                decoded(new ClientboundAddMobPacket(), spawn));
-        FriendlyByteBuf data = new FriendlyByteBuf(Unpooled.buffer());
+                decoded(new SPacketSpawnMob(), spawn));
+        PacketBuffer data = new PacketBuffer(Unpooled.buffer());
         data.writeVarInt(id);
         try {
-            SynchedEntityData.pack(ImmutableList.of(new SynchedEntityData.DataItem<>(
-                    new EntityDataAccessor<>(HEALTH, EntityDataSerializers.FLOAT), health)), data);
+            EntityDataManager.writeEntries(ImmutableList.of(new EntityDataManager.DataEntry<>(
+                    new DataParameter<>(HEALTH, DataSerializers.FLOAT), health)), data);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        capture.accept(decoded(new ClientboundSetEntityDataPacket(), data), IntSets.EMPTY_SET);
+        capture.accept(decoded(new SPacketEntityMetadata(), data), IntSets.EMPTY_SET);
     }
 
     private static void holdZombieAt(EntityPacketCapture capture, int id) {
-        FriendlyByteBuf spawn = new FriendlyByteBuf(Unpooled.buffer());
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
         spawn.writeVarInt(id);
-        spawn.writeUUID(new UUID(1, id));
-        spawn.writeVarInt(Registry.ENTITY_TYPE.getId(EntityType.ZOMBIE));
+        spawn.writeUniqueId(new UUID(1, id));
+        spawn.writeVarInt(IRegistry.ENTITY_TYPE.getId(EntityType.ZOMBIE));
         spawn.writeDouble(0.5);
         spawn.writeDouble(64.0);
         spawn.writeDouble(0.5);
@@ -1052,7 +1052,7 @@ class ConnectionTeeTest {
         spawn.writeShort(0);
         spawn.writeShort(0);
         spawn.writeByte(255);
-        capture.accept(decoded(new ClientboundAddMobPacket(), spawn), IntSets.EMPTY_SET);
+        capture.accept(decoded(new SPacketSpawnMob(), spawn), IntSets.EMPTY_SET);
     }
 
     private static void hold(EntityPacketCapture capture, int id, int objectType) {
@@ -1067,11 +1067,11 @@ class ConnectionTeeTest {
                 objectSpawn(id, uuid, 2, x, y, z));
     }
 
-    private static ClientboundAddEntityPacket objectSpawn(int id, UUID uuid, int objectType, double x, double y,
+    private static SPacketSpawnObject objectSpawn(int id, UUID uuid, int objectType, double x, double y,
             double z) {
-        FriendlyByteBuf spawn = new FriendlyByteBuf(Unpooled.buffer());
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
         spawn.writeVarInt(id);
-        spawn.writeUUID(uuid);
+        spawn.writeUniqueId(uuid);
         spawn.writeByte(objectType);
         spawn.writeDouble(x);
         spawn.writeDouble(y);
@@ -1082,37 +1082,37 @@ class ConnectionTeeTest {
         spawn.writeShort(0);
         spawn.writeShort(0);
         spawn.writeShort(0);
-        return decoded(new ClientboundAddEntityPacket(), spawn);
+        return decoded(new SPacketSpawnObject(), spawn);
     }
 
-    private static ClientboundSetEntityDataPacket itemData(int id, int count, boolean otherValue) {
-        FriendlyByteBuf data = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketEntityMetadata itemData(int id, int count, boolean otherValue) {
+        PacketBuffer data = new PacketBuffer(Unpooled.buffer());
         data.writeVarInt(id);
         try {
-            SynchedEntityData.pack(ImmutableList.of(
-                    new SynchedEntityData.DataItem<>(
-                            new EntityDataAccessor<>(ITEM_DATA, EntityDataSerializers.ITEM_STACK),
+            EntityDataManager.writeEntries(ImmutableList.of(
+                    new EntityDataManager.DataEntry<>(
+                            new DataParameter<>(ITEM_DATA, DataSerializers.ITEM_STACK),
                             new ItemStack(Items.DIAMOND, count)),
-                    new SynchedEntityData.DataItem<>(
-                            new EntityDataAccessor<>(OTHER_DATA, EntityDataSerializers.BOOLEAN), otherValue)),
+                    new EntityDataManager.DataEntry<>(
+                            new DataParameter<>(OTHER_DATA, DataSerializers.BOOLEAN), otherValue)),
                     data);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return decoded(new ClientboundSetEntityDataPacket(), data);
+        return decoded(new SPacketEntityMetadata(), data);
     }
 
-    private static ClientboundSetEntityDataPacket itemData(int id, int count) {
-        FriendlyByteBuf data = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketEntityMetadata itemData(int id, int count) {
+        PacketBuffer data = new PacketBuffer(Unpooled.buffer());
         data.writeVarInt(id);
         ItemStack stack = new ItemStack(Items.DIAMOND, count);
         try {
-            SynchedEntityData.pack(ImmutableList.of(new SynchedEntityData.DataItem<>(
-                    new EntityDataAccessor<>(ITEM_DATA, EntityDataSerializers.ITEM_STACK), stack)), data);
+            EntityDataManager.writeEntries(ImmutableList.of(new EntityDataManager.DataEntry<>(
+                    new DataParameter<>(ITEM_DATA, DataSerializers.ITEM_STACK), stack)), data);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return decoded(new ClientboundSetEntityDataPacket(), data);
+        return decoded(new SPacketEntityMetadata(), data);
     }
 
     private static EntityPacketAccumulator.Seed seedAt(int id, double x, double y, double z) {
@@ -1124,18 +1124,18 @@ class ConnectionTeeTest {
                 0, MOB_DATA_IDS));
     }
 
-    private static ClientboundChatPacket chat() {
-        return new ClientboundChatPacket(new TextComponent("hello"), ChatType.SYSTEM);
+    private static SPacketChat chat() {
+        return new SPacketChat(new TextComponentString("hello"), ChatType.SYSTEM);
     }
 
-    private static ClientboundEntityEventPacket entityEvent(int id, byte eventId) {
-        return decoded(new ClientboundEntityEventPacket(),
-                new FriendlyByteBuf(Unpooled.buffer().writeInt(id).writeByte(eventId)));
+    private static SPacketEntityStatus entityEvent(int id, byte eventId) {
+        return decoded(new SPacketEntityStatus(),
+                new PacketBuffer(Unpooled.buffer().writeInt(id).writeByte(eventId)));
     }
 
-    private static <T extends Packet<?>> T decoded(T packet, FriendlyByteBuf buffer) {
+    private static <T extends Packet<?>> T decoded(T packet, PacketBuffer buffer) {
         try {
-            packet.read(buffer);
+            packet.readPacketData(buffer);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

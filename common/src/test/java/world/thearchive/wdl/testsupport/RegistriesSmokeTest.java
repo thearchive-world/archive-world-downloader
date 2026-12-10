@@ -6,12 +6,12 @@ package world.thearchive.wdl.testsupport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.registry.IRegistry;
 import org.junit.jupiter.api.Test;
 
 class RegistriesSmokeTest {
@@ -19,7 +19,7 @@ class RegistriesSmokeTest {
     void bootstrapsAndBindsVanillaClasses() {
         TestRegistries.bootstrap();
 
-        CompoundTag tag = new CompoundTag();
+        NBTTagCompound tag = new NBTTagCompound();
         tag.putString("wdl_test_marker", "archive");
         assertEquals("archive", tag.getString("wdl_test_marker"));
 
@@ -29,9 +29,9 @@ class RegistriesSmokeTest {
         assertEquals(3, pos.getZ());
 
         ResourceLocation stoneId = new ResourceLocation("minecraft", "stone");
-        assertSame(Blocks.STONE, Registry.BLOCK.get(stoneId));
-        assertEquals(stoneId, Registry.BLOCK.getKey(Blocks.STONE));
+        assertSame(Blocks.STONE, IRegistry.BLOCK.getOrDefault(stoneId));
+        assertEquals(stoneId, IRegistry.BLOCK.getKey(Blocks.STONE));
 
-        assertSame(Block.class, Registry.BLOCK.get(new ResourceLocation("minecraft", "granite")).getClass());
+        assertSame(Block.class, IRegistry.BLOCK.getOrDefault(new ResourceLocation("minecraft", "granite")).getClass());
     }
 }

@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Properties;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.GameRules;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.impl.LevelDataWriterImpl;
@@ -24,13 +24,13 @@ class LevelDatWorldOutputTest {
         return writer.buildLevelData(worldOutput, null);
     }
 
-    private CompoundTag dataTag(LevelDataWriter.LevelData built) {
-        return built.worldData().createTag(null);
+    private NBTTagCompound dataTag(LevelDataWriter.LevelData built) {
+        return built.worldData().cloneNBTCompound(null);
     }
 
     private GameRules gameRules(LevelDataWriter.LevelData built) {
         GameRules rules = new GameRules();
-        rules.loadFromTag(dataTag(built).getCompound("GameRules"));
+        rules.read(dataTag(built).getCompound("GameRules"));
         return rules;
     }
 
@@ -47,7 +47,7 @@ class LevelDatWorldOutputTest {
         return WorldOutputConfig.parse(properties);
     }
 
-    private CompoundTag worldGenTag(LevelDataWriter.LevelData built) {
+    private NBTTagCompound worldGenTag(LevelDataWriter.LevelData built) {
         return dataTag(built);
     }
 
@@ -78,7 +78,7 @@ class LevelDatWorldOutputTest {
 
     @Test
     void voidGeneratorKeepsSeedZeroAndStaysStructureless() {
-        CompoundTag voidSettings = worldGenTag(build(WorldOutputConfig.DEFAULTS));
+        NBTTagCompound voidSettings = worldGenTag(build(WorldOutputConfig.DEFAULTS));
 
         assertEquals(0L, voidSettings.getLong("RandomSeed"), "the default void world keeps seed 0 (byte-unchanged)");
         assertFalse(voidSettings.getBoolean("MapFeatures"), "the void world generates no structures");
@@ -86,7 +86,7 @@ class LevelDatWorldOutputTest {
 
     @Test
     void flatGeneratorBuildsAndRoundTripsItsSeed() {
-        CompoundTag flat = worldGenTag(build(with("worldType", "FLAT", "worldSeed", "777")));
+        NBTTagCompound flat = worldGenTag(build(with("worldType", "FLAT", "worldSeed", "777")));
 
         assertEquals(777L, flat.getLong("RandomSeed"), "the FLAT generator builds and its seed lands in level.dat");
     }
@@ -95,31 +95,31 @@ class LevelDatWorldOutputTest {
     void defaultsWriteTheCuratedSafeGameRules() {
         GameRules rules = gameRules(build(WorldOutputConfig.DEFAULTS));
 
-        assertFalse(rules.method_4671("doMobSpawning"), "no mob spawning");
-        assertTrue(rules.method_4671("keepInventory"), "keep inventory");
-        assertFalse(rules.method_4671("doFireTick"), "no fire spread");
-        assertFalse(rules.method_4671("mobGriefing"), "no mob griefing");
-        assertFalse(rules.method_4671("doDaylightCycle"), "day frozen");
-        assertFalse(rules.method_4671("doWeatherCycle"), "weather frozen");
+        assertFalse(rules.getBoolean("doMobSpawning"), "no mob spawning");
+        assertTrue(rules.getBoolean("keepInventory"), "keep inventory");
+        assertFalse(rules.getBoolean("doFireTick"), "no fire spread");
+        assertFalse(rules.getBoolean("mobGriefing"), "no mob griefing");
+        assertFalse(rules.getBoolean("doDaylightCycle"), "day frozen");
+        assertFalse(rules.getBoolean("doWeatherCycle"), "weather frozen");
     }
 
     @Test
     void gameRuleMasterOffLeavesVanillaDefaults() {
         GameRules rules = gameRules(build(with("overrideGamerules", "false")));
 
-        assertTrue(rules.method_4671("doMobSpawning"), "master off: the vanilla default (mobs spawn) stands");
-        assertFalse(rules.method_4671("keepInventory"), "master off: keep-inventory stays at its vanilla default");
+        assertTrue(rules.getBoolean("doMobSpawning"), "master off: the vanilla default (mobs spawn) stands");
+        assertFalse(rules.getBoolean("keepInventory"), "master off: keep-inventory stays at its vanilla default");
     }
 
     @Test
     void defaultsOpenTheWorldAtNoon() {
-        CompoundTag data = dataTag(build(WorldOutputConfig.DEFAULTS));
+        NBTTagCompound data = dataTag(build(WorldOutputConfig.DEFAULTS));
         assertEquals(6000L, data.contains("DayTime") ? data.getLong("DayTime") : -1L);
     }
 
     @Test
     void defaultsOpenTheWorldWithClearWeather() {
-        CompoundTag data = dataTag(build(WorldOutputConfig.DEFAULTS));
+        NBTTagCompound data = dataTag(build(WorldOutputConfig.DEFAULTS));
 
         assertFalse((data.contains("raining") ? data.getBoolean("raining") : true), "not raining");
         assertFalse((data.contains("thundering") ? data.getBoolean("thundering") : true), "not thundering");
@@ -129,7 +129,7 @@ class LevelDatWorldOutputTest {
 
     @Test
     void worldDefaultsMasterOffStillOpensAtNoonAndClear() {
-        CompoundTag data = dataTag(build(with("overrideWorldDefaults", "false")));
+        NBTTagCompound data = dataTag(build(with("overrideWorldDefaults", "false")));
 
         assertEquals(6000L, (data.contains("DayTime") ? data.getLong("DayTime") : -1L),
                 "noon is a fixed invariant, applied even with the world-defaults master off");
@@ -147,14 +147,14 @@ class LevelDatWorldOutputTest {
 
     @Test
     void allowCommandsOffWritesCheatsOff() {
-        CompoundTag data = dataTag(build(with("allowCommands", "false")));
+        NBTTagCompound data = dataTag(build(with("allowCommands", "false")));
         assertFalse(data.contains("allowCommands") ? data.getBoolean("allowCommands") : true,
                 "with the knob off the saved world has cheats disabled");
     }
 
     @Test
     void worldDefaultsMasterOffDisablesCheats() {
-        CompoundTag data = dataTag(build(with("overrideWorldDefaults", "false")));
+        NBTTagCompound data = dataTag(build(with("overrideWorldDefaults", "false")));
         assertFalse(data.contains("allowCommands") ? data.getBoolean("allowCommands") : true,
                 "master off leaves the world vanilla: cheats are not forced on even with the cheats knob on");
     }
@@ -164,7 +164,7 @@ class LevelDatWorldOutputTest {
         LevelDataWriter.LevelData built = build(with("gamerule.keepInventory", "banana"));
 
         assertTrue(built.gameRules().droppedInvalidValues().contains("keepInventory"), "the typo is surfaced");
-        assertTrue(gameRules(built).method_4671("keepInventory"), "the curated value stands; the typo is not written");
+        assertTrue(gameRules(built).getBoolean("keepInventory"), "the curated value stands; the typo is not written");
     }
 
     @Test
@@ -173,7 +173,7 @@ class LevelDatWorldOutputTest {
         LevelDataWriter.LevelData built = build(with("gamerule.spawn_mobs", "true"));
 
         assertTrue(built.gameRules().unknownIds().contains("spawn_mobs"), "the cross-band loss is surfaced");
-        assertFalse(gameRules(built).method_4671("doMobSpawning"), "the curated safe set still applies");
+        assertFalse(gameRules(built).getBoolean("doMobSpawning"), "the curated safe set still applies");
     }
 
     @Test
@@ -181,6 +181,6 @@ class LevelDatWorldOutputTest {
         // doLimitedCrafting is not in the curated set.
         GameRules rules = gameRules(build(with("gamerule.doLimitedCrafting", "true")));
 
-        assertTrue(rules.method_4671("doLimitedCrafting"), "an arbitrary valid rule passes through");
+        assertTrue(rules.getBoolean("doLimitedCrafting"), "an arbitrary valid rule passes through");
     }
 }

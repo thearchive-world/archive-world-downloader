@@ -7,12 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import net.minecraft.client.User;
+import net.minecraft.util.Session;
 import org.junit.jupiter.api.Test;
 
 class SingleplayerIdTest {
-    private static User userWithId(String id) {
-        return new User("Steve", id, "token", "mojang");
+    private static Session userWithId(String id) {
+        return new Session("Steve", id, "token", "mojang");
     }
 
     @Test

@@ -18,21 +18,21 @@ import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.Toast;
-import net.minecraft.client.gui.components.toasts.ToastComponent;
-import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.realms.class_356;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiChat;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.toasts.GuiToast;
+import net.minecraft.client.gui.toasts.IToast;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.command.ISuggestionProvider;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.text.event.ClickEvent;
+import net.minecraft.util.text.event.HoverEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -59,7 +59,7 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
     private @Nullable FlashbackReplayProbe replayProbe;
 
     // Client main thread only.
-    private @Nullable class_356 lastPrimary;
+    private @Nullable GuiButton lastPrimary;
 
     @Override
     public final void registerToggleKeybind(Runnable onToggle) {
@@ -85,56 +85,56 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
         if (mc.getConnection() == null) {
             return false;
         }
-        return !mc.isLocalServer() || isReplayPlayback();
+        return !mc.isIntegratedServerRunning() || isReplayPlayback();
     }
 
     @Override
     public boolean isConnectionClosed() {
-        ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        return connection == null || !connection.getConnection().isConnected();
+        NetHandlerPlayClient connection = Minecraft.getInstance().getConnection();
+        return connection == null || !connection.getNetworkManager().isChannelOpen();
     }
 
     // isInstance(null) is false, which is the sole guard over the shutdown window where the singleplayer server field
-    // is already cleared but isLocalServer is not.
+    // is already cleared but integratedServerIsRunning is not.
     @Override
     public boolean isReplayPlayback() {
         if (replayProbe == null) {
             replayProbe = FlashbackReplayProbe.resolve(isModLoaded(FlashbackReplayProbe.MOD_ID));
         }
-        return replayProbe.isReplayServer(Minecraft.getInstance().getSingleplayerServer());
+        return replayProbe.isReplayServer(Minecraft.getInstance().getIntegratedServer());
     }
 
     @Override
     public boolean isBlockingScreenOpen() {
-        Screen screen = Minecraft.getInstance().screen;
-        return screen != null && !(screen instanceof ChatScreen);
+        GuiScreen screen = Minecraft.getInstance().currentScreen;
+        return screen != null && !(screen instanceof GuiChat);
     }
 
     @Override
     public boolean isHudHidden() {
-        return Minecraft.getInstance().options.hideGui;
+        return Minecraft.getInstance().gameSettings.hideGUI;
     }
 
     @Override
     public void sendChat(ChatCopy line) {
         StringBuilder linkTargets = new StringBuilder();
-        Component rendered = render(line, linkTargets);
+        ITextComponent rendered = render(line, linkTargets);
         LOGGER.info(rendered.getString() + linkTargets);
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
-            mc.player.displayClientMessage(rendered, false);
+            mc.player.sendStatusMessage(rendered, false);
         }
     }
 
-    private static Component render(ChatCopy line, StringBuilder linkTargets) {
+    private static ITextComponent render(ChatCopy line, StringBuilder linkTargets) {
         Object[] renderedArguments = new Object[line.arguments().size()];
         int slot = 0;
         for (ChatCopy.Argument argument : line.arguments()) {
-            Component rendered = argument.translationKey() == null
-                    ? new TextComponent(argument.text())
+            ITextComponent rendered = argument.translationKey() == null
+                    ? new TextComponentString(argument.text())
                     : argument.text().isEmpty()
-                            ? new TranslatableComponent(argument.translationKey())
-                            : new TranslatableComponent(argument.translationKey(), argument.text());
+                            ? new TextComponentTranslation(argument.translationKey())
+                            : new TextComponentTranslation(argument.translationKey(), argument.text());
             if (argument.color().isPresent()) {
                 rendered.getStyle().setColor(nearestFormatting(argument.color().getAsInt()));
             }
@@ -144,25 +144,26 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
                         ? new ClickEvent(ClickEvent.Action.OPEN_URL, click.target())
                         : new ClickEvent(ClickEvent.Action.OPEN_FILE, click.target());
                 rendered.getStyle().setClickEvent(clickEvent)
-                        .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new TextComponent(click.target())));
+                        .setHoverEvent(
+                                new HoverEvent(HoverEvent.Action.SHOW_TEXT, new TextComponentString(click.target())));
                 linkTargets.append(" <").append(click.target()).append('>');
             }
             renderedArguments[slot++] = rendered;
         }
-        Component rendered = new TranslatableComponent(line.translationKey(), renderedArguments);
+        ITextComponent rendered = new TextComponentTranslation(line.translationKey(), renderedArguments);
         if (line.templateColor().isPresent()) {
             rendered.getStyle().setColor(nearestFormatting(line.templateColor().getAsInt()));
         }
         return rendered;
     }
 
-    private static ChatFormatting nearestFormatting(int rgb) {
+    private static TextFormatting nearestFormatting(int rgb) {
         int red = (rgb >> 16) & 0xFF;
         int green = (rgb >> 8) & 0xFF;
         int blue = rgb & 0xFF;
-        ChatFormatting nearest = ChatFormatting.WHITE;
+        TextFormatting nearest = TextFormatting.WHITE;
         int best = Integer.MAX_VALUE;
-        for (ChatFormatting formatting : ChatFormatting.values()) {
+        for (TextFormatting formatting : TextFormatting.values()) {
             Integer color = formatting.getColor();
             if (color == null) {
                 continue;
@@ -184,29 +185,29 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
         Object[] renderedArguments = new Object[toast.arguments().size()];
         int slot = 0;
         for (ToastCopy.Argument argument : toast.arguments()) {
-            Component rendered = argument.translationKey() == null
-                    ? new TextComponent(argument.text())
+            ITextComponent rendered = argument.translationKey() == null
+                    ? new TextComponentString(argument.text())
                     : argument.text().isEmpty()
-                            ? new TranslatableComponent(argument.translationKey())
-                            : new TranslatableComponent(argument.translationKey(), argument.text());
+                            ? new TextComponentTranslation(argument.translationKey())
+                            : new TextComponentTranslation(argument.translationKey(), argument.text());
             renderedArguments[slot++] = rendered;
         }
-        Component body = new TranslatableComponent(toast.bodyKey(), renderedArguments);
+        ITextComponent body = new TextComponentTranslation(toast.bodyKey(), renderedArguments);
         Minecraft mc = Minecraft.getInstance();
-        if (toast.refusal() && refusalShowing(mc.getToasts())) {
+        if (toast.refusal() && refusalShowing(mc.getToastGui())) {
             return;
         }
         // SystemToast draws its body on one line, so a long body runs past the frame; the multiline toast wraps it.
-        mc.getToasts().addToast(wrappingToast(toast, new TranslatableComponent(toast.titleKey()).getString(),
-                WdlMultilineToast.wrap(mc.font, body.getString())));
+        mc.getToastGui().add(wrappingToast(toast, new TextComponentTranslation(toast.titleKey()).getString(),
+                WdlMultilineToast.wrap(mc.fontRenderer, body.getString())));
     }
 
     static WdlMultilineToast wrappingToast(ToastCopy toast, String title, List<String> lines) {
         int bodyRgb = toast.bodyColor().isPresent() ? 0xFF000000 | toast.bodyColor().getAsInt() : -1;
-        return new WdlMultilineToast(title, lines, bodyRgb, toast.refusal() ? REFUSAL_TOAST_ID : Toast.NO_TOKEN);
+        return new WdlMultilineToast(title, lines, bodyRgb, toast.refusal() ? REFUSAL_TOAST_ID : IToast.NO_TOKEN);
     }
 
-    static boolean refusalShowing(ToastComponent toasts) {
+    static boolean refusalShowing(GuiToast toasts) {
         return toasts.getToast(WdlMultilineToast.class, REFUSAL_TOAST_ID) != null;
     }
 
@@ -216,7 +217,7 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
      * for the loader to add. Returns none in the user's own local world and on a pause screen with no identifiable
      * anchor, shifting nothing in those cases.
      */
-    protected List<class_356> buildPauseMenuRow(List<class_356> widgets,
+    protected List<GuiButton> buildPauseMenuRow(List<GuiButton> widgets,
             Supplier<String> primaryLabelKey, BooleanSupplier primaryEnabled, Runnable onPrimary,
             Runnable onConfig) {
         if (!isRemoteWorld()) {
@@ -227,40 +228,40 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
         if (lastPrimary != null && widgets.contains(lastPrimary)) {
             return ImmutableList.of();
         }
-        class_356 anchor = lowestColumnButton(widgets, Minecraft.getInstance().window.getGuiScaledWidth());
+        GuiButton anchor = lowestColumnButton(widgets, Minecraft.getInstance().mainWindow.getScaledWidth());
         if (anchor == null) {
             return ImmutableList.of();
         }
-        int x = anchor.field_1051;
-        int y = anchor.field_1052;
+        int x = anchor.x;
+        int y = anchor.y;
         int width = anchor.getWidth();
         // Bounded to the anchor's own column. Shifting everything lower drags a corner button off the screen edge;
         // shifting only what spans the center strands the half-width rows a mod appends below.
-        for (class_356 widget : widgets) {
+        for (GuiButton widget : widgets) {
             if (movesWithAnchor(widget, x, y, width)) {
-                widget.field_1052 = widget.field_1052 + ROW_PITCH;
+                widget.y = widget.y + ROW_PITCH;
             }
         }
-        class_356 primary = new class_356(0, x, y, width - 24, 20, I18n.get(primaryLabelKey.get())) {
+        GuiButton primary = new GuiButton(0, x, y, width - 24, 20, I18n.format(primaryLabelKey.get())) {
             @Override
-            public void method_18374(double mouseX, double mouseY) {
+            public void onClick(double mouseX, double mouseY) {
                 onPrimary.run();
             }
         };
-        primary.field_1055 = primaryEnabled.getAsBoolean();
-        class_356 config = new class_356(0, x + width - 20, y, 20, 20, "...") {
+        primary.enabled = primaryEnabled.getAsBoolean();
+        GuiButton config = new GuiButton(0, x + width - 20, y, 20, 20, "...") {
             @Override
-            public void method_18374(double mouseX, double mouseY) {
+            public void onClick(double mouseX, double mouseY) {
                 onConfig.run();
             }
 
             @Override
-            public void renderButton(int mouseX, int mouseY, float partialTick) {
-                super.renderButton(mouseX, mouseY, partialTick);
-                Screen current = Minecraft.getInstance().screen;
-                if (this.field_5056 && current != null) {
-                    new RenderSurfaceImpl(current).tooltip(Minecraft.getInstance().font,
-                            ImmutableList.of(new TranslatableComponent("wdl.pause.settings.tooltip")),
+            public void render(int mouseX, int mouseY, float partialTick) {
+                super.render(mouseX, mouseY, partialTick);
+                GuiScreen current = Minecraft.getInstance().currentScreen;
+                if (this.hovered && current != null) {
+                    new RenderSurfaceImpl(current).tooltip(Minecraft.getInstance().fontRenderer,
+                            ImmutableList.of(new TextComponentTranslation("wdl.pause.settings.tooltip")),
                             mouseX, mouseY);
                 }
             }
@@ -269,20 +270,20 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
         return ImmutableList.of(primary, config);
     }
 
-    static boolean movesWithAnchor(class_356 widget, int anchorX, int anchorY, int anchorWidth) {
-        return widget.field_1052 >= anchorY && widget.field_1051 < anchorX + anchorWidth
-                && widget.field_1051 + widget.getWidth() > anchorX;
+    static boolean movesWithAnchor(GuiButton widget, int anchorX, int anchorY, int anchorWidth) {
+        return widget.y >= anchorY && widget.x < anchorX + anchorWidth
+                && widget.x + widget.getWidth() > anchorX;
     }
 
-    static @Nullable class_356 lowestColumnButton(List<class_356> widgets, int screenWidth) {
+    static @Nullable GuiButton lowestColumnButton(List<GuiButton> widgets, int screenWidth) {
         int center = screenWidth / 2;
-        class_356 lowest = null;
-        for (class_356 widget : widgets) {
-            if (widget.getWidth() < MIN_ANCHOR_WIDTH || widget.field_1051 > center
-                    || widget.field_1051 + widget.getWidth() < center) {
+        GuiButton lowest = null;
+        for (GuiButton widget : widgets) {
+            if (widget.getWidth() < MIN_ANCHOR_WIDTH || widget.x > center
+                    || widget.x + widget.getWidth() < center) {
                 continue;
             }
-            if (lowest == null || widget.field_1052 > lowest.field_1052) {
+            if (lowest == null || widget.y > lowest.y) {
                 lowest = widget;
             }
         }
@@ -295,9 +296,9 @@ public abstract class AbstractPlatformBridge implements PlatformBridge {
     }
 
     private static CompletableFuture<Suggestions> suggestDownloads(SuggestionsBuilder builder) {
-        Path savesDirectory = Minecraft.getInstance().gameDirectory.toPath().resolve("saves");
+        Path savesDirectory = Minecraft.getInstance().gameDir.toPath().resolve("saves");
         try {
-            return SharedSuggestionProvider.suggest(DownloadFolders.listManaged(savesDirectory), builder);
+            return ISuggestionProvider.suggest(DownloadFolders.listManaged(savesDirectory), builder);
         } catch (IOException exception) {
             return builder.buildFuture();
         }

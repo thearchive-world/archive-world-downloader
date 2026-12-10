@@ -3,20 +3,19 @@
 
 package world.thearchive.wdl.forge;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ConnectScreen;
-import net.minecraft.client.gui.screens.ProgressScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.gui.screens.class_385;
-import net.minecraft.client.gui.screens.class_4157;
-import net.minecraft.realms.class_356;
+import net.minecraft.client.gui.GuiConnecting;
+import net.minecraft.client.gui.GuiDirtMessageScreen;
+import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiScreenWorking;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.client.util.InputMappings;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -40,11 +39,11 @@ import world.thearchive.wdl.platform.AbstractPlatformBridge;
 import world.thearchive.wdl.platform.WdlCommands;
 
 /**
- * A {@code KeyMapping} is registered from the mod bus, so this bridge holds it for {@link #registerKeybind}.
+ * A {@code KeyBinding} is registered from the mod bus, so this bridge holds it for {@link #registerKeybind}.
  */
 final class ForgePlatformBridge extends AbstractPlatformBridge {
     private final IEventBus modEventBus;
-    private final SaveWaitGate<Screen> saveWait = new SaveWaitGate<>();
+    private final SaveWaitGate<GuiScreen> saveWait = new SaveWaitGate<>();
     private @Nullable WdlSaveWaitScreen saveWaitScreen;
 
     ForgePlatformBridge(IEventBus modEventBus) {
@@ -67,14 +66,14 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     }
 
     private void holdForSave(GuiOpenEvent event) {
-        Screen requested = event.getGui();
-        if (requested instanceof TitleScreen && Minecraft.getInstance().level != null) {
+        GuiScreen requested = event.getGui();
+        if (requested instanceof GuiMainMenu && Minecraft.getInstance().world != null) {
             Wdl.stopForLeave();
             armSaveWait();
         }
         WdlSaveWaitScreen waitScreen = saveWaitScreen;
-        if (waitScreen == null || requested instanceof WdlSaveWaitScreen || requested instanceof ConnectScreen
-                || requested instanceof ProgressScreen || requested instanceof class_4157) {
+        if (waitScreen == null || requested instanceof WdlSaveWaitScreen || requested instanceof GuiConnecting
+                || requested instanceof GuiScreenWorking || requested instanceof GuiDirtMessageScreen) {
             return;
         }
         if (saveWait.holds(Wdl.state(), Wdl.saveStage())) {
@@ -86,13 +85,13 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     /** The mapping registers on the mod bus; its clicks poll on the game bus once per client tick. */
     @Override
     protected void registerKeybind(String keyId, Runnable onPress) {
-        KeyMapping key = new KeyMapping(keyId, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN,
+        KeyBinding key = new KeyBinding(keyId, InputMappings.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN,
                 WdlKeyBinds.CATEGORY);
         modEventBus.addListener((FMLClientSetupEvent event) -> DeferredWorkQueue
                 .runLater(() -> ClientRegistry.registerKeyBinding(key)));
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END) {
-                while (key.consumeClick()) {
+                while (key.isPressed()) {
                     onPress.run();
                 }
             }
@@ -103,7 +102,7 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     public void addPauseMenuButtons(Supplier<String> primaryLabelKey, BooleanSupplier primaryEnabled,
             Runnable onPrimary, Runnable onConfig) {
         MinecraftForge.EVENT_BUS.addListener((GuiScreenEvent.InitGuiEvent.Post event) -> {
-            if (!(event.getGui() instanceof class_385)) {
+            if (!(event.getGui() instanceof GuiIngameMenu)) {
                 return;
             }
             buildPauseMenuRow(event.getButtonList(), primaryLabelKey, primaryEnabled, onPrimary, onConfig)
@@ -142,7 +141,7 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     @Override
     public void onLevelTeardown(Runnable callback) {
         MinecraftForge.EVENT_BUS.addListener((WorldEvent.Unload event) -> {
-            if (event.getWorld() == Minecraft.getInstance().level) {
+            if (event.getWorld() == Minecraft.getInstance().world) {
                 callback.run();
                 if (isConnectionClosed()) {
                     armSaveWait();
@@ -175,7 +174,7 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
 
     @Override
     public Path configDirectory() {
-        return Minecraft.getInstance().gameDirectory.toPath().resolve("config");
+        return Minecraft.getInstance().gameDir.toPath().resolve("config");
     }
 
     @Override
@@ -211,7 +210,7 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     }
 
     /**
-     * True. The patched {@code MultiPlayerGameMode} posts {@code RightClickBlock} before its spectator return, and
+     * True. The patched {@code PlayerControllerMP} posts {@code RightClickBlock} before its spectator return, and
      * {@code ForgeHooks.onRightClickBlock} posts to the bus unconditionally.
      */
     @Override
@@ -222,7 +221,7 @@ final class ForgePlatformBridge extends AbstractPlatformBridge {
     /**
      * False, the opposite of the block axis. {@code EntityInteract} is posted only from
      * {@code ForgeHooks.onInteractEntity}, and the client never reaches that method for a spectator anyway: both
-     * {@code MultiPlayerGameMode.interact} and {@code interactAt} return PASS for one after sending the packet.
+     * {@code PlayerControllerMP.interactWithEntity} overloads return PASS for one after sending the packet.
      */
     @Override
     public boolean observesSpectatorEntityClick() {

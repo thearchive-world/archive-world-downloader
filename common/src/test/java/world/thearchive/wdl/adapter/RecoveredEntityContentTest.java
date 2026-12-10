@@ -9,13 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.village.class_1144;
-import net.minecraft.village.class_1145;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.village.MerchantRecipe;
+import net.minecraft.village.MerchantRecipeList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +39,7 @@ class RecoveredEntityContentTest {
     void aBankedMerchantsTradesAndExperienceReachAnEmptyCopy() {
         RecoveredEntityContent content = new RecoveredEntityContent();
         content.record(scannedChunkOf(villagerWith(offersSelling("minecraft:emerald"), 12)));
-        CompoundTag fresh = chunkOf(EntityFixtures.entity("minecraft:villager", VILLAGER));
+        NBTTagCompound fresh = chunkOf(EntityFixtures.entity("minecraft:villager", VILLAGER));
 
         assertEquals(1, content.applyTo(fresh), "the one node that gained its trades is the one counted");
 
@@ -51,7 +51,7 @@ class RecoveredEntityContentTest {
     void aCopyThatAlreadyCarriesTradesKeepsItsOwn() {
         RecoveredEntityContent content = new RecoveredEntityContent();
         content.record(scannedChunkOf(villagerWith(offersSelling("minecraft:emerald"), 12)));
-        CompoundTag fresh = chunkOf(villagerWith(offersSelling("minecraft:diamond"), 3));
+        NBTTagCompound fresh = chunkOf(villagerWith(offersSelling("minecraft:diamond"), 3));
 
         assertEquals(0, content.applyTo(fresh), "nothing was missing, so nothing is carried and nothing counted");
 
@@ -64,7 +64,7 @@ class RecoveredEntityContentTest {
     void experienceIsNotCarriedOnItsOwn() {
         RecoveredEntityContent content = new RecoveredEntityContent();
         content.record(scannedChunkOf(villagerWith(offersSelling("minecraft:emerald"), 12)));
-        CompoundTag fresh = chunkOf(villagerWith(offersSelling("minecraft:diamond"), null));
+        NBTTagCompound fresh = chunkOf(villagerWith(offersSelling("minecraft:diamond"), null));
 
         assertEquals(0, content.applyTo(fresh));
 
@@ -75,7 +75,7 @@ class RecoveredEntityContentTest {
     void aBankedVehiclesContentsReachAnEmptyCopy() {
         RecoveredEntityContent content = new RecoveredEntityContent();
         content.record(scannedChunkOf(boatWith(itemsOf("minecraft:diamond"))));
-        CompoundTag fresh = chunkOf(EntityFixtures.entity("minecraft:chest_boat", BOAT));
+        NBTTagCompound fresh = chunkOf(EntityFixtures.entity("minecraft:chest_boat", BOAT));
 
         assertEquals(1, content.applyTo(fresh));
 
@@ -87,7 +87,7 @@ class RecoveredEntityContentTest {
         RecoveredEntityContent content = new RecoveredEntityContent();
         content.record(scannedChunkOf(villagerWith(offersSelling("minecraft:emerald"), 12),
                 boatWith(itemsOf("minecraft:diamond"))));
-        CompoundTag fresh = chunkOf(EntityFixtures.entity("minecraft:villager", VILLAGER),
+        NBTTagCompound fresh = chunkOf(EntityFixtures.entity("minecraft:villager", VILLAGER),
                 EntityFixtures.entity("minecraft:chest_boat", BOAT));
 
         assertEquals(2, content.applyTo(fresh), "the count is per node carried, not per chunk touched");
@@ -111,34 +111,34 @@ class RecoveredEntityContentTest {
     @Test
     void aChunkTagWithNoEntityListIsIgnoredBothWays() {
         RecoveredEntityContent content = new RecoveredEntityContent();
-        content.record(new CompoundTag());
+        content.record(new NBTTagCompound());
 
         assertNull(content.holderFor(VILLAGER));
-        assertEquals(0, content.applyTo(new CompoundTag()));
+        assertEquals(0, content.applyTo(new NBTTagCompound()));
     }
 
     @Test
     void theBankedHolderIsDetachedFromTheScannedChunk() {
-        CompoundTag scanned = chunkOf(villagerWith(offersSelling("minecraft:emerald"), 12));
+        NBTTagCompound scanned = chunkOf(villagerWith(offersSelling("minecraft:emerald"), 12));
         RecoveredEntityContent content = new RecoveredEntityContent();
         content.record(wrapAsRegionChunk(scanned));
 
         node(scanned, VILLAGER).remove("Offers");
 
-        CompoundTag fresh = chunkOf(EntityFixtures.entity("minecraft:villager", VILLAGER));
+        NBTTagCompound fresh = chunkOf(EntityFixtures.entity("minecraft:villager", VILLAGER));
         assertEquals(1, content.applyTo(fresh), "the bank holds its own copy, not a view of the scanned chunk");
         assertEquals("minecraft:emerald", firstSellId(node(fresh, VILLAGER)));
     }
 
     @Test
     void theBankedContentsAreDetachedFromTheScannedChunkToo() {
-        CompoundTag scanned = chunkOf(boatWith(itemsOf("minecraft:diamond")));
+        NBTTagCompound scanned = chunkOf(boatWith(itemsOf("minecraft:diamond")));
         RecoveredEntityContent content = new RecoveredEntityContent();
         content.record(wrapAsRegionChunk(scanned));
 
         node(scanned, BOAT).getList("Items", 10).clear();
 
-        CompoundTag fresh = chunkOf(EntityFixtures.entity("minecraft:chest_boat", BOAT));
+        NBTTagCompound fresh = chunkOf(EntityFixtures.entity("minecraft:chest_boat", BOAT));
         assertEquals(1, content.applyTo(fresh), "the items are copied on the way in, not held as a view");
         assertTrue(EntityMerge.hasCapturedContent(node(fresh, BOAT)));
     }
@@ -149,7 +149,7 @@ class RecoveredEntityContentTest {
         content.record(scannedChunkOf(villagerWith(offersSelling("minecraft:emerald"), 12)));
         content.record(scannedChunkOf(villagerWith(offersSelling("minecraft:diamond"), 3)));
 
-        CompoundTag fresh = chunkOf(EntityFixtures.entity("minecraft:villager", VILLAGER));
+        NBTTagCompound fresh = chunkOf(EntityFixtures.entity("minecraft:villager", VILLAGER));
         content.applyTo(fresh);
 
         assertEquals("minecraft:emerald", firstSellId(node(fresh, VILLAGER)),
@@ -157,12 +157,12 @@ class RecoveredEntityContentTest {
                         + "empty, so what matters is that the choice is fixed rather than which one it is");
     }
 
-    private static CompoundTag chunkOf(CompoundTag... entities) {
+    private static NBTTagCompound chunkOf(NBTTagCompound... entities) {
         return EntityFixtures.entityChunkTagWith(entities);
     }
 
-    private static CompoundTag villagerWith(CompoundTag offers, Integer xp) {
-        CompoundTag villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
+    private static NBTTagCompound villagerWith(NBTTagCompound offers, Integer xp) {
+        NBTTagCompound villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
         villager.put("Offers", offers);
         if (xp != null) {
             villager.putInt("Xp", xp);
@@ -170,22 +170,22 @@ class RecoveredEntityContentTest {
         return villager;
     }
 
-    private CompoundTag boatWith(ListTag items) {
-        CompoundTag boat = EntityFixtures.entity("minecraft:chest_boat", BOAT);
+    private NBTTagCompound boatWith(NBTTagList items) {
+        NBTTagCompound boat = EntityFixtures.entity("minecraft:chest_boat", BOAT);
         boat.put("Items", items);
         return boat;
     }
 
-    private ListTag itemsOf(String itemId) {
+    private NBTTagList itemsOf(String itemId) {
         NonNullList<ItemStack> stacks = NonNullList.withSize(27, ItemStack.EMPTY);
         stacks.set(0, ItemFixtures.stack(itemId));
         return sink.captureItems(stacks).getList("Items", 10);
     }
 
-    private static CompoundTag offersSelling(String sellId) {
-        class_1145 offers = new class_1145();
-        offers.add(new class_1144(new ItemStack(Items.EMERALD, 1), ItemFixtures.stack(sellId)));
-        return offers.method_3557();
+    private static NBTTagCompound offersSelling(String sellId) {
+        MerchantRecipeList offers = new MerchantRecipeList();
+        offers.add(new MerchantRecipe(new ItemStack(Items.EMERALD, 1), ItemFixtures.stack(sellId)));
+        return offers.write();
     }
 
     /**
@@ -193,22 +193,22 @@ class RecoveredEntityContentTest {
      * {@link #chunkOf} keeps the flat envelope the fold passes to {@code applyTo}. A test using one shape for both
      * would pass while production banked nothing.
      */
-    private static CompoundTag scannedChunkOf(CompoundTag... entities) {
+    private static NBTTagCompound scannedChunkOf(NBTTagCompound... entities) {
         return wrapAsRegionChunk(chunkOf(entities));
     }
 
-    private static CompoundTag wrapAsRegionChunk(CompoundTag flatChunk) {
-        CompoundTag level = new CompoundTag();
+    private static NBTTagCompound wrapAsRegionChunk(NBTTagCompound flatChunk) {
+        NBTTagCompound level = new NBTTagCompound();
         level.put("Entities", flatChunk.getList("Entities", 10));
-        CompoundTag host = new CompoundTag();
+        NBTTagCompound host = new NBTTagCompound();
         host.put("Level", level);
         return host;
     }
 
-    private static CompoundTag node(CompoundTag chunk, UUID uuid) {
-        ListTag entities = chunk.getList("Entities", 10);
+    private static NBTTagCompound node(NBTTagCompound chunk, UUID uuid) {
+        NBTTagList entities = chunk.getList("Entities", 10);
         for (int i = 0; i < entities.size(); i++) {
-            CompoundTag found = EntityTreeWalk.byUuid(entities.getCompound(i)).get(uuid);
+            NBTTagCompound found = EntityTreeWalk.byUuid(entities.getCompound(i)).get(uuid);
             if (found != null) {
                 return found;
             }
@@ -216,12 +216,12 @@ class RecoveredEntityContentTest {
         throw new AssertionError("no node " + uuid);
     }
 
-    private static String firstSellId(CompoundTag entity) {
+    private static String firstSellId(NBTTagCompound entity) {
         return entity.getCompound("Offers").getList("Recipes", 10).getCompound(0)
                 .getCompound("sell").getString("id");
     }
 
-    private static int intOr(CompoundTag tag, String key, int fallback) {
+    private static int intOr(NBTTagCompound tag, String key, int fallback) {
         return tag.contains(key) ? tag.getInt(key) : fallback;
     }
 }

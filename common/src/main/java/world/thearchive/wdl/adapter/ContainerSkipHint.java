@@ -5,13 +5,13 @@ package world.thearchive.wdl.adapter;
 
 import java.util.OptionalLong;
 import java.util.UUID;
-import net.minecraft.client.multiplayer.MultiPlayerLevel;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.passive.EntityVillager;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityEnderChest;
+import net.minecraft.util.math.BlockPos;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -48,7 +48,7 @@ final class ContainerSkipHint {
      * Read the latched click before this tick's open is resolved, since a resolve that consumes it leaves no pending
      * target to read, then make ready the marks that have waited out the click window.
      */
-    void beforeOpen(LocalPlayer player) {
+    void beforeOpen(EntityPlayerSP player) {
         try {
             long clickTick = tracker.lastClickTick();
             OpenClickIntent.Target pending = tracker.pendingTarget();
@@ -57,9 +57,9 @@ final class ContainerSkipHint {
             if (pending == OpenClickIntent.Target.BLOCK) {
                 marks.observeBlockClick(clickTick, tracker.resolvedBlockPosKey());
             } else if (pending == OpenClickIntent.Target.ENTITY && clicked != null) {
-                marks.observeEntityClick(clickTick, clicked.getUUID());
+                marks.observeEntityClick(clickTick, clicked.getUniqueID());
             } else if (pending == OpenClickIntent.Target.VEHICLE && vehicle != null) {
-                marks.observeEntityClick(clickTick, vehicle.getUUID());
+                marks.observeEntityClick(clickTick, vehicle.getUniqueID());
             } else {
                 marks.observeOtherClick(clickTick);
             }
@@ -73,7 +73,7 @@ final class ContainerSkipHint {
      * Run once per newly opened menu, after its bind: a bind ends the mark on its container, and a superseded open that
      * bound nothing, while the latched click is a saveable container not saved yet, raises the toast and marks it.
      */
-    void afterDispatch(MultiPlayerLevel level, LocalPlayer player, ContainerCapture.OpenTarget target,
+    void afterDispatch(WorldClient level, EntityPlayerSP player, ContainerCapture.OpenTarget target,
             ContainerAssociation association, @Nullable UUID boundEntity, CapturedContainers captured,
             RecoveredCoverage recovered, boolean captureEntities, boolean savePlayerEnderChest) {
         try {
@@ -86,7 +86,7 @@ final class ContainerSkipHint {
                     : OpenClickIntent.Target.NONE;
             OpenClickIntent.Target pending = tracker.pendingTarget();
             if (pending == OpenClickIntent.Target.BLOCK) {
-                hintBlock(level, BlockPos.method_10488(tracker.resolvedBlockPosKey()), resolved, bound, captured,
+                hintBlock(level, BlockPos.fromLong(tracker.resolvedBlockPosKey()), resolved, bound, captured,
                         recovered, savePlayerEnderChest);
             } else if (pending == OpenClickIntent.Target.ENTITY) {
                 hintEntity(tracker.clickedEntity(), resolved, bound, captured, captureEntities);
@@ -106,9 +106,9 @@ final class ContainerSkipHint {
         return marks;
     }
 
-    private @Nullable Entity requestedVehicle(LocalPlayer player) {
-        Entity vehicle = player.getVehicle();
-        return vehicle != null && vehicle.getId() == tracker.resolvedVehicleId() ? vehicle : null;
+    private @Nullable Entity requestedVehicle(EntityPlayerSP player) {
+        Entity vehicle = player.getRidingEntity();
+        return vehicle != null && vehicle.getEntityId() == tracker.resolvedVehicleId() ? vehicle : null;
     }
 
     private void endBoundMark(ContainerAssociation association, long boundPos, @Nullable UUID boundEntity) {
@@ -124,14 +124,14 @@ final class ContainerSkipHint {
         association.boundSecondaryPos().ifPresent(marks::boundBlock);
     }
 
-    private void hintBlock(MultiPlayerLevel level, BlockPos pos, OpenClickIntent.Target resolved, boolean bound,
+    private void hintBlock(WorldClient level, BlockPos pos, OpenClickIntent.Target resolved, boolean bound,
             CapturedContainers captured, RecoveredCoverage recovered, boolean savePlayerEnderChest) {
-        BlockEntity blockEntity = level.getBlockEntity(pos);
+        TileEntity blockEntity = level.getTileEntity(pos);
         long[] cells = OutlineTracker.rimCells(level, pos);
         if (blockEntity == null || cells == null) {
             return;
         }
-        boolean ender = blockEntity instanceof EnderChestBlockEntity;
+        boolean ender = blockEntity instanceof TileEntityEnderChest;
         SkippedContainers.PendingContainer pending = ender && !savePlayerEnderChest
                 ? SkippedContainers.PendingContainer.NOT_SAVED_UNDER_SETTINGS
                 : SkippedContainers.PendingContainer.SAVEABLE;
@@ -149,7 +149,7 @@ final class ContainerSkipHint {
             return;
         }
         SkippedContainers.PendingContainer pending;
-        if (entity instanceof Villager) {
+        if (entity instanceof EntityVillager) {
             pending = SkippedContainers.PendingContainer.MERCHANT;
         } else if (OutlineTracker.isContainerEntity(entity)) {
             pending = captureEntities ? SkippedContainers.PendingContainer.SAVEABLE
@@ -157,7 +157,7 @@ final class ContainerSkipHint {
         } else {
             pending = SkippedContainers.PendingContainer.NOT_A_CONTAINER;
         }
-        UUID uuid = entity.getUUID();
+        UUID uuid = entity.getUniqueID();
         if (SkippedContainers.shouldHint(resolved, bound, pending, captured.containsEntity(uuid))) {
             bridge.sendToast(ToastCopy.containerSkipped());
             marks.recordEntity(uuid);

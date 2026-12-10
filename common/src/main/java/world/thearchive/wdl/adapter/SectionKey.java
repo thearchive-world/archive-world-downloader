@@ -3,7 +3,7 @@
 
 package world.thearchive.wdl.adapter;
 
-import net.minecraft.core.BlockPos;
+import net.minecraft.util.math.BlockPos;
 
 /**
  * The layout is a self-contained 22/20/22-bit scheme (x in the high 22 bits, z in the middle 22, y in the low 20),
@@ -22,7 +22,7 @@ public final class SectionKey {
     }
 
     public static long blockToSection(long blockKey) {
-        BlockPos pos = BlockPos.method_10488(blockKey);
+        BlockPos pos = BlockPos.fromLong(blockKey);
         return asLong(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4);
     }
 

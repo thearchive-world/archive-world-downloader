@@ -13,14 +13,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.chunk.ChunkStatus;
-import net.minecraft.world.level.chunk.DataLayer;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.init.Blocks;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.NibbleArray;
+import net.minecraft.world.gen.Heightmap;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.impl.ChunkCodecImpl;
@@ -41,12 +41,12 @@ class ChunkSectionClampTest {
         sections.add(new ChunkSnapshotSource.SectionData(16, null, null, filledLight()));
         sections.add(new ChunkSnapshotSource.SectionData(17, blockSection(17), null, null));
 
-        CompoundTag level = codec.encode(new ClampSnapshot(sections), false).getCompound("Level");
+        NBTTagCompound level = codec.encode(new ClampSnapshot(sections), false).getCompound("Level");
 
         Set<Integer> writtenY = new HashSet<>();
         Set<Integer> withBlockData = new HashSet<>();
-        for (Tag sectionTag : level.getList("Sections", 10)) {
-            CompoundTag section = (CompoundTag) sectionTag;
+        for (INBTBase sectionTag : level.getList("Sections", 10)) {
+            NBTTagCompound section = (NBTTagCompound) sectionTag;
             int y = section.getByte("Y");
             writtenY.add(y);
             if (section.contains("BlockStates")) {
@@ -58,14 +58,14 @@ class ChunkSectionClampTest {
         assertEquals(ImmutableSet.of(0, 15), withBlockData, "block data is written only inside the 0..15 block range");
     }
 
-    private static LevelChunkSection blockSection(int sectionY) {
-        LevelChunkSection section = new LevelChunkSection(sectionY, true);
-        section.setBlockState(0, 0, 0, Blocks.STONE.defaultBlockState());
+    private static ChunkSection blockSection(int sectionY) {
+        ChunkSection section = new ChunkSection(sectionY, true);
+        section.set(0, 0, 0, Blocks.STONE.getDefaultState());
         return section;
     }
 
-    private static DataLayer filledLight() {
-        return new DataLayer(SyntheticChunks.lightFill((byte) 15));
+    private static NibbleArray filledLight() {
+        return new NibbleArray(SyntheticChunks.lightFill((byte) 15));
     }
 
     private static final class ClampSnapshot implements ChunkSnapshotSource {
@@ -102,7 +102,7 @@ class ChunkSectionClampTest {
 
         @Override
         public ChunkStatus status() {
-            return ChunkStatus.field_18865;
+            return ChunkStatus.POSTPROCESSED;
         }
 
         @Override
@@ -111,12 +111,12 @@ class ChunkSectionClampTest {
         }
 
         @Override
-        public Map<Heightmap.Types, long[]> heightmaps() {
+        public Map<Heightmap.Type, long[]> heightmaps() {
             return ImmutableMap.of();
         }
 
         @Override
-        public List<CompoundTag> blockEntities() {
+        public List<NBTTagCompound> blockEntities() {
             return ImmutableList.of();
         }
 

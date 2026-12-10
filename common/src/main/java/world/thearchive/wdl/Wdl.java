@@ -26,15 +26,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.MultiPlayerLevel;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.entity.Entity;
 import net.minecraft.realms.RealmsSharedConstants;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.util.math.Vec3d;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -106,7 +106,7 @@ public final class Wdl {
 
     private static @Nullable String activeDownloadName;
 
-    // A screen opened synchronously from a chat command is clobbered by ChatScreen's post-dispatch setScreen(null)
+    // A screen opened synchronously from a chat command is clobbered by GuiChat's post-dispatch displayGuiScreen(null)
     // unless the loader guards that close. Open it on the next client tick instead, after that close has run.
     private static @Nullable Runnable pendingScreenOpen;
 
@@ -114,7 +114,7 @@ public final class Wdl {
      * The join hook only marks an auto-download start as due, and the next client tick runs it while this field still
      * holds the current connection.
      */
-    private static @Nullable ClientPacketListener joinStartDue;
+    private static @Nullable NetHandlerPlayClient joinStartDue;
 
     // Constructed by initialize() once the controller and bridge are live.
     @SuppressWarnings("NullAway.Init")
@@ -281,7 +281,7 @@ public final class Wdl {
     }
 
     private static void runDueJoinStart() {
-        ClientPacketListener due = joinStartDue;
+        NetHandlerPlayClient due = joinStartDue;
         joinStartDue = null;
         if (due != null && due == Minecraft.getInstance().getConnection()) {
             onServerJoin();
@@ -393,13 +393,13 @@ public final class Wdl {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        MultiPlayerLevel level = minecraft.level;
+        WorldClient level = minecraft.world;
         if (level == null) {
             return;
         }
         WdlConfig config = WdlConfig.load(configPath());
         currentConfig = config;
-        Path savesDirectory = minecraft.getLevelSource().getLevelPath("");
+        Path savesDirectory = minecraft.getSaveLoader().getWorldFolder("");
         if (target.mode() == DownloadMode.NEW
                 && RestoreOperation.attemptReferences(savesDirectory, target.folderName())) {
             // A torn restore attempt still stages this name under the temporary root; a NEW download landing on it
@@ -442,7 +442,7 @@ public final class Wdl {
         controller.start(() -> new LiveCaptureSession(adapter, bridge, config, level, target,
                 controller.savedChunks(), controller.coveredChunks(), controller.sendRange(),
                 bridge.isModLoaded("xaeroplus") || bridge.isModLoaded("journeymap"),
-                minecraft.getCameraEntity() != minecraft.player, bobbyFilter,
+                minecraft.getRenderViewEntity() != minecraft.player, bobbyFilter,
                 hasSourceIdentity() && !ConnectionTee.playbackChannel(), () -> currentConfig.cleanUpMobsWhenStill(),
                 controller::tick));
         if (config.showChatMessages()) {
@@ -495,7 +495,7 @@ public final class Wdl {
         restoreWorker = worker;
         // Attach the poke before starting the worker: attached afterwards it could meet an already-finished worker
         // and run the poke inline on the dispatching stack.
-        CompletionPoke.attach(result, runnable -> Minecraft.getInstance().method_6635(runnable),
+        CompletionPoke.attach(result, runnable -> Minecraft.getInstance().addScheduledTask(runnable),
                 Wdl::restoreTick);
         try {
             worker.start();
@@ -528,7 +528,7 @@ public final class Wdl {
             }
         }, "wdl-restore-sweep");
         worker.setDaemon(true);
-        CompletionPoke.attach(result, runnable -> Minecraft.getInstance().method_6635(runnable),
+        CompletionPoke.attach(result, runnable -> Minecraft.getInstance().addScheduledTask(runnable),
                 Wdl::restoreTick);
         try {
             worker.start();
@@ -561,7 +561,7 @@ public final class Wdl {
 
     private static void showDownloadsScreen(boolean expandExistingList) {
         Minecraft minecraft = Minecraft.getInstance();
-        Path savesDirectory = minecraft.getLevelSource().getLevelPath("");
+        Path savesDirectory = minecraft.getSaveLoader().getWorldFolder("");
         Path loadedWorld = loadedWorldPath(minecraft);
         Supplier<List<DownloadEntry>> entries = () -> {
             try {
@@ -574,7 +574,7 @@ public final class Wdl {
         WdlConfig config = WdlConfig.load(configPath());
         WorldgenWarmup.dispatchForScreenOpen(config.worldOutput().worldType(),
                 adapter.levelDataWriter()::warmWorldgen, warmupWorker);
-        minecraft.setScreen(new WdlDownloadsScreen(minecraft.screen, savesDirectory, loadedWorld, entries,
+        minecraft.displayGuiScreen(new WdlDownloadsScreen(minecraft.currentScreen, savesDirectory, loadedWorld, entries,
                 expandExistingList, defaultDownloadName(minecraft), config.appendDateSuffix(), config.confirmResume(),
                 config.blockTaintedResume(), config.zipOnResume(), config.remapMapIds(),
                 CaptureToggleGuard.isCapturePartiallyDisabled(config), bridge.modVersion(), mcVersion(),
@@ -706,7 +706,7 @@ public final class Wdl {
     }
 
     private static String describeSurvivingPaths(List<Path> survivingPaths) {
-        Path savesDirectory = Minecraft.getInstance().getLevelSource().getLevelPath("");
+        Path savesDirectory = Minecraft.getInstance().getSaveLoader().getWorldFolder("");
         return survivingPaths.stream()
                 .map(path -> {
                     try {
@@ -733,14 +733,14 @@ public final class Wdl {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        MultiPlayerLevel level = minecraft.level;
-        LocalPlayer player = minecraft.player;
+        WorldClient level = minecraft.world;
+        EntityPlayerSP player = minecraft.player;
         if (level == null || player == null) {
             outlineTracker.clear();
             return;
         }
-        Entity camera = minecraft.getCameraEntity();
-        Vec3 cameraPos = (camera != null ? camera : player).getEyePosition(1.0F);
+        Entity camera = minecraft.getRenderViewEntity();
+        Vec3d cameraPos = (camera != null ? camera : player).getEyePosition(1.0F);
         outlineTracker.useSkippedContainers(controller.skippedContainers());
         outlineTracker.tick(level, cameraPos, currentConfig.outline(),
                 controller.aidToggles(currentConfig), controller.capturedContainers(),
@@ -753,14 +753,14 @@ public final class Wdl {
 
     private static void openSettingsScreen() {
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.setScreen(createSettingsScreen(minecraft.screen));
+        minecraft.displayGuiScreen(createSettingsScreen(minecraft.currentScreen));
     }
 
     /**
      * Build the in-mod settings screen with {@code parent} as its back target. Safe before a world loads: the curated
      * game-rule set reads the band's default rules, not a live level.
      */
-    public static Screen createSettingsScreen(@Nullable Screen parent) {
+    public static GuiScreen createSettingsScreen(@Nullable GuiScreen parent) {
         return new WdlSettingsScreen(parent, WdlConfig.load(configPath()), Wdl::saveConfig,
                 adapter.levelDataWriter().curatedGameRules(), bridge::isModLoaded);
     }
@@ -816,7 +816,7 @@ public final class Wdl {
                     bridge.sendChat(ChatCopy.saving());
                 }
                 controller.stop();
-                Minecraft.getInstance().setScreen(null);
+                Minecraft.getInstance().displayGuiScreen(null);
                 break;
             case SAVING:
                 break;
@@ -830,15 +830,16 @@ public final class Wdl {
     }
 
     static @Nullable Path loadedWorldPath(Minecraft minecraft) {
-        IntegratedServer server = minecraft.getSingleplayerServer();
+        IntegratedServer server = minecraft.getIntegratedServer();
         return server != null
-                ? server.getStorageSource().getLevelPath(server.getLevelIdName())
+                ? server.getActiveAnvilConverter().getWorldFolder(server.getFolderName())
                 : null;
     }
 
     private static String defaultDownloadName(Minecraft minecraft) {
-        ServerData server = minecraft.getCurrentServer();
-        return server != null && server.name != null && !server.name.trim().isEmpty() ? server.name : "download";
+        ServerData server = minecraft.getCurrentServerData();
+        return server != null && server.serverName != null && !server.serverName.trim().isEmpty() ? server.serverName
+                : "download";
     }
 
     /**
@@ -846,8 +847,8 @@ public final class Wdl {
      * always carry a usable name into {@link ResumeFlow#begin}.
      */
     private static String defaultBaseName() {
-        ServerData server = Minecraft.getInstance().getCurrentServer();
-        String name = server != null ? server.name : null;
+        ServerData server = Minecraft.getInstance().getCurrentServerData();
+        String name = server != null ? server.serverName : null;
         return name != null && TargetResolver.hasUsableName(name) ? name : "world";
     }
 
@@ -856,7 +857,7 @@ public final class Wdl {
      * refusing it would take away an implicit start.
      */
     private static boolean hasSourceIdentity() {
-        return Minecraft.getInstance().getCurrentServer() != null;
+        return Minecraft.getInstance().getCurrentServerData() != null;
     }
 
     private static Path configPath() {

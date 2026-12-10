@@ -5,23 +5,23 @@ package world.thearchive.wdl.adapter;
 
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NumericTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTPrimitive;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagInt;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
 import org.jspecify.annotations.Nullable;
 
 final class NbtMerge {
     private NbtMerge() {}
 
-    static boolean isNonEmptyList(CompoundTag tag, String key) {
-        return tag.get(key) instanceof ListTag && !((ListTag) tag.get(key)).isEmpty();
+    static boolean isNonEmptyList(NBTTagCompound tag, String key) {
+        return tag.get(key) instanceof NBTTagList && !((NBTTagList) tag.get(key)).isEmpty();
     }
 
-    static boolean carryList(CompoundTag disk, CompoundTag fresh, String key) {
-        ListTag diskList = disk.get(key) instanceof ListTag ? (ListTag) disk.get(key) : null;
+    static boolean carryList(NBTTagCompound disk, NBTTagCompound fresh, String key) {
+        NBTTagList diskList = disk.get(key) instanceof NBTTagList ? (NBTTagList) disk.get(key) : null;
         if (isNonEmptyList(fresh, key) || diskList == null || diskList.isEmpty()) {
             return false;
         }
@@ -33,25 +33,25 @@ final class NbtMerge {
      * Not the rule for a container captured from an opened menu, whose fresh list is the whole container and therefore
      * ground truth: a union there would resurrect items the player watched leave.
      */
-    static boolean carryListBySlot(CompoundTag disk, CompoundTag fresh, String key, int occupiedSlots) {
-        ListTag diskList = disk.get(key) instanceof ListTag ? (ListTag) disk.get(key) : null;
+    static boolean carryListBySlot(NBTTagCompound disk, NBTTagCompound fresh, String key, int occupiedSlots) {
+        NBTTagList diskList = disk.get(key) instanceof NBTTagList ? (NBTTagList) disk.get(key) : null;
         if (diskList == null || diskList.isEmpty()) {
             return false;
         }
-        ListTag freshList = fresh.get(key) instanceof ListTag ? (ListTag) fresh.get(key) : new ListTag();
+        NBTTagList freshList = fresh.get(key) instanceof NBTTagList ? (NBTTagList) fresh.get(key) : new NBTTagList();
         Set<Integer> slots = new HashSet<>();
-        for (Tag element : freshList) {
-            if (element instanceof CompoundTag) {
-                CompoundTag entry = (CompoundTag) element;
+        for (INBTBase element : freshList) {
+            if (element instanceof NBTTagCompound) {
+                NBTTagCompound entry = (NBTTagCompound) element;
                 slots.add(slotOf(entry));
             }
         }
         boolean carried = false;
-        for (Tag element : diskList) {
-            if (!(element instanceof CompoundTag)) {
+        for (INBTBase element : diskList) {
+            if (!(element instanceof NBTTagCompound)) {
                 continue;
             }
-            CompoundTag entry = (CompoundTag) element;
+            NBTTagCompound entry = (NBTTagCompound) element;
             int slot = slotOf(entry);
             if ((occupiedSlots & (1 << slot)) == 0 || !slots.add(slot)) {
                 continue;
@@ -65,18 +65,18 @@ final class NbtMerge {
         return carried;
     }
 
-    private static int slotOf(CompoundTag entry) {
-        return entry.get("Slot") instanceof NumericTag ? ((NumericTag) entry.get("Slot")).getAsByte() & 0xFF : 0;
+    private static int slotOf(NBTTagCompound entry) {
+        return entry.get("Slot") instanceof NBTPrimitive ? ((NBTPrimitive) entry.get("Slot")).getByte() & 0xFF : 0;
     }
 
-    static boolean carryCompound(CompoundTag disk, CompoundTag fresh, String key, @Nullable String sidecarKey) {
-        CompoundTag diskCompound = disk.get(key) instanceof CompoundTag ? (CompoundTag) disk.get(key) : null;
-        if (fresh.get(key) instanceof CompoundTag || diskCompound == null) {
+    static boolean carryCompound(NBTTagCompound disk, NBTTagCompound fresh, String key, @Nullable String sidecarKey) {
+        NBTTagCompound diskCompound = disk.get(key) instanceof NBTTagCompound ? (NBTTagCompound) disk.get(key) : null;
+        if (fresh.get(key) instanceof NBTTagCompound || diskCompound == null) {
             return false;
         }
         fresh.put(key, diskCompound.copy());
         if (sidecarKey != null) {
-            Tag sidecar = disk.get(sidecarKey);
+            INBTBase sidecar = disk.get(sidecarKey);
             if (sidecar != null) {
                 fresh.put(sidecarKey, sidecar.copy());
             }
@@ -90,12 +90,12 @@ final class NbtMerge {
      * captured brewing stand always carries the key at the client's zero value rather than omitting it. An absence test
      * would therefore never fire and the carry-forward would be inert.
      */
-    static boolean carryValue(CompoundTag disk, CompoundTag fresh, String key, @Nullable Tag clientDefault) {
-        Tag value = disk.get(key);
+    static boolean carryValue(NBTTagCompound disk, NBTTagCompound fresh, String key, @Nullable INBTBase clientDefault) {
+        INBTBase value = disk.get(key);
         if (value == null || value.equals(clientDefault)) {
             return false;
         }
-        Tag current = fresh.get(key);
+        INBTBase current = fresh.get(key);
         if (current != null && !current.equals(clientDefault)) {
             return false;
         }
@@ -103,9 +103,9 @@ final class NbtMerge {
         return true;
     }
 
-    static boolean isBlockEntityAt(CompoundTag blockEntity, BlockPos pos) {
-        return new IntTag(pos.getX()).equals(blockEntity.get("x"))
-                && new IntTag(pos.getY()).equals(blockEntity.get("y"))
-                && new IntTag(pos.getZ()).equals(blockEntity.get("z"));
+    static boolean isBlockEntityAt(NBTTagCompound blockEntity, BlockPos pos) {
+        return new NBTTagInt(pos.getX()).equals(blockEntity.get("x"))
+                && new NBTTagInt(pos.getY()).equals(blockEntity.get("y"))
+                && new NBTTagInt(pos.getZ()).equals(blockEntity.get("z"));
     }
 }

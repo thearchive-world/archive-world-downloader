@@ -12,8 +12,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,7 +28,7 @@ class MapDataWriterRoundTripTest {
 
     @Test
     void serializeIdCountsIsTheRootMapMaxIdShape() {
-        CompoundTag idCounts = MapDataWriter.serializeIdCounts(50);
+        NBTTagCompound idCounts = MapDataWriter.serializeIdCounts(50);
 
         assertEquals(50, (idCounts.contains("map") ? idCounts.getInt("map") : -1), "the idcounts root is {map: maxId}");
     }
@@ -36,7 +36,7 @@ class MapDataWriterRoundTripTest {
     @Test
     void writeWrapsDataVersionGzipsAndRoundTrips(@TempDir Path directory) throws IOException {
         Path dataDirectory = directory.resolve("data"); // does not exist yet: write() must create it
-        CompoundTag inner = new CompoundTag();
+        NBTTagCompound inner = new NBTTagCompound();
         inner.putString("hello", "world");
         inner.putInt("xCenter", 0);
 
@@ -45,13 +45,13 @@ class MapDataWriterRoundTripTest {
         Path file = dataDirectory.resolve("map_3.dat");
         assertTrue(Files.exists(file), "write() creates the data/ directory and the <key>.dat file");
 
-        CompoundTag envelope;
+        NBTTagCompound envelope;
         try (InputStream in = Files.newInputStream(file)) {
-            envelope = NbtIo.readCompressed(in);
+            envelope = CompressedStreamTools.readCompressed(in);
         }
         assertTrue((envelope.contains("DataVersion") ? envelope.getInt("DataVersion") : -1) > 0,
                 "the {data, DataVersion} envelope carries the current data version");
-        CompoundTag back = envelope.getCompound("data");
+        NBTTagCompound back = envelope.getCompound("data");
         assertEquals("world", back.getString("hello"), "the inner data tag round-trips under data/");
         assertEquals(0, (back.contains("xCenter") ? back.getInt("xCenter") : -1));
     }
@@ -94,18 +94,18 @@ class MapDataWriterRoundTripTest {
     @Test
     void aRewriteBlockedAtItsStagedFileThrowsAndKeepsTheFirstPicture(@TempDir Path directory) throws IOException {
         Path dataDirectory = directory.resolve("data");
-        CompoundTag first = new CompoundTag();
+        NBTTagCompound first = new NBTTagCompound();
         first.putString("picture", "first");
         MapDataWriter.write(dataDirectory, "map_7", first);
         Files.createDirectory(dataDirectory.resolve("map_7.dat.tmp"));
-        CompoundTag second = new CompoundTag();
+        NBTTagCompound second = new NBTTagCompound();
         second.putString("picture", "second");
 
         assertThrows(IOException.class, () -> MapDataWriter.write(dataDirectory, "map_7", second));
 
-        CompoundTag envelope;
+        NBTTagCompound envelope;
         try (InputStream in = Files.newInputStream(dataDirectory.resolve("map_7.dat"))) {
-            envelope = NbtIo.readCompressed(in);
+            envelope = CompressedStreamTools.readCompressed(in);
         }
         assertEquals("first", envelope.getCompound("data").getString("picture"),
                 "a rewrite that failed at the staged file never touched the picture already on disk");
@@ -122,13 +122,13 @@ class MapDataWriterRoundTripTest {
     }
 
     /**
-     * The next map id vanilla 1.13.2 allocates in the reopened world, decoded as its {@code DimensionDataStorage}
+     * The next map id vanilla 1.13.2 allocates in the reopened world, decoded as its {@code DimensionSavedDataManager}
      * decodes {@code data/idcounts.dat}: a failed read leaves its counter empty, so the next id is 0.
      */
     private static int vanillaNextMapId(Path dataDirectory) {
-        CompoundTag root;
+        NBTTagCompound root;
         try (DataInputStream in = new DataInputStream(Files.newInputStream(dataDirectory.resolve("idcounts.dat")))) {
-            root = NbtIo.read(in);
+            root = CompressedStreamTools.read(in);
         } catch (IOException | RuntimeException e) {
             return 0;
         }

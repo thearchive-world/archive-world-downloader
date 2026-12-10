@@ -7,10 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.google.common.collect.ImmutableList;
 import java.lang.reflect.Field;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.DamageSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +44,7 @@ class CaptureAnchorTest {
 
     private static void seat(Entity rider, Entity vehicle) {
         try {
-            Field vehicleField = Entity.class.getDeclaredField("vehicle");
+            Field vehicleField = Entity.class.getDeclaredField("ridingEntity");
             vehicleField.setAccessible(true);
             vehicleField.set(rider, vehicle);
             Field passengersField = Entity.class.getDeclaredField("passengers");
@@ -61,16 +61,16 @@ class CaptureAnchorTest {
         }
 
         @Override
-        protected void defineSynchedData() {}
+        protected void registerData() {}
 
         @Override
-        protected void readAdditionalSaveData(CompoundTag tag) {}
+        protected void readAdditional(NBTTagCompound tag) {}
 
         @Override
-        protected void addAdditionalSaveData(CompoundTag tag) {}
+        protected void writeAdditional(NBTTagCompound tag) {}
 
         @Override
-        public boolean hurt(DamageSource source, float amount) {
+        public boolean attackEntityFrom(DamageSource source, float amount) {
             return false;
         }
     }

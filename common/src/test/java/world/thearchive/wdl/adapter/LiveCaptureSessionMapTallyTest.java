@@ -17,9 +17,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -63,7 +63,7 @@ class LiveCaptureSessionMapTallyTest {
         assertTrue(config.remapMapIds(), "the manifest write path is the remap-on arm, so the fixture needs it on");
         TestRegistries.bootstrap();
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
@@ -96,8 +96,8 @@ class LiveCaptureSessionMapTallyTest {
         return new MapArchive(MapManifest.empty(), id -> null, (archiveId, dataTag) -> {});
     }
 
-    private static CompoundTag mapData() {
-        CompoundTag data = new CompoundTag();
+    private static NBTTagCompound mapData() {
+        NBTTagCompound data = new NBTTagCompound();
         data.putString("dimension", "minecraft:overworld");
         data.putByteArray("colors", new byte[16384]);
         return data;
@@ -425,7 +425,7 @@ class LiveCaptureSessionMapTallyTest {
         writer.submit(() -> {
             try {
                 firstWriteOnDisk.set(MapDataWriter.readIdCounts(paths.dataDirectory()) == id);
-                CompoundTag marked = MapDataWriter.serializeIdCounts(id);
+                NBTTagCompound marked = MapDataWriter.serializeIdCounts(id);
                 marked.putInt(TEST_MARKER, 1);
                 MapDataWriter.writeIdCounts(paths.dataDirectory(), marked);
             } catch (Exception e) {
@@ -474,7 +474,7 @@ class LiveCaptureSessionMapTallyTest {
     void aResumedDownloadNeverLowersTheCounterOnDisk(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         WorldPaths paths = new VersionAdapterImpl().worldPaths(temporary.resolve("save"));
-        CompoundTag prior = MapDataWriter.serializeIdCounts(500);
+        NBTTagCompound prior = MapDataWriter.serializeIdCounts(500);
         prior.putInt(TEST_MARKER, 1);
         MapDataWriter.writeIdCounts(paths.dataDirectory(), prior);
         MapManifest manifest = session.loadManifest(temporary.resolve("absent-map-ids"), paths.dataDirectory());
@@ -535,10 +535,10 @@ class LiveCaptureSessionMapTallyTest {
         return flag.getBoolean(session);
     }
 
-    private static CompoundTag counterOnDisk(WorldPaths paths) throws Exception {
+    private static NBTTagCompound counterOnDisk(WorldPaths paths) throws Exception {
         Path file = paths.dataDirectory().resolve("idcounts.dat");
         try (DataInputStream in = new DataInputStream(Files.newInputStream(file))) {
-            return NbtIo.read(in);
+            return CompressedStreamTools.read(in);
         }
     }
 }

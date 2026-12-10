@@ -4,9 +4,9 @@
 package world.thearchive.wdl.adapter;
 
 import java.io.IOException;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.ChunkPos;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -22,12 +22,12 @@ final class RegionChunkWriter {
 
     @FunctionalInterface
     public interface ChunkReadMerge {
-        int merge(CompoundTag onDisk, CompoundTag fresh);
+        int merge(NBTTagCompound onDisk, NBTTagCompound fresh);
     }
 
     @FunctionalInterface
     public interface ChunkRewrite {
-        int apply(CompoundTag tag);
+        int apply(NBTTagCompound tag);
     }
 
     /**
@@ -76,12 +76,12 @@ final class RegionChunkWriter {
      * default {@code EVERYWHERE} recapture mode, would drop every entity a prior fold saved into that chunk.
      */
     public static MergeWriteResult writeMerging(WdlRegionStorage storage, ChunkPos pos,
-            @Nullable CompoundTag tag, ChunkReadMerge merge) {
+            @Nullable NBTTagCompound tag, ChunkReadMerge merge) {
         if (tag == null) {
             return new MergeWriteResult(MergeOutcome.NOTHING_TO_WRITE, 0, 0);
         }
         @Nullable
-        CompoundTag onDisk;
+        NBTTagCompound onDisk;
         try {
             onDisk = storage.read(pos);
         } catch (IOException | RuntimeException e) {
@@ -111,13 +111,13 @@ final class RegionChunkWriter {
                 mergeBacks, 0);
     }
 
-    private static void preserveEntities(CompoundTag onDisk, CompoundTag fresh) {
-        CompoundTag freshLevel = fresh.getCompound("Level");
-        if (freshLevel.get("Entities") instanceof ListTag) {
+    private static void preserveEntities(NBTTagCompound onDisk, NBTTagCompound fresh) {
+        NBTTagCompound freshLevel = fresh.getCompound("Level");
+        if (freshLevel.get("Entities") instanceof NBTTagList) {
             return;
         }
-        if (onDisk.getCompound("Level").get("Entities") instanceof ListTag) {
-            freshLevel.put("Entities", ((ListTag) onDisk.getCompound("Level").get("Entities")).copy());
+        if (onDisk.getCompound("Level").get("Entities") instanceof NBTTagList) {
+            freshLevel.put("Entities", ((NBTTagList) onDisk.getCompound("Level").get("Entities")).copy());
         }
     }
 
@@ -127,7 +127,7 @@ final class RegionChunkWriter {
      * failure isolates the chunk per the per-chunk discipline, never aborting the drain.
      */
     public static int rewriteExisting(WdlRegionStorage storage, ChunkPos pos, ChunkRewrite rewrite) {
-        CompoundTag onDisk;
+        NBTTagCompound onDisk;
         try {
             onDisk = storage.read(pos);
         } catch (IOException | RuntimeException e) {
@@ -160,8 +160,8 @@ final class RegionChunkWriter {
      * {@link MergeOutcome#FAILED}, logged and counted, rather than synthesized onto a chunk with no {@code Sections}.
      */
     public static MergeWriteResult foldEntitiesIntoRegion(WdlRegionStorage regionStorage, ChunkPos pos,
-            CompoundTag freshEnvelope, @Nullable ChunkRewrite afterMerge) {
-        CompoundTag onDisk;
+            NBTTagCompound freshEnvelope, @Nullable ChunkRewrite afterMerge) {
+        NBTTagCompound onDisk;
         try {
             onDisk = regionStorage.read(pos);
         } catch (IOException | RuntimeException e) {
@@ -172,21 +172,21 @@ final class RegionChunkWriter {
             LOGGER.warn("chunk {}: no host chunk on disk; its captured entities are lost", pos);
             return new MergeWriteResult(MergeOutcome.FAILED, 0, 0);
         }
-        if (!(onDisk.get("Level") instanceof CompoundTag)) {
+        if (!(onDisk.get("Level") instanceof NBTTagCompound)) {
             // A malformed host with no Level compound cannot hold the fold; count it lost rather than storing the host
             // unchanged and reporting a clean write.
             LOGGER.warn("chunk {}: on-disk chunk has no Level compound; its captured entities are lost", pos);
             return new MergeWriteResult(MergeOutcome.FAILED, 0, 0);
         }
-        CompoundTag level = onDisk.getCompound("Level");
-        ListTag diskEntities = level.get("Entities") instanceof ListTag
-                ? (ListTag) level.get("Entities")
-                : new ListTag();
+        NBTTagCompound level = onDisk.getCompound("Level");
+        NBTTagList diskEntities = level.get("Entities") instanceof NBTTagList
+                ? (NBTTagList) level.get("Entities")
+                : new NBTTagList();
         boolean recaptured = !diskEntities.isEmpty();
         int mergeBacks;
         int recoveredCarries = 0;
         try {
-            CompoundTag onDiskEnvelope = new CompoundTag();
+            NBTTagCompound onDiskEnvelope = new NBTTagCompound();
             onDiskEnvelope.put("Entities", diskEntities);
             mergeBacks = EntityMerge.merge(onDiskEnvelope, freshEnvelope);
             if (afterMerge != null) {
@@ -196,7 +196,7 @@ final class RegionChunkWriter {
             LOGGER.warn("preserving chunk {}: entity fold failed", pos, e);
             return new MergeWriteResult(MergeOutcome.PRESERVED, 0, 0);
         }
-        if (freshEnvelope.get("Entities") instanceof ListTag) {
+        if (freshEnvelope.get("Entities") instanceof NBTTagList) {
             level.put("Entities", freshEnvelope.get("Entities"));
         }
         try {

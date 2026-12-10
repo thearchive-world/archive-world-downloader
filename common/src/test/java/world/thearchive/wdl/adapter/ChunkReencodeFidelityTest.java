@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPosOrNull;
 
 import com.google.common.collect.ImmutableList;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NBTTagCompound;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.impl.ChunkCodecImpl;
@@ -24,7 +24,7 @@ class ChunkReencodeFidelityTest {
      * A sign block entity in saved form carrying a field a re-encode must preserve. The field is deliberately one no
      * vanilla writer emits.
      */
-    private static CompoundTag sign(int x, int y, int z, String text) {
+    private static NBTTagCompound sign(int x, int y, int z, String text) {
         return BlockEntityFixtures.blockEntityWithForeignKey("minecraft:sign", x, y, z, "wdl_test_text", text);
     }
 
@@ -32,12 +32,12 @@ class ChunkReencodeFidelityTest {
     void aPopulatedClientHeldBlockEntitySurvivesReencode() {
         TestRegistries.bootstrap();
 
-        CompoundTag tag = codec.encode(
+        NBTTagCompound tag = codec.encode(
                 SyntheticChunks.fullWithMalformedBlockEntities(false,
                         ImmutableList.of(sign(2, 64, 2, "hello"))),
                 false);
 
-        CompoundTag blockEntity = findByPosOrNull(tag, 2, 64, 2);
+        NBTTagCompound blockEntity = findByPosOrNull(tag, 2, 64, 2);
         assertNotNull(blockEntity, "the captured sign block entity is present in the encoded tag");
         assertEquals("hello", blockEntity.getString("wdl_test_text"),
                 "its client-held data survives the re-encode (no regression to empty)");
@@ -47,11 +47,11 @@ class ChunkReencodeFidelityTest {
     void reencodeReflectsAnEditedBlockEntity() {
         TestRegistries.bootstrap();
 
-        CompoundTag before = codec.encode(
+        NBTTagCompound before = codec.encode(
                 SyntheticChunks.fullWithMalformedBlockEntities(false,
                         ImmutableList.of(sign(2, 64, 2, "hello"))),
                 false);
-        CompoundTag after = codec.encode(
+        NBTTagCompound after = codec.encode(
                 SyntheticChunks.fullWithMalformedBlockEntities(false,
                         ImmutableList.of(sign(2, 64, 2, "world"))),
                 false);
@@ -65,11 +65,11 @@ class ChunkReencodeFidelityTest {
     void aRemovedBlockEntityIsGoneFromTheReencodedTag() {
         TestRegistries.bootstrap();
 
-        CompoundTag withSign = codec.encode(
+        NBTTagCompound withSign = codec.encode(
                 SyntheticChunks.fullWithMalformedBlockEntities(false,
                         ImmutableList.of(sign(2, 64, 2, "hello"))),
                 false);
-        CompoundTag withoutSign = codec.encode(
+        NBTTagCompound withoutSign = codec.encode(
                 SyntheticChunks.fullWithBlockEntities(false, ImmutableList.of()), false);
 
         assertNotNull(findByPosOrNull(withSign, 2, 64, 2), "captured while present");

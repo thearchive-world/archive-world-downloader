@@ -31,15 +31,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -73,8 +73,8 @@ class AsyncSaveWriterTest {
      * inside the {@code region/} chunk under {@code Level.Entities}, so a fold with no host chunk is a lost fold.
      */
     private static void seedHostChunk(Path region, ChunkPos pos) throws IOException {
-        CompoundTag host = new CompoundTag();
-        host.put("Level", new CompoundTag());
+        NBTTagCompound host = new NBTTagCompound();
+        host.put("Level", new NBTTagCompound());
         try (WdlRegionStorage in = storage(region, "chunk")) {
             in.write(pos, host);
         }
@@ -94,9 +94,9 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(31, 31),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(31, 31),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -141,7 +141,7 @@ class AsyncSaveWriterTest {
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         writer.submitChunk(DimensionType.NETHER, new ChunkPos(1, 1),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(2, 2),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(2, 2),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -188,7 +188,7 @@ class AsyncSaveWriterTest {
 
         writer.submitEntity(DimensionType.NETHER, new ChunkPos(0, 0), pigChunk(new ChunkPos(0, 0)));
         writer.submitEntity(DimensionType.NETHER, new ChunkPos(1, 1), pigChunk(new ChunkPos(1, 1)));
-        writer.submitEntity(DimensionType.field_18954, new ChunkPos(2, 2), pigChunk(new ChunkPos(2, 2)));
+        writer.submitEntity(DimensionType.OVERWORLD, new ChunkPos(2, 2), pigChunk(new ChunkPos(2, 2)));
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertEquals(2, finalizedEntityChunksFailed.get(),
@@ -245,9 +245,9 @@ class AsyncSaveWriterTest {
                 () -> null,
                 progress);
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(31, 31),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(31, 31),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -276,7 +276,7 @@ class AsyncSaveWriterTest {
                 progress);
 
         writer.pauseEncoding();
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         writer.submitMapWrite(readTheBar);
         writer.submitMapWrite(readTheBar);
@@ -329,9 +329,9 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(2, 2),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(2, 2),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
-        writer.submitEntity(DimensionType.field_18954, new ChunkPos(2, 2), pigChunk(new ChunkPos(2, 2)));
+        writer.submitEntity(DimensionType.OVERWORLD, new ChunkPos(2, 2), pigChunk(new ChunkPos(2, 2)));
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed());
@@ -339,7 +339,7 @@ class AsyncSaveWriterTest {
         assertEquals(1, result.entityChunksWritten(), "the entity folded into its region/ chunk, tallied apart");
 
         try (WdlRegionStorage in = storage(region, "chunk")) {
-            CompoundTag chunk = Optional.ofNullable(in.read(new ChunkPos(2, 2))).get();
+            NBTTagCompound chunk = Optional.ofNullable(in.read(new ChunkPos(2, 2))).get();
             assertFalse(chunk.getCompound("Level").getList("Entities", 10).isEmpty(),
                     "the entity landed inside the region/ chunk's Level.Entities");
         }
@@ -359,7 +359,7 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         writer.submitChunk(DimensionType.NETHER, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
@@ -392,9 +392,9 @@ class AsyncSaveWriterTest {
                 new SaveProgress());
 
         ChunkSnapshotSource snapshot = SyntheticChunks.full(true);
-        CompoundTag onThread = codec.encode(snapshot, false);
+        NBTTagCompound onThread = codec.encode(snapshot, false);
         AtomicReference<Thread> encodedOn = new AtomicReference<>();
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> {
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> {
             encodedOn.set(Thread.currentThread());
             return codec.encode(snapshot, false);
         }, ChunkMerge::merge);
@@ -405,8 +405,8 @@ class AsyncSaveWriterTest {
         assertNotNull(encodedOn.get(), "the encode thunk was never resolved");
         assertEquals("wdl-save-writer", encodedOn.get().getName(),
                 "the chunk encode must be deferred to the writer thread, not run at submit on the caller's");
-        CompoundTag offThreadOnDisk;
-        CompoundTag onThreadOnDisk;
+        NBTTagCompound offThreadOnDisk;
+        NBTTagCompound onThreadOnDisk;
         try (WdlRegionStorage in = storage(overworldRegion, "chunk")) {
             offThreadOnDisk = Optional.ofNullable(in.read(new ChunkPos(0, 0))).get();
         }
@@ -431,9 +431,9 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(1, 1), () -> {
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(1, 1), () -> {
             throw new RuntimeException("encode blew up for this one chunk");
         }, ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
@@ -460,7 +460,7 @@ class AsyncSaveWriterTest {
         AsyncSaveWriter writer = new AsyncSaveWriter(
                 dimension -> new TestRegionStorage(region, false, "chunk") {
                     @Override
-                    public void write(ChunkPos pos, CompoundTag tag) {
+                    public void write(ChunkPos pos, NBTTagCompound tag) {
                         throw new IllegalStateException("the region store rejected the write");
                     }
                 },
@@ -470,7 +470,7 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -489,7 +489,7 @@ class AsyncSaveWriterTest {
         AsyncSaveWriter writer = new AsyncSaveWriter(
                 dimension -> new TestRegionStorage(region, false, "chunk") {
                     @Override
-                    public void write(ChunkPos pos, CompoundTag tag) {
+                    public void write(ChunkPos pos, NBTTagCompound tag) {
                         throw new IllegalStateException("the region store rejected the write");
                     }
                 },
@@ -499,7 +499,7 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitEntity(DimensionType.field_18954, new ChunkPos(2, 2), pigChunk(new ChunkPos(2, 2)));
+        writer.submitEntity(DimensionType.OVERWORLD, new ChunkPos(2, 2), pigChunk(new ChunkPos(2, 2)));
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "one entity fold's write failing must not abort the save");
@@ -527,11 +527,11 @@ class AsyncSaveWriterTest {
                 ImmutableList.of(blockEntity("minecraft:chest", 2, 64, 2)));
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(0, new ItemStack(Items.DIAMOND, 5));
-        Map<BlockPos, CompoundTag> holders = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> holders = new LinkedHashMap<>();
         holders.put(new BlockPos(2, 64, 2), sink.captureItems(items));
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> {
-            CompoundTag tag = codec.encode(snapshot, false);
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> {
+            NBTTagCompound tag = codec.encode(snapshot, false);
             ContainerMerge.mergeChunkStash(sink, tag, new ChunkPos(0, 0), holders);
             return tag;
         }, ChunkMerge::merge);
@@ -539,11 +539,11 @@ class AsyncSaveWriterTest {
 
         assertFalse(result.failed());
         try (WdlRegionStorage in = storage(region, "chunk")) {
-            CompoundTag back = Optional.ofNullable(in.read(new ChunkPos(0, 0))).get();
-            CompoundTag chest = findByPosOrNull(back, 2, 64, 2);
+            NBTTagCompound back = Optional.ofNullable(in.read(new ChunkPos(0, 0))).get();
+            NBTTagCompound chest = findByPosOrNull(back, 2, 64, 2);
             assertNotNull(chest, "the chest block entity is on disk");
             NonNullList<ItemStack> decoded = NonNullList.withSize(27, ItemStack.EMPTY);
-            ContainerHelper.loadAllItems(chest, decoded);
+            ItemStackHelper.loadAllItems(chest, decoded);
             assertEquals(Items.DIAMOND, decoded.get(0).getItem(), "the writer-thread fold merged the captured Items");
             assertEquals(5, decoded.get(0).getCount());
         }
@@ -567,11 +567,11 @@ class AsyncSaveWriterTest {
         // book fold writes "Book"/"Page" onto.
         ChunkSnapshotSource snapshot = SyntheticChunks.fullWithBlockEntities(true,
                 ImmutableList.of(blockEntity("minecraft:ender_chest", 3, 64, 3)));
-        Map<BlockPos, CompoundTag> holders = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> holders = new LinkedHashMap<>();
         holders.put(new BlockPos(3, 64, 3), sink.captureBook(new ItemStack(Items.WRITABLE_BOOK), 4));
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> {
-            CompoundTag tag = codec.encode(snapshot, false);
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> {
+            NBTTagCompound tag = codec.encode(snapshot, false);
             ContainerMerge.mergeLecternChunkStash(sink, tag, new ChunkPos(0, 0), holders);
             return tag;
         }, ChunkMerge::merge);
@@ -579,8 +579,8 @@ class AsyncSaveWriterTest {
 
         assertFalse(result.failed());
         try (WdlRegionStorage in = storage(region, "chunk")) {
-            CompoundTag back = Optional.ofNullable(in.read(new ChunkPos(0, 0))).get();
-            CompoundTag lectern = findByPosOrNull(back, 3, 64, 3);
+            NBTTagCompound back = Optional.ofNullable(in.read(new ChunkPos(0, 0))).get();
+            NBTTagCompound lectern = findByPosOrNull(back, 3, 64, 3);
             assertNotNull(lectern, "the lectern block entity is on disk");
             assertTrue(lectern.getCompound("Book").contains("id"), "the writer-thread fold merged the Book");
             assertEquals(4, (lectern.contains("Page") ? lectern.getInt("Page") : -1), "and its Page");
@@ -606,7 +606,7 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -635,7 +635,7 @@ class AsyncSaveWriterTest {
                 },
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -657,7 +657,7 @@ class AsyncSaveWriterTest {
                 () -> "world.zip",
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -681,7 +681,7 @@ class AsyncSaveWriterTest {
                 },
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -705,7 +705,7 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -735,7 +735,7 @@ class AsyncSaveWriterTest {
                 },
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -757,17 +757,17 @@ class AsyncSaveWriterTest {
                 ImmutableList.of(blockEntity("minecraft:chest", 2, 64, 2)));
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(0, new ItemStack(Items.DIAMOND, 5));
-        Map<BlockPos, CompoundTag> holders = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> holders = new LinkedHashMap<>();
         holders.put(new BlockPos(2, 64, 2), sink.captureItems(items));
-        first.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> {
-            CompoundTag tag = codec.encode(snapshot, false);
+        first.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> {
+            NBTTagCompound tag = codec.encode(snapshot, false);
             ContainerMerge.mergeChunkStash(sink, tag, new ChunkPos(0, 0), holders);
             return tag;
         }, ChunkMerge::merge);
         assertFalse(first.finish().get(30, TimeUnit.SECONDS).failed());
 
         AtomicReference<DimensionType> observedDimension = new AtomicReference<>();
-        AtomicReference<CompoundTag> observed = new AtomicReference<>();
+        AtomicReference<NBTTagCompound> observed = new AtomicReference<>();
         AsyncSaveWriter second = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
@@ -775,13 +775,13 @@ class AsyncSaveWriterTest {
             observedDimension.set(dimension);
             observed.set(onDisk);
         });
-        second.submitResumeScan(DimensionType.field_18954, new ChunkPos(0, 0));
+        second.submitResumeScan(DimensionType.OVERWORLD, new ChunkPos(0, 0));
         assertFalse(second.finish().get(30, TimeUnit.SECONDS).failed());
 
-        assertEquals(DimensionType.field_18954, observedDimension.get(), "the scan reported the chunk's dimension");
-        CompoundTag onDisk = observed.get();
+        assertEquals(DimensionType.OVERWORLD, observedDimension.get(), "the scan reported the chunk's dimension");
+        NBTTagCompound onDisk = observed.get();
         assertNotNull(onDisk, "the scan handed the prior on-disk chunk to the observer");
-        CompoundTag chest = findByPosOrNull(onDisk, 2, 64, 2);
+        NBTTagCompound chest = findByPosOrNull(onDisk, 2, 64, 2);
         assertNotNull(chest, "the observer saw the prior chest block entity");
         assertFalse(chest.getList("Items", 10).isEmpty(), "the prior chest carries the captured Items");
     }
@@ -796,11 +796,11 @@ class AsyncSaveWriterTest {
         AsyncSaveWriter first = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
-        first.submitEntity(DimensionType.field_18954, new ChunkPos(0, 0), entityChunk(filledVehicle(cart)));
+        first.submitEntity(DimensionType.OVERWORLD, new ChunkPos(0, 0), entityChunk(filledVehicle(cart)));
         assertFalse(first.finish().get(30, TimeUnit.SECONDS).failed());
 
         AtomicReference<DimensionType> observedDimension = new AtomicReference<>();
-        AtomicReference<CompoundTag> observed = new AtomicReference<>();
+        AtomicReference<NBTTagCompound> observed = new AtomicReference<>();
         AsyncSaveWriter second = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
@@ -808,13 +808,13 @@ class AsyncSaveWriterTest {
             observedDimension.set(dimension);
             observed.set(onDisk);
         });
-        second.submitEntityResumeScan(DimensionType.field_18954, new ChunkPos(0, 0));
+        second.submitEntityResumeScan(DimensionType.OVERWORLD, new ChunkPos(0, 0));
         assertFalse(second.finish().get(30, TimeUnit.SECONDS).failed());
 
-        assertEquals(DimensionType.field_18954, observedDimension.get(), "the scan reported the chunk's dimension");
-        CompoundTag onDisk = observed.get();
+        assertEquals(DimensionType.OVERWORLD, observedDimension.get(), "the scan reported the chunk's dimension");
+        NBTTagCompound onDisk = observed.get();
         assertNotNull(onDisk, "the scan handed the prior on-disk region chunk to the observer");
-        CompoundTag vehicle = onDisk.getCompound("Level").getList("Entities", 10).getCompound(0);
+        NBTTagCompound vehicle = onDisk.getCompound("Level").getList("Entities", 10).getCompound(0);
         assertEquals(cart, EntityMerge.readUuid(vehicle), "the prior container entity kept its UUID");
         assertFalse(vehicle.getList("Items", 10).isEmpty(), "the prior container entity carries the captured Items");
     }
@@ -839,13 +839,13 @@ class AsyncSaveWriterTest {
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
 
-        writer.submitEntity(DimensionType.field_18954, new ChunkPos(0, 0), entityChunk(emptyVehicle(openedAfterFlush)));
-        writer.submitEntity(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitEntity(DimensionType.OVERWORLD, new ChunkPos(0, 0), entityChunk(emptyVehicle(openedAfterFlush)));
+        writer.submitEntity(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 entityChunk(filledVehicle(openedAfterFlush)));
 
-        writer.submitEntity(DimensionType.field_18954, new ChunkPos(0, 1),
+        writer.submitEntity(DimensionType.OVERWORLD, new ChunkPos(0, 1),
                 entityChunk(filledVehicle(openedBeforeFlush)));
-        writer.submitEntity(DimensionType.field_18954, new ChunkPos(0, 1),
+        writer.submitEntity(DimensionType.OVERWORLD, new ChunkPos(0, 1),
                 entityChunk(emptyVehicle(openedBeforeFlush)));
 
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
@@ -900,16 +900,16 @@ class AsyncSaveWriterTest {
         AsyncSaveWriter first = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
-        first.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        first.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         assertFalse(first.finish().get(30, TimeUnit.SECONDS).failed());
 
         AsyncSaveWriter second = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
-        second.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        second.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
-        second.submitChunk(DimensionType.field_18954, new ChunkPos(1, 1),
+        second.submitChunk(DimensionType.OVERWORLD, new ChunkPos(1, 1),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = second.finish().get(30, TimeUnit.SECONDS);
 
@@ -927,14 +927,14 @@ class AsyncSaveWriterTest {
         AsyncSaveWriter first = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
-        first.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        first.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         assertFalse(first.finish().get(30, TimeUnit.SECONDS).failed());
 
         AsyncSaveWriter second = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
-        second.submitChunkRewrite(DimensionType.field_18954, new ChunkPos(0, 0), onDisk -> {
+        second.submitChunkRewrite(DimensionType.OVERWORLD, new ChunkPos(0, 0), onDisk -> {
             onDisk.putString("wdl_test_folded", "contents");
             return 2;
         });
@@ -943,7 +943,7 @@ class AsyncSaveWriterTest {
         assertFalse(result.failed());
         assertEquals(2, result.mergedContainers(), "the fold count reached the merged-containers tally");
         try (WdlRegionStorage in = storage(region, "chunk")) {
-            CompoundTag onDisk = Optional.ofNullable(in.read(new ChunkPos(0, 0))).get();
+            NBTTagCompound onDisk = Optional.ofNullable(in.read(new ChunkPos(0, 0))).get();
             assertEquals("contents", onDisk.getString("wdl_test_folded"),
                     "the folded chunk was written back to region/");
             assertFalse(onDisk.getCompound("Level").getList("Sections", 10).isEmpty(),
@@ -965,7 +965,7 @@ class AsyncSaveWriterTest {
             ran.set(true);
             throw new IllegalStateException("an off-thread task failure the drain must absorb");
         });
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -974,19 +974,19 @@ class AsyncSaveWriterTest {
         assertTrue(ran.get(), "the task ran on the writer thread");
     }
 
-    private static CompoundTag filledVehicle(UUID uuid) {
+    private static NBTTagCompound filledVehicle(UUID uuid) {
         return EntityFixtures.containerVehicle("minecraft:chest_minecart", uuid, "minecraft:diamond");
     }
 
-    private static CompoundTag emptyVehicle(UUID uuid) {
+    private static NBTTagCompound emptyVehicle(UUID uuid) {
         return EntityFixtures.containerVehicle("minecraft:chest_minecart", uuid);
     }
 
-    private static ListTag vehicleItems(WdlRegionStorage storage, ChunkPos pos, UUID uuid) throws IOException {
-        CompoundTag chunk = Optional.ofNullable(storage.read(pos)).get();
-        ListTag list = chunk.getCompound("Level").getList("Entities", 10);
+    private static NBTTagList vehicleItems(WdlRegionStorage storage, ChunkPos pos, UUID uuid) throws IOException {
+        NBTTagCompound chunk = Optional.ofNullable(storage.read(pos)).get();
+        NBTTagList list = chunk.getCompound("Level").getList("Entities", 10);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag entity = list.getCompound(i);
+            NBTTagCompound entity = list.getCompound(i);
             if (uuid.equals(EntityMerge.readUuid(entity))) {
                 return entity.getList("Items", 10);
             }
@@ -1003,7 +1003,7 @@ class AsyncSaveWriterTest {
         }
 
         @Override
-        public CompoundTag read(ChunkPos pos) throws IOException {
+        public NBTTagCompound read(ChunkPos pos) throws IOException {
             if (failRead) {
                 throw new IOException("the region read failed");
             }
@@ -1032,7 +1032,7 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(snapshot, false), ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
@@ -1059,7 +1059,7 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> null, ChunkMerge::merge);
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> null, ChunkMerge::merge);
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertEquals(0, result.chunksFailed(), "nothing was lost, so the download still reads clean");
@@ -1077,7 +1077,7 @@ class AsyncSaveWriterTest {
         AsyncSaveWriter first = new AsyncSaveWriter(
                 dimension -> storage(region, "chunk"),
                 () -> {}, () -> {}, (chunksFailed, entityChunksFailed) -> {}, () -> null, new SaveProgress());
-        first.submitEntity(DimensionType.field_18954, new ChunkPos(0, 0), entityChunk(filledVehicle(parked)));
+        first.submitEntity(DimensionType.OVERWORLD, new ChunkPos(0, 0), entityChunk(filledVehicle(parked)));
         assertFalse(first.finish().get(30, TimeUnit.SECONDS).failed());
 
         AtomicInteger finalizedEntityChunksFailed = new AtomicInteger(-1);
@@ -1088,7 +1088,7 @@ class AsyncSaveWriterTest {
                 (chunksFailed, entityChunksFailed) -> finalizedEntityChunksFailed.set(entityChunksFailed),
                 () -> null,
                 new SaveProgress());
-        second.submitEntity(DimensionType.field_18954, new ChunkPos(0, 0), entityChunk(emptyVehicle(parked)));
+        second.submitEntity(DimensionType.OVERWORLD, new ChunkPos(0, 0), entityChunk(emptyVehicle(parked)));
         AsyncSaveWriter.SaveResult result = second.finish().get(30, TimeUnit.SECONDS);
 
         assertEquals(1, result.entityChunksFailed(), "the capture never reached the save, so it counts lost");
@@ -1120,7 +1120,7 @@ class AsyncSaveWriterTest {
                 () -> null,
                 new SaveProgress());
         // Reaching one chest and then throwing is the state the real merges leave, since both carry in place.
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(snapshot, false),
                 (onDisk, fresh) -> {
                     merged.set(true);
@@ -1145,7 +1145,7 @@ class AsyncSaveWriterTest {
     }
 
     private static ChunkSnapshotSource chunkWithChests(List<BlockPos> chests) {
-        List<CompoundTag> blockEntities = new ArrayList<>();
+        List<NBTTagCompound> blockEntities = new ArrayList<>();
         for (BlockPos chest : chests) {
             blockEntities.add(blockEntity("minecraft:chest", chest.getX(), chest.getY(), chest.getZ()));
         }
@@ -1157,18 +1157,18 @@ class AsyncSaveWriterTest {
         ContainerSink sink = new ContainerSinkImpl();
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(0, new ItemStack(Items.DIAMOND, 5));
-        Map<BlockPos, CompoundTag> holders = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> holders = new LinkedHashMap<>();
         for (BlockPos chest : chests) {
             holders.put(chest, sink.captureItems(items));
         }
         AsyncSaveWriter writer = newWriter(region);
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> {
-            CompoundTag tag = codec.encode(snapshot, false);
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> {
+            NBTTagCompound tag = codec.encode(snapshot, false);
             ContainerMerge.mergeChunkStash(sink, tag, new ChunkPos(0, 0), holders);
             return tag;
         }, ChunkMerge::merge);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed());
-        CompoundTag revisit = codec.encode(snapshot, false);
+        NBTTagCompound revisit = codec.encode(snapshot, false);
         try (WdlRegionStorage in = storage(region, "chunk")) {
             for (BlockPos chest : chests) {
                 assertEquals(Items.DIAMOND, firstItemOf(in, new ChunkPos(0, 0), chest.getX(),
@@ -1184,19 +1184,19 @@ class AsyncSaveWriterTest {
 
     private static ItemStack firstItemOf(WdlRegionStorage storage, ChunkPos pos,
             int x, int y, int z) throws IOException {
-        CompoundTag chunk = Optional.ofNullable(storage.read(pos)).get();
-        CompoundTag blockEntity = findByPosOrNull(chunk, x, y, z);
+        NBTTagCompound chunk = Optional.ofNullable(storage.read(pos)).get();
+        NBTTagCompound blockEntity = findByPosOrNull(chunk, x, y, z);
         assertNotNull(blockEntity, "no block entity at " + x + "/" + y + "/" + z + " in " + pos);
         NonNullList<ItemStack> decoded = NonNullList.withSize(27, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(blockEntity, decoded);
+        ItemStackHelper.loadAllItems(blockEntity, decoded);
         return decoded.get(0);
     }
 
-    private static CompoundTag pigChunk(ChunkPos pos) {
+    private static NBTTagCompound pigChunk(ChunkPos pos) {
         return EntityFixtures.entityChunkTagAt(pos, EntityFixtures.entityTag("minecraft:pig"));
     }
 
-    private static CompoundTag entityChunk(CompoundTag... entities) {
+    private static NBTTagCompound entityChunk(NBTTagCompound... entities) {
         return EntityFixtures.entityChunkTagWith(entities);
     }
 
@@ -1213,13 +1213,13 @@ class AsyncSaveWriterTest {
         };
 
         AsyncSaveWriter first = newWriter(region);
-        first.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        first.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), recording);
         first.finish().get(30, TimeUnit.SECONDS);
         assertEquals(0, applied[0], "no prior on disk, so no read-merge runs");
 
         AsyncSaveWriter second = newWriter(region);
-        second.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0),
+        second.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0),
                 () -> codec.encode(SyntheticChunks.full(true), false), recording);
         second.finish().get(30, TimeUnit.SECONDS);
 
@@ -1241,7 +1241,7 @@ class AsyncSaveWriterTest {
         AsyncSaveWriter writer = newWriter(region);
         CountDownLatch firstEncoded = new CountDownLatch(1);
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(5, 5), () -> {
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(5, 5), () -> {
             encodes.incrementAndGet();
             firstEncoded.countDown();
             return codec.encode(SyntheticChunks.full(true), false);
@@ -1251,7 +1251,7 @@ class AsyncSaveWriterTest {
         writer.pauseEncoding();
         loaderStateAvailable.set(false);
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> {
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> {
             encodes.incrementAndGet();
             if (!loaderStateAvailable.get()) {
                 encodesDuringRebuild.incrementAndGet();
@@ -1283,14 +1283,14 @@ class AsyncSaveWriterTest {
 
         AsyncSaveWriter writer = newWriter(region);
 
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> {
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> {
             encodeStarted.countDown();
             try {
                 releaseEncode.await(30, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            CompoundTag tag = codec.encode(SyntheticChunks.full(true), false);
+            NBTTagCompound tag = codec.encode(SyntheticChunks.full(true), false);
             encodeFinished.set(true);
             return tag;
         }, ChunkMerge::merge);
@@ -1327,7 +1327,7 @@ class AsyncSaveWriterTest {
         CountDownLatch releaseEncode = new CountDownLatch(1);
 
         AsyncSaveWriter writer = newWriter(region);
-        writer.submitChunk(DimensionType.field_18954, new ChunkPos(0, 0), () -> {
+        writer.submitChunk(DimensionType.OVERWORLD, new ChunkPos(0, 0), () -> {
             encodeStarted.countDown();
             try {
                 releaseEncode.await(30, TimeUnit.SECONDS);

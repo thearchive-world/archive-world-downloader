@@ -13,9 +13,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -153,10 +153,10 @@ final class AsyncSaveWriter {
         private final Target target;
         private final DimensionType dimension;
         private final ChunkPos pos;
-        private final Supplier<CompoundTag> encode;
+        private final Supplier<NBTTagCompound> encode;
         private final RegionChunkWriter.ChunkReadMerge merge;
 
-        WriteTask(Target target, DimensionType dimension, ChunkPos pos, Supplier<CompoundTag> encode,
+        WriteTask(Target target, DimensionType dimension, ChunkPos pos, Supplier<NBTTagCompound> encode,
                 RegionChunkWriter.ChunkReadMerge merge) {
             this.target = target;
             this.dimension = dimension;
@@ -177,7 +177,7 @@ final class AsyncSaveWriter {
             return pos;
         }
 
-        Supplier<CompoundTag> encode() {
+        Supplier<NBTTagCompound> encode() {
             return encode;
         }
 
@@ -281,9 +281,9 @@ final class AsyncSaveWriter {
 
     private volatile long submitted;
 
-    private volatile @Nullable BiConsumer<DimensionType, CompoundTag> resumeReadObserver;
+    private volatile @Nullable BiConsumer<DimensionType, NBTTagCompound> resumeReadObserver;
 
-    private volatile @Nullable BiConsumer<DimensionType, CompoundTag> resumeEntityReadObserver;
+    private volatile @Nullable BiConsumer<DimensionType, NBTTagCompound> resumeEntityReadObserver;
 
     private volatile @Nullable RecoveredEntityContent recoveredEntityContent;
 
@@ -300,11 +300,11 @@ final class AsyncSaveWriter {
         this.thread.start();
     }
 
-    public void observeResumeReads(BiConsumer<DimensionType, CompoundTag> observer) {
+    public void observeResumeReads(BiConsumer<DimensionType, NBTTagCompound> observer) {
         this.resumeReadObserver = observer;
     }
 
-    public void observeEntityResumeReads(BiConsumer<DimensionType, CompoundTag> observer) {
+    public void observeEntityResumeReads(BiConsumer<DimensionType, NBTTagCompound> observer) {
         this.resumeEntityReadObserver = observer;
     }
 
@@ -337,7 +337,7 @@ final class AsyncSaveWriter {
         queue.add(new MapWriteTask(write));
     }
 
-    public void submitChunk(DimensionType dimension, ChunkPos pos, Supplier<CompoundTag> encode,
+    public void submitChunk(DimensionType dimension, ChunkPos pos, Supplier<NBTTagCompound> encode,
             RegionChunkWriter.ChunkReadMerge merge) {
         submitted++;
         queue.add(new WriteTask(Target.REGION, dimension, pos, encode, merge));
@@ -351,7 +351,7 @@ final class AsyncSaveWriter {
     /**
      * The writer thread owns {@code tag} after this call; the caller must not mutate it afterward.
      */
-    public void submitEntity(DimensionType dimension, ChunkPos pos, CompoundTag tag) {
+    public void submitEntity(DimensionType dimension, ChunkPos pos, NBTTagCompound tag) {
         submitted++;
         queue.add(new WriteTask(Target.ENTITIES, dimension, pos, () -> tag, EntityMerge::merge));
     }
@@ -524,7 +524,7 @@ final class AsyncSaveWriter {
                 }
                 WriteTask task = (WriteTask) next;
                 progress.chunks(++drained, submitted);
-                CompoundTag tag;
+                NBTTagCompound tag;
                 acquireEncodePermit(false);
                 try {
                     tag = task.encode().get();
@@ -640,7 +640,7 @@ final class AsyncSaveWriter {
      */
     private void scanResumeChunk(ScanTask scan, Storages regions) {
         boolean region = scan.target() == Target.REGION;
-        BiConsumer<DimensionType, CompoundTag> observer = region ? resumeReadObserver : resumeEntityReadObserver;
+        BiConsumer<DimensionType, NBTTagCompound> observer = region ? resumeReadObserver : resumeEntityReadObserver;
         if (observer == null) {
             return;
         }
@@ -649,7 +649,7 @@ final class AsyncSaveWriter {
             return;
         }
         try {
-            CompoundTag onDisk = storage.read(scan.pos());
+            NBTTagCompound onDisk = storage.read(scan.pos());
             if (onDisk != null) {
                 observer.accept(scan.dimension(), onDisk);
             }
@@ -717,7 +717,7 @@ final class AsyncSaveWriter {
             } catch (Exception e) {
                 if (loggedFailures.add(dimension)) {
                     LOGGER.warn("cannot open the {} storage for {}; every chunk of that dimension is lost", target,
-                            DimensionType.getName(dimension), e);
+                            DimensionType.getKey(dimension), e);
                 }
                 return null;
             }

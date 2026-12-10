@@ -19,25 +19,25 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.testsupport.BlockEntityFixtures;
 import world.thearchive.wdl.testsupport.ItemFixtures;
 
 class ChunkMergeTest {
-    private static CompoundTag chest(int x, int y, int z, String... itemIds) {
+    private static NBTTagCompound chest(int x, int y, int z, String... itemIds) {
         return container("minecraft:chest", x, y, z, itemIds);
     }
 
-    private static CompoundTag trappedChest(int x, int y, int z, String... itemIds) {
+    private static NBTTagCompound trappedChest(int x, int y, int z, String... itemIds) {
         return container("minecraft:trapped_chest", x, y, z, itemIds);
     }
 
-    private static CompoundTag container(String id, int x, int y, int z, String... itemIds) {
-        CompoundTag blockEntity = blockEntity(id, x, y, z);
+    private static NBTTagCompound container(String id, int x, int y, int z, String... itemIds) {
+        NBTTagCompound blockEntity = blockEntity(id, x, y, z);
         blockEntity.put("Items", ItemFixtures.items(itemIds));
         return blockEntity;
     }
@@ -46,8 +46,8 @@ class ChunkMergeTest {
     // (CapturedBlockField.BOOK) forward for foreign or modded block entities, so a fieldless ender chest stands in as
     // the carrier. A synthetic Book is no producer's output, so a Book-bearing carrier goes through
     // malformedChunkTagWith, not the fidelity-checked chunkTagWith.
-    private static CompoundTag lectern(int x, int y, int z, boolean withBook, int page) {
-        CompoundTag blockEntity = blockEntity("minecraft:ender_chest", x, y, z);
+    private static NBTTagCompound lectern(int x, int y, int z, boolean withBook, int page) {
+        NBTTagCompound blockEntity = blockEntity("minecraft:ender_chest", x, y, z);
         if (withBook) {
             blockEntity.put("Book", ItemFixtures.itemTag(ItemFixtures.writtenBook(page + 1)));
             blockEntity.putInt("Page", page);
@@ -55,18 +55,18 @@ class ChunkMergeTest {
         return blockEntity;
     }
 
-    private static int itemCount(CompoundTag blockEntity) {
-        return blockEntity.get("Items") instanceof ListTag ? ((ListTag) blockEntity.get("Items")).size() : 0;
+    private static int itemCount(NBTTagCompound blockEntity) {
+        return blockEntity.get("Items") instanceof NBTTagList ? ((NBTTagList) blockEntity.get("Items")).size() : 0;
     }
 
-    private static CompoundTag jukebox(int x, int y, int z) {
+    private static NBTTagCompound jukebox(int x, int y, int z) {
         return blockEntity("minecraft:jukebox", x, y, z);
     }
 
-    private static CompoundTag jukeboxWithDisc(int x, int y, int z, String discId) {
-        // JukeboxBlockEntity.save adds only RecordItem to the base block-entity keys, and only when a disc is present;
+    private static NBTTagCompound jukeboxWithDisc(int x, int y, int z, String discId) {
+        // TileEntityJukebox.write adds only RecordItem to the base block-entity keys, and only when a disc is present;
         // the IsPlaying and tick sidecars are later additions.
-        CompoundTag blockEntity = jukebox(x, y, z);
+        NBTTagCompound blockEntity = jukebox(x, y, z);
         blockEntity.put("RecordItem", ItemFixtures.itemTag(discId));
         return blockEntity;
     }
@@ -74,12 +74,12 @@ class ChunkMergeTest {
     // No vanilla beehive exists at this band, but ChunkMerge still carries the field-based "Bees" occupant list
     // (CapturedBlockField.BEES) for foreign or modded block entities, so a fieldless ender chest stands in as the
     // carrier.
-    private static CompoundTag beehive(int x, int y, int z) {
+    private static NBTTagCompound beehive(int x, int y, int z) {
         return blockEntity("minecraft:ender_chest", x, y, z);
     }
 
-    private static CompoundTag beehiveWithBees(int x, int y, int z, int beeCount) {
-        CompoundTag blockEntity = beehive(x, y, z);
+    private static NBTTagCompound beehiveWithBees(int x, int y, int z, int beeCount) {
+        NBTTagCompound blockEntity = beehive(x, y, z);
         int[] ticksInHive = new int[beeCount];
         for (int i = 0; i < beeCount; i++) {
             ticksInHive[i] = 10 * (i + 1);
@@ -88,14 +88,14 @@ class ChunkMergeTest {
         return blockEntity;
     }
 
-    private static String discId(CompoundTag blockEntity) {
-        return blockEntity.get("RecordItem") instanceof CompoundTag
-                ? ((CompoundTag) blockEntity.get("RecordItem")).getString("id")
+    private static String discId(NBTTagCompound blockEntity) {
+        return blockEntity.get("RecordItem") instanceof NBTTagCompound
+                ? ((NBTTagCompound) blockEntity.get("RecordItem")).getString("id")
                 : "";
     }
 
-    private static int beeCount(CompoundTag blockEntity) {
-        return blockEntity.get("Bees") instanceof ListTag ? ((ListTag) blockEntity.get("Bees")).size() : 0;
+    private static int beeCount(NBTTagCompound blockEntity) {
+        return blockEntity.get("Bees") instanceof NBTTagList ? ((NBTTagList) blockEntity.get("Bees")).size() : 0;
     }
 
     /**
@@ -105,8 +105,8 @@ class ChunkMergeTest {
      */
     @Test
     void aPositionThatWasReplacedCarriesNothingForward() {
-        CompoundTag onDisk = chunkTagWith(chest(3, 64, 7, "minecraft:diamond"));
-        CompoundTag fresh = chunkTagWith(chest(3, 64, 7));
+        NBTTagCompound onDisk = chunkTagWith(chest(3, 64, 7, "minecraft:diamond"));
+        NBTTagCompound fresh = chunkTagWith(chest(3, 64, 7));
         LongSet replaced = ChunkMerge.capturedPositions(ImmutableList.of(new BlockPos(3, 64, 7)));
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, replaced),
@@ -117,8 +117,8 @@ class ChunkMergeTest {
 
     @Test
     void aPositionNoPlacementTouchedStillCarriesForward() {
-        CompoundTag onDisk = chunkTagWith(chest(3, 64, 7, "minecraft:diamond"));
-        CompoundTag fresh = chunkTagWith(chest(3, 64, 7));
+        NBTTagCompound onDisk = chunkTagWith(chest(3, 64, 7, "minecraft:diamond"));
+        NBTTagCompound fresh = chunkTagWith(chest(3, 64, 7));
         LongSet replaced = ChunkMerge.capturedPositions(ImmutableList.of(new BlockPos(9, 64, 9)));
 
         assertEquals(1, ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, replaced),
@@ -129,8 +129,8 @@ class ChunkMergeTest {
 
     @Test
     void anEmptyFreshChestCarriesForwardTheOnDiskContents() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20)); // re-walked, never re-opened: empty
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20)); // re-walked, never re-opened: empty
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
@@ -140,8 +140,8 @@ class ChunkMergeTest {
 
     @Test
     void aRecapturedRichChestKeepsTheFresherContents() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:dirt"));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:emerald"));
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:dirt"));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:emerald"));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
@@ -151,45 +151,45 @@ class ChunkMergeTest {
 
     @Test
     void freshTerrainIsAuthoritativeForBlockEntitiesRemovedSinceThePriorSession() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
-        CompoundTag fresh = chunkTagWith();
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
+        NBTTagCompound fresh = chunkTagWith();
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
         assertEquals(0, mergeBacks);
-        assertTrue(((ListTag) fresh.getCompound("Level").get("TileEntities")).isEmpty(),
+        assertTrue(((NBTTagList) fresh.getCompound("Level").get("TileEntities")).isEmpty(),
                 "a removed container is not resurrected");
     }
 
     @Test
     void aLecternBookAndPageCarryForwardWhenFreshHasNone() {
-        CompoundTag onDisk = BlockEntityFixtures.malformedChunkTagWith(lectern(5, 64, 5, true, 7));
-        CompoundTag fresh = chunkTagWith(lectern(5, 64, 5, false, 0));
+        NBTTagCompound onDisk = BlockEntityFixtures.malformedChunkTagWith(lectern(5, 64, 5, true, 7));
+        NBTTagCompound fresh = chunkTagWith(lectern(5, 64, 5, false, 0));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
         assertEquals(1, mergeBacks);
-        CompoundTag merged = findByPos(fresh, 5, 64, 5);
-        assertTrue(merged.get("Book") instanceof CompoundTag, "the prior book survives");
+        NBTTagCompound merged = findByPos(fresh, 5, 64, 5);
+        assertTrue(merged.get("Book") instanceof NBTTagCompound, "the prior book survives");
         assertEquals(7, (merged.contains("Page") ? merged.getInt("Page") : -1), "and its page");
     }
 
     @Test
     void aJukeboxDiscCarriesForwardWhenFreshHasNone() {
-        CompoundTag onDisk = chunkTagWith(jukeboxWithDisc(3, 65, 4, "minecraft:music_disc_cat"));
-        CompoundTag fresh = chunkTagWith(jukebox(3, 65, 4)); // re-walked, never re-interacted: no disc client-side
+        NBTTagCompound onDisk = chunkTagWith(jukeboxWithDisc(3, 65, 4, "minecraft:music_disc_cat"));
+        NBTTagCompound fresh = chunkTagWith(jukebox(3, 65, 4)); // re-walked, never re-interacted: no disc client-side
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
         assertEquals(1, mergeBacks, "one jukebox disc carried forward");
-        CompoundTag merged = findByPos(fresh, 3, 65, 4);
+        NBTTagCompound merged = findByPos(fresh, 3, 65, 4);
         assertEquals("minecraft:music_disc_cat", discId(merged), "the prior disc survives the re-walk");
     }
 
     @Test
     void aReInsertedJukeboxDiscKeepsTheFresherDisc() {
-        CompoundTag onDisk = chunkTagWith(jukeboxWithDisc(3, 65, 4, "minecraft:music_disc_cat"));
-        CompoundTag fresh = chunkTagWith(jukeboxWithDisc(3, 65, 4, "minecraft:music_disc_13"));
+        NBTTagCompound onDisk = chunkTagWith(jukeboxWithDisc(3, 65, 4, "minecraft:music_disc_cat"));
+        NBTTagCompound fresh = chunkTagWith(jukeboxWithDisc(3, 65, 4, "minecraft:music_disc_13"));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
@@ -199,20 +199,20 @@ class ChunkMergeTest {
 
     @Test
     void aTypeChangedJukeboxDiscIsNotGhostedIntoTheReplacementChest() {
-        CompoundTag onDisk = chunkTagWith(jukeboxWithDisc(3, 65, 4, "minecraft:music_disc_cat"));
-        CompoundTag fresh = chunkTagWith(chest(3, 65, 4));
+        NBTTagCompound onDisk = chunkTagWith(jukeboxWithDisc(3, 65, 4, "minecraft:music_disc_cat"));
+        NBTTagCompound fresh = chunkTagWith(chest(3, 65, 4));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
         assertEquals(0, mergeBacks, "the disc must not ghost into a chest at the same position");
-        assertFalse(findByPos(fresh, 3, 65, 4).get("RecordItem") instanceof CompoundTag,
+        assertFalse(findByPos(fresh, 3, 65, 4).get("RecordItem") instanceof NBTTagCompound,
                 "the replacement chest has no disc");
     }
 
     @Test
     void aBeehiveOccupantsCarryForwardWhenFreshHasNone() {
-        CompoundTag onDisk = BlockEntityFixtures.malformedChunkTagWith(beehiveWithBees(8, 72, 1, 3));
-        CompoundTag fresh = chunkTagWith(beehive(8, 72, 1)); // re-walked: the client carries no occupants
+        NBTTagCompound onDisk = BlockEntityFixtures.malformedChunkTagWith(beehiveWithBees(8, 72, 1, 3));
+        NBTTagCompound fresh = chunkTagWith(beehive(8, 72, 1)); // re-walked: the client carries no occupants
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
@@ -222,8 +222,8 @@ class ChunkMergeTest {
 
     @Test
     void aRePlacedBeehiveKeepsTheFresherOccupants() {
-        CompoundTag onDisk = BlockEntityFixtures.malformedChunkTagWith(beehiveWithBees(8, 72, 1, 3));
-        CompoundTag fresh = BlockEntityFixtures.malformedChunkTagWith(beehiveWithBees(8, 72, 1, 1));
+        NBTTagCompound onDisk = BlockEntityFixtures.malformedChunkTagWith(beehiveWithBees(8, 72, 1, 3));
+        NBTTagCompound fresh = BlockEntityFixtures.malformedChunkTagWith(beehiveWithBees(8, 72, 1, 1));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
@@ -233,8 +233,8 @@ class ChunkMergeTest {
 
     @Test
     void anEmptyDiskBeesListIsNotCarried() {
-        CompoundTag onDisk = BlockEntityFixtures.malformedChunkTagWith(beehiveWithBees(2, 64, 2, 0));
-        CompoundTag fresh = chunkTagWith(beehive(2, 64, 2));
+        NBTTagCompound onDisk = BlockEntityFixtures.malformedChunkTagWith(beehiveWithBees(2, 64, 2, 0));
+        NBTTagCompound fresh = chunkTagWith(beehive(2, 64, 2));
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh), "an empty disk bees list is not carried");
         assertEquals(0, beeCount(findByPos(fresh, 2, 64, 2)), "the re-walked hive stays empty");
@@ -242,20 +242,20 @@ class ChunkMergeTest {
 
     @Test
     void bothEmptyStaysEmptyAndCountsNothing() {
-        CompoundTag onDisk = chunkTagWith(chest(1, 64, 1));
-        CompoundTag fresh = chunkTagWith(chest(1, 64, 1));
+        NBTTagCompound onDisk = chunkTagWith(chest(1, 64, 1));
+        NBTTagCompound fresh = chunkTagWith(chest(1, 64, 1));
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh));
-        assertFalse(findByPos(fresh, 1, 64, 1).get("Items") instanceof ListTag
-                && !((ListTag) findByPos(fresh, 1, 64, 1).get("Items")).isEmpty());
+        assertFalse(findByPos(fresh, 1, 64, 1).get("Items") instanceof NBTTagList
+                && !((NBTTagList) findByPos(fresh, 1, 64, 1).get("Items")).isEmpty());
     }
 
     @Test
     void onlyTheMatchingPositionCarriesForward() {
-        CompoundTag onDisk = chunkTagWith(
+        NBTTagCompound onDisk = chunkTagWith(
                 chest(1, 64, 1, "minecraft:diamond"),
                 chest(2, 64, 2, "minecraft:gold_ingot"));
-        CompoundTag fresh = chunkTagWith(chest(1, 64, 1), chest(2, 64, 2, "minecraft:emerald"));
+        NBTTagCompound fresh = chunkTagWith(chest(1, 64, 1), chest(2, 64, 2, "minecraft:emerald"));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
@@ -266,56 +266,57 @@ class ChunkMergeTest {
 
     @Test
     void aTypeChangedContainerIsNewAndEmptyNotGhosted() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
-        CompoundTag fresh = chunkTagWith(trappedChest(10, 70, 20));
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
+        NBTTagCompound fresh = chunkTagWith(trappedChest(10, 70, 20));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
         assertEquals(0, mergeBacks, "the chest's items must not ghost into a trapped chest at the same position");
-        assertFalse(findByPos(fresh, 10, 70, 20).get("Items") instanceof ListTag
-                && !((ListTag) findByPos(fresh, 10, 70, 20).get("Items")).isEmpty(),
+        assertFalse(findByPos(fresh, 10, 70, 20).get("Items") instanceof NBTTagList
+                && !((NBTTagList) findByPos(fresh, 10, 70, 20).get("Items")).isEmpty(),
                 "the replacement trapped chest stays empty, not the chest's 27 slots");
     }
 
     @Test
     void aTypeChangedLecternBookIsNotGhostedIntoTheReplacementChest() {
-        CompoundTag onDisk = BlockEntityFixtures.malformedChunkTagWith(lectern(5, 64, 5, true, 7));
-        CompoundTag fresh = chunkTagWith(chest(5, 64, 5));
+        NBTTagCompound onDisk = BlockEntityFixtures.malformedChunkTagWith(lectern(5, 64, 5, true, 7));
+        NBTTagCompound fresh = chunkTagWith(chest(5, 64, 5));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
         assertEquals(0, mergeBacks, "the lectern's book must not ghost into a chest at the same position");
-        assertFalse(findByPos(fresh, 5, 64, 5).get("Book") instanceof CompoundTag, "the replacement chest has no book");
+        assertFalse(findByPos(fresh, 5, 64, 5).get("Book") instanceof NBTTagCompound,
+                "the replacement chest has no book");
     }
 
     @Test
     void aRevisitReflectsPlacedBlockEntitiesAndCarriesTheSurvivingContainerForward() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20), trappedChest(11, 70, 20));
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20), trappedChest(11, 70, 20));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
         assertEquals(1, mergeBacks, "only the surviving chest carries forward");
         assertEquals(1, itemCount(findByPos(fresh, 10, 70, 20)), "the chest keeps its earlier-saved diamond");
-        assertFalse(findByPos(fresh, 11, 70, 20).get("Items") instanceof ListTag
-                && !((ListTag) findByPos(fresh, 11, 70, 20).get("Items")).isEmpty(),
+        assertFalse(findByPos(fresh, 11, 70, 20).get("Items") instanceof NBTTagList
+                && !((NBTTagList) findByPos(fresh, 11, 70, 20).get("Items")).isEmpty(),
                 "the newly placed trapped chest is present and empty (the revisit change is reflected)");
     }
 
     @Test
     void onDiskLightNeverCarriesForward() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
         onDisk.putBoolean("isLightOn", true);
-        ListTag onDiskSections = new ListTag();
-        CompoundTag onDiskSection = new CompoundTag();
+        NBTTagList onDiskSections = new NBTTagList();
+        NBTTagCompound onDiskSection = new NBTTagCompound();
         onDiskSection.putByte("Y", (byte) 0);
         onDiskSection.putByteArray("BlockLight", new byte[2048]);
         onDiskSections.add(onDiskSection);
         onDisk.put("sections", onDiskSections);
 
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
-        ListTag freshSections = new ListTag();
-        CompoundTag freshSection = new CompoundTag();
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20));
+        NBTTagList freshSections = new NBTTagList();
+        NBTTagCompound freshSection = new NBTTagCompound();
         freshSection.putByte("Y", (byte) 0);
         freshSections.add(freshSection);
         fresh.put("sections", freshSections);
@@ -324,7 +325,7 @@ class ChunkMergeTest {
 
         assertEquals(1, mergeBacks, "the chest must carry forward, proving merge ran its real path");
         assertFalse(fresh.getBoolean("isLightOn"), "on-disk isLightOn must not carry onto a gate-false fresh chunk");
-        assertTrue(fresh.getList("sections", 10).stream().map(t -> (CompoundTag) t)
+        assertTrue(fresh.getList("sections", 10).stream().map(t -> (NBTTagCompound) t)
                 .noneMatch(section -> section.contains("BlockLight", 7)
                         || section.contains("SkyLight", 7)),
                 "on-disk light layers must not carry onto fresh sections");
@@ -332,8 +333,8 @@ class ChunkMergeTest {
 
     @Test
     void aChunkWithNoFreshBlockEntitiesDoesNothing() {
-        CompoundTag onDisk = chunkTagWith(chest(1, 64, 1, "minecraft:diamond"));
-        CompoundTag fresh = new CompoundTag();
+        NBTTagCompound onDisk = chunkTagWith(chest(1, 64, 1, "minecraft:diamond"));
+        NBTTagCompound fresh = new NBTTagCompound();
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh));
     }
@@ -342,15 +343,15 @@ class ChunkMergeTest {
      * A chiseled bookshelf's saved tag. No block on this band hosts the type, so it has no producer to take a shape
      * from.
      */
-    private static CompoundTag bookshelf(int x, int y, int z, int... slots) {
-        CompoundTag blockEntity = unhostedBlockEntity(ChunkMerge.CHISELED_BOOKSHELF_ID, x, y, z);
+    private static NBTTagCompound bookshelf(int x, int y, int z, int... slots) {
+        NBTTagCompound blockEntity = unhostedBlockEntity(ChunkMerge.CHISELED_BOOKSHELF_ID, x, y, z);
         String[] books = new String[slots.length];
         Arrays.fill(books, "minecraft:written_book");
         blockEntity.put("Items", ItemFixtures.itemsAtSlots(slots, books));
         return blockEntity;
     }
 
-    private static CompoundTag bookshelfChunk(CompoundTag... blockEntities) {
+    private static NBTTagCompound bookshelfChunk(NBTTagCompound... blockEntities) {
         return BlockEntityFixtures.malformedChunkTagWith(blockEntities);
     }
 
@@ -359,40 +360,40 @@ class ChunkMergeTest {
      * can produce: two entries for one slot, where vanilla's load does a last-write-wins set and the stale entry
      * therefore beats the fresher one.
      */
-    private static List<Integer> slotsOf(CompoundTag blockEntity) {
+    private static List<Integer> slotsOf(NBTTagCompound blockEntity) {
         List<Integer> slots = new ArrayList<>();
-        if (blockEntity.get("Items") instanceof ListTag) {
-            ListTag items = (ListTag) blockEntity.get("Items");
+        if (blockEntity.get("Items") instanceof NBTTagList) {
+            NBTTagList items = (NBTTagList) blockEntity.get("Items");
             for (int i = 0; i < items.size(); i++) {
-                CompoundTag entry = (CompoundTag) items.get(i);
+                NBTTagCompound entry = (NBTTagCompound) items.get(i);
                 slots.add((int) (entry.contains("Slot") ? entry.getByte("Slot") : (byte) -1));
             }
         }
         return slots;
     }
 
-    private static List<Integer> sortedSlotsOf(CompoundTag blockEntity) {
+    private static List<Integer> sortedSlotsOf(NBTTagCompound blockEntity) {
         List<Integer> slots = new ArrayList<>(slotsOf(blockEntity));
         Collections.sort(slots);
         return slots;
     }
 
-    private static CompoundTag brewingStand(int x, int y, int z, short brewTime, byte fuel) {
-        CompoundTag blockEntity = blockEntity("minecraft:brewing_stand", x, y, z);
+    private static NBTTagCompound brewingStand(int x, int y, int z, short brewTime, byte fuel) {
+        NBTTagCompound blockEntity = blockEntity("minecraft:brewing_stand", x, y, z);
         blockEntity.putShort("BrewTime", brewTime);
         blockEntity.putByte("Fuel", fuel);
         return blockEntity;
     }
 
     /** A brewing stand as the client re-captures one it never opened: the keys present, at their defaults. */
-    private static CompoundTag freshBrewingStand(int x, int y, int z) {
+    private static NBTTagCompound freshBrewingStand(int x, int y, int z) {
         return brewingStand(x, y, z, (short) 0, (byte) 0);
     }
 
     @Test
     void aBookshelfInsertUnionsWithTheBooksAlreadyOnDisk() {
-        CompoundTag onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
-        CompoundTag fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
+        NBTTagCompound onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
+        NBTTagCompound fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
@@ -403,10 +404,10 @@ class ChunkMergeTest {
 
     @Test
     void aBookshelfSlotCapturedTwiceKeepsTheFresherBook() {
-        CompoundTag onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1));
-        CompoundTag freshShelf = bookshelf(4, 64, 9);
+        NBTTagCompound onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1));
+        NBTTagCompound freshShelf = bookshelf(4, 64, 9);
         freshShelf.put("Items", ItemFixtures.itemsAtSlots(new int[] { 1 }, "minecraft:enchanted_book"));
-        CompoundTag fresh = bookshelfChunk(freshShelf);
+        NBTTagCompound fresh = bookshelfChunk(freshShelf);
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh);
 
@@ -414,9 +415,9 @@ class ChunkMergeTest {
         assertEquals(ImmutableList.of(0, 1), sortedSlotsOf(findByPos(fresh, 4, 64, 9)),
                 "both slots present, and exactly once each: a duplicated slot would let the stale disk book "
                         + "overwrite the fresher one, since vanilla's load is a last-write-wins set");
-        ListTag merged = (ListTag) findByPos(fresh, 4, 64, 9).get("Items");
+        NBTTagList merged = (NBTTagList) findByPos(fresh, 4, 64, 9).get("Items");
         assertTrue(
-                merged.stream().map(tag -> (CompoundTag) tag)
+                merged.stream().map(tag -> (NBTTagCompound) tag)
                         .anyMatch(entry -> (entry.contains("Slot") ? entry.getByte("Slot") : (byte) -1) == 1
                                 && "minecraft:enchanted_book".equals(entry.getString("id"))),
                 "the slot captured this session keeps the fresher book");
@@ -424,8 +425,8 @@ class ChunkMergeTest {
 
     @Test
     void anEmptyFreshBookshelfStillCarriesTheWholeDiskList() {
-        CompoundTag onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
-        CompoundTag fresh = bookshelfChunk(bookshelf(4, 64, 9)); // re-walked, no insert this pass
+        NBTTagCompound onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
+        NBTTagCompound fresh = bookshelfChunk(bookshelf(4, 64, 9)); // re-walked, no insert this pass
 
         assertEquals(1, ChunkMerge.merge(onDisk, fresh));
         assertEquals(ImmutableList.of(0, 1, 2), sortedSlotsOf(findByPos(fresh, 4, 64, 9)),
@@ -434,8 +435,8 @@ class ChunkMergeTest {
 
     @Test
     void anOnDiskBookshelfHoldingNoBooksCarriesNothingAndCountsNothing() {
-        CompoundTag onDisk = bookshelfChunk(bookshelf(4, 64, 9));
-        CompoundTag fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
+        NBTTagCompound onDisk = bookshelfChunk(bookshelf(4, 64, 9));
+        NBTTagCompound fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh), "an empty on-disk shelf carries nothing");
         assertEquals(Collections.singletonList(3), sortedSlotsOf(findByPos(fresh, 4, 64, 9)),
@@ -444,8 +445,8 @@ class ChunkMergeTest {
 
     @Test
     void aBookshelfOpenedThisWriteStillUnionsTheBooksAlreadyOnDisk() {
-        CompoundTag onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
-        CompoundTag fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
+        NBTTagCompound onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
+        NBTTagCompound fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
         LongSet opened = ChunkMerge.capturedPositions(ImmutableList.of(new BlockPos(4, 64, 9)));
 
         assertEquals(1, ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), opened, LongSets.EMPTY_SET),
@@ -456,20 +457,20 @@ class ChunkMergeTest {
 
     @Test
     void aFreshBlockEntityWithNoCompletePositionCarriesNothing() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
-        CompoundTag positionless = chest(10, 70, 20);
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
+        NBTTagCompound positionless = chest(10, 70, 20);
         positionless.remove("y");
-        CompoundTag fresh = BlockEntityFixtures.malformedChunkTagWith(positionless);
+        NBTTagCompound fresh = BlockEntityFixtures.malformedChunkTagWith(positionless);
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh), "no position, no carry-forward");
-        assertEquals(0, itemCount(((ListTag) fresh.getCompound("Level").get("TileEntities")).getCompound(0)),
+        assertEquals(0, itemCount(((NBTTagList) fresh.getCompound("Level").get("TileEntities")).getCompound(0)),
                 "and the on-disk contents are not written onto it");
     }
 
     @Test
     void aPartlyEmptiedChestDoesNotResurrectTheItemsTakenOutOfIt() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20, "minecraft:dirt"));
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20, "minecraft:dirt"));
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh), "nothing carried back into a re-opened chest");
         assertEquals(1, itemCount(findByPos(fresh, 10, 70, 20)), "only what the re-open saw is kept");
@@ -477,13 +478,13 @@ class ChunkMergeTest {
 
     @Test
     void aChestOpenedThisWriteAndFoundEmptyIsWrittenEmpty() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
-        CompoundTag fresh = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20, "minecraft:diamond", "minecraft:gold_ingot"));
+        NBTTagCompound fresh = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
         LongSet opened = ChunkMerge.capturedPositions(ImmutableList.of(new BlockPos(10, 70, 20)));
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), opened, LongSets.EMPTY_SET),
                 "an opened menu is ground truth for every slot, so nothing carries back over it");
-        CompoundTag merged = findByPos(fresh, 10, 70, 20);
+        NBTTagCompound merged = findByPos(fresh, 10, 70, 20);
         assertFalse(merged.contains("Items"), "the chest stays saved without its item list");
         assertEquals(0, itemCount(merged), "so the items the player watched leave stay gone");
     }
@@ -497,19 +498,19 @@ class ChunkMergeTest {
                     id + " as the client saves one it never opened, with an empty item list, is not");
             assertFalse(ChunkMerge.isSeenEmptyChest(container(id, 0, 0, 0, "minecraft:diamond")),
                     id + " holding a diamond is not");
-            CompoundTag lootChest = BlockEntityFixtures.seenEmptyChest(id, 0, 0, 0);
+            NBTTagCompound lootChest = BlockEntityFixtures.seenEmptyChest(id, 0, 0, 0);
             lootChest.putString("LootTable", "minecraft:chests/simple_dungeon");
             assertFalse(ChunkMerge.isSeenEmptyChest(lootChest), id + " carrying a loot table is not");
         }
-        CompoundTag shulkerBox = blockEntity("minecraft:shulker_box", 0, 0, 0);
+        NBTTagCompound shulkerBox = blockEntity("minecraft:shulker_box", 0, 0, 0);
         assertFalse(shulkerBox.contains("Items"), "guard: vanilla saves an empty shulker box without its item list");
         assertFalse(ChunkMerge.isSeenEmptyChest(shulkerBox), "a block entity of another kind is not");
     }
 
     @Test
     void aSeenEmptyChestStaysSeenEmptyWhenWrittenAgainUnopened() {
-        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+        NBTTagCompound onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20));
 
         assertEquals(0,
                 ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, LongSets.EMPTY_SET),
@@ -520,54 +521,54 @@ class ChunkMergeTest {
 
     @Test
     void aNeverOpenedChestKeepsItsEmptyItemList() {
-        CompoundTag onDisk = chunkTagWith(chest(10, 70, 20));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+        NBTTagCompound onDisk = chunkTagWith(chest(10, 70, 20));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20));
 
         ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, LongSets.EMPTY_SET);
 
-        assertEquals(new ListTag(), findByPos(fresh, 10, 70, 20).get("Items"),
+        assertEquals(new NBTTagList(), findByPos(fresh, 10, 70, 20).get("Items"),
                 "a chest no write opened keeps the empty list the client saved it with");
     }
 
     @Test
     void aSeenEmptyChestThePlayerPlacedOverIsWrittenNeverOpened() {
-        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+        NBTTagCompound onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20));
         LongSet replaced = ChunkMerge.capturedPositions(ImmutableList.of(new BlockPos(10, 70, 20)));
 
         ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, replaced);
 
-        assertEquals(new ListTag(), findByPos(fresh, 10, 70, 20).get("Items"),
+        assertEquals(new NBTTagList(), findByPos(fresh, 10, 70, 20).get("Items"),
                 "the chest placed over the seen-empty one was never opened");
     }
 
     @Test
     void aSeenEmptyChestReplacedByAnotherKindIsWrittenNeverOpened() {
-        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
-        CompoundTag fresh = chunkTagWith(container(ChunkMerge.TRAPPED_CHEST_ID, 10, 70, 20));
+        NBTTagCompound onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        NBTTagCompound fresh = chunkTagWith(container(ChunkMerge.TRAPPED_CHEST_ID, 10, 70, 20));
 
         ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, LongSets.EMPTY_SET);
 
-        assertEquals(new ListTag(), findByPos(fresh, 10, 70, 20).get("Items"),
+        assertEquals(new NBTTagList(), findByPos(fresh, 10, 70, 20).get("Items"),
                 "a trapped chest now standing where the chest was seen empty was never opened");
     }
 
     @Test
     void aSeenEmptyChestOpenedThisWriteWithNothingLandedIsWrittenNeverOpened() {
-        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20));
+        NBTTagCompound onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20));
         LongSet opened = ChunkMerge.capturedPositions(ImmutableList.of(new BlockPos(10, 70, 20)));
 
         ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), opened, LongSets.EMPTY_SET);
 
-        assertEquals(new ListTag(), findByPos(fresh, 10, 70, 20).get("Items"),
+        assertEquals(new NBTTagList(), findByPos(fresh, 10, 70, 20).get("Items"),
                 "an open whose fold failed decides the chest, not the disk");
     }
 
     @Test
     void aSeenEmptyChestWrittenAgainWithItemsKeepsThem() {
-        CompoundTag onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
-        CompoundTag fresh = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
+        NBTTagCompound onDisk = chunkTagWith(BlockEntityFixtures.seenEmptyChest(ChunkMerge.CHEST_ID, 10, 70, 20));
+        NBTTagCompound fresh = chunkTagWith(chest(10, 70, 20, "minecraft:diamond"));
 
         ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, LongSets.EMPTY_SET);
 
@@ -576,10 +577,10 @@ class ChunkMergeTest {
 
     @Test
     void anOpenAtOnePositionSaysNothingAboutItsNeighbor() {
-        CompoundTag onDisk = chunkTagWith(
+        NBTTagCompound onDisk = chunkTagWith(
                 chest(1, 64, 1, "minecraft:diamond"),
                 chest(2, 64, 2, "minecraft:emerald"));
-        CompoundTag fresh = chunkTagWith(chest(1, 64, 1), chest(2, 64, 2));
+        NBTTagCompound fresh = chunkTagWith(chest(1, 64, 1), chest(2, 64, 2));
         LongSet opened = ChunkMerge.capturedPositions(ImmutableList.of(new BlockPos(1, 64, 1)));
 
         assertEquals(1, ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), opened, LongSets.EMPTY_SET),
@@ -591,13 +592,13 @@ class ChunkMergeTest {
 
     @Test
     void aReOpenedBrewingStandKeepsItsFresherState() {
-        CompoundTag onDisk = chunkTagWith(brewingStand(6, 64, 6, (short) 220, (byte) 12));
-        CompoundTag fresh = chunkTagWith(brewingStand(6, 64, 6, (short) 60, (byte) 0));
+        NBTTagCompound onDisk = chunkTagWith(brewingStand(6, 64, 6, (short) 220, (byte) 12));
+        NBTTagCompound fresh = chunkTagWith(brewingStand(6, 64, 6, (short) 60, (byte) 0));
         LongSet reopened = ChunkMerge.capturedPositions(ImmutableList.of(new BlockPos(6, 64, 6)));
 
         assertEquals(0, ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), reopened, LongSets.EMPTY_SET),
                 "the fresh open is authoritative");
-        CompoundTag merged = findByPos(fresh, 6, 64, 6);
+        NBTTagCompound merged = findByPos(fresh, 6, 64, 6);
         assertEquals((short) 60, merged.getShort("BrewTime"));
         assertEquals((byte) 0, (merged.contains("Fuel") ? merged.getByte("Fuel") : (byte) -1),
                 "a re-open that saw the stand out of fuel keeps that, rather than inheriting the stale fuel");
@@ -605,11 +606,11 @@ class ChunkMergeTest {
 
     @Test
     void aBrewingStandKeepsItsBrewTimeAndFuelAcrossAnyRewrite() {
-        CompoundTag onDisk = chunkTagWith(brewingStand(7, 64, 7, (short) 220, (byte) 12));
-        CompoundTag fresh = chunkTagWith(freshBrewingStand(7, 64, 7));
+        NBTTagCompound onDisk = chunkTagWith(brewingStand(7, 64, 7, (short) 220, (byte) 12));
+        NBTTagCompound fresh = chunkTagWith(freshBrewingStand(7, 64, 7));
 
         assertEquals(1, ChunkMerge.merge(onDisk, fresh));
-        CompoundTag merged = findByPos(fresh, 7, 64, 7);
+        NBTTagCompound merged = findByPos(fresh, 7, 64, 7);
         assertEquals((short) 220, (merged.contains("BrewTime") ? merged.getShort("BrewTime") : (short) -1),
                 "a mid-brew stand does not restart");
         assertEquals((byte) 12, (merged.contains("Fuel") ? merged.getByte("Fuel") : (byte) -1),
@@ -618,10 +619,10 @@ class ChunkMergeTest {
 
     @Test
     void aBookTakenOutBetweenVisitsIsNotWrittenBackIntoAnEmptySlot() {
-        CompoundTag onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
-        CompoundTag fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
+        NBTTagCompound onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
+        NBTTagCompound fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
         Long2IntOpenHashMap occupancy = ChunkMerge.occupancyMap();
-        occupancy.put(new BlockPos(4, 64, 9).asLong(), 0b1110); // slot 0 emptied since; 1, 2 and 3 occupied
+        occupancy.put(new BlockPos(4, 64, 9).toLong(), 0b1110); // slot 0 emptied since; 1, 2 and 3 occupied
 
         int mergeBacks = ChunkMerge.merge(onDisk, fresh, occupancy, LongSets.EMPTY_SET, LongSets.EMPTY_SET);
 
@@ -632,8 +633,8 @@ class ChunkMergeTest {
 
     @Test
     void aBookshelfWithNoRecordedOccupancyKeepsEveryOnDiskSlot() {
-        CompoundTag onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
-        CompoundTag fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
+        NBTTagCompound onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
+        NBTTagCompound fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
 
         assertEquals(1,
                 ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, LongSets.EMPTY_SET));
@@ -643,10 +644,10 @@ class ChunkMergeTest {
     @Test
     void aBookshelfNotNamedByTheOccupancyMapKeepsEveryOnDiskSlot() {
         // The unknown-occupancy fallback has to survive a map that names OTHER positions.
-        CompoundTag onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
-        CompoundTag fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
+        NBTTagCompound onDisk = bookshelfChunk(bookshelf(4, 64, 9, 0, 1, 2));
+        NBTTagCompound fresh = bookshelfChunk(bookshelf(4, 64, 9, 3));
         Long2IntOpenHashMap occupancy = ChunkMerge.occupancyMap();
-        occupancy.put(new BlockPos(11, 70, 2).asLong(), 0b1);
+        occupancy.put(new BlockPos(11, 70, 2).toLong(), 0b1);
 
         assertEquals(1, ChunkMerge.merge(onDisk, fresh, occupancy, LongSets.EMPTY_SET, LongSets.EMPTY_SET));
         assertEquals(ImmutableList.of(0, 1, 2, 3), sortedSlotsOf(findByPos(fresh, 4, 64, 9)),
@@ -658,14 +659,14 @@ class ChunkMergeTest {
         // The defensive half of the scalar carry. Both state keys are non-default here, so nothing at all is left for
         // the carry to do and the count says so; with one of them at its default that key carries, and the count could
         // not tell the two halves apart.
-        CompoundTag onDisk = chunkTagWith(brewingStand(6, 64, 6, (short) 220, (byte) 12));
-        CompoundTag fresh = chunkTagWith(brewingStand(6, 64, 6, (short) 180, (byte) 7));
+        NBTTagCompound onDisk = chunkTagWith(brewingStand(6, 64, 6, (short) 220, (byte) 12));
+        NBTTagCompound fresh = chunkTagWith(brewingStand(6, 64, 6, (short) 180, (byte) 7));
 
         assertEquals(0,
                 ChunkMerge.merge(onDisk, fresh, ChunkMerge.occupancyMap(), LongSets.EMPTY_SET, LongSets.EMPTY_SET),
                 "a block entity whose every field is its own capture is not a carry-forward");
 
-        CompoundTag merged = findByPos(fresh, 6, 64, 6);
+        NBTTagCompound merged = findByPos(fresh, 6, 64, 6);
         assertEquals((short) 180, merged.getShort("BrewTime"), "the fresh non-default capture stands");
         assertEquals((byte) 7, (merged.contains("Fuel") ? merged.getByte("Fuel") : (byte) -1),
                 "and so does the value it captured beside it");

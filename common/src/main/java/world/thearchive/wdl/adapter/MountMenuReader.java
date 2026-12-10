@@ -3,8 +3,8 @@
 
 package world.thearchive.wdl.adapter;
 
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.entity.Entity;
+import net.minecraft.inventory.Container;
 import org.jspecify.annotations.Nullable;
 
 public abstract class MountMenuReader {
@@ -23,11 +23,11 @@ public abstract class MountMenuReader {
      * strength-one chested llama's menu is five non-player slots, exactly a hopper's and a brewing stand's. Treat the
      * uninstalled state as a real hazard rather than a safe no-op.
      */
-    static @Nullable Entity mountOf(AbstractContainerMenu menu) {
+    static @Nullable Entity mountOf(Container menu) {
         MountMenuReader reader = installed;
         return reader != null ? reader.mount(menu) : null;
     }
 
     /** The menu's mount. */
-    protected abstract @Nullable Entity mount(AbstractContainerMenu menu);
+    protected abstract @Nullable Entity mount(Container menu);
 }

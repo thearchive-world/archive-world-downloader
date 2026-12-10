@@ -31,27 +31,27 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import net.minecraft.core.Registry;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
-import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
-import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ExperienceOrb;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.Packet;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.play.server.SPacketCollectItem;
+import net.minecraft.network.play.server.SPacketDestroyEntities;
+import net.minecraft.network.play.server.SPacketEntityMetadata;
+import net.minecraft.network.play.server.SPacketSpawnExperienceOrb;
+import net.minecraft.network.play.server.SPacketSpawnMob;
+import net.minecraft.network.play.server.SPacketSpawnObject;
+import net.minecraft.network.play.server.SPacketTimeUpdate;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.world.dimension.DimensionType;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -162,15 +162,15 @@ class LiveCaptureSessionRemovalTest {
     void aDroppedVillagersTradesAreDiscardedAndNotCountedLost(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
         EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
-        Map<UUID, CompoundTag> stash = state(session, "merchantStash");
+        Map<UUID, NBTTagCompound> stash = state(session, "merchantStash");
         DownloadCountsBuilder counts = state(session, "reportCounts");
-        stash.put(FIRST, new CompoundTag());
+        stash.put(FIRST, new NBTTagCompound());
         counts.addContainer("m:" + FIRST);
-        stash.put(SECOND, new CompoundTag());
+        stash.put(SECOND, new NBTTagCompound());
         counts.addContainer("m:" + SECOND);
-        stash.put(THIRD, new CompoundTag());
-        Map<UUID, CompoundTag> folded = state(session, "foldedMerchants");
-        folded.put(THIRD, new CompoundTag());
+        stash.put(THIRD, new NBTTagCompound());
+        Map<UUID, NBTTagCompound> folded = state(session, "foldedMerchants");
+        folded.put(THIRD, new NBTTagCompound());
         counts.addContainer("m:" + THIRD);
         capture.dropped().add(FIRST);
         capture.dropped().add(THIRD);
@@ -194,15 +194,15 @@ class LiveCaptureSessionRemovalTest {
     private static void assertDroppedContentsDiscarded(LiveCaptureSession session, String countedAs)
             throws Exception {
         EntityPacketCapture capture = installPacketCapture(session, new PlayerEntityIds());
-        Map<UUID, CompoundTag> stash = state(session, "entityContainerStash");
+        Map<UUID, NBTTagCompound> stash = state(session, "entityContainerStash");
         DownloadCountsBuilder counts = state(session, "reportCounts");
-        stash.put(FIRST, new CompoundTag());
+        stash.put(FIRST, new NBTTagCompound());
         counts.addContainer(countedAs + FIRST);
-        stash.put(SECOND, new CompoundTag());
+        stash.put(SECOND, new NBTTagCompound());
         counts.addContainer(countedAs + SECOND);
-        stash.put(THIRD, new CompoundTag());
-        Map<UUID, CompoundTag> folded = state(session, "foldedContainerVehicles");
-        folded.put(THIRD, new CompoundTag());
+        stash.put(THIRD, new NBTTagCompound());
+        Map<UUID, NBTTagCompound> folded = state(session, "foldedContainerVehicles");
+        folded.put(THIRD, new NBTTagCompound());
         counts.addContainer(countedAs + THIRD);
         capture.dropped().add(FIRST);
         capture.dropped().add(THIRD);
@@ -241,8 +241,8 @@ class LiveCaptureSessionRemovalTest {
         try {
             assertThrows(IllegalStateException.class,
                     () -> new LiveCaptureSession(new ThrowingContainerSinkAdapter(),
-                            new HeadlessPlatformBridge(temporary), config, null, DimensionType.field_18954,
-                            DimensionType.field_18954, new DownloadTarget("headless", null, DownloadMode.NEW),
+                            new HeadlessPlatformBridge(temporary), config, null, DimensionType.OVERWORLD,
+                            DimensionType.OVERWORLD, new DownloadTarget("headless", null, DownloadMode.NEW),
                             new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
                             BobbyChunkFilter.INACTIVE, true, () -> true, ON_THE_SPOT, () -> {}, null,
                             new PlayerEntityIds()));
@@ -262,7 +262,7 @@ class LiveCaptureSessionRemovalTest {
         kill(capture, 2, SECOND);
         spawn(capture, 3, THIRD, 76);
         capture.onEntityEvent(3, BURST_EVENT);
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(3), HEALTH, MOB_DATA_IDS, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(3), HEALTH, MOB_DATA_IDS, null));
         session.pollRemovals();
 
         try (LogCapture captured = LogCapture.attach(SESSION_LOGGER)) {
@@ -304,14 +304,14 @@ class LiveCaptureSessionRemovalTest {
         LiveCaptureSession session = session(temporary);
         EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
         capture.accept(experienceOrb(7), IntSets.EMPTY_SET);
-        capture.accept(new ClientboundTakeItemEntityPacket(7, DOWNLOADER, 1), IntSets.EMPTY_SET);
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(7), HEALTH, MOB_DATA_IDS, null));
+        capture.accept(new SPacketCollectItem(7, DOWNLOADER, 1), IntSets.EMPTY_SET);
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(7), HEALTH, MOB_DATA_IDS, null));
 
         session.pollRemovals();
 
-        ExperienceOrb orb = clientOrb(7);
+        EntityXPOrb orb = clientOrb(7);
         assertTrue(session.isDropped(orb), "the orb the downloader took is left out of the save");
-        assertFalse(session.isDropped(orb.getUUID()),
+        assertFalse(session.isDropped(orb.getUniqueID()),
                 "the client gives its own orb a UUID of its own, not the one the capture made from its id");
         assertFalse(session.isDropped(clientOrb(8)), "an orb with another id is not the one taken");
     }
@@ -324,9 +324,9 @@ class LiveCaptureSessionRemovalTest {
 
         session.pollRemovals();
 
-        ItemEntity item = new ItemEntity(null);
-        item.setId(1);
-        item.setUUID(FIRST);
+        EntityItem item = new EntityItem(null);
+        item.setEntityId(1);
+        item.setUniqueId(FIRST);
         assertTrue(session.isDropped(item), "an item is looked up by the UUID the server gave it");
     }
 
@@ -357,7 +357,7 @@ class LiveCaptureSessionRemovalTest {
         EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
         dropItem(capture, 1, FIRST, 5);
         dropItem(capture, 2, SECOND, 10);
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(1), HEALTH, MOB_DATA_IDS, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, null));
         sendCount(capture, 2, 15);
 
         session.pollRemovals();
@@ -379,7 +379,7 @@ class LiveCaptureSessionRemovalTest {
         LiveCaptureSession session = session(temporary);
         EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
         dropItem(capture, 1, FIRST, 5);
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(1), HEALTH, MOB_DATA_IDS, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, null));
 
         session.settleEndedEntities();
 
@@ -423,8 +423,8 @@ class LiveCaptureSessionRemovalTest {
         capture.spawn(5, SECOND, chunk, new EntityPos(0.0, 64.0, 0.5, 0f, 0f), objectSpawn(5, SECOND, 10, 5));
         capture.reposition(5, chunk, new EntityPos(0.4, 64.0, 0.5, 0f, 0f));
         capture.spawn(1, FIRST, chunk, new EntityPos(1.5, 64.0, 0.5, 0f, 0f), objectSpawn(1, FIRST, 2, 0));
-        capture.publishView(DimensionType.getName(DimensionType.field_18954).toString(), 1.5, 0.5, 128);
-        List<EntityStreamEvent> events = capture.onRemoval(new ClientboundRemoveEntitiesPacket(1), HEALTH, MOB_DATA_IDS,
+        capture.publishView(DimensionType.getKey(DimensionType.OVERWORLD).toString(), 1.5, 0.5, 128);
+        List<EntityStreamEvent> events = capture.onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS,
                 () -> true);
         events.get(0).answerHopper(false);
         capture.append(events);
@@ -447,14 +447,14 @@ class LiveCaptureSessionRemovalTest {
         LiveCaptureSession session = session(temporary);
         EntityPacketCapture capture = installPacketCapture(session, downloaderOnly());
         ItemStack sent = dropItem(capture, 1, FIRST, 30);
-        capture.accept(new ClientboundTakeItemEntityPacket(1, VILLAGER, 30), IntSets.EMPTY_SET);
+        capture.accept(new SPacketCollectItem(1, VILLAGER, 30), IntSets.EMPTY_SET);
         sent.shrink(30);
-        capture.accept(new ClientboundSetTimePacket(1_000L, 0L, true), IntSets.EMPTY_SET);
-        capture.accept(new ClientboundSetTimePacket(1_020L, 0L, true), IntSets.EMPTY_SET);
+        capture.accept(new SPacketTimeUpdate(1_000L, 0L, true), IntSets.EMPTY_SET);
+        capture.accept(new SPacketTimeUpdate(1_020L, 0L, true), IntSets.EMPTY_SET);
 
         session.settleEndedEntities();
 
-        List<PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry>> written = finishDrain(capture);
+        List<PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry>> written = finishDrain(capture);
         assertEquals(ImmutableList.of(FIRST), uuidsOf(written), "the rest the villager left stays in the save");
         assertEquals(30, itemCountOf(written.get(0)),
                 "at the count the server last sent, not the empty stack the client was left with");
@@ -472,23 +472,23 @@ class LiveCaptureSessionRemovalTest {
     }
 
     private static ItemStack sendCount(EntityPacketCapture capture, int id, int count) {
-        FriendlyByteBuf data = new FriendlyByteBuf(Unpooled.buffer());
+        PacketBuffer data = new PacketBuffer(Unpooled.buffer());
         data.writeVarInt(id);
         try {
-            SynchedEntityData.pack(ImmutableList.of(new SynchedEntityData.DataItem<>(
-                    new EntityDataAccessor<>(ITEM_DATA, EntityDataSerializers.ITEM_STACK),
+            EntityDataManager.writeEntries(ImmutableList.of(new EntityDataManager.DataEntry<>(
+                    new DataParameter<>(ITEM_DATA, DataSerializers.ITEM_STACK),
                     new ItemStack(Items.DIAMOND, count))), data);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        ClientboundSetEntityDataPacket packet = decoded(new ClientboundSetEntityDataPacket(), data);
+        SPacketEntityMetadata packet = decoded(new SPacketEntityMetadata(), data);
         capture.accept(packet, IntSets.EMPTY_SET);
         capture.onServerCount(packet, ITEM_DATA);
-        return (ItemStack) packet.getUnpackedData().get(0).getValue();
+        return (ItemStack) packet.getDataManagerEntries().get(0).getValue();
     }
 
     private static EntityStreamEvent removedAwaitingMarker(EntityPacketCapture capture, int id) {
-        List<EntityStreamEvent> events = capture.onRemoval(new ClientboundRemoveEntitiesPacket(id), HEALTH,
+        List<EntityStreamEvent> events = capture.onRemoval(new SPacketDestroyEntities(id), HEALTH,
                 MOB_DATA_IDS,
                 () -> true);
         assertEquals(1, events.size(), "precondition: the removal names one held record");
@@ -499,20 +499,20 @@ class LiveCaptureSessionRemovalTest {
     }
 
     /** What the finish's promote takes from the capture to write: the held records and stored copies of the chunk. */
-    private static List<PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry>> finishDrain(
+    private static List<PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry>> finishDrain(
             EntityPacketCapture capture) {
-        return capture.dropChunk(DimensionType.getName(DimensionType.field_18954).toString(), ChunkPos.asLong(0, 0));
+        return capture.dropChunk(DimensionType.getKey(DimensionType.OVERWORLD).toString(), ChunkPos.asLong(0, 0));
     }
 
     private static List<UUID> uuidsOf(
-            List<PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry>> frames) {
+            List<PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry>> frames) {
         return frames.stream().map(PacketEntity::uuid).collect(Collectors.toList());
     }
 
     private static int itemCountOf(
-            PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry> frame) {
-        for (SynchedEntityData.DataItem<?> value : frame.synced()) {
-            if (value.getAccessor().getId() == ITEM_DATA && value.getValue() instanceof ItemStack) {
+            PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry> frame) {
+        for (EntityDataManager.DataEntry<?> value : frame.synced()) {
+            if (value.getKey().getId() == ITEM_DATA && value.getValue() instanceof ItemStack) {
                 return ((ItemStack) value.getValue()).getCount();
             }
         }
@@ -828,8 +828,8 @@ class LiveCaptureSessionRemovalTest {
         assertEquals(configValue, config.cleanUpMobsWhenStill(), "precondition: the config holds the value");
         AtomicBoolean live = new AtomicBoolean(!configValue);
         LiveCaptureSession session = new LiveCaptureSession(new VersionAdapterImpl(),
-                new HeadlessPlatformBridge(saveRoot), config, null, DimensionType.field_18954,
-                DimensionType.field_18954, new DownloadTarget("headless", null, DownloadMode.NEW),
+                new HeadlessPlatformBridge(saveRoot), config, null, DimensionType.OVERWORLD,
+                DimensionType.OVERWORLD, new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
                 BobbyChunkFilter.INACTIVE, true, live::get, ON_THE_SPOT, () -> {}, null, new PlayerEntityIds());
         for (boolean value : ticks) {
@@ -866,20 +866,20 @@ class LiveCaptureSessionRemovalTest {
         capture.adoptSeeds();
         long time = 1000L;
         for (; time <= 2820L; time += 20L) {
-            capture.accept(new ClientboundSetTimePacket(time, 0L, true), IntSets.EMPTY_SET);
+            capture.accept(new SPacketTimeUpdate(time, 0L, true), IntSets.EMPTY_SET);
             session.pollRemovals();
         }
         return time - 20L;
     }
 
     private static void leaves(EntityPacketCapture capture, int id) {
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(id), HEALTH, MOB_DATA_IDS, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, MOB_DATA_IDS, null));
     }
 
     /** Ends the hold of a removal made after the time packet at {@code last}, in the last of these ticks. */
     private static void holdEnds(LiveCaptureSession session, EntityPacketCapture capture, long last) {
         for (long time = last + 20L; time <= last + 100L; time += 20L) {
-            capture.accept(new ClientboundSetTimePacket(time, 0L, true), IntSets.EMPTY_SET);
+            capture.accept(new SPacketTimeUpdate(time, 0L, true), IntSets.EMPTY_SET);
             session.pollRemovals();
         }
     }
@@ -909,8 +909,8 @@ class LiveCaptureSessionRemovalTest {
 
     private static void pickUp(EntityPacketCapture capture, int id, UUID uuid, int collector) {
         spawn(capture, id, uuid, 2);
-        capture.accept(new ClientboundTakeItemEntityPacket(id, collector, 1), IntSets.EMPTY_SET);
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(id), HEALTH, MOB_DATA_IDS, null));
+        capture.accept(new SPacketCollectItem(id, collector, 1), IntSets.EMPTY_SET);
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, MOB_DATA_IDS, null));
     }
 
     private static byte removalNextToRunningCart(EntityPacketCapture capture) {
@@ -918,27 +918,27 @@ class LiveCaptureSessionRemovalTest {
         capture.spawn(5, SECOND, chunk, new EntityPos(0.0, 64.0, 0.5, 0f, 0f), objectSpawn(5, SECOND, 10, 5));
         capture.reposition(5, chunk, new EntityPos(0.4, 64.0, 0.5, 0f, 0f));
         capture.spawn(1, FIRST, chunk, new EntityPos(1.5, 64.0, 0.5, 0f, 0f), objectSpawn(1, FIRST, 2, 0));
-        capture.publishView(DimensionType.getName(DimensionType.field_18954).toString(), 1.5, 0.5, 128);
+        capture.publishView(DimensionType.getKey(DimensionType.OVERWORLD).toString(), 1.5, 0.5, 128);
         EntityStreamEvent removal = capture
-                .onRemoval(new ClientboundRemoveEntitiesPacket(1), HEALTH, MOB_DATA_IDS, () -> true)
+                .onRemoval(new SPacketDestroyEntities(1), HEALTH, MOB_DATA_IDS, () -> true)
                 .get(0);
         removal.answerHopper(false);
         return removal.hopper();
     }
 
-    private static ClientboundAddExperienceOrbPacket experienceOrb(int id) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketSpawnExperienceOrb experienceOrb(int id) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
         buffer.writeVarInt(id);
         buffer.writeDouble(0.0);
         buffer.writeDouble(64.0);
         buffer.writeDouble(0.0);
         buffer.writeShort(7);
-        return decoded(new ClientboundAddExperienceOrbPacket(), buffer);
+        return decoded(new SPacketSpawnExperienceOrb(), buffer);
     }
 
-    private static ExperienceOrb clientOrb(int id) {
-        ExperienceOrb orb = new ExperienceOrb(null);
-        orb.setId(id);
+    private static EntityXPOrb clientOrb(int id) {
+        EntityXPOrb orb = new EntityXPOrb(null);
+        orb.setEntityId(id);
         return orb;
     }
 
@@ -958,10 +958,10 @@ class LiveCaptureSessionRemovalTest {
     }
 
     private static void kill(EntityPacketCapture capture, int id, UUID uuid) {
-        FriendlyByteBuf spawn = new FriendlyByteBuf(Unpooled.buffer());
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
         spawn.writeVarInt(id);
-        spawn.writeUUID(uuid);
-        spawn.writeVarInt(Registry.ENTITY_TYPE.getId(EntityType.ZOMBIE));
+        spawn.writeUniqueId(uuid);
+        spawn.writeVarInt(IRegistry.ENTITY_TYPE.getId(EntityType.ZOMBIE));
         spawn.writeDouble(0.0);
         spawn.writeDouble(64.0);
         spawn.writeDouble(0.0);
@@ -973,18 +973,18 @@ class LiveCaptureSessionRemovalTest {
         spawn.writeShort(0);
         spawn.writeByte(255);
         capture.spawn(id, uuid, ChunkPos.asLong(0, 0), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
-                decoded(new ClientboundAddMobPacket(), spawn));
-        FriendlyByteBuf data = new FriendlyByteBuf(Unpooled.buffer());
+                decoded(new SPacketSpawnMob(), spawn));
+        PacketBuffer data = new PacketBuffer(Unpooled.buffer());
         data.writeVarInt(id);
         try {
-            SynchedEntityData.pack(ImmutableList.of(new SynchedEntityData.DataItem<>(
-                    new EntityDataAccessor<>(HEALTH, EntityDataSerializers.FLOAT), 0.0f)), data);
+            EntityDataManager.writeEntries(ImmutableList.of(new EntityDataManager.DataEntry<>(
+                    new DataParameter<>(HEALTH, DataSerializers.FLOAT), 0.0f)), data);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        capture.accept(decoded(new ClientboundSetEntityDataPacket(), data), IntSets.EMPTY_SET);
+        capture.accept(decoded(new SPacketEntityMetadata(), data), IntSets.EMPTY_SET);
         capture.onEntityEvent(id, END_EVENT);
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(id), HEALTH, MOB_DATA_IDS, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, MOB_DATA_IDS, null));
     }
 
     private static void spawn(EntityPacketCapture capture, int id, UUID uuid, int objectType) {
@@ -992,10 +992,10 @@ class LiveCaptureSessionRemovalTest {
                 objectSpawn(id, uuid, objectType, 0));
     }
 
-    private static ClientboundAddEntityPacket objectSpawn(int id, UUID uuid, int objectType, int data) {
-        FriendlyByteBuf spawn = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketSpawnObject objectSpawn(int id, UUID uuid, int objectType, int data) {
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
         spawn.writeVarInt(id);
-        spawn.writeUUID(uuid);
+        spawn.writeUniqueId(uuid);
         spawn.writeByte(objectType);
         spawn.writeDouble(0.0);
         spawn.writeDouble(64.0);
@@ -1006,14 +1006,14 @@ class LiveCaptureSessionRemovalTest {
         spawn.writeShort(0);
         spawn.writeShort(0);
         spawn.writeShort(0);
-        return decoded(new ClientboundAddEntityPacket(), spawn);
+        return decoded(new SPacketSpawnObject(), spawn);
     }
 
     private static void spawnMob(EntityPacketCapture capture, int id, UUID uuid, EntityType<?> type) {
-        FriendlyByteBuf spawn = new FriendlyByteBuf(Unpooled.buffer());
+        PacketBuffer spawn = new PacketBuffer(Unpooled.buffer());
         spawn.writeVarInt(id);
-        spawn.writeUUID(uuid);
-        spawn.writeVarInt(Registry.ENTITY_TYPE.getId(type));
+        spawn.writeUniqueId(uuid);
+        spawn.writeVarInt(IRegistry.ENTITY_TYPE.getId(type));
         spawn.writeDouble(0.0);
         spawn.writeDouble(64.0);
         spawn.writeDouble(0.0);
@@ -1025,12 +1025,12 @@ class LiveCaptureSessionRemovalTest {
         spawn.writeShort(0);
         spawn.writeByte(255);
         capture.spawn(id, uuid, ChunkPos.asLong(0, 0), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
-                decoded(new ClientboundAddMobPacket(), spawn));
+                decoded(new SPacketSpawnMob(), spawn));
     }
 
-    private static <T extends Packet<?>> T decoded(T packet, FriendlyByteBuf buffer) {
+    private static <T extends Packet<?>> T decoded(T packet, PacketBuffer buffer) {
         try {
-            packet.read(buffer);
+            packet.readPacketData(buffer);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -1061,7 +1061,7 @@ class LiveCaptureSessionRemovalTest {
         assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory), config,
-                null, DimensionType.field_18954, DimensionType.field_18954,
+                null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE,
                 sourceKnown, cleanUpMobs, playerRead, () -> {}, null, new PlayerEntityIds());
@@ -1076,8 +1076,8 @@ class LiveCaptureSessionRemovalTest {
         WdlConfig config = WdlConfig.parse(properties);
         assertTrue(config.captureEntities(), "the fixture must build a packet capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
-        return new LiveCaptureSession(new VersionAdapterImpl(), bridge, config, null, DimensionType.field_18954,
-                DimensionType.field_18954, new DownloadTarget("headless", null, DownloadMode.NEW),
+        return new LiveCaptureSession(new VersionAdapterImpl(), bridge, config, null, DimensionType.OVERWORLD,
+                DimensionType.OVERWORLD, new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
                 BobbyChunkFilter.INACTIVE, sourceKnown, () -> true, ON_THE_SPOT, () -> {}, null, players);
     }
@@ -1088,7 +1088,7 @@ class LiveCaptureSessionRemovalTest {
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
-                DimensionType.getName(DimensionType.field_18954).toString(),
+                DimensionType.getKey(DimensionType.OVERWORLD).toString(),
                 EntityBudget.ofBytes(Long.MAX_VALUE), players, true, true,
                 new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
         field.set(session, capture);

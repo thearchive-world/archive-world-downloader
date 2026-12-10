@@ -4,14 +4,14 @@
 package world.thearchive.wdl.adapter;
 
 import java.util.function.BooleanSupplier;
-import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.inventory.Container;
 import org.jspecify.annotations.Nullable;
 
 final class ContentsSignal {
     private static volatile @Nullable ContentsSignal active;
 
     private final Reads reads;
-    private @Nullable AbstractContainerMenu filled;
+    private @Nullable Container filled;
 
     ContentsSignal(Reads reads) {
         this.reads = reads;
@@ -35,18 +35,18 @@ final class ContentsSignal {
         if (!accepts.getAsBoolean()) {
             return;
         }
-        AbstractContainerMenu menu = reads.openMenu();
-        if (menu != null && menu.containerId == containerId) {
+        Container menu = reads.openMenu();
+        if (menu != null && menu.windowId == containerId) {
             filled = menu;
         }
     }
 
-    boolean isFilled(AbstractContainerMenu menu) {
+    boolean isFilled(Container menu) {
         return menu == filled;
     }
 
     interface Reads {
         @Nullable
-        AbstractContainerMenu openMenu();
+        Container openMenu();
     }
 }

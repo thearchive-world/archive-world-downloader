@@ -3,9 +3,9 @@
 
 package world.thearchive.wdl.adapter;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 
 final class ItemLocationScrub {
     private static final String LODESTONE_POS = "LodestonePos";
@@ -19,73 +19,73 @@ final class ItemLocationScrub {
 
     private ItemLocationScrub() {}
 
-    public static void scrub(CompoundTag holder, String listKey) {
-        if (holder.get(listKey) instanceof ListTag) {
-            ListTag list = (ListTag) holder.get(listKey);
+    public static void scrub(NBTTagCompound holder, String listKey) {
+        if (holder.get(listKey) instanceof NBTTagList) {
+            NBTTagList list = (NBTTagList) holder.get(listKey);
             ItemTreeWalk.walkList(list, ItemLocationScrub::scrubItemTag);
         }
     }
 
-    public static void scrubBlockEntity(CompoundTag blockEntity) {
-        for (String key : blockEntity.getAllKeys()) {
-            Tag value = blockEntity.get(key);
-            if (value instanceof ListTag) {
-                ListTag list = (ListTag) value;
+    public static void scrubBlockEntity(NBTTagCompound blockEntity) {
+        for (String key : blockEntity.keySet()) {
+            INBTBase value = blockEntity.get(key);
+            if (value instanceof NBTTagList) {
+                NBTTagList list = (NBTTagList) value;
                 ItemTreeWalk.walkList(list, ItemLocationScrub::scrubItemTag);
-            } else if (value instanceof CompoundTag) {
-                CompoundTag compound = (CompoundTag) value;
+            } else if (value instanceof NBTTagCompound) {
+                NBTTagCompound compound = (NBTTagCompound) value;
                 ItemTreeWalk.walkItem(compound, ItemLocationScrub::scrubItemTag);
             }
         }
     }
 
-    public static void scrubEntity(CompoundTag entity) {
-        for (String key : entity.getAllKeys()) {
-            Tag value = entity.get(key);
-            if (value instanceof ListTag) {
-                ListTag list = (ListTag) value;
+    public static void scrubEntity(NBTTagCompound entity) {
+        for (String key : entity.keySet()) {
+            INBTBase value = entity.get(key);
+            if (value instanceof NBTTagList) {
+                NBTTagList list = (NBTTagList) value;
                 ItemTreeWalk.walkList(list, ItemLocationScrub::scrubItemTag);
-            } else if (value instanceof CompoundTag) {
-                CompoundTag compound = (CompoundTag) value;
+            } else if (value instanceof NBTTagCompound) {
+                NBTTagCompound compound = (NBTTagCompound) value;
                 ItemTreeWalk.walkItem(compound, ItemLocationScrub::scrubItemTag);
             }
         }
-        if (entity.get(EQUIPMENT) instanceof CompoundTag) {
-            CompoundTag equipment = (CompoundTag) entity.get(EQUIPMENT);
-            for (String slot : equipment.getAllKeys()) {
-                if (equipment.get(slot) instanceof CompoundTag) {
-                    CompoundTag item = (CompoundTag) equipment.get(slot);
+        if (entity.get(EQUIPMENT) instanceof NBTTagCompound) {
+            NBTTagCompound equipment = (NBTTagCompound) entity.get(EQUIPMENT);
+            for (String slot : equipment.keySet()) {
+                if (equipment.get(slot) instanceof NBTTagCompound) {
+                    NBTTagCompound item = (NBTTagCompound) equipment.get(slot);
                     ItemTreeWalk.walkItem(item, ItemLocationScrub::scrubItemTag);
                 }
             }
         }
-        if (entity.get(PASSENGERS) instanceof ListTag) {
-            ListTag passengers = (ListTag) entity.get(PASSENGERS);
-            for (Tag element : passengers) {
-                if (element instanceof CompoundTag) {
-                    CompoundTag passenger = (CompoundTag) element;
+        if (entity.get(PASSENGERS) instanceof NBTTagList) {
+            NBTTagList passengers = (NBTTagList) entity.get(PASSENGERS);
+            for (INBTBase element : passengers) {
+                if (element instanceof NBTTagCompound) {
+                    NBTTagCompound passenger = (NBTTagCompound) element;
                     scrubEntity(passenger);
                 }
             }
         }
     }
 
-    public static void scrubItem(CompoundTag item) {
+    public static void scrubItem(NBTTagCompound item) {
         ItemTreeWalk.walkItem(item, ItemLocationScrub::scrubItemTag);
     }
 
-    private static void scrubItemTag(CompoundTag tag) {
+    private static void scrubItemTag(NBTTagCompound tag) {
         tag.remove(LODESTONE_POS);
         tag.remove(LODESTONE_DIMENSION);
-        if (tag.get(BLOCK_ENTITY_TAG) instanceof CompoundTag) {
-            CompoundTag blockEntityTag = (CompoundTag) tag.get(BLOCK_ENTITY_TAG);
+        if (tag.get(BLOCK_ENTITY_TAG) instanceof NBTTagCompound) {
+            NBTTagCompound blockEntityTag = (NBTTagCompound) tag.get(BLOCK_ENTITY_TAG);
             blockEntityTag.remove(FLOWER_POS);
-            if (blockEntityTag.get(BEES) instanceof ListTag) {
-                ListTag bees = (ListTag) blockEntityTag.get(BEES);
-                for (Tag element : bees) {
-                    CompoundTag occupant = element instanceof CompoundTag ? (CompoundTag) element : null;
-                    if (occupant != null && occupant.get(ENTITY_DATA) instanceof CompoundTag) {
-                        CompoundTag entityData = (CompoundTag) occupant.get(ENTITY_DATA);
+            if (blockEntityTag.get(BEES) instanceof NBTTagList) {
+                NBTTagList bees = (NBTTagList) blockEntityTag.get(BEES);
+                for (INBTBase element : bees) {
+                    NBTTagCompound occupant = element instanceof NBTTagCompound ? (NBTTagCompound) element : null;
+                    if (occupant != null && occupant.get(ENTITY_DATA) instanceof NBTTagCompound) {
+                        NBTTagCompound entityData = (NBTTagCompound) occupant.get(ENTITY_DATA);
                         entityData.remove(FLOWER_POS);
                     }
                 }

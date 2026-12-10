@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagString;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -24,10 +24,10 @@ class NbtMergeTest {
         TestRegistries.bootstrap();
     }
 
-    private static CompoundTag withBooks(int... slots) {
+    private static NBTTagCompound withBooks(int... slots) {
         String[] books = new String[slots.length];
         Arrays.fill(books, "minecraft:written_book");
-        CompoundTag tag = new CompoundTag();
+        NBTTagCompound tag = new NBTTagCompound();
         tag.put("Items", ItemFixtures.itemsAtSlots(slots, books));
         return tag;
     }
@@ -36,8 +36,8 @@ class NbtMergeTest {
     void aCarryThatCarriesNothingWritesNothing() {
         // A fresh side that already holds a list under the key cannot see the difference, which is why this drives one
         // that does not.
-        CompoundTag disk = withBooks(0);
-        CompoundTag fresh = new CompoundTag();
+        NBTTagCompound disk = withBooks(0);
+        NBTTagCompound fresh = new NBTTagCompound();
 
         assertFalse(NbtMerge.carryListBySlot(disk, fresh, "Items", 0),
                 "no slot the disk names is still occupied, so nothing carries");
@@ -47,8 +47,8 @@ class NbtMergeTest {
 
     @Test
     void aCarryThatCarriesSomethingWritesTheUnion() {
-        CompoundTag disk = withBooks(0, 2);
-        CompoundTag fresh = withBooks(1);
+        NBTTagCompound disk = withBooks(0, 2);
+        NBTTagCompound fresh = withBooks(1);
 
         assertTrue(NbtMerge.carryListBySlot(disk, fresh, "Items", ALL_SLOTS));
         assertEquals(3, fresh.getList("Items", 10).size(), "both disk slots joined the fresh one");
@@ -59,8 +59,8 @@ class NbtMergeTest {
         // The other half of the write side: the fresh tag has no list to add into, so the union builds one and the
         // write back is the only thing that puts it on the tag. Without it the carried books are assembled and
         // dropped, and the carry still reports true.
-        CompoundTag disk = withBooks(0, 2);
-        CompoundTag fresh = new CompoundTag();
+        NBTTagCompound disk = withBooks(0, 2);
+        NBTTagCompound fresh = new NBTTagCompound();
 
         assertTrue(NbtMerge.carryListBySlot(disk, fresh, "Items", ALL_SLOTS));
         assertEquals(2, fresh.getList("Items", 10).size(), "both disk slots reach the fresh tag");
@@ -68,12 +68,12 @@ class NbtMergeTest {
 
     @Test
     void aFreshValueOfTheWrongTypeIsLeftAloneWhenNothingCarries() {
-        CompoundTag disk = withBooks(0);
-        CompoundTag fresh = new CompoundTag();
-        fresh.put("Items", new StringTag("not a list"));
+        NBTTagCompound disk = withBooks(0);
+        NBTTagCompound fresh = new NBTTagCompound();
+        fresh.put("Items", new NBTTagString("not a list"));
 
         assertFalse(NbtMerge.carryListBySlot(disk, fresh, "Items", 0));
-        assertEquals(new StringTag("not a list"), fresh.get("Items"),
+        assertEquals(new NBTTagString("not a list"), fresh.get("Items"),
                 "a malformed fresh value is not replaced by an empty list when nothing was carried");
     }
 }

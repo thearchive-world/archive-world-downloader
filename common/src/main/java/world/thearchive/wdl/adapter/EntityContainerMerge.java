@@ -5,9 +5,9 @@ package world.thearchive.wdl.adapter;
 
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -23,24 +23,24 @@ final class EntityContainerMerge {
      *
      * <p>Deliberately not draining: the holder must stay available for any later chunk this vehicle reaches.
      */
-    static MergeTally refoldFlushedContainers(ContainerSink sink, CompoundTag entitiesChunkTag,
-            Map<UUID, CompoundTag> folded, Map<UUID, CompoundTag> stash) {
-        ListTag entities = entitiesChunkTag.get("Entities") instanceof ListTag
-                ? (ListTag) entitiesChunkTag.get("Entities")
+    static MergeTally refoldFlushedContainers(ContainerSink sink, NBTTagCompound entitiesChunkTag,
+            Map<UUID, NBTTagCompound> folded, Map<UUID, NBTTagCompound> stash) {
+        NBTTagList entities = entitiesChunkTag.get("Entities") instanceof NBTTagList
+                ? (NBTTagList) entitiesChunkTag.get("Entities")
                 : null;
         if (folded.isEmpty() || entities == null) {
             return new MergeTally(0, 0);
         }
         int merged = 0;
         int failed = 0;
-        for (Tag element : entities) {
-            if (!(element instanceof CompoundTag)) {
+        for (INBTBase element : entities) {
+            if (!(element instanceof NBTTagCompound)) {
                 continue;
             }
-            CompoundTag entityTag = (CompoundTag) element;
-            for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entityTag).entrySet()) {
+            NBTTagCompound entityTag = (NBTTagCompound) element;
+            for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entityTag).entrySet()) {
                 UUID uuid = node.getKey();
-                CompoundTag holder = stash.containsKey(uuid) ? null : folded.get(uuid);
+                NBTTagCompound holder = stash.containsKey(uuid) ? null : folded.get(uuid);
                 if (holder == null) {
                     continue;
                 }
@@ -56,23 +56,23 @@ final class EntityContainerMerge {
         return new MergeTally(merged, failed);
     }
 
-    static MergeTally mergeEntityStash(ContainerSink sink, CompoundTag entitiesChunkTag,
-            Map<UUID, CompoundTag> stash) {
-        ListTag entities = entitiesChunkTag.get("Entities") instanceof ListTag
-                ? (ListTag) entitiesChunkTag.get("Entities")
+    static MergeTally mergeEntityStash(ContainerSink sink, NBTTagCompound entitiesChunkTag,
+            Map<UUID, NBTTagCompound> stash) {
+        NBTTagList entities = entitiesChunkTag.get("Entities") instanceof NBTTagList
+                ? (NBTTagList) entitiesChunkTag.get("Entities")
                 : null;
         if (stash.isEmpty() || entities == null) {
             return new MergeTally(0, 0);
         }
         int merged = 0;
         int failed = 0;
-        for (Tag element : entities) {
-            if (!(element instanceof CompoundTag)) {
+        for (INBTBase element : entities) {
+            if (!(element instanceof NBTTagCompound)) {
                 continue;
             }
-            CompoundTag entityTag = (CompoundTag) element;
-            for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entityTag).entrySet()) {
-                CompoundTag holder = stash.remove(node.getKey());
+            NBTTagCompound entityTag = (NBTTagCompound) element;
+            for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entityTag).entrySet()) {
+                NBTTagCompound holder = stash.remove(node.getKey());
                 if (holder == null) {
                     continue;
                 }
@@ -88,25 +88,25 @@ final class EntityContainerMerge {
         return new MergeTally(merged, failed);
     }
 
-    private static void foldItems(ContainerSink sink, CompoundTag entityTag, CompoundTag holder) {
+    private static void foldItems(ContainerSink sink, NBTTagCompound entityTag, NBTTagCompound holder) {
         entityTag.put("Items", sink.merge(entityTag, holder).getList("Items", 10));
     }
 
-    static MergeTally mergeMerchantStash(CompoundTag entitiesChunkTag, Map<UUID, CompoundTag> stash) {
-        ListTag entities = entitiesChunkTag.get("Entities") instanceof ListTag
-                ? (ListTag) entitiesChunkTag.get("Entities")
+    static MergeTally mergeMerchantStash(NBTTagCompound entitiesChunkTag, Map<UUID, NBTTagCompound> stash) {
+        NBTTagList entities = entitiesChunkTag.get("Entities") instanceof NBTTagList
+                ? (NBTTagList) entitiesChunkTag.get("Entities")
                 : null;
         if (stash.isEmpty() || entities == null) {
             return new MergeTally(0, 0);
         }
         int merged = 0;
-        for (Tag element : entities) {
-            if (!(element instanceof CompoundTag)) {
+        for (INBTBase element : entities) {
+            if (!(element instanceof NBTTagCompound)) {
                 continue;
             }
-            CompoundTag entityTag = (CompoundTag) element;
-            for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entityTag).entrySet()) {
-                CompoundTag holder = stash.remove(node.getKey());
+            NBTTagCompound entityTag = (NBTTagCompound) element;
+            for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entityTag).entrySet()) {
+                NBTTagCompound holder = stash.remove(node.getKey());
                 if (holder == null) {
                     continue;
                 }
@@ -117,23 +117,23 @@ final class EntityContainerMerge {
         return new MergeTally(merged, 0);
     }
 
-    static MergeTally refoldFlushedMerchants(CompoundTag entitiesChunkTag, Map<UUID, CompoundTag> folded,
-            Map<UUID, CompoundTag> stash) {
-        ListTag entities = entitiesChunkTag.get("Entities") instanceof ListTag
-                ? (ListTag) entitiesChunkTag.get("Entities")
+    static MergeTally refoldFlushedMerchants(NBTTagCompound entitiesChunkTag, Map<UUID, NBTTagCompound> folded,
+            Map<UUID, NBTTagCompound> stash) {
+        NBTTagList entities = entitiesChunkTag.get("Entities") instanceof NBTTagList
+                ? (NBTTagList) entitiesChunkTag.get("Entities")
                 : null;
         if (folded.isEmpty() || entities == null) {
             return new MergeTally(0, 0);
         }
         int merged = 0;
-        for (Tag element : entities) {
-            if (!(element instanceof CompoundTag)) {
+        for (INBTBase element : entities) {
+            if (!(element instanceof NBTTagCompound)) {
                 continue;
             }
-            CompoundTag entityTag = (CompoundTag) element;
-            for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entityTag).entrySet()) {
+            NBTTagCompound entityTag = (NBTTagCompound) element;
+            for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entityTag).entrySet()) {
                 UUID uuid = node.getKey();
-                CompoundTag holder = stash.containsKey(uuid) ? null : folded.get(uuid);
+                NBTTagCompound holder = stash.containsKey(uuid) ? null : folded.get(uuid);
                 if (holder == null) {
                     continue;
                 }
@@ -148,12 +148,12 @@ final class EntityContainerMerge {
      * Copy the holder's {@code "Offers"} onto the node, and its {@code "Xp"} when present (trade experience is a 1.14
      * addition, so no holder below it carries one).
      */
-    private static void foldOffers(CompoundTag entityTag, CompoundTag holder) {
-        if (holder.get("Offers") instanceof CompoundTag) {
-            CompoundTag offers = (CompoundTag) holder.get("Offers");
+    private static void foldOffers(NBTTagCompound entityTag, NBTTagCompound holder) {
+        if (holder.get("Offers") instanceof NBTTagCompound) {
+            NBTTagCompound offers = (NBTTagCompound) holder.get("Offers");
             entityTag.put("Offers", offers.copy());
         }
-        Tag experience = holder.get("Xp");
+        INBTBase experience = holder.get("Xp");
         if (experience != null) {
             entityTag.put("Xp", experience.copy());
         }

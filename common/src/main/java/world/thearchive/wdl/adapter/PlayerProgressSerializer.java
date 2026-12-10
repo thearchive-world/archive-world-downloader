@@ -10,14 +10,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.Map;
 import net.minecraft.advancements.AdvancementProgress;
-import net.minecraft.core.Registry;
 import net.minecraft.stats.StatType;
-import net.minecraft.stats.StatsCounter;
+import net.minecraft.stats.StatisticsManager;
+import net.minecraft.util.registry.IRegistry;
 import org.jspecify.annotations.Nullable;
 
 final class PlayerProgressSerializer {
     private static final Gson gson = new GsonBuilder()
-            .registerTypeAdapter(AdvancementProgress.class, new AdvancementProgress.class_3335())
+            .registerTypeAdapter(AdvancementProgress.class, new AdvancementProgress.Serializer())
             .create();
 
     private PlayerProgressSerializer() {}
@@ -32,10 +32,10 @@ final class PlayerProgressSerializer {
     /**
      * Returns {@code null} when nothing enumerates, so the caller writes no file rather than an empty one.
      */
-    static byte @Nullable [] statsJson(StatsCounter counter, int dataVersion) {
+    static byte @Nullable [] statsJson(StatisticsManager counter, int dataVersion) {
         JsonObject stats = new JsonObject();
         boolean any = false;
-        Iterator<StatType<?>> types = Registry.STAT_TYPE.iterator();
+        Iterator<StatType<?>> types = IRegistry.STATS.iterator();
         while (types.hasNext()) {
             any |= collectStatType(types.next(), counter, stats);
         }
@@ -50,9 +50,9 @@ final class PlayerProgressSerializer {
 
     // getKey returns non-null for elements obtained by iterating the same registry
     @SuppressWarnings("NullAway")
-    private static <T> boolean collectStatType(StatType<T> type, StatsCounter counter, JsonObject stats) {
-        String typeId = Registry.STAT_TYPE.getKey(type).toString();
-        Registry<T> registry = type.getRegistry();
+    private static <T> boolean collectStatType(StatType<T> type, StatisticsManager counter, JsonObject stats) {
+        String typeId = IRegistry.STATS.getKey(type).toString();
+        IRegistry<T> registry = type.getRegistry();
         boolean any = false;
         Iterator<T> values = registry.iterator();
         while (values.hasNext()) {

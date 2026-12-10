@@ -12,12 +12,12 @@ import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPos;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -30,33 +30,33 @@ class InteractionMergeRoundTripTest {
     }
 
     /** A block entity fed through the fidelity gate as-is, so a marker stamped afterward never trips it. */
-    private static CompoundTag taggedBlockEntity(String id, int x, int y, int z) {
+    private static NBTTagCompound taggedBlockEntity(String id, int x, int y, int z) {
         return blockEntity(id, x, y, z);
     }
 
-    private static void markBlockEntity(CompoundTag chunkTag, int x, int y, int z, String marker) {
+    private static void markBlockEntity(NBTTagCompound chunkTag, int x, int y, int z, String marker) {
         findByPos(chunkTag, x, y, z).putString("wdl_test_marker", marker);
     }
 
-    private static String markerOf(CompoundTag blockEntityTag) {
+    private static String markerOf(NBTTagCompound blockEntityTag) {
         return blockEntityTag.getString("wdl_test_marker");
     }
 
-    private static ItemStack readRecordItem(CompoundTag jukeboxBlockEntityTag) {
-        ItemStack back = ItemStack.of(jukeboxBlockEntityTag.getCompound("RecordItem"));
-        assertTrue(!back.isEmpty(), "the merged RecordItem must decode via vanilla ItemStack.of");
+    private static ItemStack readRecordItem(NBTTagCompound jukeboxBlockEntityTag) {
+        ItemStack back = ItemStack.read(jukeboxBlockEntityTag.getCompound("RecordItem"));
+        assertTrue(!back.isEmpty(), "the merged RecordItem must decode via vanilla ItemStack.read");
         return back;
     }
 
     @Test
     void jukeboxDiscRoundTripsThroughCaptureMergeAndVanillaCodec() {
         BlockPos jukeboxPos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(
+        NBTTagCompound chunkTag = chunkTagWith(
                 taggedBlockEntity("minecraft:jukebox", 10, 70, 20),
                 taggedBlockEntity("minecraft:furnace", 11, 70, 20));
         markBlockEntity(chunkTag, 10, 70, 20, "keep-me");
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(jukeboxPos, InteractionCapture.captureRecordItem(new ItemStack(Items.MUSIC_DISC_CAT)));
         BlockPos elsewhere = new BlockPos(100, 70, 200);
         stash.put(elsewhere, InteractionCapture.captureRecordItem(new ItemStack(Items.MUSIC_DISC_13)));
@@ -67,8 +67,8 @@ class InteractionMergeRoundTripTest {
         assertFalse(stash.containsKey(jukeboxPos), "the flushed chunk's stash entry is drained");
         assertTrue(stash.containsKey(elsewhere), "another chunk's stash entry is left until its own flush");
 
-        ListTag blockEntities = chunkTag.getCompound("Level").getList("TileEntities", 10);
-        CompoundTag jukeboxBlockEntity = findByPos(blockEntities, 10, 70, 20);
+        NBTTagList blockEntities = chunkTag.getCompound("Level").getList("TileEntities", 10);
+        NBTTagCompound jukeboxBlockEntity = findByPos(blockEntities, 10, 70, 20);
         assertEquals("minecraft:jukebox", jukeboxBlockEntity.getString("id"), "id survives");
         assertEquals("keep-me", markerOf(jukeboxBlockEntity), "an unrelated field is not clobbered");
         assertEquals(Items.MUSIC_DISC_CAT, readRecordItem(jukeboxBlockEntity).getItem(),
@@ -80,13 +80,13 @@ class InteractionMergeRoundTripTest {
     @Test
     void jukeboxHolderCarriesPlayingStateSoItShowsNoteParticlesOnLoad() {
         BlockPos jukeboxPos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(taggedBlockEntity("minecraft:jukebox", 10, 70, 20));
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        NBTTagCompound chunkTag = chunkTagWith(taggedBlockEntity("minecraft:jukebox", 10, 70, 20));
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(jukeboxPos, InteractionCapture.captureRecordItem(new ItemStack(Items.MUSIC_DISC_CAT)));
 
         ContainerMerge.mergeHolderChunkStash(chunkTag, new ChunkPos(jukeboxPos), stash).merged();
 
-        CompoundTag jukeboxBlockEntity = findByPos(
+        NBTTagCompound jukeboxBlockEntity = findByPos(
                 chunkTag.getCompound("Level").getList("TileEntities", 10), 10, 70, 20);
         assertTrue(jukeboxBlockEntity.getBoolean("IsPlaying"), "the captured jukebox is marked playing");
     }
@@ -94,9 +94,9 @@ class InteractionMergeRoundTripTest {
     @Test
     void mergeDrainsButDoesNotMergeWhenNoBlockEntityAtThePos() {
         BlockPos pos = new BlockPos(1, 64, 1);
-        CompoundTag chunkTag = chunkTagWith(taggedBlockEntity("minecraft:jukebox", 2, 64, 1));
+        NBTTagCompound chunkTag = chunkTagWith(taggedBlockEntity("minecraft:jukebox", 2, 64, 1));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, InteractionCapture.captureRecordItem(new ItemStack(Items.MUSIC_DISC_11)));
 
         int merged = ContainerMerge.mergeHolderChunkStash(chunkTag, new ChunkPos(pos), stash).merged();

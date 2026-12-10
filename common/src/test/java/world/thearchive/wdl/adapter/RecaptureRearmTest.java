@@ -6,9 +6,9 @@ package world.thearchive.wdl.adapter;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.world.chunk.Chunk;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.testsupport.HeadlessLevel;
@@ -23,44 +23,44 @@ class RecaptureRearmTest {
     /** A column's worth of biome cells, which the chunk constructor takes and this gate never reads. */
     private static final int BIOME_CELLS = 256;
 
-    private final Level level = HeadlessLevel.get();
+    private final World level = HeadlessLevel.get();
 
-    private LevelChunk entityBearingChunk() {
+    private Chunk entityBearingChunk() {
         level.setGameTime(WORLD_AGE_TICKS);
-        LevelChunk chunk = new LevelChunk(level, 0, 0, new Biome[BIOME_CELLS]);
+        Chunk chunk = new Chunk(level, 0, 0, new Biome[BIOME_CELLS]);
         // Having held an entity at the last save is what arms the entity timer.
-        chunk.setLastSaveHadEntities(true);
+        chunk.setHasEntities(true);
         return chunk;
     }
 
     @Test
     void clearingTheUnsavedFlagAloneLeavesTheShouldSaveQueryTrue() {
-        LevelChunk chunk = entityBearingChunk();
+        Chunk chunk = entityBearingChunk();
 
-        chunk.setUnsaved(false);
+        chunk.setModified(false);
 
-        assertTrue(chunk.method_3893(false),
+        assertTrue(chunk.needsSaving(false),
                 "nothing writes a client chunk's last save time, so the entity arm alone holds the query true");
     }
 
     @Test
     void theRearmLeavesTheQueryReadingTheUnsavedFlagAlone() {
-        LevelChunk chunk = entityBearingChunk();
+        Chunk chunk = entityBearingChunk();
 
         LiveCaptureSession.rearmUnsaved(chunk);
 
-        assertFalse(chunk.method_3893(false), "the stamped last save time silences the entity arm");
+        assertFalse(chunk.needsSaving(false), "the stamped last save time silences the entity arm");
     }
 
     @Test
     void anUnchangedChunkReentersTheQueryOnceTheEntityTimerExpires() {
-        LevelChunk chunk = entityBearingChunk();
+        Chunk chunk = entityBearingChunk();
         LiveCaptureSession.rearmUnsaved(chunk);
 
         level.setGameTime(WORLD_AGE_TICKS + ENTITY_TIMER_TICKS - 1L);
-        assertFalse(chunk.method_3893(false), "the entity arm stays quiet for the whole 600-tick window");
+        assertFalse(chunk.needsSaving(false), "the entity arm stays quiet for the whole 600-tick window");
 
         level.setGameTime(WORLD_AGE_TICKS + ENTITY_TIMER_TICKS);
-        assertTrue(chunk.method_3893(false), "at 600 ticks the chunk re-enters the dirty set for one re-encode");
+        assertTrue(chunk.needsSaving(false), "at 600 ticks the chunk re-enters the dirty set for one re-encode");
     }
 }

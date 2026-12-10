@@ -3,12 +3,12 @@
 
 package world.thearchive.wdl.testsupport;
 
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.impl.ContainerSinkImpl;
@@ -20,7 +20,7 @@ public final class BlockEntityFixtures {
      * The tag vanilla writes for a freshly placed block entity of type {@code id} at {@code x/y/z}: its metadata and
      * every key its own save writes unconditionally.
      */
-    public static CompoundTag blockEntity(String id, int x, int y, int z) {
+    public static NBTTagCompound blockEntity(String id, int x, int y, int z) {
         return FixtureFidelity.blockEntityShape(id, x, y, z);
     }
 
@@ -28,8 +28,8 @@ public final class BlockEntityFixtures {
      * As {@link #blockEntity} for the chest type {@code id}, without its {@code Items}, which vanilla loads as an empty
      * chest.
      */
-    public static CompoundTag seenEmptyChest(String id, int x, int y, int z) {
-        CompoundTag tag = blockEntity(id, x, y, z);
+    public static NBTTagCompound seenEmptyChest(String id, int x, int y, int z) {
+        NBTTagCompound tag = blockEntity(id, x, y, z);
         tag.remove("Items");
         return tag;
     }
@@ -37,26 +37,26 @@ public final class BlockEntityFixtures {
     /**
      * As {@link #blockEntity}, carrying a custom name.
      */
-    public static CompoundTag namedBlockEntity(String id, int x, int y, int z, String customName) {
-        CompoundTag tag = blockEntity(id, x, y, z);
-        tag.putString("CustomName", Component.Serializer.toJson(new TextComponent(customName)));
+    public static NBTTagCompound namedBlockEntity(String id, int x, int y, int z, String customName) {
+        NBTTagCompound tag = blockEntity(id, x, y, z);
+        tag.putString("CustomName", ITextComponent.Serializer.toJson(new TextComponentString(customName)));
         return tag;
     }
 
     /** The custom name a {@link #namedBlockEntity} tag carries, or {@code ""} when it carries none. */
-    public static String customNameOf(CompoundTag blockEntityTag) {
+    public static String customNameOf(NBTTagCompound blockEntityTag) {
         if (!blockEntityTag.contains("CustomName", 8)) {
             return "";
         }
-        Component name = Component.Serializer.fromJson(blockEntityTag.getString("CustomName"));
+        ITextComponent name = ITextComponent.Serializer.fromJson(blockEntityTag.getString("CustomName"));
         return name == null ? "" : name.getString();
     }
 
     /**
      * A block entity of a type no block on this band hosts.
      */
-    public static CompoundTag unhostedBlockEntity(String id, int x, int y, int z) {
-        CompoundTag tag = new CompoundTag();
+    public static NBTTagCompound unhostedBlockEntity(String id, int x, int y, int z) {
+        NBTTagCompound tag = new NBTTagCompound();
         tag.putString("id", id);
         tag.putInt("x", x);
         tag.putInt("y", y);
@@ -67,9 +67,9 @@ public final class BlockEntityFixtures {
     /**
      * A block entity carrying a key no vanilla writer emits.
      */
-    public static CompoundTag blockEntityWithForeignKey(String id, int x, int y, int z, String key,
+    public static NBTTagCompound blockEntityWithForeignKey(String id, int x, int y, int z, String key,
             String value) {
-        CompoundTag tag = blockEntity(id, x, y, z);
+        NBTTagCompound tag = blockEntity(id, x, y, z);
         tag.putString(key, value);
         return tag;
     }
@@ -79,9 +79,9 @@ public final class BlockEntityFixtures {
      * stamped with {@code blockEntityId} as the open-time write stamps it so a fold's type gate is exercised rather
      * than bypassed.
      */
-    public static CompoundTag emptyContainerHolder(int containerSize, String blockEntityId) {
+    public static NBTTagCompound emptyContainerHolder(int containerSize, String blockEntityId) {
         TestRegistries.bootstrap();
-        CompoundTag holder = new ContainerSinkImpl()
+        NBTTagCompound holder = new ContainerSinkImpl()
                 .captureItems(NonNullList.withSize(containerSize, ItemStack.EMPTY));
         holder.putString("wdl_block_entity_id", blockEntityId);
         return holder;
@@ -91,12 +91,12 @@ public final class BlockEntityFixtures {
      * A {@code "Bees"}-shaped list of one occupant per named {@code ticksInHive}, the pre-component
      * {@code {EntityData, TicksInHive, MinOccupationTicks}} entry.
      */
-    public static ListTag bees(int... ticksInHive) {
-        ListTag list = new ListTag();
+    public static NBTTagList bees(int... ticksInHive) {
+        NBTTagList list = new NBTTagList();
         for (int ticks : ticksInHive) {
-            CompoundTag entityData = new CompoundTag();
+            NBTTagCompound entityData = new NBTTagCompound();
             entityData.putString("id", "minecraft:bee");
-            CompoundTag occupant = new CompoundTag();
+            NBTTagCompound occupant = new NBTTagCompound();
             occupant.put("EntityData", entityData);
             occupant.putInt("TicksInHive", ticks);
             occupant.putInt("MinOccupationTicks", 600);
@@ -113,13 +113,13 @@ public final class BlockEntityFixtures {
      * would otherwise have passed over it. The one omission accepted is a chest's {@code Items}, which vanilla loads as
      * an empty chest.
      */
-    public static CompoundTag chunkTagWith(CompoundTag... blockEntities) {
-        CompoundTag chunkTag = new CompoundTag();
-        ListTag list = new ListTag();
-        for (CompoundTag blockEntity : blockEntities) {
+    public static NBTTagCompound chunkTagWith(NBTTagCompound... blockEntities) {
+        NBTTagCompound chunkTag = new NBTTagCompound();
+        NBTTagList list = new NBTTagList();
+        for (NBTTagCompound blockEntity : blockEntities) {
             list.add(savedBlockEntity(blockEntity));
         }
-        CompoundTag level = new CompoundTag();
+        NBTTagCompound level = new NBTTagCompound();
         level.put("TileEntities", list);
         chunkTag.put("Level", level);
         return chunkTag;
@@ -128,31 +128,31 @@ public final class BlockEntityFixtures {
     /**
      * A chunk tag whose block entities are NOT checked against their producers.
      */
-    public static CompoundTag malformedChunkTagWith(CompoundTag... blockEntities) {
-        CompoundTag chunkTag = new CompoundTag();
-        ListTag list = new ListTag();
-        for (CompoundTag blockEntity : blockEntities) {
-            CompoundTag saved = blockEntity.copy();
+    public static NBTTagCompound malformedChunkTagWith(NBTTagCompound... blockEntities) {
+        NBTTagCompound chunkTag = new NBTTagCompound();
+        NBTTagList list = new NBTTagList();
+        for (NBTTagCompound blockEntity : blockEntities) {
+            NBTTagCompound saved = blockEntity.copy();
             saved.putBoolean(FixtureFidelity.KEEP_PACKED, false);
             list.add(saved);
         }
-        CompoundTag level = new CompoundTag();
+        NBTTagCompound level = new NBTTagCompound();
         level.put("TileEntities", list);
         chunkTag.put("Level", level);
         return chunkTag;
     }
 
-    public static CompoundTag savedBlockEntity(CompoundTag blockEntityTag) {
+    public static NBTTagCompound savedBlockEntity(NBTTagCompound blockEntityTag) {
         FixtureFidelity.assertBlockEntityShape(blockEntityTag);
-        CompoundTag saved = blockEntityTag.copy();
+        NBTTagCompound saved = blockEntityTag.copy();
         saved.putBoolean(FixtureFidelity.KEEP_PACKED, false);
         return saved;
     }
 
     /** The block-entity tag in {@code list} at {@code x/y/z}, or an {@link AssertionError} when none matches. */
-    public static CompoundTag findByPos(ListTag list, int x, int y, int z) {
+    public static NBTTagCompound findByPos(NBTTagList list, int x, int y, int z) {
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag tag = list.getCompound(i);
+            NBTTagCompound tag = list.getCompound(i);
             if (tag.getInt("x") == x && tag.getInt("y") == y && tag.getInt("z") == z) {
                 return tag;
             }
@@ -161,15 +161,15 @@ public final class BlockEntityFixtures {
     }
 
     /** The block-entity tag in {@code chunkTag} at {@code x/y/z}, or an {@link AssertionError} when none matches. */
-    public static CompoundTag findByPos(CompoundTag chunkTag, int x, int y, int z) {
+    public static NBTTagCompound findByPos(NBTTagCompound chunkTag, int x, int y, int z) {
         return findByPos(chunkTag.getCompound("Level").getList("TileEntities", 10), x, y, z);
     }
 
     /** The block-entity tag in {@code chunkTag} at {@code x/y/z}, or {@code null} when none matches. */
-    public static @Nullable CompoundTag findByPosOrNull(CompoundTag chunkTag, int x, int y, int z) {
-        ListTag list = chunkTag.getCompound("Level").getList("TileEntities", 10);
+    public static @Nullable NBTTagCompound findByPosOrNull(NBTTagCompound chunkTag, int x, int y, int z) {
+        NBTTagList list = chunkTag.getCompound("Level").getList("TileEntities", 10);
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag tag = list.getCompound(i);
+            NBTTagCompound tag = list.getCompound(i);
             if (tag.getInt("x") == x && tag.getInt("y") == y && tag.getInt("z") == z) {
                 return tag;
             }

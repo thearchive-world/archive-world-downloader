@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.inventory.Container;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +20,7 @@ class ContentsSignalTest {
     void aMarkerRecordsTheOpenMenuItsContentsFilled() {
         OpenMenu reads = new OpenMenu();
         ContentsSignal signal = new ContentsSignal(reads);
-        AbstractContainerMenu menu = MenuFixtures.menu(7);
+        Container menu = MenuFixtures.menu(7);
         reads.menu = menu;
 
         signal.onMarker(new Accepts(true), 7);
@@ -32,7 +32,7 @@ class ContentsSignalTest {
     void aMarkerForAnotherContainerRecordsNothing() {
         OpenMenu reads = new OpenMenu();
         ContentsSignal signal = new ContentsSignal(reads);
-        AbstractContainerMenu menu = MenuFixtures.menu(7);
+        Container menu = MenuFixtures.menu(7);
         reads.menu = menu;
 
         signal.onMarker(new Accepts(true), 8);
@@ -44,7 +44,7 @@ class ContentsSignalTest {
     void aMarkerOnConnectionNoLongerAcceptingRecordsNothing() {
         OpenMenu reads = new OpenMenu();
         ContentsSignal signal = new ContentsSignal(reads);
-        AbstractContainerMenu menu = MenuFixtures.menu(7);
+        Container menu = MenuFixtures.menu(7);
         reads.menu = menu;
 
         signal.onMarker(new Accepts(false), 7);
@@ -67,7 +67,7 @@ class ContentsSignalTest {
         OpenMenu reads = new OpenMenu();
         ContentsSignal earlier = new ContentsSignal(reads);
         ContentsSignal current = new ContentsSignal(reads);
-        AbstractContainerMenu menu = MenuFixtures.menu(7);
+        Container menu = MenuFixtures.menu(7);
         reads.menu = menu;
         ContentsSignal.activate(earlier);
         try {
@@ -90,8 +90,8 @@ class ContentsSignalTest {
     void aNewMenuWithTheSameIdIsNotFilled() {
         OpenMenu reads = new OpenMenu();
         ContentsSignal signal = new ContentsSignal(reads);
-        AbstractContainerMenu first = MenuFixtures.menu(7);
-        AbstractContainerMenu next = MenuFixtures.menu(7);
+        Container first = MenuFixtures.menu(7);
+        Container next = MenuFixtures.menu(7);
         reads.menu = first;
 
         signal.onMarker(new Accepts(true), 7);
@@ -124,10 +124,10 @@ class ContentsSignalTest {
 
     static final class OpenMenu implements ContentsSignal.Reads {
         @Nullable
-        AbstractContainerMenu menu;
+        Container menu;
 
         @Override
-        public @Nullable AbstractContainerMenu openMenu() {
+        public @Nullable Container openMenu() {
             return menu;
         }
     }

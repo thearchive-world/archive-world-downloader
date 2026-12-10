@@ -6,9 +6,9 @@ package world.thearchive.wdl.adapter.impl;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import net.minecraft.world.entity.vehicle.MinecartHopper;
-import net.minecraft.world.level.block.entity.Hopper;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.entity.item.EntityMinecartHopper;
+import net.minecraft.tileentity.IHopper;
+import net.minecraft.util.math.AxisAlignedBB;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -26,8 +26,8 @@ class HopperGeometryTest {
 
     @Test
     void theAreaIsTheVersionsPickupArea() {
-        AABB inside = Hopper.INSIDE.bounds();
-        AABB above = Hopper.ABOVE.bounds();
+        AxisAlignedBB inside = IHopper.INSIDE_BOWL_SHAPE.getBoundingBox();
+        AxisAlignedBB above = IHopper.BLOCK_ABOVE_SHAPE.getBoundingBox();
 
         assertEquals(2, HopperGeometry.HOPPER_BOXES.length, "the pickup area is the bowl and the block above");
         assertArrayEquals(new double[] { inside.minX, inside.minY, inside.minZ, inside.maxX, inside.maxY, inside.maxZ },
@@ -41,9 +41,9 @@ class HopperGeometryTest {
         double x = 10.0;
         double y = 64.0;
         double z = -3.0;
-        MinecartHopper cart = new MinecartHopper(HeadlessLevel.get());
-        cart.setPos(x, y, z);
-        AABB box = cart.getBoundingBox();
+        EntityMinecartHopper cart = new EntityMinecartHopper(HeadlessLevel.get());
+        cart.setPosition(x, y, z);
+        AxisAlignedBB box = cart.getBoundingBox();
 
         // A hopper minecart's hopper sits at its x, half a block above its feet and its z, and the game places the
         // pickup area half a block back from that hopper position on each axis.

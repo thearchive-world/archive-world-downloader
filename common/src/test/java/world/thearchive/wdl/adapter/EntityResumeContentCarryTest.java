@@ -16,19 +16,19 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.village.class_1144;
-import net.minecraft.village.class_1145;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.storage.LevelStorageSource;
-import net.minecraft.world.level.storage.class_99;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.datafix.DataFixesManager;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.village.MerchantRecipe;
+import net.minecraft.village.MerchantRecipeList;
+import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.world.storage.ISaveFormat;
+import net.minecraft.world.storage.SaveFormatOld;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -71,7 +71,7 @@ class EntityResumeContentCarryTest {
     @Test
     void aResumedVillagerThatChangedChunkCarriesTheTradesTheFirstDownloadSaved(@TempDir Path saves,
             @TempDir Path configDirectory) throws Exception {
-        LevelStorageSource source = new class_99(saves, saves.resolve("backups"), DataFixers.getDataFixer());
+        ISaveFormat source = new SaveFormatOld(saves, saves.resolve("backups"), DataFixesManager.getDataFixer());
         seedHosts(saves, opened, wandered);
 
         LiveCaptureSession first = session(configDirectory, DownloadMode.NEW);
@@ -83,7 +83,7 @@ class EntityResumeContentCarryTest {
         assertFalse(firstWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the first download drains cleanly");
 
         Path saveRoot = saves.resolve(FOLDER);
-        List<CompoundTag> saved = entitiesOnDisk(saveRoot, VILLAGER, opened, wandered);
+        List<NBTTagCompound> saved = entitiesOnDisk(saveRoot, VILLAGER, opened, wandered);
         assertEquals(1, saved.size(), "the first download saves exactly one villager");
         assertEquals("minecraft:emerald", firstSellId(saved.get(0)),
                 "guard: the first download must actually save the trades, or a later assertion proves nothing");
@@ -93,13 +93,13 @@ class EntityResumeContentCarryTest {
         assertNotNull(secondWriter, "the resume must open the same world");
         // The resume walks past the chunk the villager used to occupy. Submitted before the entity write below, which
         // is what production does: the writer serves one queue in order.
-        secondWriter.submitEntityResumeScan(DimensionType.field_18954, opened);
+        secondWriter.submitEntityResumeScan(DimensionType.OVERWORLD, opened);
         // No stash: the resumed session never opened the trade menu.
         bufferEntity(second, VILLAGER, wandered, EntityFixtures.entity("minecraft:villager", VILLAGER));
         second.flushEntityChunk(secondWriter, wandered);
         assertFalse(secondWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the resume drains cleanly");
 
-        List<CompoundTag> written = entitiesOnDisk(saveRoot, VILLAGER, opened, wandered);
+        List<NBTTagCompound> written = entitiesOnDisk(saveRoot, VILLAGER, opened, wandered);
         assertEquals(2, written.size(), "the resume writes the villager where it now is as well as where it was");
         assertEquals("minecraft:emerald", firstSellId(written.get(0)),
                 "the copy in the chunk the first download wrote still carries its trades");
@@ -111,7 +111,7 @@ class EntityResumeContentCarryTest {
     @Test
     void aResumedVehicleThatChangedChunkCarriesTheContentsTheFirstDownloadSaved(@TempDir Path saves,
             @TempDir Path configDirectory) throws Exception {
-        LevelStorageSource source = new class_99(saves, saves.resolve("backups"), DataFixers.getDataFixer());
+        ISaveFormat source = new SaveFormatOld(saves, saves.resolve("backups"), DataFixesManager.getDataFixer());
         seedHosts(saves, opened, wandered);
 
         LiveCaptureSession first = session(configDirectory, DownloadMode.NEW);
@@ -123,7 +123,7 @@ class EntityResumeContentCarryTest {
         assertFalse(firstWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the first download drains cleanly");
 
         Path saveRoot = saves.resolve(FOLDER);
-        List<CompoundTag> saved = entitiesOnDisk(saveRoot, BOAT, opened, wandered);
+        List<NBTTagCompound> saved = entitiesOnDisk(saveRoot, BOAT, opened, wandered);
         assertEquals(1, saved.size(), "the first download saves exactly one boat");
         assertTrue(EntityMerge.hasCapturedContent(saved.get(0)),
                 "guard: the first download must actually save the contents, or a later assertion proves nothing");
@@ -131,13 +131,13 @@ class EntityResumeContentCarryTest {
         LiveCaptureSession second = session(configDirectory, DownloadMode.RESUME);
         AsyncSaveWriter secondWriter = second.openWorld(source, saves, ignoredRoot -> {});
         assertNotNull(secondWriter, "the resume must open the same world");
-        secondWriter.submitEntityResumeScan(DimensionType.field_18954, opened);
+        secondWriter.submitEntityResumeScan(DimensionType.OVERWORLD, opened);
         // No stash: the resumed session never reopened the chest.
         bufferEntity(second, BOAT, wandered, EntityFixtures.entity("minecraft:chest_boat", BOAT));
         second.flushEntityChunk(secondWriter, wandered);
         assertFalse(secondWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the resume drains cleanly");
 
-        List<CompoundTag> written = entitiesOnDisk(saveRoot, BOAT, opened, wandered);
+        List<NBTTagCompound> written = entitiesOnDisk(saveRoot, BOAT, opened, wandered);
         assertEquals(2, written.size(), "the resume writes the boat where it now is as well as where it was");
         assertTrue(EntityMerge.hasCapturedContent(written.get(0)),
                 "the copy in the chunk the first download wrote still carries its contents");
@@ -148,7 +148,7 @@ class EntityResumeContentCarryTest {
     @Test
     void theChunksOwnPriorRecordBeatsOneRecoveredFromElsewhere(@TempDir Path saves, @TempDir Path configDirectory)
             throws Exception {
-        LevelStorageSource source = new class_99(saves, saves.resolve("backups"), DataFixers.getDataFixer());
+        ISaveFormat source = new SaveFormatOld(saves, saves.resolve("backups"), DataFixesManager.getDataFixer());
         seedHosts(saves, opened, wandered);
 
         LiveCaptureSession first = session(configDirectory, DownloadMode.NEW);
@@ -171,7 +171,7 @@ class EntityResumeContentCarryTest {
         LiveCaptureSession second = session(configDirectory, DownloadMode.RESUME);
         AsyncSaveWriter secondWriter = second.openWorld(source, saves, ignoredRoot -> {});
         assertNotNull(secondWriter, "the resume must open the same world");
-        secondWriter.submitEntityResumeScan(DimensionType.field_18954, opened);
+        secondWriter.submitEntityResumeScan(DimensionType.OVERWORLD, opened);
         bufferEntity(second, VILLAGER, wandered, EntityFixtures.entity("minecraft:villager", VILLAGER));
         second.flushEntityChunk(secondWriter, wandered);
         assertFalse(secondWriter.finish().get(30, TimeUnit.SECONDS).failed(), "the resume drains cleanly");
@@ -184,7 +184,7 @@ class EntityResumeContentCarryTest {
     @Test
     void aResumedVillagerCarryingClientInventedTradesKeepsTheSavedOnes(@TempDir Path saves,
             @TempDir Path configDirectory) throws Exception {
-        LevelStorageSource source = new class_99(saves, saves.resolve("backups"), DataFixers.getDataFixer());
+        ISaveFormat source = new SaveFormatOld(saves, saves.resolve("backups"), DataFixesManager.getDataFixer());
         seedHosts(saves, opened, wandered);
 
         LiveCaptureSession first = session(configDirectory, DownloadMode.NEW);
@@ -204,8 +204,8 @@ class EntityResumeContentCarryTest {
         LiveCaptureSession second = session(configDirectory, DownloadMode.RESUME);
         AsyncSaveWriter secondWriter = second.openWorld(source, saves, ignoredRoot -> {});
         assertNotNull(secondWriter, "the resume must open the same world");
-        secondWriter.submitEntityResumeScan(DimensionType.field_18954, opened);
-        CompoundTag invented = EntityFixtures.entity("minecraft:villager", VILLAGER);
+        secondWriter.submitEntityResumeScan(DimensionType.OVERWORLD, opened);
+        NBTTagCompound invented = EntityFixtures.entity("minecraft:villager", VILLAGER);
         invented.put("Offers", offersWith("minecraft:diamond"));
         bufferEntity(second, VILLAGER, opened, invented);
         second.flushEntityChunk(secondWriter, opened);
@@ -216,43 +216,44 @@ class EntityResumeContentCarryTest {
                         + "being carried forward over it");
     }
 
-    private static CompoundTag offersWith(String sellId) {
-        class_1145 offers = new class_1145();
-        offers.add(new class_1144(new ItemStack(Items.EMERALD, 1), ItemFixtures.stack(sellId)));
-        return offers.method_3557();
+    private static NBTTagCompound offersWith(String sellId) {
+        MerchantRecipeList offers = new MerchantRecipeList();
+        offers.add(new MerchantRecipe(new ItemStack(Items.EMERALD, 1), ItemFixtures.stack(sellId)));
+        return offers.write();
     }
 
-    private static CompoundTag merchantHolder(CompoundTag offers, int xp) {
-        CompoundTag holder = new CompoundTag();
+    private static NBTTagCompound merchantHolder(NBTTagCompound offers, int xp) {
+        NBTTagCompound holder = new NBTTagCompound();
         holder.put("Offers", offers);
         holder.putInt("Xp", xp);
         return holder;
     }
 
-    private static String firstSellId(CompoundTag entity) {
+    private static String firstSellId(NBTTagCompound entity) {
         return entity.getCompound("Offers").getList("Recipes", 10).getCompound(0)
                 .getCompound("sell").getString("id");
     }
 
-    private static List<CompoundTag> entitiesOnDisk(Path saveRoot, UUID uuid, ChunkPos... positions) throws Exception {
+    private static List<NBTTagCompound> entitiesOnDisk(Path saveRoot, UUID uuid, ChunkPos... positions)
+            throws Exception {
         WorldPaths paths = new VersionAdapterImpl().worldPaths(saveRoot);
-        List<CompoundTag> found = new ArrayList<>();
-        try (WdlRegionStorage storage = paths.openRegionStorage(DimensionType.field_18954)) {
+        List<NBTTagCompound> found = new ArrayList<>();
+        try (WdlRegionStorage storage = paths.openRegionStorage(DimensionType.OVERWORLD)) {
             for (ChunkPos pos : positions) {
-                CompoundTag chunkTag = storage.read(pos);
-                if (chunkTag == null || !(chunkTag.get("Level") instanceof CompoundTag)) {
+                NBTTagCompound chunkTag = storage.read(pos);
+                if (chunkTag == null || !(chunkTag.get("Level") instanceof NBTTagCompound)) {
                     continue;
                 }
-                Tag rawEntities = ((CompoundTag) chunkTag.get("Level")).get("Entities");
-                if (!(rawEntities instanceof ListTag)) {
+                INBTBase rawEntities = ((NBTTagCompound) chunkTag.get("Level")).get("Entities");
+                if (!(rawEntities instanceof NBTTagList)) {
                     continue;
                 }
-                ListTag entities = (ListTag) rawEntities;
+                NBTTagList entities = (NBTTagList) rawEntities;
                 for (int i = 0; i < entities.size(); i++) {
-                    Tag rawEntity = entities.get(i);
-                    if (rawEntity instanceof CompoundTag
-                            && uuid.equals(EntityMerge.readUuid((CompoundTag) rawEntity))) {
-                        found.add((CompoundTag) rawEntity);
+                    INBTBase rawEntity = entities.get(i);
+                    if (rawEntity instanceof NBTTagCompound
+                            && uuid.equals(EntityMerge.readUuid((NBTTagCompound) rawEntity))) {
+                        found.add((NBTTagCompound) rawEntity);
                     }
                 }
             }
@@ -266,10 +267,10 @@ class EntityResumeContentCarryTest {
      */
     private static void seedHosts(Path saves, ChunkPos... positions) throws Exception {
         WorldPaths paths = new VersionAdapterImpl().worldPaths(saves.resolve(FOLDER));
-        try (WdlRegionStorage storage = paths.openRegionStorage(DimensionType.field_18954)) {
+        try (WdlRegionStorage storage = paths.openRegionStorage(DimensionType.OVERWORLD)) {
             for (ChunkPos pos : positions) {
-                CompoundTag host = new CompoundTag();
-                host.put("Level", new CompoundTag());
+                NBTTagCompound host = new NBTTagCompound();
+                host.put("Level", new NBTTagCompound());
                 storage.write(pos, host);
             }
         }
@@ -282,30 +283,30 @@ class EntityResumeContentCarryTest {
         properties.setProperty("zipOnResume", "false");
         WdlConfig config = WdlConfig.parse(properties);
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget(FOLDER, null, mode), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
                 poll -> poll.player(0, 64, 0), () -> {}, null, new PlayerEntityIds());
     }
 
-    private CompoundTag capturedItems(ItemStack stack) {
+    private NBTTagCompound capturedItems(ItemStack stack) {
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(0, stack);
         return sink.captureItems(items);
     }
 
-    private static void stashContainer(LiveCaptureSession session, UUID uuid, CompoundTag holder) throws Exception {
-        Map<UUID, CompoundTag> stash = state(session, "entityContainerStash");
+    private static void stashContainer(LiveCaptureSession session, UUID uuid, NBTTagCompound holder) throws Exception {
+        Map<UUID, NBTTagCompound> stash = state(session, "entityContainerStash");
         stash.put(uuid, holder);
     }
 
-    private static void stashMerchant(LiveCaptureSession session, UUID uuid, CompoundTag holder) throws Exception {
-        Map<UUID, CompoundTag> stash = state(session, "merchantStash");
+    private static void stashMerchant(LiveCaptureSession session, UUID uuid, NBTTagCompound holder) throws Exception {
+        Map<UUID, NBTTagCompound> stash = state(session, "merchantStash");
         stash.put(uuid, holder);
     }
 
-    private static void bufferEntity(LiveCaptureSession session, UUID uuid, ChunkPos pos, CompoundTag tag)
+    private static void bufferEntity(LiveCaptureSession session, UUID uuid, ChunkPos pos, NBTTagCompound tag)
             throws Exception {
         EntityBuffer buffer = state(session, "entityBuffer");
         buffer.accumulate(uuid, pos, tag);

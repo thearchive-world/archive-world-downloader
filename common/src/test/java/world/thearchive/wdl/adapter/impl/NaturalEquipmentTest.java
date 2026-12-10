@@ -8,13 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableMap;
 import java.util.Map;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityType;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -33,102 +33,115 @@ class NaturalEquipmentTest {
 
     @Test
     void zombieMainhandIronToolsAreNaturalOtherWeaponsAreNot() {
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.MAINHAND, of(Items.IRON_SWORD)));
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.MAINHAND, of(Items.IRON_SHOVEL)));
-        assertFalse(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.MAINHAND, of(Items.DIAMOND_SWORD)));
-        assertFalse(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.MAINHAND,
+        assertTrue(
+                NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.MAINHAND, of(Items.IRON_SWORD)));
+        assertTrue(
+                NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.MAINHAND, of(Items.IRON_SHOVEL)));
+        assertFalse(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.MAINHAND,
+                of(Items.DIAMOND_SWORD)));
+        assertFalse(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.MAINHAND,
                 of(Blocks.GRASS_BLOCK.asItem())));
-        assertFalse(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.MAINHAND, of(Items.WOODEN_SWORD)));
+        assertFalse(
+                NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.MAINHAND, of(Items.WOODEN_SWORD)));
     }
 
     @Test
     void zombieArmorSixMaterialsNaturalExoticArmorNot() {
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.HEAD, of(Items.IRON_HELMET)));
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.FEET, of(Items.DIAMOND_BOOTS)));
-        assertFalse(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.HEAD, of(Items.TURTLE_HELMET)));
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.HEAD, of(Items.IRON_HELMET)));
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.FEET, of(Items.DIAMOND_BOOTS)));
+        assertFalse(
+                NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.HEAD, of(Items.TURTLE_HELMET)));
     }
 
     @Test
     void naturalHeadItemsAreCarvedOutGlobally() {
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.HEAD,
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.HEAD,
                 of(Blocks.CARVED_PUMPKIN.asItem())));
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.SKELETON, EquipmentSlot.HEAD,
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.SKELETON, EntityEquipmentSlot.HEAD,
                 of(Blocks.JACK_O_LANTERN.asItem())));
         // No raid captain wears the ominous banner before 1.14.
-        assertFalse(NaturalEquipment.isNaturalFor(EntityType.VINDICATOR, EquipmentSlot.HEAD, of(Items.WHITE_BANNER)));
+        assertFalse(
+                NaturalEquipment.isNaturalFor(EntityType.VINDICATOR, EntityEquipmentSlot.HEAD, of(Items.WHITE_BANNER)));
     }
 
     @Test
     void perTypeMainhandPools() {
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.SKELETON, EquipmentSlot.MAINHAND, of(Items.BOW)));
-        assertFalse(NaturalEquipment.isNaturalFor(EntityType.SKELETON, EquipmentSlot.MAINHAND, of(Items.IRON_SWORD)));
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.DROWNED, EquipmentSlot.MAINHAND, of(Items.TRIDENT)));
-        assertFalse(NaturalEquipment.isNaturalFor(EntityType.DROWNED, EquipmentSlot.MAINHAND, of(Items.IRON_SWORD)));
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.WITHER_SKELETON, EquipmentSlot.MAINHAND,
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.SKELETON, EntityEquipmentSlot.MAINHAND, of(Items.BOW)));
+        assertFalse(
+                NaturalEquipment.isNaturalFor(EntityType.SKELETON, EntityEquipmentSlot.MAINHAND, of(Items.IRON_SWORD)));
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.DROWNED, EntityEquipmentSlot.MAINHAND, of(Items.TRIDENT)));
+        assertFalse(
+                NaturalEquipment.isNaturalFor(EntityType.DROWNED, EntityEquipmentSlot.MAINHAND, of(Items.IRON_SWORD)));
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.WITHER_SKELETON, EntityEquipmentSlot.MAINHAND,
                 of(Items.STONE_SWORD)));
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE_PIGMAN, EquipmentSlot.MAINHAND,
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE_PIGMAN, EntityEquipmentSlot.MAINHAND,
                 of(Items.GOLDEN_SWORD)));
-        assertFalse(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE_PIGMAN, EquipmentSlot.MAINHAND,
+        assertFalse(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE_PIGMAN, EntityEquipmentSlot.MAINHAND,
                 of(Items.IRON_SWORD)));
     }
 
     @Test
     void typeSpecificArmorPools() {
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EquipmentSlot.CHEST, of(Items.GOLDEN_CHESTPLATE)));
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE, EntityEquipmentSlot.CHEST,
+                of(Items.GOLDEN_CHESTPLATE)));
         assertFalse(
-                NaturalEquipment.isNaturalFor(EntityType.DROWNED, EquipmentSlot.CHEST, of(Items.LEATHER_CHESTPLATE)));
+                NaturalEquipment.isNaturalFor(EntityType.DROWNED, EntityEquipmentSlot.CHEST,
+                        of(Items.LEATHER_CHESTPLATE)));
     }
 
     @Test
     void offhandIsNeverInferred() {
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE_PIGMAN, EquipmentSlot.OFFHAND,
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.ZOMBIE_PIGMAN, EntityEquipmentSlot.OFFHAND,
                 of(Items.GOLD_INGOT)));
-        assertFalse(NaturalEquipment.PICKUP_SLOTS.contains(EquipmentSlot.OFFHAND));
+        assertFalse(NaturalEquipment.PICKUP_SLOTS.contains(EntityEquipmentSlot.OFFHAND));
     }
 
     @Test
     void gearedTypeMembership() {
         assertTrue(NaturalEquipment.isGearedType(EntityType.ZOMBIE));
         assertFalse(NaturalEquipment.isGearedType(EntityType.CREEPER));
-        assertTrue(NaturalEquipment.isNaturalFor(EntityType.CREEPER, EquipmentSlot.MAINHAND, of(Items.DIAMOND_SWORD)));
+        assertTrue(NaturalEquipment.isNaturalFor(EntityType.CREEPER, EntityEquipmentSlot.MAINHAND,
+                of(Items.DIAMOND_SWORD)));
     }
 
     @Test
     void lootScanFlagsUnnaturalItemsInPickupSlots() {
-        Mob zombie = new GearedMob(EntityType.ZOMBIE, ImmutableMap.of(EquipmentSlot.MAINHAND, of(Items.DIAMOND_SWORD)));
+        EntityLiving zombie = new GearedMob(EntityType.ZOMBIE,
+                ImmutableMap.of(EntityEquipmentSlot.MAINHAND, of(Items.DIAMOND_SWORD)));
         assertTrue(NaturalEquipment.wasLootEquipped(zombie), "an out-of-pool mainhand proves the pickup ran");
     }
 
     @Test
     void lootScanAcceptsAllNaturalGear() {
-        Mob zombie = new GearedMob(EntityType.ZOMBIE, ImmutableMap.of(
-                EquipmentSlot.MAINHAND, of(Items.IRON_SWORD),
-                EquipmentSlot.HEAD, of(Items.IRON_HELMET)));
+        EntityLiving zombie = new GearedMob(EntityType.ZOMBIE, ImmutableMap.of(
+                EntityEquipmentSlot.MAINHAND, of(Items.IRON_SWORD),
+                EntityEquipmentSlot.HEAD, of(Items.IRON_HELMET)));
         assertFalse(NaturalEquipment.wasLootEquipped(zombie), "in-pool gear stays ambiguous, never inferred");
     }
 
     @Test
     void lootScanIgnoresEmptySlots() {
-        Mob zombie = new GearedMob(EntityType.ZOMBIE, ImmutableMap.of());
+        EntityLiving zombie = new GearedMob(EntityType.ZOMBIE, ImmutableMap.of());
         assertFalse(NaturalEquipment.wasLootEquipped(zombie), "empty slots are no evidence of a pickup");
     }
 
     @Test
     void lootScanNeverInfersAgainstUngearedTypes() {
-        Mob pig = new GearedMob(EntityType.PIG, ImmutableMap.of(EquipmentSlot.MAINHAND, of(Items.DIAMOND_SWORD)));
+        EntityLiving pig = new GearedMob(EntityType.PIG,
+                ImmutableMap.of(EntityEquipmentSlot.MAINHAND, of(Items.DIAMOND_SWORD)));
         assertFalse(NaturalEquipment.wasLootEquipped(pig), "a type with no spawn-gear profile is never inferred");
     }
 
-    private static final class GearedMob extends Mob {
-        private final Map<EquipmentSlot, ItemStack> gear;
+    private static final class GearedMob extends EntityLiving {
+        private final Map<EntityEquipmentSlot, ItemStack> gear;
 
-        GearedMob(EntityType<? extends Mob> type, Map<EquipmentSlot, ItemStack> gear) {
+        GearedMob(EntityType<? extends EntityLiving> type, Map<EntityEquipmentSlot, ItemStack> gear) {
             super(type, HeadlessLevel.get());
             this.gear = gear;
         }
 
         @Override
-        public ItemStack getItemBySlot(EquipmentSlot slot) {
+        public ItemStack getItemStackFromSlot(EntityEquipmentSlot slot) {
             return gear.getOrDefault(slot, ItemStack.EMPTY);
         }
     }

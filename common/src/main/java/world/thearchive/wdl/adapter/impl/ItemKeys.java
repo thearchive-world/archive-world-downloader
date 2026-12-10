@@ -4,12 +4,12 @@
 package world.thearchive.wdl.adapter.impl;
 
 import java.util.Objects;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
 import org.jspecify.annotations.Nullable;
 
 /** An item stack's identity as the game's item merge compares it: the item and its tag, never the count. */
@@ -24,23 +24,23 @@ public final class ItemKeys {
     /**
      * A fresh stack of the key's item and tag at {@code count}, as the item's data value under {@code dataId}.
      */
-    public static SynchedEntityData.DataItem<ItemStack> value(int dataId, Object key, int count) {
+    public static EntityDataManager.DataEntry<ItemStack> value(int dataId, Object key, int count) {
         Key parts = (Key) key;
         ItemStack stack = new ItemStack(parts.item, count);
         stack.setTag(parts.tag == null ? null : parts.tag.copy());
-        return new SynchedEntityData.DataItem<>(new EntityDataAccessor<>(dataId, EntityDataSerializers.ITEM_STACK),
+        return new EntityDataManager.DataEntry<>(new DataParameter<>(dataId, DataSerializers.ITEM_STACK),
                 stack);
     }
 
-    public static boolean emptied(SynchedEntityData.DataItem<?> value) {
+    public static boolean emptied(EntityDataManager.DataEntry<?> value) {
         return value.getValue() instanceof ItemStack && ((ItemStack) value.getValue()).isEmpty();
     }
 
     private static final class Key {
         private final Item item;
-        private final @Nullable CompoundTag tag;
+        private final @Nullable NBTTagCompound tag;
 
-        private Key(Item item, @Nullable CompoundTag tag) {
+        private Key(Item item, @Nullable NBTTagCompound tag) {
             this.item = item;
             this.tag = tag;
         }

@@ -11,12 +11,12 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.village.class_1144;
-import net.minecraft.village.class_1145;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.village.MerchantRecipe;
+import net.minecraft.village.MerchantRecipeList;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -34,26 +34,26 @@ class MerchantStashMergeTest {
         TestRegistries.bootstrap();
     }
 
-    private static CompoundTag villager(UUID uuid) {
+    private static NBTTagCompound villager(UUID uuid) {
         return EntityFixtures.entity("minecraft:villager", uuid);
     }
 
-    private static CompoundTag wanderingTrader(UUID uuid) {
+    private static NBTTagCompound wanderingTrader(UUID uuid) {
         return EntityFixtures.entity("minecraft:wandering_trader", uuid);
     }
 
-    private static CompoundTag entitiesChunk(CompoundTag... entities) {
+    private static NBTTagCompound entitiesChunk(NBTTagCompound... entities) {
         return EntityFixtures.entityChunkTagWith(entities);
     }
 
-    private static CompoundTag offersWith(String sellId) {
-        class_1145 offers = new class_1145();
-        offers.add(new class_1144(new ItemStack(Items.EMERALD, 1), ItemFixtures.stack(sellId)));
-        return offers.method_3557();
+    private static NBTTagCompound offersWith(String sellId) {
+        MerchantRecipeList offers = new MerchantRecipeList();
+        offers.add(new MerchantRecipe(new ItemStack(Items.EMERALD, 1), ItemFixtures.stack(sellId)));
+        return offers.write();
     }
 
-    private static CompoundTag merchantHolder(CompoundTag offers, @Nullable Integer xp) {
-        CompoundTag holder = new CompoundTag();
+    private static NBTTagCompound merchantHolder(NBTTagCompound offers, @Nullable Integer xp) {
+        NBTTagCompound holder = new NBTTagCompound();
         holder.put("Offers", offers);
         if (xp != null) {
             holder.putInt("Xp", xp);
@@ -61,10 +61,10 @@ class MerchantStashMergeTest {
         return holder;
     }
 
-    private static CompoundTag node(CompoundTag chunk, UUID uuid) {
-        ListTag entities = chunk.getList("Entities", 10);
+    private static NBTTagCompound node(NBTTagCompound chunk, UUID uuid) {
+        NBTTagList entities = chunk.getList("Entities", 10);
         for (int i = 0; i < entities.size(); i++) {
-            CompoundTag found = EntityTreeWalk.byUuid(entities.getCompound(i)).get(uuid);
+            NBTTagCompound found = EntityTreeWalk.byUuid(entities.getCompound(i)).get(uuid);
             if (found != null) {
                 return found;
             }
@@ -72,15 +72,15 @@ class MerchantStashMergeTest {
         throw new AssertionError("no node " + uuid);
     }
 
-    private static String firstSellId(CompoundTag entity) {
+    private static String firstSellId(NBTTagCompound entity) {
         return entity.getCompound("Offers").getList("Recipes", 10).getCompound(0)
                 .getCompound("sell").getString("id");
     }
 
     @Test
     void mergeMerchantStashSetsOffersAndXpOnMatchingNode() {
-        CompoundTag chunk = entitiesChunk(villager(UUID_A), villager(UUID_B));
-        Map<UUID, CompoundTag> stash = new HashMap<>();
+        NBTTagCompound chunk = entitiesChunk(villager(UUID_A), villager(UUID_B));
+        Map<UUID, NBTTagCompound> stash = new HashMap<>();
         stash.put(UUID_A, merchantHolder(offersWith("minecraft:emerald"), 12));
 
         MergeTally tally = EntityContainerMerge.mergeMerchantStash(chunk, stash);
@@ -95,19 +95,19 @@ class MerchantStashMergeTest {
 
     @Test
     void mergeMerchantStashWanderingTraderHolderHasNoXp() {
-        CompoundTag chunk = entitiesChunk(wanderingTrader(UUID_A));
-        Map<UUID, CompoundTag> stash = new HashMap<>();
+        NBTTagCompound chunk = entitiesChunk(wanderingTrader(UUID_A));
+        Map<UUID, NBTTagCompound> stash = new HashMap<>();
         stash.put(UUID_A, merchantHolder(offersWith("minecraft:emerald"), null));
 
         EntityContainerMerge.mergeMerchantStash(chunk, stash);
 
-        assertTrue(node(chunk, UUID_A).get("Offers") instanceof CompoundTag, "the trades fold");
+        assertTrue(node(chunk, UUID_A).get("Offers") instanceof NBTTagCompound, "the trades fold");
         assertFalse(node(chunk, UUID_A).contains("Xp"), "the node gets no Xp");
     }
 
     @Test
     void mergeMerchantStashOnAnEmptyStashFoldsNothing() {
-        CompoundTag chunk = entitiesChunk(villager(UUID_A));
+        NBTTagCompound chunk = entitiesChunk(villager(UUID_A));
 
         MergeTally tally = EntityContainerMerge.mergeMerchantStash(chunk, new HashMap<>());
 
@@ -118,8 +118,8 @@ class MerchantStashMergeTest {
 
     @Test
     void refoldFlushedMerchantsReappliesToAnotherChunkCopy() {
-        CompoundTag chunkB = entitiesChunk(villager(UUID_A));
-        Map<UUID, CompoundTag> folded = new LinkedHashMap<>();
+        NBTTagCompound chunkB = entitiesChunk(villager(UUID_A));
+        Map<UUID, NBTTagCompound> folded = new LinkedHashMap<>();
         folded.put(UUID_A, merchantHolder(offersWith("minecraft:emerald"), 3));
 
         MergeTally tally = EntityContainerMerge.refoldFlushedMerchants(chunkB, folded, new HashMap<>());
@@ -131,10 +131,10 @@ class MerchantStashMergeTest {
 
     @Test
     void refoldFlushedMerchantsSkipsUuidWithFresherStashedCapture() {
-        CompoundTag chunkB = entitiesChunk(villager(UUID_A));
-        Map<UUID, CompoundTag> folded = new LinkedHashMap<>();
+        NBTTagCompound chunkB = entitiesChunk(villager(UUID_A));
+        Map<UUID, NBTTagCompound> folded = new LinkedHashMap<>();
         folded.put(UUID_A, merchantHolder(offersWith("minecraft:emerald"), 3));
-        Map<UUID, CompoundTag> stash = new HashMap<>();
+        Map<UUID, NBTTagCompound> stash = new HashMap<>();
         stash.put(UUID_A, merchantHolder(offersWith("minecraft:diamond"), 9));
 
         EntityContainerMerge.refoldFlushedMerchants(chunkB, folded, stash);
@@ -144,7 +144,7 @@ class MerchantStashMergeTest {
 
     @Test
     void refoldFlushedMerchantsOnEmptyFoldedFoldsNothing() {
-        CompoundTag chunkB = entitiesChunk(villager(UUID_A));
+        NBTTagCompound chunkB = entitiesChunk(villager(UUID_A));
 
         MergeTally tally = EntityContainerMerge.refoldFlushedMerchants(chunkB, new LinkedHashMap<>(), new HashMap<>());
 

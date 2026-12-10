@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.Properties;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.dimension.DimensionType;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -140,7 +140,7 @@ class LiveCaptureSessionContentsSignalTest {
         assertEquals(containers, config.captureContainers(), "the fixture's container toggle took");
         assertEquals(entities, config.captureEntities(), "the fixture's entity toggle took");
         return new LiveCaptureSession(new VersionAdapterImpl(), new QuietBridge(configDirectory), config, null,
-                DimensionType.field_18954, DimensionType.field_18954,
+                DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true, poll -> poll.player(0, 64, 0), () -> {}, null, new PlayerEntityIds());

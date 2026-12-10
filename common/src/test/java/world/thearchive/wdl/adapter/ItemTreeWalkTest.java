@@ -8,38 +8,38 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import org.junit.jupiter.api.Test;
 
 class ItemTreeWalkTest {
-    private static CompoundTag itemWithTag(CompoundTag tag) {
-        CompoundTag item = new CompoundTag();
+    private static NBTTagCompound itemWithTag(NBTTagCompound tag) {
+        NBTTagCompound item = new NBTTagCompound();
         item.put("tag", tag);
         return item;
     }
 
-    private static Set<CompoundTag> visitedTags(CompoundTag item) {
-        Set<CompoundTag> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static Set<NBTTagCompound> visitedTags(NBTTagCompound item) {
+        Set<NBTTagCompound> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         ItemTreeWalk.walkItem(item, visited::add);
         return visited;
     }
 
     @Test
     void walkVisitsAnItemsOwnTag() {
-        CompoundTag tag = new CompoundTag();
+        NBTTagCompound tag = new NBTTagCompound();
         assertTrue(visitedTags(itemWithTag(tag)).contains(tag),
                 "the walk applies the leaf action to the item's own tag");
     }
 
     @Test
     void walkRecursesIntoContainer() {
-        CompoundTag nestedTag = new CompoundTag();
-        ListTag shulkerItems = new ListTag();
+        NBTTagCompound nestedTag = new NBTTagCompound();
+        NBTTagList shulkerItems = new NBTTagList();
         shulkerItems.add(itemWithTag(nestedTag));
-        CompoundTag blockEntityTag = new CompoundTag();
+        NBTTagCompound blockEntityTag = new NBTTagCompound();
         blockEntityTag.put("Items", shulkerItems);
-        CompoundTag tag = new CompoundTag();
+        NBTTagCompound tag = new NBTTagCompound();
         tag.put("BlockEntityTag", blockEntityTag);
         assertTrue(visitedTags(itemWithTag(tag)).contains(nestedTag),
                 "an item nested in a shulker box container is visited");
@@ -47,10 +47,10 @@ class ItemTreeWalkTest {
 
     @Test
     void walkRecursesIntoAnItemsOwnItemsList() {
-        CompoundTag nestedTag = new CompoundTag();
-        ListTag ownItems = new ListTag();
+        NBTTagCompound nestedTag = new NBTTagCompound();
+        NBTTagList ownItems = new NBTTagList();
         ownItems.add(itemWithTag(nestedTag));
-        CompoundTag tag = new CompoundTag();
+        NBTTagCompound tag = new NBTTagCompound();
         tag.put("Items", ownItems);
         assertTrue(visitedTags(itemWithTag(tag)).contains(nestedTag),
                 "an item nested in an item's own Items list is visited");

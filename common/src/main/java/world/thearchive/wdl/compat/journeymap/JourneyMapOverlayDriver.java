@@ -15,7 +15,7 @@ import journeymap.client.api.event.ClientEvent;
 import journeymap.client.api.model.MapPolygon;
 import journeymap.client.api.model.ShapeProperties;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.dimension.DimensionType;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -103,7 +103,7 @@ public final class JourneyMapOverlayDriver {
         try {
             clientTicks++;
             Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.level == null) {
+            if (mc == null || mc.world == null) {
                 return;
             }
             IClientAPI localApi = api;
@@ -121,7 +121,7 @@ public final class JourneyMapOverlayDriver {
             // Read the generation strictly before the facade snapshots, so a change landing after this read is
             // seen by a later tick at a higher generation rather than silently folded into this build.
             long generation = Wdl.overlayGeneration();
-            DimensionType dimension = mc.level.getDimension().getType();
+            DimensionType dimension = mc.world.getDimension().getType();
             if (generation == lastGeneration && dimension.equals(lastDimension)) {
                 return;
             }
@@ -207,7 +207,7 @@ public final class JourneyMapOverlayDriver {
     }
 
     private void dispatch(long generation, DimensionType dimension) {
-        String dimensionId = DimensionType.getName(dimension).toString();
+        String dimensionId = DimensionType.getKey(dimension).toString();
         // Snapshot saved strictly before covered: the facade mirrors the covered read onto the saved set until the send
         // range is calibrated, and this order is what lets that mirror yield an empty suspect set.
         long[] saved = Wdl.overlaySavedChunks(dimensionId);

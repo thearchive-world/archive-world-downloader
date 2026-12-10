@@ -12,12 +12,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagInt;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.dimension.DimensionType;
 
 import world.thearchive.wdl.core.RecoveredCoverage;
 
@@ -47,23 +47,23 @@ final class RecoveredScan {
 
     private volatile boolean enderRecovered;
 
-    void record(DimensionType dimension, CompoundTag onDiskChunkTag) {
-        if (!(onDiskChunkTag.getCompound("Level").get("TileEntities") instanceof ListTag)) {
+    void record(DimensionType dimension, NBTTagCompound onDiskChunkTag) {
+        if (!(onDiskChunkTag.getCompound("Level").get("TileEntities") instanceof NBTTagList)) {
             return;
         }
-        ListTag blockEntities = (ListTag) onDiskChunkTag.getCompound("Level").get("TileEntities");
+        NBTTagList blockEntities = (NBTTagList) onDiskChunkTag.getCompound("Level").get("TileEntities");
         Long2ObjectOpenHashMap<String> recovered = recoveredByDimension.computeIfAbsent(dimension,
                 key -> new Long2ObjectOpenHashMap<>());
         Long2IntOpenHashMap bookshelves = bookshelfSlotsByDimension.computeIfAbsent(dimension,
                 key -> new Long2IntOpenHashMap());
         boolean grew = false;
-        for (Tag element : blockEntities) {
-            CompoundTag blockEntity = element instanceof CompoundTag ? (CompoundTag) element : null;
+        for (INBTBase element : blockEntities) {
+            NBTTagCompound blockEntity = element instanceof NBTTagCompound ? (NBTTagCompound) element : null;
             if (blockEntity == null || !hasCoordinates(blockEntity)) {
                 continue;
             }
             long pos = new BlockPos(blockEntity.getInt("x"), blockEntity.getInt("y"),
-                    blockEntity.getInt("z")).asLong();
+                    blockEntity.getInt("z")).toLong();
             String id = blockEntity.getString("id");
             if (CHISELED_BOOKSHELF_ID.equals(id)) {
                 int mask = bookshelfSavedSlotMask(blockEntity);
@@ -79,18 +79,18 @@ final class RecoveredScan {
         }
     }
 
-    void recordEntities(DimensionType dimension, CompoundTag onDiskChunkTag) {
-        if (!(onDiskChunkTag.getCompound("Level").get("Entities") instanceof ListTag)) {
+    void recordEntities(DimensionType dimension, NBTTagCompound onDiskChunkTag) {
+        if (!(onDiskChunkTag.getCompound("Level").get("Entities") instanceof NBTTagList)) {
             return;
         }
-        ListTag entities = (ListTag) onDiskChunkTag.getCompound("Level").get("Entities");
+        NBTTagList entities = (NBTTagList) onDiskChunkTag.getCompound("Level").get("Entities");
         boolean grew = false;
-        for (Tag element : entities) {
-            if (!(element instanceof CompoundTag)) {
+        for (INBTBase element : entities) {
+            if (!(element instanceof NBTTagCompound)) {
                 continue;
             }
-            CompoundTag entity = (CompoundTag) element;
-            for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entity).entrySet()) {
+            NBTTagCompound entity = (NBTTagCompound) element;
+            for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entity).entrySet()) {
                 if (EntityMerge.hasCapturedContent(node.getValue())) {
                     grew |= recoveredEntities.add(node.getKey());
                 }
@@ -112,15 +112,15 @@ final class RecoveredScan {
                 recovered == null ? new Long2ObjectOpenHashMap<>() : new Long2ObjectOpenHashMap<>(recovered)));
     }
 
-    private static int bookshelfSavedSlotMask(CompoundTag blockEntity) {
-        if (!(blockEntity.get("Items") instanceof ListTag)) {
+    private static int bookshelfSavedSlotMask(NBTTagCompound blockEntity) {
+        if (!(blockEntity.get("Items") instanceof NBTTagList)) {
             return 0;
         }
-        ListTag items = (ListTag) blockEntity.get("Items");
+        NBTTagList items = (NBTTagList) blockEntity.get("Items");
         int mask = 0;
-        for (Tag element : items) {
-            if (element instanceof CompoundTag) {
-                CompoundTag entry = (CompoundTag) element;
+        for (INBTBase element : items) {
+            if (element instanceof NBTTagCompound) {
+                NBTTagCompound entry = (NBTTagCompound) element;
                 int slot = (entry.contains("Slot") ? entry.getByte("Slot") : (byte) 0xFF) & 0xFF;
                 if (slot < BOOKSHELF_SLOTS) {
                     mask |= 1 << slot;
@@ -139,8 +139,8 @@ final class RecoveredScan {
                 enderRecovered ? RecoveredCoverage.ENDER_ONLY : RecoveredCoverage.EMPTY);
     }
 
-    private static boolean hasCoordinates(CompoundTag blockEntity) {
-        return blockEntity.get("x") instanceof IntTag && blockEntity.get("y") instanceof IntTag
-                && blockEntity.get("z") instanceof IntTag;
+    private static boolean hasCoordinates(NBTTagCompound blockEntity) {
+        return blockEntity.get("x") instanceof NBTTagInt && blockEntity.get("y") instanceof NBTTagInt
+                && blockEntity.get("z") instanceof NBTTagInt;
     }
 }

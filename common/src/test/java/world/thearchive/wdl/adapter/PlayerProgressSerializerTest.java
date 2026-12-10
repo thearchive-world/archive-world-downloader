@@ -14,9 +14,9 @@ import com.google.gson.JsonParser;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.advancements.Criterion;
-import net.minecraft.stats.Stats;
-import net.minecraft.stats.StatsCounter;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.init.Blocks;
+import net.minecraft.stats.StatList;
+import net.minecraft.stats.StatisticsManager;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -36,10 +36,10 @@ class PlayerProgressSerializerTest {
 
     @Test
     void statsJsonGroupsByTypeFiltersZeroAndStampsDataVersion() {
-        StatsCounter counter = new StatsCounter();
-        counter.setValue(null, Stats.CUSTOM.get(Stats.PLAY_ONE_MINUTE), 1200); // base setValue ignores the player
-        counter.setValue(null, Stats.BLOCK_MINED.get(Blocks.STONE), 5);
-        counter.setValue(null, Stats.BLOCK_MINED.get(Blocks.DIRT), 0);
+        StatisticsManager counter = new StatisticsManager();
+        counter.setValue(null, StatList.CUSTOM.get(StatList.PLAY_ONE_MINUTE), 1200); // base setValue ignores the player
+        counter.setValue(null, StatList.BLOCK_MINED.get(Blocks.STONE), 5);
+        counter.setValue(null, StatList.BLOCK_MINED.get(Blocks.DIRT), 0);
 
         byte[] bytes = PlayerProgressSerializer.statsJson(counter, DATA_VERSION);
         assertNotNull(bytes, "a populated counter yields a blob");
@@ -55,7 +55,7 @@ class PlayerProgressSerializerTest {
 
     @Test
     void statsJsonReturnsNullForAnEmptyCounter() {
-        assertNull(PlayerProgressSerializer.statsJson(new StatsCounter(), DATA_VERSION),
+        assertNull(PlayerProgressSerializer.statsJson(new StatisticsManager(), DATA_VERSION),
                 "no stat > 0 means no reply landed, so write nothing");
     }
 
@@ -63,7 +63,7 @@ class PlayerProgressSerializerTest {
     void advancementsJsonKeysByIdStringWithDoneAndRealTimestamp() {
         AdvancementProgress progress = new AdvancementProgress();
         progress.update(ImmutableMap.of("minecraft:foo", new Criterion()), new String[][] { { "minecraft:foo" } });
-        progress.grantProgress("minecraft:foo");
+        progress.grantCriterion("minecraft:foo");
         assertTrue(progress.isDone(), "precondition: the constructed advancement is genuinely done");
 
         byte[] bytes = PlayerProgressSerializer.advancementsJson(

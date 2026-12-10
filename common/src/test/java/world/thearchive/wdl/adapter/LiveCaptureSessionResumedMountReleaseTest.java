@@ -18,16 +18,16 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.storage.LevelStorage;
+import net.minecraft.entity.Entity;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.datafix.DataFixesManager;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.EnumDifficulty;
+import net.minecraft.world.GameType;
+import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.world.storage.SaveHandler;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -78,7 +78,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
     @Test
     void aMountParkedInAnotherDimensionIsReleasedIntoThatDimension(@TempDir Path temporary) throws Exception {
         Path save = temporary.resolve("save");
-        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.field_18954);
+        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.OVERWORLD);
         writePriorLevelDat(session, save, DimensionType.NETHER, mount());
         WorldPaths paths = paths(save);
         seedHost(paths, DimensionType.NETHER, mountChunk()); // the prior download already wrote the mount's chunk
@@ -87,14 +87,14 @@ class LiveCaptureSessionResumedMountReleaseTest {
         session.releaseResumedDismountedMount(writer);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the release must not fail the save");
 
-        CompoundTag released = entityChunk(paths, DimensionType.NETHER, mountChunk());
+        NBTTagCompound released = entityChunk(paths, DimensionType.NETHER, mountChunk());
         assertNotNull(released, "the mount belongs in the dimension the previous download parked it in");
-        CompoundTag mount = soleEntity(released);
+        NBTTagCompound mount = soleEntity(released);
         assertEquals(MOUNT.toString(), EntityMerge.readUuid(mount).toString(),
                 "and it is the mount, not something else");
         assertEquals(MOUNT_LOOT, soleItemId(mount),
                 "carrying the loot the previous download archived in it, which is what its loss costs");
-        assertNull(entityChunk(paths, DimensionType.field_18954, mountChunk()),
+        assertNull(entityChunk(paths, DimensionType.OVERWORLD, mountChunk()),
                 "and nowhere else: the dimension this session finished in never held it");
         assertFalse(session.isPartialSave(0, 0), "a released mount is not a loss");
     }
@@ -102,16 +102,16 @@ class LiveCaptureSessionResumedMountReleaseTest {
     @Test
     void aMountParkedInThisDimensionIsStillReleasedHere(@TempDir Path temporary) throws Exception {
         Path save = temporary.resolve("save");
-        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.field_18954);
-        writePriorLevelDat(session, save, DimensionType.field_18954, mount());
+        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.OVERWORLD);
+        writePriorLevelDat(session, save, DimensionType.OVERWORLD, mount());
         WorldPaths paths = paths(save);
-        seedHost(paths, DimensionType.field_18954, mountChunk()); // the prior download already wrote the mount's chunk
+        seedHost(paths, DimensionType.OVERWORLD, mountChunk()); // the prior download already wrote the mount's chunk
         AsyncSaveWriter writer = saveWriter(paths);
 
         session.releaseResumedDismountedMount(writer);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the release must not fail the save");
 
-        CompoundTag released = entityChunk(paths, DimensionType.field_18954, mountChunk());
+        NBTTagCompound released = entityChunk(paths, DimensionType.OVERWORLD, mountChunk());
         assertNotNull(released, "routing by the prior tag must not break the case where the two agree");
         assertEquals(MOUNT.toString(), soleEntityUuid(released), "and it is the mount");
         assertFalse(session.isPartialSave(0, 0), "a released mount is not a loss");
@@ -120,8 +120,8 @@ class LiveCaptureSessionResumedMountReleaseTest {
     @Test
     void aMountWhoseDimensionThisDownloadCannotRouteCountsAsLost(@TempDir Path temporary) throws Exception {
         Path save = temporary.resolve("save");
-        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.field_18954);
-        CompoundTag prior = priorPlayerTag(DimensionType.NETHER, mount());
+        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.OVERWORLD);
+        NBTTagCompound prior = priorPlayerTag(DimensionType.NETHER, mount());
         prior.putString("Dimension", "examplepack:skylands");
         writePriorPlayerTag(session, save, prior);
         WorldPaths paths = paths(save);
@@ -132,7 +132,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
 
         assertEquals(1, losses(session), "the mount is gone and the download has to say so");
         assertTrue(session.isPartialSave(0, 0), "so the finish verdict reads partial");
-        assertNull(entityChunk(paths, DimensionType.field_18954, mountChunk()),
+        assertNull(entityChunk(paths, DimensionType.OVERWORLD, mountChunk()),
                 "and nothing is written into the dimension this session merely happened to end in");
     }
 
@@ -187,7 +187,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
     @Test
     void aFreshDownloadReleasesNothingFromTheLevelDatItIsAboutToReplace(@TempDir Path temporary) throws Exception {
         Path save = temporary.resolve("save");
-        LiveCaptureSession session = session(new VersionAdapterImpl(), temporary, DimensionType.field_18954,
+        LiveCaptureSession session = session(new VersionAdapterImpl(), temporary, DimensionType.OVERWORLD,
                 DownloadMode.NEW);
         writePriorLevelDat(session, save, DimensionType.NETHER, mount());
         WorldPaths paths = paths(save);
@@ -228,7 +228,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
     @Test
     void aResumeThatFinishedOnAnotherMountStillReleasesThePriorOne(@TempDir Path temporary) throws Exception {
         Path save = temporary.resolve("save");
-        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.field_18954);
+        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.OVERWORLD);
         writePriorLevelDat(session, save, DimensionType.NETHER, mount());
         seatedOn(session, otherMount(), OTHER_MOUNT);
         WorldPaths paths = paths(save);
@@ -238,7 +238,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
         session.releaseResumedDismountedMount(writer);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the release must not fail the save");
 
-        CompoundTag released = entityChunk(paths, DimensionType.NETHER, mountChunk());
+        NBTTagCompound released = entityChunk(paths, DimensionType.NETHER, mountChunk());
         assertNotNull(released, "the mount ridden away from is a world entity and belongs where it was left");
         assertEquals(MOUNT.toString(), soleEntityUuid(released), "and it is the prior mount, not the fresh one");
         assertFalse(session.isPartialSave(0, 0), "a released mount is not a loss");
@@ -279,7 +279,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
         session.releaseResumedDismountedMount(writer);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the release must not fail the save");
 
-        CompoundTag released = entityChunk(paths, DimensionType.NETHER, mountChunk());
+        NBTTagCompound released = entityChunk(paths, DimensionType.NETHER, mountChunk());
         assertNotNull(released, "a void-world level.dat leaves the release as the mount's only rescue");
         assertEquals(MOUNT.toString(), soleEntityUuid(released), "and it is the prior mount");
         assertFalse(session.isPartialSave(0, 0), "a released mount is not a loss");
@@ -309,7 +309,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
     @Test
     void aResumeWhosePriorSessionParkedNoMountReportsNoLoss(@TempDir Path temporary) throws Exception {
         Path save = temporary.resolve("save");
-        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.field_18954);
+        LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.OVERWORLD);
         writePriorPlayerTag(session, save, priorPlayerTag(DimensionType.NETHER, null));
         AsyncSaveWriter writer = saveWriter(paths(save));
 
@@ -328,8 +328,8 @@ class LiveCaptureSessionResumedMountReleaseTest {
     void aVillagerLeftAboardTheParkedBoatLosesTheTradesItsClientMadeUp(@TempDir Path temporary) throws Exception {
         Path save = temporary.resolve("save");
         LiveCaptureSession session = resumingSession(new VersionAdapterImpl(), temporary, DimensionType.NETHER);
-        CompoundTag villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
-        villager.put("Offers", new CompoundTag());
+        NBTTagCompound villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
+        villager.put("Offers", new NBTTagCompound());
         writePriorLevelDat(session, save, DimensionType.NETHER, EntityFixtures.entityCarrying(
                 EntityFixtures.entityAt("minecraft:boat", MOUNT, MOUNT_X, MOUNT_Y, MOUNT_Z), villager));
         WorldPaths paths = paths(save);
@@ -339,17 +339,17 @@ class LiveCaptureSessionResumedMountReleaseTest {
         session.releaseResumedDismountedMount(writer);
         assertFalse(writer.finish().get(30, TimeUnit.SECONDS).failed(), "the release must not fail the save");
 
-        CompoundTag released = entityChunk(paths, DimensionType.NETHER, mountChunk());
+        NBTTagCompound released = entityChunk(paths, DimensionType.NETHER, mountChunk());
         assertNotNull(released, "a boat shared with a villager is released like any other parked mount");
-        CompoundTag boat = soleEntity(released);
+        NBTTagCompound boat = soleEntity(released);
         assertEquals(MOUNT, EntityMerge.readUuid(boat), "and it is the boat");
-        CompoundTag passenger = solePassenger(boat);
+        NBTTagCompound passenger = solePassenger(boat);
         assertEquals(VILLAGER, EntityMerge.readUuid(passenger),
                 "still carrying the villager that rode with the player");
         assertFalse(passenger.contains("Offers"), "which reaches the archive without the trades its client made up");
     }
 
-    private static CompoundTag mount() {
+    private static NBTTagCompound mount() {
         return EntityFixtures.containerVehicleAt("minecraft:chest_boat", MOUNT, MOUNT_X, MOUNT_Y, MOUNT_Z,
                 MOUNT_LOOT);
     }
@@ -373,7 +373,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
                         "minecraft:diamond", "minecraft:emerald"));
         bankRecoveredContents(session, MOUNT, "minecraft:diamond");
 
-        CompoundTag raw = seatedRawWithEmptyMount();
+        NBTTagCompound raw = seatedRawWithEmptyMount();
         session.restoreSeatedMountContents(raw);
 
         assertEquals(2, mountItems(raw).size(),
@@ -390,7 +390,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
         writePriorLevelDat(session, save, DimensionType.NETHER, null);
         bankRecoveredContents(session, MOUNT, "minecraft:diamond");
 
-        CompoundTag raw = seatedRawWithEmptyMount();
+        NBTTagCompound raw = seatedRawWithEmptyMount();
         session.restoreSeatedMountContents(raw);
 
         assertEquals(1, mountItems(raw).size(),
@@ -398,40 +398,40 @@ class LiveCaptureSessionResumedMountReleaseTest {
     }
 
     /** The fresh seated record as a live client serializes it: the mount is there, its container reads empty. */
-    private static CompoundTag seatedRawWithEmptyMount() {
-        CompoundTag raw = new CompoundTag();
+    private static NBTTagCompound seatedRawWithEmptyMount() {
+        NBTTagCompound raw = new NBTTagCompound();
         PlayerTag.setRootVehicle(raw, MOUNT,
                 EntityFixtures.entityAt("minecraft:chest_boat", MOUNT, MOUNT_X, MOUNT_Y, MOUNT_Z));
         return raw;
     }
 
-    private static ListTag mountItems(CompoundTag raw) {
+    private static NBTTagList mountItems(NBTTagCompound raw) {
         return raw.getCompound("RootVehicle").getCompound("Entity").getList("Items", 10);
     }
 
     private static void bankRecoveredContents(LiveCaptureSession session, UUID uuid, String... itemIds)
             throws Exception {
         RecoveredEntityContent bank = state(session, "recoveredEntityContent");
-        CompoundTag flat = EntityFixtures.entityChunkTagWith(
+        NBTTagCompound flat = EntityFixtures.entityChunkTagWith(
                 EntityFixtures.containerVehicleAt("minecraft:chest_boat", uuid, MOUNT_X, MOUNT_Y, MOUNT_Z, itemIds));
         // The scan hands the bank the region chunk, whose entities sit under Level.Entities at this band.
-        CompoundTag level = new CompoundTag();
+        NBTTagCompound level = new NBTTagCompound();
         level.put("Entities", flat.getList("Entities", 10));
-        CompoundTag chunk = new CompoundTag();
+        NBTTagCompound chunk = new NBTTagCompound();
         chunk.put("Level", level);
         bank.record(chunk);
     }
 
-    private static CompoundTag otherMount() {
+    private static NBTTagCompound otherMount() {
         return EntityFixtures.entityAt("minecraft:chest_boat", OTHER_MOUNT, 8.5, 64.0, 8.5);
     }
 
-    private static CompoundTag priorPlayerTag(DimensionType dimension, @Nullable CompoundTag mount) {
-        CompoundTag player = new CompoundTag();
-        player.putUUID("UUID", PRIOR_PLAYER);
+    private static NBTTagCompound priorPlayerTag(DimensionType dimension, @Nullable NBTTagCompound mount) {
+        NBTTagCompound player = new NBTTagCompound();
+        player.putUniqueId("UUID", PRIOR_PLAYER);
         PlayerTag.setDimension(player, dimension);
         if (mount != null) {
-            CompoundTag root = new CompoundTag();
+            NBTTagCompound root = new NBTTagCompound();
             root.put("Entity", mount);
             player.put("RootVehicle", root);
         }
@@ -439,31 +439,31 @@ class LiveCaptureSessionResumedMountReleaseTest {
     }
 
     private static void writePriorLevelDat(LiveCaptureSession session, Path save, DimensionType dimension,
-            CompoundTag mount) throws Exception {
+            NBTTagCompound mount) throws Exception {
         writePriorPlayerTag(session, save, priorPlayerTag(dimension, mount));
     }
 
     /**
      * Hand-writing the level.dat here would encode one band's layout and diverge from the read under test.
      */
-    private static void writePriorPlayerTag(LiveCaptureSession session, Path save, CompoundTag player)
+    private static void writePriorPlayerTag(LiveCaptureSession session, Path save, NBTTagCompound player)
             throws Exception {
         LevelDataWriter writer = new LevelDataWriterImpl();
         LevelDataWriter.LevelData built = writer.buildLevelData(WorldOutputConfig.DEFAULTS, null);
-        CapturedPlayer captured = new CapturedPlayer(player, BlockPos.ZERO, 0.0F, 0.0F, DimensionType.field_18954,
-                GameType.SURVIVAL, Difficulty.NORMAL);
-        LevelStorage storage = new LevelStorage(save.getParent().toFile(), save.getFileName().toString(), null,
-                DataFixers.getDataFixer());
+        CapturedPlayer captured = new CapturedPlayer(player, BlockPos.ORIGIN, 0.0F, 0.0F, DimensionType.OVERWORLD,
+                GameType.SURVIVAL, EnumDifficulty.NORMAL);
+        SaveHandler storage = new SaveHandler(save.getParent().toFile(), save.getFileName().toString(), null,
+                DataFixesManager.getDataFixer());
         writer.save(storage, built, captured);
         set(session, "levelDatFile", save.resolve("level.dat"));
     }
 
-    private static void seatedOn(LiveCaptureSession session, CompoundTag root, UUID... capturedTree)
+    private static void seatedOn(LiveCaptureSession session, NBTTagCompound root, UUID... capturedTree)
             throws Exception {
-        CompoundTag playerTag = new CompoundTag();
+        NBTTagCompound playerTag = new NBTTagCompound();
         PlayerTag.setRootVehicle(playerTag, capturedTree[0], root);
-        set(session, "capturedPlayer", new CapturedPlayer(playerTag, BlockPos.ZERO, 0f, 0f, DimensionType.NETHER,
-                GameType.SURVIVAL, Difficulty.NORMAL));
+        set(session, "capturedPlayer", new CapturedPlayer(playerTag, BlockPos.ORIGIN, 0f, 0f, DimensionType.NETHER,
+                GameType.SURVIVAL, EnumDifficulty.NORMAL));
         Set<UUID> excluded = state(session, "excludedRootVehicleUuids");
         excluded.addAll(ImmutableList.copyOf(capturedTree));
     }
@@ -509,43 +509,43 @@ class LiveCaptureSessionResumedMountReleaseTest {
 
     private static void seedHost(WorldPaths paths, DimensionType dimension, ChunkPos pos) throws Exception {
         try (WdlRegionStorage region = paths.openRegionStorage(dimension)) {
-            CompoundTag host = new CompoundTag();
-            host.put("Level", new CompoundTag());
+            NBTTagCompound host = new NBTTagCompound();
+            host.put("Level", new NBTTagCompound());
             region.write(pos, host);
         }
     }
 
-    private static @Nullable CompoundTag entityChunk(WorldPaths paths, DimensionType dimension, ChunkPos pos)
+    private static @Nullable NBTTagCompound entityChunk(WorldPaths paths, DimensionType dimension, ChunkPos pos)
             throws Exception {
         try (WdlRegionStorage storage = paths.openRegionStorage(dimension)) {
-            Optional<CompoundTag> read = Optional.ofNullable(storage.read(pos));
+            Optional<NBTTagCompound> read = Optional.ofNullable(storage.read(pos));
             return read.orElse(null);
         }
     }
 
-    private static CompoundTag soleEntity(CompoundTag entityChunk) {
-        ListTag entities = entityChunk.getCompound("Level").getList("Entities", 10);
+    private static NBTTagCompound soleEntity(NBTTagCompound entityChunk) {
+        NBTTagList entities = entityChunk.getCompound("Level").getList("Entities", 10);
         assertEquals(1, entities.size(), "the release writes exactly the one mount");
         return entities.getCompound(0);
     }
 
-    private static String soleEntityUuid(CompoundTag entityChunk) {
-        ListTag entities = entityChunk.getCompound("Level").getList("Entities", 10);
+    private static String soleEntityUuid(NBTTagCompound entityChunk) {
+        NBTTagList entities = entityChunk.getCompound("Level").getList("Entities", 10);
         assertEquals(1, entities.size(), "the release writes exactly the one mount");
         UUID uuid = EntityMerge.readUuid(entities.getCompound(0));
         assertNotNull(uuid, "the written mount keeps the identity the prior tag recorded");
         return uuid.toString();
     }
 
-    private static CompoundTag solePassenger(CompoundTag entity) {
+    private static NBTTagCompound solePassenger(NBTTagCompound entity) {
         assertTrue(entity.contains("Passengers", 9), "the released mount carries a Passengers list");
-        ListTag passengers = entity.getList("Passengers", 10);
+        NBTTagList passengers = entity.getList("Passengers", 10);
         assertEquals(1, passengers.size(), "the fixture seats exactly one passenger");
         return passengers.getCompound(0);
     }
 
-    private static String soleItemId(CompoundTag entity) {
-        ListTag items = entity.getList("Items", 10);
+    private static String soleItemId(NBTTagCompound entity) {
+        NBTTagList items = entity.getList("Items", 10);
         assertEquals(1, items.size(), "the fixture archives exactly one stack");
         return items.getCompound(0).getString("id");
     }
@@ -555,7 +555,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
         field.setAccessible(true);
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
-                DimensionType.getName(DimensionType.field_18954).toString(),
+                DimensionType.getKey(DimensionType.OVERWORLD).toString(),
                 EntityBudget.ofBytes(Long.MAX_VALUE), new PlayerEntityIds(), true, true,
                 new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
         field.set(session, capture);
@@ -628,7 +628,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
     private static final class RefusingEntitySinkAdapter extends DelegatingAdapter {
         private final EntitySink refusing = new StubEntitySink() {
             @Override
-            public @Nullable CompoundTag encodeChunk(List<CompoundTag> entityTags, ChunkPos pos) {
+            public @Nullable NBTTagCompound encodeChunk(List<NBTTagCompound> entityTags, ChunkPos pos) {
                 return null;
             }
         };
@@ -642,7 +642,7 @@ class LiveCaptureSessionResumedMountReleaseTest {
     private static final class ThrowingEntitySinkAdapter extends DelegatingAdapter {
         private final EntitySink throwing = new StubEntitySink() {
             @Override
-            public @Nullable CompoundTag encodeChunk(List<CompoundTag> entityTags, ChunkPos pos) {
+            public @Nullable NBTTagCompound encodeChunk(List<NBTTagCompound> entityTags, ChunkPos pos) {
                 throw new IllegalStateException("a band entity envelope blew up");
             }
         };
@@ -655,13 +655,13 @@ class LiveCaptureSessionResumedMountReleaseTest {
 
     private abstract static class StubEntitySink implements EntitySink {
         @Override
-        public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos,
+        public @Nullable NBTTagCompound encodeChunk(List<Entity> entities, ChunkPos pos,
                 boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
             throw new AssertionError("the release encodes an already-serialized tag, never a live entity");
         }
 
         @Override
-        public @Nullable CompoundTag captureRootVehicle(Entity vehicle,
+        public @Nullable NBTTagCompound captureRootVehicle(Entity vehicle,
                 boolean forceMobPersistence, @Nullable PlayerIds playerIds) {
             throw new AssertionError("the release reads the prior tag, it does not capture a live mount");
         }

@@ -20,11 +20,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.nbt.ByteArrayTag;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagByteArray;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -41,11 +41,11 @@ class MapArchiveTest {
         TestRegistries.bootstrap();
     }
 
-    private static CompoundTag mapData(int colorFill, int scale, DimensionType dimension, boolean locked) {
+    private static NBTTagCompound mapData(int colorFill, int scale, DimensionType dimension, boolean locked) {
         byte[] colors = new byte[16384];
         Arrays.fill(colors, (byte) colorFill);
-        CompoundTag data = new CompoundTag();
-        data.put("colors", new ByteArrayTag(colors));
+        NBTTagCompound data = new NBTTagCompound();
+        data.put("colors", new NBTTagByteArray(colors));
         data.putByte("scale", (byte) scale);
         data.putInt("dimension", dimension.getId()); // vanilla writes the map dimension as an int id
         data.putBoolean("locked", locked);
@@ -54,22 +54,22 @@ class MapArchiveTest {
         return data;
     }
 
-    private static CompoundTag picture(int colorFill) {
-        return mapData(colorFill, 0, DimensionType.field_18954, true);
+    private static NBTTagCompound picture(int colorFill) {
+        return mapData(colorFill, 0, DimensionType.OVERWORLD, true);
     }
 
-    private static Set<Integer> collect(CompoundTag holder) {
+    private static Set<Integer> collect(NBTTagCompound holder) {
         Set<Integer> ids = new LinkedHashSet<>();
         MapIdCollector.collectFromItemList(holder, "Items", ids);
         return ids;
     }
 
     private static final class CollectingSink implements MapArchive.MapDataSink {
-        final Map<Integer, Tag> streamed = new LinkedHashMap<>();
+        final Map<Integer, INBTBase> streamed = new LinkedHashMap<>();
         int fires;
 
         @Override
-        public void accept(int archiveId, Tag dataTag) {
+        public void accept(int archiveId, INBTBase dataTag) {
             fires++;
             streamed.put(archiveId, dataTag);
         }
@@ -95,15 +95,15 @@ class MapArchiveTest {
 
     @Test
     void hashIgnoresLockedAndCentersButTracksColorsScaleDimension() {
-        String base = MapArchive.hashOf(mapData(7, 1, DimensionType.field_18954, true));
-        assertEquals(base, MapArchive.hashOf(mapData(7, 1, DimensionType.field_18954, false)),
+        String base = MapArchive.hashOf(mapData(7, 1, DimensionType.OVERWORLD, true));
+        assertEquals(base, MapArchive.hashOf(mapData(7, 1, DimensionType.OVERWORLD, false)),
                 "a lock-state flip resolves to the same id");
-        CompoundTag recentered = mapData(7, 1, DimensionType.field_18954, true);
+        NBTTagCompound recentered = mapData(7, 1, DimensionType.OVERWORLD, true);
         recentered.putInt("xCenter", 512);
         recentered.putInt("zCenter", -512);
         assertEquals(base, MapArchive.hashOf(recentered), "a recentered map resolves to the same id");
-        assertNotEquals(base, MapArchive.hashOf(mapData(8, 1, DimensionType.field_18954, true)), "colors matter");
-        assertNotEquals(base, MapArchive.hashOf(mapData(7, 2, DimensionType.field_18954, true)), "scale matters");
+        assertNotEquals(base, MapArchive.hashOf(mapData(8, 1, DimensionType.OVERWORLD, true)), "colors matter");
+        assertNotEquals(base, MapArchive.hashOf(mapData(7, 2, DimensionType.OVERWORLD, true)), "scale matters");
         assertNotEquals(base, MapArchive.hashOf(mapData(7, 1, DimensionType.NETHER, true)), "dimension matters");
     }
 
@@ -163,7 +163,7 @@ class MapArchiveTest {
     void remapRewritesHolderItemsToArchiveIds() {
         CollectingSink stream = new CollectingSink();
         MapArchive archive = new MapArchive(MapManifest.empty(), id -> id == 1988 ? picture(1) : picture(2), stream);
-        CompoundTag holder = holderReferencing(sink, 1988, 1993);
+        NBTTagCompound holder = holderReferencing(sink, 1988, 1993);
 
         archive.remap(holder, "Items");
 
@@ -174,10 +174,10 @@ class MapArchiveTest {
     void remappingTheCapturedHolderLeavesTheLiveStackAlone() {
         CollectingSink stream = new CollectingSink();
         MapArchive archive = new MapArchive(MapManifest.empty(), id -> picture(1), stream);
-        // Below 1.15 vanilla ItemStack.save shares the live stack's tag compound instead of copying it, so a
+        // Below 1.15 vanilla ItemStack.write shares the live stack's tag compound instead of copying it, so a
         // capture that does not detach hands the remap the player's own held item.
         ItemStack live = filledMap(1988);
-        CompoundTag holder = holderOf(sink, live);
+        NBTTagCompound holder = holderOf(sink, live);
 
         archive.remap(holder, "Items");
 
@@ -189,8 +189,8 @@ class MapArchiveTest {
 
     @Test
     void renumberingServerResumeReResolvesToTheSameArchiveIds(@TempDir Path directory) throws IOException {
-        CompoundTag pictureP = picture(1);
-        CompoundTag pictureQ = picture(2);
+        NBTTagCompound pictureP = picture(1);
+        NBTTagCompound pictureQ = picture(2);
         Path manifestA = directory.resolve("a").resolve("wdl").resolve("map-ids");
         Path dataA = directory.resolve("a").resolve("data");
         Path manifestB = directory.resolve("b").resolve("wdl").resolve("map-ids");
@@ -199,7 +199,7 @@ class MapArchiveTest {
         CollectingSink sinkA = new CollectingSink();
         MapArchive archiveA = new MapArchive(MapManifest.empty(),
                 id -> id == 1988 ? pictureP : id == 1993 ? pictureQ : null, sinkA);
-        CompoundTag holderA = holderReferencing(sink, 1988, 1993);
+        NBTTagCompound holderA = holderReferencing(sink, 1988, 1993);
         archiveA.remap(holderA, "Items");
         writeDataFiles(dataA, sinkA, archiveA);
         archiveA.manifest().save(manifestA);
@@ -210,7 +210,7 @@ class MapArchiveTest {
         resumed.raiseCounterAbove(MapManifest.highestDataFileId(dataA));
         CollectingSink sinkB = new CollectingSink();
         MapArchive archiveB = new MapArchive(resumed, id -> id == 0 ? pictureQ : id == 1 ? pictureP : null, sinkB);
-        CompoundTag holderB = holderReferencing(sink, 0, 1);
+        NBTTagCompound holderB = holderReferencing(sink, 0, 1);
         archiveB.remap(holderB, "Items");
         writeDataFiles(dataB, sinkB, archiveB);
         archiveB.manifest().save(manifestB);

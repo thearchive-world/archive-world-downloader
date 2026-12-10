@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import journeymap.client.api.model.MapPolygon;
 import journeymap.client.api.model.ShapeProperties;
-import net.minecraft.core.BlockPos;
+import net.minecraft.util.math.BlockPos;
 
 final class CoveragePolygons {
     private static final int OVERLAY_Y = 64;
@@ -55,9 +55,6 @@ final class CoveragePolygons {
         for (int i = 0; i < ring.length; i += 2) {
             points.add(new BlockPos(ring[i], OVERLAY_Y, ring[i + 1]));
         }
-        // The pinned JourneyMap API jar carries its MapPolygon(List) BlockPos parameter in mappings this plain
-        // compile-only pin does not bridge to this band's Mojmap, so it is built reflectively; at runtime JourneyMap
-        // is loaded in the running mappings, where the constructor resolves.
         try {
             return MapPolygon.class.getConstructor(List.class).newInstance(points);
         } catch (ReflectiveOperationException e) {

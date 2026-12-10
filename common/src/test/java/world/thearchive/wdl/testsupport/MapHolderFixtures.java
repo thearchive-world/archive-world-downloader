@@ -3,11 +3,11 @@
 
 package world.thearchive.wdl.testsupport;
 
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.NonNullList;
 
 import world.thearchive.wdl.adapter.ContainerSink;
 
@@ -29,14 +29,14 @@ public final class MapHolderFixtures {
      */
     public static ItemStack shulkerHolding(ItemStack... contents) {
         ItemStack shulker = new ItemStack(Blocks.SHULKER_BOX);
-        CompoundTag blockEntityTag = new CompoundTag();
+        NBTTagCompound blockEntityTag = new NBTTagCompound();
         blockEntityTag.put("Items", ItemFixtures.items(contents));
         shulker.getOrCreateTag().put("BlockEntityTag", blockEntityTag);
         return shulker;
     }
 
     /** The captured {@code Items} holder tag for {@code stacks}, serialized through {@code sink}. */
-    public static CompoundTag holderOf(ContainerSink sink, ItemStack... stacks) {
+    public static NBTTagCompound holderOf(ContainerSink sink, ItemStack... stacks) {
         NonNullList<ItemStack> items = NonNullList.withSize(stacks.length, ItemStack.EMPTY);
         for (int i = 0; i < stacks.length; i++) {
             items.set(i, stacks[i]);
@@ -45,7 +45,7 @@ public final class MapHolderFixtures {
     }
 
     /** A holder whose items are filled maps referencing {@code mapIds}, in order. */
-    public static CompoundTag holderReferencing(ContainerSink sink, int... mapIds) {
+    public static NBTTagCompound holderReferencing(ContainerSink sink, int... mapIds) {
         ItemStack[] maps = new ItemStack[mapIds.length];
         for (int i = 0; i < mapIds.length; i++) {
             maps[i] = filledMap(mapIds[i]);

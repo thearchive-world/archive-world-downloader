@@ -10,10 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import java.nio.file.Path;
 import java.util.Properties;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.animal.Wolf;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.entity.passive.EntityWolf;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,7 @@ class LiveCaptureSessionPlayerIdsTest {
         assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory), config,
-                null, DimensionType.field_18954, DimensionType.field_18954,
+                null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
@@ -57,10 +57,10 @@ class LiveCaptureSessionPlayerIdsTest {
     }
 
     private static String savedOwner(LiveCaptureSession session) {
-        Wolf wolf = new Wolf(HeadlessLevel.get());
-        wolf.setTame(true);
-        wolf.setOwnerUUID(SERVER);
-        CompoundTag saved = session.encodeSingleEntity(wolf, new ChunkPos(0, 0),
+        EntityWolf wolf = new EntityWolf(HeadlessLevel.get());
+        wolf.setTamed(true);
+        wolf.setOwnerId(SERVER);
+        NBTTagCompound saved = session.encodeSingleEntity(wolf, new ChunkPos(0, 0),
                 LiveCaptureSession.EntitySource.RECONSTRUCTED);
         assertNotNull(saved);
         return saved.getString("OwnerUUID");

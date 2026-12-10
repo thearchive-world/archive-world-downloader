@@ -8,12 +8,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
-import net.minecraft.core.Registry;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.entity.EntityType;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.server.SPacketSpawnMob;
+import net.minecraft.util.registry.IRegistry;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.core.StayPut;
@@ -47,11 +47,11 @@ public final class DespawningMobs {
      * default; {@code equipped} answers the stack held for a slot, empty when none is.
      */
     public static int facts(Packet<?> spawn, IntFunction<@Nullable Object> value,
-            Function<EquipmentSlot, ItemStack> equipped, MobDataIds ids) {
-        if (!(spawn instanceof ClientboundAddMobPacket)) {
+            Function<EntityEquipmentSlot, ItemStack> equipped, MobDataIds ids) {
+        if (!(spawn instanceof SPacketSpawnMob)) {
             return 0;
         }
-        EntityType<?> type = Registry.ENTITY_TYPE.method_7326(((ClientboundAddMobPacket) spawn).getType());
+        EntityType<?> type = IRegistry.ENTITY_TYPE.get(((SPacketSpawnMob) spawn).getEntityType());
         if (type == null || !listed(type)) {
             return 0;
         }
@@ -60,7 +60,7 @@ public final class DespawningMobs {
     }
 
     private static boolean carriesSign(EntityType<?> type, IntFunction<@Nullable Object> value,
-            Function<EquipmentSlot, ItemStack> equipped, MobDataIds ids) {
+            Function<EntityEquipmentSlot, ItemStack> equipped, MobDataIds ids) {
         return present(value.apply(ids.customName))
                 || (FISH.contains(type) && Boolean.TRUE.equals(value.apply(ids.fishFromBucket)))
                 || (type == EntityType.ENDERMAN && present(value.apply(ids.carriedBlock)))
@@ -71,8 +71,8 @@ public final class DespawningMobs {
         return value instanceof Optional && ((Optional<?>) value).isPresent();
     }
 
-    private static boolean holdsUnnaturalGear(EntityType<?> type, Function<EquipmentSlot, ItemStack> equipped) {
-        for (EquipmentSlot slot : NaturalEquipment.PICKUP_SLOTS) {
+    private static boolean holdsUnnaturalGear(EntityType<?> type, Function<EntityEquipmentSlot, ItemStack> equipped) {
+        for (EntityEquipmentSlot slot : NaturalEquipment.PICKUP_SLOTS) {
             ItemStack stack = equipped.apply(slot);
             if (!stack.isEmpty() && !NaturalEquipment.isNaturalFor(type, slot, stack)) {
                 return true;

@@ -12,10 +12,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagInt;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,25 +47,25 @@ final class ChunkFlushPlan {
     static LongSet replacedIn(ChunkPos pos, LongSet replacedBlockKeys) {
         LongOpenHashSet inChunk = new LongOpenHashSet();
         for (long posKey : replacedBlockKeys) {
-            if (new ChunkPos(BlockPos.method_10488(posKey)).equals(pos)) {
+            if (new ChunkPos(BlockPos.fromLong(posKey)).equals(pos)) {
                 inChunk.add(posKey);
             }
         }
         return inChunk;
     }
 
-    static MergeTally foldChunkStashes(CompoundTag tag, ChunkPos pos, ContainerSink containerSink,
-            LecternSink lecternSink, Map<BlockPos, CompoundTag> containers,
-            Map<BlockPos, CompoundTag> lecterns, Map<BlockPos, CompoundTag> holders) {
+    static MergeTally foldChunkStashes(NBTTagCompound tag, ChunkPos pos, ContainerSink containerSink,
+            LecternSink lecternSink, Map<BlockPos, NBTTagCompound> containers,
+            Map<BlockPos, NBTTagCompound> lecterns, Map<BlockPos, NBTTagCompound> holders) {
         MergeTally items = ContainerMerge.mergeChunkStash(containerSink, tag, pos, containers);
         MergeTally books = ContainerMerge.mergeLecternChunkStash(lecternSink, tag, pos, lecterns);
         MergeTally fields = ContainerMerge.mergeHolderChunkStash(tag, pos, holders);
         return sum(items, books, fields);
     }
 
-    static MergeTally foldResidualHolders(CompoundTag onDisk, ChunkPos pos, ContainerSink containerSink,
-            LecternSink lecternSink, Map<BlockPos, CompoundTag> containers,
-            Map<BlockPos, CompoundTag> lecterns) {
+    static MergeTally foldResidualHolders(NBTTagCompound onDisk, ChunkPos pos, ContainerSink containerSink,
+            LecternSink lecternSink, Map<BlockPos, NBTTagCompound> containers,
+            Map<BlockPos, NBTTagCompound> lecterns) {
         MergeTally items = ContainerMerge.mergeChunkStash(containerSink, onDisk, pos, containers);
         MergeTally books = ContainerMerge.mergeLecternChunkStash(lecternSink, onDisk, pos, lecterns);
         return sum(items, books);
@@ -88,9 +88,9 @@ final class ChunkFlushPlan {
      * carry-forward it was captured there would blank what an earlier visit saved.
      */
     static List<BlockPos> landingHolderPositions(ChunkSnapshotSource snapshot,
-            Map<BlockPos, CompoundTag> holders) {
+            Map<BlockPos, NBTTagCompound> holders) {
         List<BlockPos> landing = new ArrayList<>();
-        for (Map.Entry<BlockPos, CompoundTag> holder : holders.entrySet()) {
+        for (Map.Entry<BlockPos, NBTTagCompound> holder : holders.entrySet()) {
             if (holderLandsAt(snapshot, holder.getKey(), holder.getValue())) {
                 landing.add(holder.getKey());
             }
@@ -98,8 +98,8 @@ final class ChunkFlushPlan {
         return landing;
     }
 
-    static boolean holderLandsAt(ChunkSnapshotSource snapshot, BlockPos pos, CompoundTag holder) {
-        for (CompoundTag blockEntity : snapshot.blockEntities()) {
+    static boolean holderLandsAt(ChunkSnapshotSource snapshot, BlockPos pos, NBTTagCompound holder) {
+        for (NBTTagCompound blockEntity : snapshot.blockEntities()) {
             if (NbtMerge.isBlockEntityAt(blockEntity, pos) && ContainerMerge.recordedTypeMatches(holder, blockEntity)) {
                 return true;
             }
@@ -109,16 +109,16 @@ final class ChunkFlushPlan {
 
     static void recordWrittenBlockEntities(ChunkSnapshotSource snapshot, Long2ObjectMap<String> record,
             Map<String, String> canonicalTypeIds) {
-        for (CompoundTag blockEntity : snapshot.blockEntities()) {
-            IntTag x = blockEntity.get("x") instanceof IntTag ? (IntTag) blockEntity.get("x") : null;
-            IntTag y = blockEntity.get("y") instanceof IntTag ? (IntTag) blockEntity.get("y") : null;
-            IntTag z = blockEntity.get("z") instanceof IntTag ? (IntTag) blockEntity.get("z") : null;
+        for (NBTTagCompound blockEntity : snapshot.blockEntities()) {
+            NBTTagInt x = blockEntity.get("x") instanceof NBTTagInt ? (NBTTagInt) blockEntity.get("x") : null;
+            NBTTagInt y = blockEntity.get("y") instanceof NBTTagInt ? (NBTTagInt) blockEntity.get("y") : null;
+            NBTTagInt z = blockEntity.get("z") instanceof NBTTagInt ? (NBTTagInt) blockEntity.get("z") : null;
             if (x == null || y == null || z == null) {
                 continue;
             }
-            BlockPos pos = new BlockPos(x.getAsInt(), y.getAsInt(), z.getAsInt());
+            BlockPos pos = new BlockPos(x.getInt(), y.getInt(), z.getInt());
             String id = blockEntity.getString("id");
-            record.put(pos.asLong(), canonicalTypeIds.computeIfAbsent(id, key -> key));
+            record.put(pos.toLong(), canonicalTypeIds.computeIfAbsent(id, key -> key));
         }
     }
 

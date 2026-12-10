@@ -12,8 +12,8 @@ import java.nio.file.Path;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -50,7 +50,7 @@ class LiveCaptureSessionFinishOrderTest {
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         TestRegistries.bootstrap();
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
@@ -85,8 +85,8 @@ class LiveCaptureSessionFinishOrderTest {
         return new MapArchive(MapManifest.empty(), id -> null, (archiveId, dataTag) -> {});
     }
 
-    private static CompoundTag mapData() {
-        CompoundTag data = new CompoundTag();
+    private static NBTTagCompound mapData() {
+        NBTTagCompound data = new NBTTagCompound();
         data.putString("dimension", "minecraft:overworld");
         data.putByteArray("colors", new byte[16384]);
         return data;

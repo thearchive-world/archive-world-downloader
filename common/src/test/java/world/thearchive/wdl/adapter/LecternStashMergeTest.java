@@ -12,15 +12,15 @@ import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPos;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagString;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -40,23 +40,23 @@ class LecternStashMergeTest {
 
     private static ItemStack writtenBook(String title) {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
-        CompoundTag tag = book.getOrCreateTag();
+        NBTTagCompound tag = book.getOrCreateTag();
         tag.putString("title", title);
         tag.putString("author", "Author");
         tag.putInt("generation", 0);
         tag.putBoolean("resolved", true);
-        ListTag pages = new ListTag();
-        pages.add(new StringTag(Component.Serializer.toJson(new TextComponent("only page"))));
+        NBTTagList pages = new NBTTagList();
+        pages.add(new NBTTagString(ITextComponent.Serializer.toJson(new TextComponentString("only page"))));
         tag.put("pages", pages);
         return book;
     }
 
-    private CompoundTag bookHolder(String title, int page) {
+    private NBTTagCompound bookHolder(String title, int page) {
         return sink.captureBook(writtenBook(title), page);
     }
 
-    private static String titleAt(CompoundTag lecternTag) {
-        ItemStack back = ItemStack.of(lecternTag.getCompound("Book"));
+    private static String titleAt(NBTTagCompound lecternTag) {
+        ItemStack back = ItemStack.read(lecternTag.getCompound("Book"));
         assertTrue(!back.isEmpty(), "the merged lectern carries a decodable Book");
         return back.getTag().getString("title");
     }
@@ -64,11 +64,11 @@ class LecternStashMergeTest {
     @Test
     void mergeLecternChunkStashFillsTheMatchingLecternAndDrainsOnlyThatChunksEntries() {
         BlockPos lecternPos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(
+        NBTTagCompound chunkTag = chunkTagWith(
                 blockEntity("minecraft:lectern", 10, 70, 20),
                 blockEntity("minecraft:chest", 11, 70, 20));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(lecternPos, bookHolder("Bound Here", 2));
         BlockPos elsewhere = new BlockPos(100, 70, 200);
         stash.put(elsewhere, bookHolder("Other Chunk", 0));
@@ -80,8 +80,8 @@ class LecternStashMergeTest {
                 "the flushed chunk's stash entry is drained as the tag leaves memory");
         assertTrue(stash.containsKey(elsewhere), "another chunk's stash entry is left until its own flush");
 
-        ListTag blockEntities = chunkTag.getCompound("Level").getList("TileEntities", 10);
-        CompoundTag lectern = findByPos(blockEntities, 10, 70, 20);
+        NBTTagList blockEntities = chunkTag.getCompound("Level").getList("TileEntities", 10);
+        NBTTagCompound lectern = findByPos(blockEntities, 10, 70, 20);
         assertEquals("Bound Here", titleAt(lectern), "the lectern gains exactly the captured book");
         assertEquals(2, (lectern.contains("Page") ? lectern.getInt("Page") : -1), "the reading page lands too");
         assertFalse(findByPos(blockEntities, 11, 70, 20).contains("Book"), "the neighbor block entity is untouched");
@@ -90,9 +90,9 @@ class LecternStashMergeTest {
     @Test
     void mergeLecternChunkStashDrainsButDoesNotMergeWhenNoBlockEntityAtThePos() {
         BlockPos pos = new BlockPos(1, 64, 1);
-        CompoundTag chunkTag = chunkTagWith(blockEntity("minecraft:lectern", 2, 64, 1));
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity("minecraft:lectern", 2, 64, 1));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, bookHolder("Lost", 0));
 
         int merged = ContainerMerge.mergeLecternChunkStash(sink, chunkTag, new ChunkPos(pos), stash).merged();

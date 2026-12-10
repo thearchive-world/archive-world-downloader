@@ -8,11 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.village.class_1144;
-import net.minecraft.village.class_1145;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.village.MerchantRecipe;
+import net.minecraft.village.MerchantRecipeList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -31,9 +31,9 @@ class MerchantOfferScrubTest {
 
     @Test
     void inventedTradesAreDroppedFromTheEntity() {
-        CompoundTag villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
+        NBTTagCompound villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
         villager.put("Offers", offers());
-        CompoundTag chunk = EntityFixtures.entityChunkTagWith(villager);
+        NBTTagCompound chunk = EntityFixtures.entityChunkTagWith(villager);
 
         assertEquals(1, MerchantOfferScrub.stripInventedOffers(chunk), "the one node carrying them is counted");
 
@@ -42,11 +42,11 @@ class MerchantOfferScrubTest {
 
     @Test
     void theInventedCareerGoesWithTheTradesItWasMadeUpToPick() {
-        CompoundTag villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
+        NBTTagCompound villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
         villager.put("Offers", offers());
         villager.putInt("Career", 4);
         villager.putInt("CareerLevel", 1);
-        CompoundTag chunk = EntityFixtures.entityChunkTagWith(villager);
+        NBTTagCompound chunk = EntityFixtures.entityChunkTagWith(villager);
 
         MerchantOfferScrub.stripInventedOffers(chunk);
 
@@ -56,10 +56,10 @@ class MerchantOfferScrubTest {
 
     @Test
     void theSyncedProfessionSurvives() {
-        CompoundTag villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
+        NBTTagCompound villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
         villager.put("Offers", offers());
         villager.putInt("Profession", 2); // the server tells the client this one, so it is real
-        CompoundTag chunk = EntityFixtures.entityChunkTagWith(villager);
+        NBTTagCompound chunk = EntityFixtures.entityChunkTagWith(villager);
 
         MerchantOfferScrub.stripInventedOffers(chunk);
 
@@ -69,9 +69,9 @@ class MerchantOfferScrubTest {
 
     @Test
     void aMerchantRidingSomethingIsReached() {
-        CompoundTag rider = EntityFixtures.entity("minecraft:villager", RIDER);
+        NBTTagCompound rider = EntityFixtures.entity("minecraft:villager", RIDER);
         rider.put("Offers", offers());
-        CompoundTag chunk = EntityFixtures
+        NBTTagCompound chunk = EntityFixtures
                 .entityChunkTagWith(EntityFixtures.entityCarrying(
                         EntityFixtures.entity("minecraft:boat", VILLAGER), rider));
 
@@ -82,9 +82,9 @@ class MerchantOfferScrubTest {
 
     @Test
     void everyCarryingNodeIsCounted() {
-        CompoundTag first = EntityFixtures.entity("minecraft:villager", VILLAGER);
+        NBTTagCompound first = EntityFixtures.entity("minecraft:villager", VILLAGER);
         first.put("Offers", offers());
-        CompoundTag second = EntityFixtures.entity("minecraft:wandering_trader", RIDER);
+        NBTTagCompound second = EntityFixtures.entity("minecraft:wandering_trader", RIDER);
         second.put("Offers", offers());
 
         assertEquals(2, MerchantOfferScrub.stripInventedOffers(EntityFixtures.entityChunkTagWith(first, second)));
@@ -92,7 +92,7 @@ class MerchantOfferScrubTest {
 
     @Test
     void anEntityCarryingNoneIsUntouchedAndUncounted() {
-        CompoundTag chunk = EntityFixtures
+        NBTTagCompound chunk = EntityFixtures
                 .entityChunkTagWith(EntityFixtures.entity("minecraft:villager", VILLAGER));
 
         assertEquals(0, MerchantOfferScrub.stripInventedOffers(chunk));
@@ -102,14 +102,14 @@ class MerchantOfferScrubTest {
 
     @Test
     void aChunkTagWithNoEntityListIsIgnored() {
-        assertEquals(0, MerchantOfferScrub.stripInventedOffers(new CompoundTag()));
+        assertEquals(0, MerchantOfferScrub.stripInventedOffers(new NBTTagCompound()));
     }
 
     @Test
     void aBareRecordIsScrubbedWithoutBeingWrappedInChunkShape() {
-        CompoundTag rider = EntityFixtures.entity("minecraft:villager", RIDER);
+        NBTTagCompound rider = EntityFixtures.entity("minecraft:villager", RIDER);
         rider.put("Offers", offers());
-        CompoundTag record = EntityFixtures.entityCarrying(
+        NBTTagCompound record = EntityFixtures.entityCarrying(
                 EntityFixtures.entity("minecraft:boat", VILLAGER), rider);
 
         assertEquals(1, MerchantOfferScrub.stripInventedOffersFromRecord(record),
@@ -121,9 +121,9 @@ class MerchantOfferScrubTest {
 
     @Test
     void aCareerWithNoTradeListIsDroppedButNotCounted() {
-        CompoundTag villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
+        NBTTagCompound villager = EntityFixtures.entity("minecraft:villager", VILLAGER);
         villager.putInt("Career", 4);
-        CompoundTag chunk = EntityFixtures.entityChunkTagWith(villager);
+        NBTTagCompound chunk = EntityFixtures.entityChunkTagWith(villager);
 
         assertEquals(0, MerchantOfferScrub.stripInventedOffers(chunk),
                 "counting these would report every villager the download saw and say nothing about invention");
@@ -131,15 +131,15 @@ class MerchantOfferScrubTest {
         assertFalse(node(chunk, VILLAGER).contains("Career"), "it is still dropped, being equally made up");
     }
 
-    private static CompoundTag offers() {
-        class_1145 offers = new class_1145();
-        offers.add(new class_1144(new ItemStack(Items.EMERALD, 1), ItemFixtures.stack("minecraft:diamond")));
-        return offers.method_3557();
+    private static NBTTagCompound offers() {
+        MerchantRecipeList offers = new MerchantRecipeList();
+        offers.add(new MerchantRecipe(new ItemStack(Items.EMERALD, 1), ItemFixtures.stack("minecraft:diamond")));
+        return offers.write();
     }
 
-    private static CompoundTag node(CompoundTag chunk, UUID uuid) {
+    private static NBTTagCompound node(NBTTagCompound chunk, UUID uuid) {
         for (int i = 0; i < chunk.getList("Entities", 10).size(); i++) {
-            CompoundTag found = EntityTreeWalk.byUuid(chunk.getList("Entities", 10).getCompound(i)).get(uuid);
+            NBTTagCompound found = EntityTreeWalk.byUuid(chunk.getList("Entities", 10).getCompound(i)).get(uuid);
             if (found != null) {
                 return found;
             }
@@ -147,7 +147,7 @@ class MerchantOfferScrubTest {
         throw new AssertionError("no node " + uuid);
     }
 
-    private static int intOr(CompoundTag tag, String key, int fallback) {
+    private static int intOr(NBTTagCompound tag, String key, int fallback) {
         return tag.contains(key) ? tag.getInt(key) : fallback;
     }
 }

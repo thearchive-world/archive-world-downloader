@@ -3,24 +3,24 @@
 
 package world.thearchive.wdl.adapter.impl;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 
 import world.thearchive.wdl.adapter.LecternSink;
 
 public final class LecternSinkImpl implements LecternSink {
     @Override
-    public CompoundTag captureBook(ItemStack book, int page) {
-        CompoundTag tag = new CompoundTag();
-        tag.put("Book", book.save(new CompoundTag()));
+    public NBTTagCompound captureBook(ItemStack book, int page) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.put("Book", book.write(new NBTTagCompound()));
         tag.putInt("Page", page);
         return tag.copy();
     }
 
     @Override
-    public CompoundTag merge(CompoundTag lecternBlockEntityTag, CompoundTag capturedBookHolder) {
+    public NBTTagCompound merge(NBTTagCompound lecternBlockEntityTag, NBTTagCompound capturedBookHolder) {
         // Copy so the captured chunk tag's block entity is replaced wholesale, never mutated in place.
-        CompoundTag merged = lecternBlockEntityTag.copy();
+        NBTTagCompound merged = lecternBlockEntityTag.copy();
         merged.put("Book", capturedBookHolder.getCompound("Book"));
         merged.putInt("Page", capturedBookHolder.getInt("Page"));
         return merged;

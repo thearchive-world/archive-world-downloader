@@ -23,11 +23,11 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -88,15 +88,15 @@ class LiveCaptureSessionHolderCounterTest {
         LiveCaptureSession session = session(temporary);
         WorldPaths paths = paths(temporary.resolve("save"));
         try (WdlRegionStorage storage = regionStorage(paths)) {
-            CompoundTag host = new CompoundTag();
-            host.put("Level", new CompoundTag());
+            NBTTagCompound host = new NBTTagCompound();
+            host.put("Level", new NBTTagCompound());
             storage.write(chunk, host);
         }
         AtomicInteger counterAtRegionOpen = new AtomicInteger(Integer.MIN_VALUE);
         AsyncSaveWriter writer = session.bindWorldOpen(paths, imagelessArchive(),
                 () -> recordingWriter(paths, counterAtRegionOpen));
-        CompoundTag frame = EntityFixtures.entity("minecraft:item_frame", FRAME);
-        frame.put("Item", ((ListTag) holderOf(sink, filledMap(SESSION_MAP_ID)).get("Items"))
+        NBTTagCompound frame = EntityFixtures.entity("minecraft:item_frame", FRAME);
+        frame.put("Item", ((NBTTagList) holderOf(sink, filledMap(SESSION_MAP_ID)).get("Items"))
                 .getCompound(0));
         bufferEntity(session, FRAME, chunk, frame);
 
@@ -144,7 +144,7 @@ class LiveCaptureSessionHolderCounterTest {
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         assertTrue(config.remapMapIds(), "the holder's map takes an archive number only with the remap on");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
@@ -157,7 +157,7 @@ class LiveCaptureSessionHolderCounterTest {
 
     private static WorldPaths paths(Path save) throws Exception {
         WorldPaths paths = new VersionAdapterImpl().worldPaths(save);
-        Files.createDirectories(paths.regionDirectory(DimensionType.field_18954));
+        Files.createDirectories(paths.regionDirectory(DimensionType.OVERWORLD));
         return paths;
     }
 
@@ -175,25 +175,25 @@ class LiveCaptureSessionHolderCounterTest {
     }
 
     private static WdlRegionStorage regionStorage(WorldPaths paths) {
-        return paths.openRegionStorage(DimensionType.field_18954);
+        return paths.openRegionStorage(DimensionType.OVERWORLD);
     }
 
     private int chestMapIdOnDisk(WorldPaths paths) throws Exception {
         try (WdlRegionStorage storage = regionStorage(paths)) {
-            CompoundTag chunkTag = Optional.ofNullable(storage.read(chunk))
+            NBTTagCompound chunkTag = Optional.ofNullable(storage.read(chunk))
                     .orElseThrow(() -> new AssertionError("chunk not on disk"));
-            CompoundTag chestTag = findByPos(chunkTag, chest.getX(), chest.getY(), chest.getZ());
+            NBTTagCompound chestTag = findByPos(chunkTag, chest.getX(), chest.getY(), chest.getZ());
             return mapIdOf(chestTag.getList("Items", 10).getCompound(0));
         }
     }
 
     private int frameMapIdOnDisk(WorldPaths paths) throws Exception {
         try (WdlRegionStorage storage = regionStorage(paths)) {
-            CompoundTag chunkTag = Optional.ofNullable(storage.read(chunk))
+            NBTTagCompound chunkTag = Optional.ofNullable(storage.read(chunk))
                     .orElseThrow(() -> new AssertionError("chunk not on disk"));
-            ListTag entities = chunkTag.getCompound("Level").getList("Entities", 10);
+            NBTTagList entities = chunkTag.getCompound("Level").getList("Entities", 10);
             for (int i = 0; i < entities.size(); i++) {
-                CompoundTag entity = entities.getCompound(i);
+                NBTTagCompound entity = entities.getCompound(i);
                 if (FRAME.equals(EntityMerge.readUuid(entity))) {
                     return mapIdOf(entity.getCompound("Item"));
                 }
@@ -202,8 +202,8 @@ class LiveCaptureSessionHolderCounterTest {
         }
     }
 
-    private static int mapIdOf(CompoundTag item) {
-        CompoundTag itemTag = item.getCompound("tag");
+    private static int mapIdOf(NBTTagCompound item) {
+        NBTTagCompound itemTag = item.getCompound("tag");
         assertTrue(itemTag.contains("map"), "guard: the holder on disk carries a map number");
         return itemTag.contains("map", 99) ? itemTag.getInt("map") : -1;
     }
@@ -214,13 +214,13 @@ class LiveCaptureSessionHolderCounterTest {
         captured.put(pos, snapshot);
     }
 
-    private static void stashContainer(LiveCaptureSession session, BlockPos pos, CompoundTag holder)
+    private static void stashContainer(LiveCaptureSession session, BlockPos pos, NBTTagCompound holder)
             throws Exception {
         Map<BlockPos, StashHolder> stash = state(session, "containerStash");
         stash.put(pos, StashHolder.of(holder));
     }
 
-    private static void bufferEntity(LiveCaptureSession session, UUID uuid, ChunkPos pos, CompoundTag tag)
+    private static void bufferEntity(LiveCaptureSession session, UUID uuid, ChunkPos pos, NBTTagCompound tag)
             throws Exception {
         EntityBuffer buffer = state(session, "entityBuffer");
         buffer.accumulate(uuid, pos, tag);

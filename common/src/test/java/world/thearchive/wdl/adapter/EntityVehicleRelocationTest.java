@@ -20,13 +20,13 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -81,7 +81,7 @@ class EntityVehicleRelocationTest {
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the drain hit no hard error");
-        List<CompoundTag> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
+        List<NBTTagCompound> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
         assertEquals(2, written.size(), "the vehicle is written where it now is as well as where it was");
         assertTrue(written.stream().allMatch(EntityMerge::hasCapturedContent),
                 "and BOTH copies carry the contents, so which one vanilla keeps on load stops mattering");
@@ -104,10 +104,10 @@ class EntityVehicleRelocationTest {
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the drain hit no hard error");
-        List<CompoundTag> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
+        List<NBTTagCompound> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
         assertEquals(2, written.size(), "the vehicle is written where it now is as well as where it was");
         assertTrue(written.stream().allMatch(vehicle -> EntityMerge.hasCapturedContent(
-                ((ListTag) vehicle.get("Passengers")).getCompound(0))),
+                ((NBTTagList) vehicle.get("Passengers")).getCompound(0))),
                 "and the chested passenger carries its contents in BOTH copies, as a root container vehicle does");
     }
 
@@ -128,10 +128,10 @@ class EntityVehicleRelocationTest {
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the drain hit no hard error");
-        List<CompoundTag> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
+        List<NBTTagCompound> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
         assertEquals(2, written.size(), "the vehicle is written where it now is as well as where it was");
         assertTrue(written.stream().allMatch(
-                vehicle -> ((ListTag) vehicle.get("Passengers")).getCompound(0).contains("Offers")),
+                vehicle -> ((NBTTagList) vehicle.get("Passengers")).getCompound(0).contains("Offers")),
                 "and the villager riding it carries its trades in BOTH copies, as a chested passenger does");
     }
 
@@ -152,7 +152,7 @@ class EntityVehicleRelocationTest {
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the drain hit no hard error");
-        List<CompoundTag> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
+        List<NBTTagCompound> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
         assertEquals(1, written.size(), "one chunk file, one copy");
         assertEquals((short) 42, written.get(0).contains("Air") ? written.get(0).getShort("Air") : (short) -1,
                 "the re-flush of the same chunk is written, since the read-merge makes it lossless");
@@ -178,7 +178,7 @@ class EntityVehicleRelocationTest {
         AsyncSaveWriter.SaveResult result = writer.finish().get(30, TimeUnit.SECONDS);
 
         assertFalse(result.failed(), "the drain hit no hard error");
-        List<CompoundTag> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
+        List<NBTTagCompound> written = entitiesOnDisk(paths, VEHICLE, opened, drifted);
         assertEquals(2, written.size(), "a re-open is a fresh capture, so it is written where the vehicle now is");
         assertTrue(written.stream().allMatch(EntityMerge::hasCapturedContent),
                 "and neither copy is the empty one this guard exists to prevent");
@@ -197,7 +197,7 @@ class EntityVehicleRelocationTest {
         session.flushEntityChunk(writer, opened);
         writer.finish().get(30, TimeUnit.SECONDS);
 
-        CompoundTag folded = session.foldRidingVehicleContents(entity(VEHICLE));
+        NBTTagCompound folded = session.foldRidingVehicleContents(entity(VEHICLE));
 
         assertTrue(EntityMerge.hasCapturedContent(folded),
                 "the mount the player is riding at finish carries the contents its earlier open captured");
@@ -220,7 +220,7 @@ class EntityVehicleRelocationTest {
         writer.finish().get(30, TimeUnit.SECONDS);
         int archivedId = mapIdOf(retainedHolder(session, VEHICLE));
 
-        CompoundTag mount = session.foldRidingVehicleContents(entity(VEHICLE));
+        NBTTagCompound mount = session.foldRidingVehicleContents(entity(VEHICLE));
 
         assertEquals(archivedId, mapIdOf(mount),
                 "the retained holder was already remapped, so folding it into the ridden mount must keep the "
@@ -228,17 +228,17 @@ class EntityVehicleRelocationTest {
                         + "the mount ends up naming another map's picture, or none");
     }
 
-    private static int mapIdOf(CompoundTag tag) {
-        ListTag items = (ListTag) tag.get("Items");
-        CompoundTag itemTag = (CompoundTag) ((CompoundTag) items.get(0)).get("tag");
+    private static int mapIdOf(NBTTagCompound tag) {
+        NBTTagList items = (NBTTagList) tag.get("Items");
+        NBTTagCompound itemTag = (NBTTagCompound) ((NBTTagCompound) items.get(0)).get("tag");
         return itemTag.getInt("map");
     }
 
     @SuppressWarnings("unchecked")
-    private static CompoundTag retainedHolder(LiveCaptureSession session, UUID uuid) throws Exception {
+    private static NBTTagCompound retainedHolder(LiveCaptureSession session, UUID uuid) throws Exception {
         Field field = LiveCaptureSession.class.getDeclaredField("foldedContainerVehicles");
         field.setAccessible(true);
-        return ((Map<UUID, CompoundTag>) field.get(session)).get(uuid);
+        return ((Map<UUID, NBTTagCompound>) field.get(session)).get(uuid);
     }
 
     private static void bindArchive(LiveCaptureSession session, MapArchive archive) throws Exception {
@@ -247,29 +247,30 @@ class EntityVehicleRelocationTest {
         field.set(session, archive);
     }
 
-    private static Set<String> itemIds(CompoundTag entity) {
+    private static Set<String> itemIds(NBTTagCompound entity) {
         Set<String> ids = new HashSet<>();
-        if (entity.get("Items") instanceof ListTag) {
-            ListTag items = (ListTag) entity.get("Items");
+        if (entity.get("Items") instanceof NBTTagList) {
+            NBTTagList items = (NBTTagList) entity.get("Items");
             for (int i = 0; i < items.size(); i++) {
-                ids.add(((CompoundTag) items.get(i)).getString("id"));
+                ids.add(((NBTTagCompound) items.get(i)).getString("id"));
             }
         }
         return ids;
     }
 
-    private static List<CompoundTag> entitiesOnDisk(WorldPaths paths, UUID uuid, ChunkPos... positions)
+    private static List<NBTTagCompound> entitiesOnDisk(WorldPaths paths, UUID uuid, ChunkPos... positions)
             throws Exception {
-        List<CompoundTag> found = new ArrayList<>();
-        try (WdlRegionStorage storage = paths.openRegionStorage(DimensionType.field_18954)) {
+        List<NBTTagCompound> found = new ArrayList<>();
+        try (WdlRegionStorage storage = paths.openRegionStorage(DimensionType.OVERWORLD)) {
             for (ChunkPos pos : positions) {
-                CompoundTag chunkTag = Optional.ofNullable(storage.read(pos)).orElse(null);
-                if (chunkTag == null || !(chunkTag.getCompound("Level").get("Entities") instanceof ListTag)) {
+                NBTTagCompound chunkTag = Optional.ofNullable(storage.read(pos)).orElse(null);
+                if (chunkTag == null || !(chunkTag.getCompound("Level").get("Entities") instanceof NBTTagList)) {
                     continue;
                 }
-                ListTag entities = (ListTag) chunkTag.getCompound("Level").get("Entities");
+                NBTTagList entities = (NBTTagList) chunkTag.getCompound("Level").get("Entities");
                 for (int i = 0; i < entities.size(); i++) {
-                    CompoundTag entity = entities.get(i) instanceof CompoundTag ? (CompoundTag) entities.get(i) : null;
+                    NBTTagCompound entity = entities.get(i) instanceof NBTTagCompound ? (NBTTagCompound) entities.get(i)
+                            : null;
                     if (entity != null && uuid.equals(EntityMerge.readUuid(entity))) {
                         found.add(entity);
                     }
@@ -291,7 +292,7 @@ class EntityVehicleRelocationTest {
         assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
@@ -300,16 +301,16 @@ class EntityVehicleRelocationTest {
 
     private static WorldPaths paths(Path save) throws Exception {
         WorldPaths paths = new VersionAdapterImpl().worldPaths(save);
-        Files.createDirectories(paths.regionDirectory(DimensionType.field_18954));
+        Files.createDirectories(paths.regionDirectory(DimensionType.OVERWORLD));
         return paths;
     }
 
     /** Seed a host region chunk at each position so the entity folds have terrain to land inside. */
     private static void seedHosts(WorldPaths paths, ChunkPos... positions) throws Exception {
-        try (WdlRegionStorage region = paths.openRegionStorage(DimensionType.field_18954)) {
+        try (WdlRegionStorage region = paths.openRegionStorage(DimensionType.OVERWORLD)) {
             for (ChunkPos pos : positions) {
-                CompoundTag host = new CompoundTag();
-                host.put("Level", new CompoundTag());
+                NBTTagCompound host = new NBTTagCompound();
+                host.put("Level", new NBTTagCompound());
                 region.write(pos, host);
             }
         }
@@ -325,49 +326,49 @@ class EntityVehicleRelocationTest {
                 new SaveProgress());
     }
 
-    private static CompoundTag entity(UUID uuid) {
-        CompoundTag entity = new CompoundTag();
-        entity.putUUID("UUID", uuid);
+    private static NBTTagCompound entity(UUID uuid) {
+        NBTTagCompound entity = new NBTTagCompound();
+        entity.putUniqueId("UUID", uuid);
         return entity;
     }
 
-    private static CompoundTag carrying(CompoundTag vehicle, CompoundTag passenger) {
-        ListTag passengers = new ListTag();
+    private static NBTTagCompound carrying(NBTTagCompound vehicle, NBTTagCompound passenger) {
+        NBTTagList passengers = new NBTTagList();
         passengers.add(passenger);
         vehicle.put("Passengers", passengers);
         return vehicle;
     }
 
-    private static CompoundTag entityWithAir(UUID uuid, short air) {
-        CompoundTag entity = entity(uuid);
+    private static NBTTagCompound entityWithAir(UUID uuid, short air) {
+        NBTTagCompound entity = entity(uuid);
         entity.putShort("Air", air);
         return entity;
     }
 
-    private CompoundTag capturedItems(ItemStack stack) {
+    private NBTTagCompound capturedItems(ItemStack stack) {
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(0, stack);
         return sink.captureItems(items);
     }
 
-    private static void stashEntityContainer(LiveCaptureSession session, UUID uuid, CompoundTag holder)
+    private static void stashEntityContainer(LiveCaptureSession session, UUID uuid, NBTTagCompound holder)
             throws Exception {
-        Map<UUID, CompoundTag> stash = state(session, "entityContainerStash");
+        Map<UUID, NBTTagCompound> stash = state(session, "entityContainerStash");
         stash.put(uuid, holder);
     }
 
-    private static CompoundTag capturedTrades() {
-        CompoundTag holder = new CompoundTag();
-        holder.put("Offers", new CompoundTag());
+    private static NBTTagCompound capturedTrades() {
+        NBTTagCompound holder = new NBTTagCompound();
+        holder.put("Offers", new NBTTagCompound());
         return holder;
     }
 
-    private static void stashMerchant(LiveCaptureSession session, UUID uuid, CompoundTag holder) throws Exception {
-        Map<UUID, CompoundTag> stash = state(session, "merchantStash");
+    private static void stashMerchant(LiveCaptureSession session, UUID uuid, NBTTagCompound holder) throws Exception {
+        Map<UUID, NBTTagCompound> stash = state(session, "merchantStash");
         stash.put(uuid, holder);
     }
 
-    private static void bufferEntity(LiveCaptureSession session, UUID uuid, ChunkPos pos, CompoundTag tag)
+    private static void bufferEntity(LiveCaptureSession session, UUID uuid, ChunkPos pos, NBTTagCompound tag)
             throws Exception {
         EntityBuffer buffer = state(session, "entityBuffer");
         buffer.accumulate(uuid, pos, tag);

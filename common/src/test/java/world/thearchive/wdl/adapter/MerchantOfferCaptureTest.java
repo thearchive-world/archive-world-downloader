@@ -8,14 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.village.class_1144;
-import net.minecraft.village.class_1145;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTUtil;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.village.MerchantRecipe;
+import net.minecraft.village.MerchantRecipeList;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -36,9 +36,9 @@ class MerchantOfferCaptureTest {
     private static ItemStack lodestoneCompass() {
         ItemStack compass = new ItemStack(Items.COMPASS);
         BlockPos pos = new BlockPos(128, 64, -512);
-        CompoundTag tag = compass.getOrCreateTag();
-        tag.put("LodestonePos", NbtUtils.writeBlockPos(pos));
-        tag.putString("LodestoneDimension", DimensionType.getName(DimensionType.field_18954).toString());
+        NBTTagCompound tag = compass.getOrCreateTag();
+        tag.put("LodestonePos", NBTUtil.writeBlockPos(pos));
+        tag.putString("LodestoneDimension", DimensionType.getKey(DimensionType.OVERWORLD).toString());
         tag.putBoolean("LodestoneTracked", true);
         return compass;
     }
@@ -49,28 +49,28 @@ class MerchantOfferCaptureTest {
         return map;
     }
 
-    private static class_1145 offering(ItemStack sell) {
-        class_1145 offers = new class_1145();
-        offers.add(new class_1144(new ItemStack(Items.EMERALD, 1), sell));
+    private static MerchantRecipeList offering(ItemStack sell) {
+        MerchantRecipeList offers = new MerchantRecipeList();
+        offers.add(new MerchantRecipe(new ItemStack(Items.EMERALD, 1), sell));
         return offers;
     }
 
-    private static CompoundTag holderSelling(ItemStack sell) {
+    private static NBTTagCompound holderSelling(ItemStack sell) {
         return MerchantOfferCapture.serialize(offering(sell));
     }
 
-    private static CompoundTag sellItemTag(CompoundTag holder) {
+    private static NBTTagCompound sellItemTag(NBTTagCompound holder) {
         return holder.getCompound("Offers").getList("Recipes", 10).getCompound(0)
                 .getCompound("sell").getCompound("tag");
     }
 
-    private static boolean sellHasLodestoneTarget(CompoundTag holder) {
+    private static boolean sellHasLodestoneTarget(NBTTagCompound holder) {
         return sellItemTag(holder).contains("LodestonePos");
     }
 
     @Test
     void serializeRoundTripsOffersUnderRecipes() {
-        CompoundTag holder = MerchantOfferCapture.serialize(offering(new ItemStack(Items.DIAMOND)));
+        NBTTagCompound holder = MerchantOfferCapture.serialize(offering(new ItemStack(Items.DIAMOND)));
 
         assertEquals(1, holder.getCompound("Offers").getList("Recipes", 10).size(), "one offer under Recipes");
         assertFalse(holder.contains("Xp"),
@@ -79,14 +79,14 @@ class MerchantOfferCaptureTest {
 
     @Test
     void serializeWritesNoTradeExperienceKey() {
-        CompoundTag holder = MerchantOfferCapture.serialize(new class_1145());
+        NBTTagCompound holder = MerchantOfferCapture.serialize(new MerchantRecipeList());
 
         assertFalse(holder.contains("Xp"), "the capture writes no trade-experience key at this band");
     }
 
     @Test
     void scrubBlanksLodestoneTargetOnSellItem() {
-        CompoundTag holder = holderSelling(lodestoneCompass());
+        NBTTagCompound holder = holderSelling(lodestoneCompass());
         assertTrue(sellHasLodestoneTarget(holder), "precondition: the sell compass carries a target");
 
         MerchantOfferCapture.scrubAndRemapOffers(holder, true, null);
@@ -96,7 +96,7 @@ class MerchantOfferCaptureTest {
 
     @Test
     void scrubLeavesTargetWhenCoordinatesKept() {
-        CompoundTag holder = holderSelling(lodestoneCompass());
+        NBTTagCompound holder = holderSelling(lodestoneCompass());
 
         MerchantOfferCapture.scrubAndRemapOffers(holder, false, null);
 
@@ -105,7 +105,7 @@ class MerchantOfferCaptureTest {
 
     @Test
     void remapsSellFilledMapIdThroughArchive() {
-        CompoundTag holder = holderSelling(filledMap(7));
+        NBTTagCompound holder = holderSelling(filledMap(7));
         MapArchive archive = new MapArchive(MapManifest.empty(), sessionId -> null, (archiveId, dataTag) -> {});
 
         MerchantOfferCapture.scrubAndRemapOffers(holder, false, archive);
@@ -116,7 +116,7 @@ class MerchantOfferCaptureTest {
     @Test
     void remappingTheCapturedOffersLeavesTheLiveSellStackAlone() {
         ItemStack live = filledMap(7);
-        CompoundTag holder = holderSelling(live);
+        NBTTagCompound holder = holderSelling(live);
         MapArchive archive = new MapArchive(MapManifest.empty(), sessionId -> null, (archiveId, dataTag) -> {});
 
         MerchantOfferCapture.scrubAndRemapOffers(holder, false, archive);
@@ -131,11 +131,11 @@ class MerchantOfferCaptureTest {
         ItemStack live = filledMap(7);
         MapArchive archive = new MapArchive(MapManifest.empty(), sessionId -> null, (archiveId, dataTag) -> {});
 
-        CompoundTag first = holderSelling(live);
+        NBTTagCompound first = holderSelling(live);
         MerchantOfferCapture.scrubAndRemapOffers(first, false, archive);
         // Read before the second pass: a holder that still aliases the live stack would report the later id here.
         int firstId = sellItemTag(first).getInt("map");
-        CompoundTag second = holderSelling(live);
+        NBTTagCompound second = holderSelling(live);
         MerchantOfferCapture.scrubAndRemapOffers(second, false, archive);
 
         assertEquals(firstId, sellItemTag(second).getInt("map"),
@@ -144,7 +144,7 @@ class MerchantOfferCaptureTest {
 
     @Test
     void scrubIgnoresHolderWithNoOffers() {
-        CompoundTag holder = new CompoundTag();
+        NBTTagCompound holder = new NBTTagCompound();
 
         MerchantOfferCapture.scrubAndRemapOffers(holder, true, null);
 
@@ -153,7 +153,7 @@ class MerchantOfferCaptureTest {
 
     @Test
     void scrubSkipsRecipeWithNoSell() {
-        CompoundTag holder = holderSelling(new ItemStack(Items.DIAMOND));
+        NBTTagCompound holder = holderSelling(new ItemStack(Items.DIAMOND));
         holder.getCompound("Offers").getList("Recipes", 10).getCompound(0).remove("sell");
 
         MerchantOfferCapture.scrubAndRemapOffers(holder, true, null);

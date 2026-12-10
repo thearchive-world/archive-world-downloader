@@ -9,9 +9,9 @@ import static world.thearchive.wdl.testsupport.MapHolderFixtures.filledMap;
 
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -22,8 +22,8 @@ import world.thearchive.wdl.testsupport.TestRegistries;
 
 /**
  * The finish-time player capture must hand the map-id remap a copy, not the stacks the player is holding. Below 1.15
- * vanilla {@code ItemStack.save} puts the live stack's own {@code tag} compound into its output, so a capture that does
- * not copy lets the remap rewrite the held item's map id.
+ * vanilla {@code ItemStack.write} puts the live stack's own {@code tag} compound into its output, so a capture that
+ * does not copy lets the remap rewrite the held item's map id.
  */
 class PlayerCaptureAliasTest {
     @BeforeAll
@@ -31,7 +31,7 @@ class PlayerCaptureAliasTest {
         TestRegistries.bootstrap();
     }
 
-    private static final class HeadlessPlayer extends Player {
+    private static final class HeadlessPlayer extends EntityPlayer {
         HeadlessPlayer() {
             super(HeadlessLevel.get(), new GameProfile(UUID.randomUUID(), "wdl-test"));
         }
@@ -51,8 +51,8 @@ class PlayerCaptureAliasTest {
     void remappingTheCapturedInventoryLeavesTheHeldStackAlone() {
         ItemStack live = filledMap(1988);
         HeadlessPlayer player = new HeadlessPlayer();
-        player.inventory.items.set(0, live);
-        CompoundTag raw = new PlayerSinkImpl().capturePlayer(player);
+        player.inventory.mainInventory.set(0, live);
+        NBTTagCompound raw = new PlayerSinkImpl().capturePlayer(player);
         MapArchive archive = new MapArchive(MapManifest.empty(), sessionId -> null, (archiveId, dataTag) -> {});
 
         archive.remap(raw, "Inventory");
@@ -62,7 +62,7 @@ class PlayerCaptureAliasTest {
                 "the held stack keeps the server's map id, so a carried map still renders");
     }
 
-    private static int firstInventoryMapId(CompoundTag raw) {
+    private static int firstInventoryMapId(NBTTagCompound raw) {
         return raw.getList("Inventory", 10).getCompound(0).getCompound("tag").getInt("map");
     }
 }

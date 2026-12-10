@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class UiLiteralEnrollmentTest {
-    private static final String NEEDLE = "new TextComponent(";
+    private static final String NEEDLE = "new TextComponentString(";
 
     private static final List<Path> VIEW_ROOTS = ImmutableList.of(
             Paths.get("src/main/java/world/thearchive/wdl"),
@@ -61,9 +61,9 @@ class UiLiteralEnrollmentTest {
         assertEquals(
                 new TreeMap<>(ACKNOWLEDGED_UI_LITERALS),
                 found,
-                "The view layer's new TextComponent(...) inventory changed. Every user-facing\n"
-                        + "string must be a Component.translatable(...) keyed under wdl.*, never a\n"
-                        + "hardcoded literal. Component.literal is only for a data value or a\n"
+                "The view layer's new TextComponentString(...) inventory changed. Every user-facing\n"
+                        + "string must be a TextComponentTranslation keyed under wdl.*, never a\n"
+                        + "hardcoded literal. A TextComponentString is only for a data value or a\n"
                         + "non-linguistic glyph. Classify the change: make it a translation key if it\n"
                         + "is text, or enroll it in ACKNOWLEDGED_UI_LITERALS with a note if it is not.");
     }

@@ -17,13 +17,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.LevelType;
-import net.minecraft.world.level.storage.LevelStorage;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.GameRules;
+import net.minecraft.world.GameType;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.storage.SaveHandler;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -72,31 +71,32 @@ public final class LevelDataWriterImpl implements LevelDataWriter {
     @Override
     public LevelDataWriter.LevelData buildLevelData(WorldOutputConfig worldOutput, @Nullable String worldName) {
         WorldType worldType = worldOutput.worldType();
-        LevelType levelType = worldType == WorldType.DEFAULT ? LevelType.NORMAL : LevelType.FLAT;
+        net.minecraft.world.WorldType levelType = worldType == WorldType.DEFAULT ? net.minecraft.world.WorldType.DEFAULT
+                : net.minecraft.world.WorldType.FLAT;
         long seed = worldType == WorldType.VOID ? 0L : worldOutput.worldSeed();
         boolean generateMapFeatures = worldType != WorldType.VOID && worldOutput.generateFeatures();
 
-        LevelSettings settings = new LevelSettings(seed, GameType.SURVIVAL, generateMapFeatures, false, levelType);
+        WorldSettings settings = new WorldSettings(seed, GameType.SURVIVAL, generateMapFeatures, false, levelType);
         if (worldType == WorldType.VOID) {
-            settings.setLevelTypeOptions(voidGeneratorOptions());
+            settings.setGeneratorOptions(voidGeneratorOptions());
         }
         // Cheats are the world-defaults master's to impose; with it off cheats fall back to off here.
         if (worldOutput.overrideWorldDefaults() && worldOutput.allowCommands()) {
-            settings.enableSinglePlayerCommands();
+            settings.enableCommands();
         }
 
         String levelName = worldName == null || worldName.isEmpty() ? LEVEL_NAME : worldName;
-        net.minecraft.world.level.storage.LevelData levelData = new net.minecraft.world.level.storage.LevelData(
+        net.minecraft.world.storage.WorldInfo levelData = new net.minecraft.world.storage.WorldInfo(
                 settings, levelName);
         // Vanilla treats a level.dat whose initialized flag is false as new and replaces the spawn on first open.
         levelData.setInitialized(true);
-        GameRuleResolution gameRuleResolution = applyGameRules(levelData.getGameRules(), worldOutput);
+        GameRuleResolution gameRuleResolution = applyGameRules(levelData.getGameRulesInstance(), worldOutput);
         levelData.setDayTime(NOON);
         return new LevelDataWriter.LevelData(levelData, gameRuleResolution);
     }
 
     /**
-     * Empty layers cannot express a void world because {@code FlatLevelGeneratorSettings.fromObject} falls back to the
+     * Empty layers cannot express a void world because {@code FlatGenSettings.createFlatGenerator} falls back to the
      * default flat preset on an empty layer list, so the void is a one-block air layer, which leaves the whole column
      * air.
      */
@@ -117,7 +117,7 @@ public final class LevelDataWriterImpl implements LevelDataWriter {
     public void warmWorldgen() {}
 
     private static GameRuleResolution applyGameRules(GameRules gameRules, WorldOutputConfig worldOutput) {
-        Set<String> availableIds = gameRules.createTag().getAllKeys();
+        Set<String> availableIds = gameRules.write().keySet();
         GameRuleSchema schema = new GameRuleSchema() {
             @Override
             public boolean hasRule(String id) {
@@ -126,18 +126,18 @@ public final class LevelDataWriterImpl implements LevelDataWriter {
 
             @Override
             public boolean acceptsValue(String id, String rawValue) {
-                GameRules.class_1440 rule = gameRules.method_16301(id);
+                GameRules.Value rule = gameRules.get(id);
                 return rule != null && valueParses(rule, rawValue);
             }
         };
         GameRuleResolution resolution = worldOutput.resolveGameRules(curatedByBandId(), schema);
-        CompoundTag ruleTag = gameRules.createTag();
+        NBTTagCompound ruleTag = gameRules.write();
         for (Map.Entry<String, String> rule : resolution.effective().entrySet()) {
             if (availableIds.contains(rule.getKey())) {
                 ruleTag.putString(rule.getKey(), rule.getValue());
             }
         }
-        gameRules.loadFromTag(ruleTag);
+        gameRules.read(ruleTag);
         for (String id : resolution.droppedInvalidValues()) {
             LOGGER.warn("ignoring game-rule override gamerule.{}: its value does not parse for this rule", id);
         }
@@ -155,12 +155,12 @@ public final class LevelDataWriterImpl implements LevelDataWriter {
         return byBandId;
     }
 
-    private static boolean valueParses(GameRules.class_1440 rule, String rawValue) {
-        GameRules.class_2166 type = rule.method_8477();
-        if (type == GameRules.class_2166.field_17497) {
+    private static boolean valueParses(GameRules.Value rule, String rawValue) {
+        GameRules.ValueType type = rule.getType();
+        if (type == GameRules.ValueType.BOOLEAN_VALUE) {
             return "true".equals(rawValue) || "false".equals(rawValue);
         }
-        if (type == GameRules.class_2166.field_17498) {
+        if (type == GameRules.ValueType.NUMERICAL_VALUE) {
             try {
                 Integer.parseInt(rawValue);
                 return true;
@@ -176,14 +176,14 @@ public final class LevelDataWriterImpl implements LevelDataWriter {
         GameRules gameRules = new GameRules();
         List<CuratedGameRule> rules = new ArrayList<>();
         for (CuratedSpec spec : CURATED_GAME_RULES) {
-            GameRules.class_1440 rule = gameRules.method_16301(spec.bandId());
+            GameRules.Value rule = gameRules.get(spec.bandId());
             if (rule == null) {
                 continue; // a curated rule with no rule at this band is omitted
             }
-            if (rule.method_8477() == GameRules.class_2166.field_17497) {
+            if (rule.getType() == GameRules.ValueType.BOOLEAN_VALUE) {
                 rules.add(new CuratedGameRule(spec.wdlId(), spec.bandId(), spec.curatedValue(), "true", "false"));
             } else {
-                String enabled = String.valueOf(rule.method_8476());
+                String enabled = String.valueOf(rule.getInt());
                 rules.add(new CuratedGameRule(spec.wdlId(), spec.bandId(), spec.curatedValue(), enabled, "0"));
             }
         }
@@ -207,16 +207,16 @@ public final class LevelDataWriterImpl implements LevelDataWriter {
     }
 
     @Override
-    public void save(LevelStorage storage, LevelDataWriter.LevelData data, @Nullable CapturedPlayer player) {
+    public void save(SaveHandler storage, LevelDataWriter.LevelData data, @Nullable CapturedPlayer player) {
         if (player == null) {
             // level.dat's "Player" is the only copy of the player record at this band and this write carries
             // none, so writing unconditionally destroys a prior download's record, silently.
-            if (!Files.exists(storage.getFolder().toPath().resolve("level.dat"))) {
-                storage.saveLevelData(data.worldData(), null);
+            if (!Files.exists(storage.getWorldDirectory().toPath().resolve("level.dat"))) {
+                storage.saveWorldInfoWithPlayer(data.worldData(), null);
             }
             return;
         }
-        net.minecraft.world.level.storage.LevelData levelData = data.worldData();
+        net.minecraft.world.storage.WorldInfo levelData = data.worldData();
         levelData.setGameType(player.gameType());
         levelData.setSpawn(player.spawnPos());
         levelData.setDifficulty(player.difficulty());
@@ -225,19 +225,19 @@ public final class LevelDataWriterImpl implements LevelDataWriter {
         // with it.
         player.playerTag().remove("UUIDMost");
         player.playerTag().remove("UUIDLeast");
-        storage.saveLevelData(levelData, player.playerTag());
+        storage.saveWorldInfoWithPlayer(levelData, player.playerTag());
     }
 
     @Override
-    public @Nullable CompoundTag readPriorPlayer(Path levelDatFile) {
+    public @Nullable NBTTagCompound readPriorPlayer(Path levelDatFile) {
         if (!Files.exists(levelDatFile)) {
             return null;
         }
         try (InputStream input = Files.newInputStream(levelDatFile)) {
-            CompoundTag root = NbtIo.readCompressed(input);
-            return root.get("Data") instanceof CompoundTag
-                    && ((CompoundTag) root.get("Data")).get("Player") instanceof CompoundTag
-                            ? (CompoundTag) ((CompoundTag) root.get("Data")).get("Player")
+            NBTTagCompound root = CompressedStreamTools.readCompressed(input);
+            return root.get("Data") instanceof NBTTagCompound
+                    && ((NBTTagCompound) root.get("Data")).get("Player") instanceof NBTTagCompound
+                            ? (NBTTagCompound) ((NBTTagCompound) root.get("Data")).get("Player")
                             : null;
         } catch (IOException e) {
             throw new UncheckedIOException("failed to read the prior player data " + levelDatFile, e);

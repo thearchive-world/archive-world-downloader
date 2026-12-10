@@ -58,7 +58,7 @@ final class ResumeFlow {
             return;
         }
         if (start.classification() == TargetClassification.RESUME_EXISTING) {
-            Path savesDirectory = Minecraft.getInstance().getLevelSource().getLevelPath("");
+            Path savesDirectory = Minecraft.getInstance().getSaveLoader().getWorldFolder("");
             DownloadTarget target = TargetResolver.resolveResume(start.target().folderName(), savesDirectory)
                     .withOrigin(start.target().origin());
             if (!DownloadFolders.isWdlManaged(savesDirectory.resolve(target.folderName()))) {
@@ -87,7 +87,7 @@ final class ResumeFlow {
         if (start.classification() == TargetClassification.RESUME_EXISTING) {
             // The managed gate ahead of the already-a-download reply: pointing the player at
             // /wdl resume for a folder that is not a wdl download would send them into a dead end.
-            Path savesDirectory = Minecraft.getInstance().getLevelSource().getLevelPath("");
+            Path savesDirectory = Minecraft.getInstance().getSaveLoader().getWorldFolder("");
             if (!DownloadFolders.isWdlManaged(savesDirectory.resolve(start.target().folderName()))) {
                 bridge.sendChat(ChatCopy.refuseOccupant(start.target().folderName(), true));
             } else {
@@ -112,7 +112,7 @@ final class ResumeFlow {
             bridge.sendChat(ChatCopy.joinMultiplayer());
             return;
         }
-        Path savesDirectory = Minecraft.getInstance().getLevelSource().getLevelPath("");
+        Path savesDirectory = Minecraft.getInstance().getSaveLoader().getWorldFolder("");
         DownloadTarget target = DownloadFolders.resolveManagedResume(name, savesDirectory);
         if (target == null) {
             bridge.sendChat(ChatCopy.noSuchDownload(name));
@@ -140,7 +140,7 @@ final class ResumeFlow {
             return null;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        Path savesDirectory = minecraft.getLevelSource().getLevelPath("");
+        Path savesDirectory = minecraft.getSaveLoader().getWorldFolder("");
         DownloadTarget target = TargetResolver.resolveNew(name, LocalDate.now(),
                 configSupplier.get().appendDateSuffix())
                 .withOrigin(deliberate ? DownloadTarget.Origin.FLOW_DELIBERATE : DownloadTarget.Origin.FLOW_AUTO);
@@ -176,7 +176,7 @@ final class ResumeFlow {
      */
     private void confirmThenResume(DownloadTarget target, String folderName) {
         WdlConfig config = configSupplier.get();
-        Path savesDirectory = Minecraft.getInstance().getLevelSource().getLevelPath("");
+        Path savesDirectory = Minecraft.getInstance().getSaveLoader().getWorldFolder("");
         Path saveFolder = savesDirectory.resolve(folderName);
         SinglePlayerTaint.TaintState taint = SinglePlayerTaint.classify(saveFolder);
         SinglePlayerTaint.Decision decision = SinglePlayerTaint.decide(taint, config.blockTaintedResume());
@@ -187,16 +187,16 @@ final class ResumeFlow {
                     RestoreSource pinned = source.get();
                     deferScreen.accept(() -> {
                         Minecraft minecraft = Minecraft.getInstance();
-                        minecraft.setScreen(ResumeConfirm.createRestore(
+                        minecraft.displayGuiScreen(ResumeConfirm.createRestore(
                                 "wdl.screen.downloads.confirm_restore_blocked",
                                 folderName, sourceZipName(pinned),
                                 RestoreOperation.nextSnapshotName(savesDirectory, folderName), config.zipOnResume(),
                                 () -> {
-                                    minecraft.setScreen(null);
+                                    minecraft.displayGuiScreen(null);
                                     Wdl.launchRestore(savesDirectory, folderName, pinned);
                                 },
                                 () -> {
-                                    minecraft.setScreen(null);
+                                    minecraft.displayGuiScreen(null);
                                     bridge.sendChat(ChatCopy.resumeCancelled());
                                 }));
                     });
@@ -221,13 +221,13 @@ final class ResumeFlow {
                 boolean backupHere = config.zipOnResume() && !mismatch;
                 Runnable onContinue = () -> gateMapIdMismatch(folderName, mismatch, config.zipOnResume(), () -> {
                     startDownload.accept(target);
-                    Minecraft.getInstance().setScreen(null);
+                    Minecraft.getInstance().displayGuiScreen(null);
                 });
                 Runnable onCancel = () -> {
-                    minecraft.setScreen(null);
+                    minecraft.displayGuiScreen(null);
                     bridge.sendChat(ChatCopy.resumeCancelled());
                 };
-                minecraft.setScreen(source.isPresent()
+                minecraft.displayGuiScreen(source.isPresent()
                         ? ResumeConfirm.createTaintedRestorable(folderName, sourceZipName(source.get()),
                                 FinalizeOutputs.nextBackupName(savesDirectory, folderName), backupHere,
                                 onContinue, onCancel)
@@ -252,16 +252,16 @@ final class ResumeFlow {
         }
         deferScreen.accept(() -> {
             Minecraft minecraft = Minecraft.getInstance();
-            minecraft.setScreen(ResumeConfirm.create("wdl.screen.downloads.confirm_map_id_mismatch",
+            minecraft.displayGuiScreen(ResumeConfirm.create("wdl.screen.downloads.confirm_map_id_mismatch",
                     folderName,
-                    FinalizeOutputs.nextBackupName(minecraft.getLevelSource().getLevelPath(""), folderName),
+                    FinalizeOutputs.nextBackupName(minecraft.getSaveLoader().getWorldFolder(""), folderName),
                     backupHere,
                     () -> {
-                        minecraft.setScreen(null);
+                        minecraft.displayGuiScreen(null);
                         proceed.run();
                     },
                     () -> {
-                        minecraft.setScreen(null);
+                        minecraft.displayGuiScreen(null);
                         bridge.sendChat(ChatCopy.resumeCancelled());
                     }));
         });
@@ -274,16 +274,16 @@ final class ResumeFlow {
         }
         deferScreen.accept(() -> {
             Minecraft minecraft = Minecraft.getInstance();
-            minecraft.setScreen(ResumeConfirm.create("wdl.screen.downloads.merge",
+            minecraft.displayGuiScreen(ResumeConfirm.create("wdl.screen.downloads.merge",
                     folderName,
-                    FinalizeOutputs.nextBackupName(minecraft.getLevelSource().getLevelPath(""), folderName),
+                    FinalizeOutputs.nextBackupName(minecraft.getSaveLoader().getWorldFolder(""), folderName),
                     config.zipOnResume(),
                     () -> {
                         startDownload.accept(target);
-                        minecraft.setScreen(null);
+                        minecraft.displayGuiScreen(null);
                     },
                     () -> {
-                        minecraft.setScreen(null);
+                        minecraft.displayGuiScreen(null);
                         bridge.sendChat(ChatCopy.resumeCancelled());
                     }));
         });

@@ -15,8 +15,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
 import org.apache.logging.log4j.LogManager;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -36,8 +36,8 @@ class MapWriteTaskTest {
                 "failed to write map data {}", "it renders blank in the reopened world");
     }
 
-    private static CompoundTag mapData() {
-        CompoundTag data = new CompoundTag();
+    private static NBTTagCompound mapData() {
+        NBTTagCompound data = new NBTTagCompound();
         data.putString("dimension", "minecraft:overworld");
         data.putByteArray("colors", new byte[16384]);
         return data;
@@ -51,9 +51,9 @@ class MapWriteTaskTest {
         LiveCaptureSession.mapWriteTask(dataDirectory, "map_7", mapData(), failures, lossLog()).run();
 
         assertEquals(0, failures.get(), "a successful write counts no failure");
-        CompoundTag envelope;
+        NBTTagCompound envelope;
         try (InputStream in = Files.newInputStream(dataDirectory.resolve("map_7.dat"))) {
-            envelope = NbtIo.readCompressed(in);
+            envelope = CompressedStreamTools.readCompressed(in);
         }
         assertEquals("minecraft:overworld", envelope.getCompound("data").getString("dimension"),
                 "the map reached disk under its key carrying the caller's own tag");
@@ -115,7 +115,7 @@ class MapWriteTaskTest {
     void aRewriteBlockedAtItsStagedFileIsCountedAndKeepsTheEarlierPicture(@TempDir Path save) throws Exception {
         Path dataDirectory = save.resolve("data");
         AtomicInteger failures = new AtomicInteger();
-        CompoundTag later = mapData();
+        NBTTagCompound later = mapData();
         later.putString("dimension", "minecraft:the_nether");
         try (LogCapture captured = LogCapture.attach(MapWriteTaskTest.class.getName())) {
             CaptureLossLog loss = lossLog();
@@ -128,9 +128,9 @@ class MapWriteTaskTest {
             assertEquals(1, captured.count(), "the loss log takes one line for the blocked rewrite");
             assertTrue(captured.rendered(0).contains("map_7"), "the line names the map the rewrite lost");
         }
-        CompoundTag envelope;
+        NBTTagCompound envelope;
         try (InputStream in = Files.newInputStream(dataDirectory.resolve("map_7.dat"))) {
-            envelope = NbtIo.readCompressed(in);
+            envelope = CompressedStreamTools.readCompressed(in);
         }
         assertEquals("minecraft:overworld", envelope.getCompound("data").getString("dimension"),
                 "the blocked rewrite left the earlier picture on disk");

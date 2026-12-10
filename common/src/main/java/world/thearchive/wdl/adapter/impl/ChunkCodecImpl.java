@@ -8,21 +8,21 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.LongArrayTag;
-import net.minecraft.world.chunk.storage.class_1205;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.chunk.ChunkStatus;
-import net.minecraft.world.level.chunk.DataLayer;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagLongArray;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.NibbleArray;
+import net.minecraft.world.chunk.storage.AnvilChunkLoader;
+import net.minecraft.world.gen.Heightmap;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.ChunkCodec;
@@ -31,8 +31,8 @@ import world.thearchive.wdl.adapter.ChunkSnapshotSource;
 public final class ChunkCodecImpl implements ChunkCodec {
     private static final ShortList[] NO_POST_PROCESSING = new ShortList[0];
 
-    // The 1.13.2 chunk NBT version. Vanilla class_1205 stamps this literal, and it is what a 1.13.2 client reads back
-    // as the chunk DataVersion.
+    // The 1.13.2 chunk NBT version. Vanilla's AnvilChunkLoader stamps this literal, and it is what a 1.13.2 client
+    // reads back as the chunk DataVersion.
     private static final int CHUNK_DATA_VERSION = 1631;
 
     private static final int SECTION_LAYER_BYTES = 2048;
@@ -47,39 +47,39 @@ public final class ChunkCodecImpl implements ChunkCodec {
      * <p>Light is read off each section's own layers: the block layer is always present, and the sky layer only in a
      * dimension that has sky light. A copy is taken so nothing live crosses to the writer thread.
      *
-     * <p>Below 1.15 a block entity's items serialize through vanilla {@code ItemStack.save}, which puts the live
+     * <p>Below 1.15 a block entity's items serialize through vanilla {@code ItemStack.write}, which puts the live
      * stack's own {@code tag} compound into its output, so each block-entity tag is detached before the snapshot
      * carries it: the snapshot is encoded on the writer thread, and the client keeps nothing it could reach.
      */
     @Override
-    public ChunkSnapshotSource capture(LevelChunk chunk) {
-        Level level = chunk.getLevel();
+    public ChunkSnapshotSource capture(Chunk chunk) {
+        World level = chunk.getWorld();
         ChunkPos pos = chunk.getPos();
-        boolean hasSkyLight = level.getDimension().isHasSkyLight();
+        boolean hasSkyLight = level.getDimension().hasSkyLight();
 
-        LevelChunkSection[] sections = chunk.getSections();
+        ChunkSection[] sections = chunk.getSections();
         int minSectionY = 0;
         List<ChunkSnapshotSource.SectionData> sectionData = new ArrayList<>(sections.length);
         for (int sectionY = 0; sectionY < sections.length; sectionY++) {
             // A null slot is an all-air, untransmitted section.
-            LevelChunkSection live = sections[sectionY];
+            ChunkSection live = sections[sectionY];
             if (live == null) {
                 continue;
             }
-            DataLayer blockLight = copyLayer(live.method_3946());
-            DataLayer skyLight = hasSkyLight ? copyLayer(live.method_3947()) : null;
+            NibbleArray blockLight = copyLayer(live.getBlockLight());
+            NibbleArray skyLight = hasSkyLight ? copyLayer(live.getSkyLight()) : null;
             sectionData.add(new ChunkSnapshotSource.SectionData(sectionY,
                     copySection(sectionY, hasSkyLight, live), blockLight, skyLight));
         }
 
-        Map<Heightmap.Types, long[]> heightmaps = new EnumMap<>(Heightmap.Types.class);
-        for (Heightmap.Types type : chunk.method_17063()) {
-            heightmaps.put(type, chunk.method_17079(type).getRawData().clone());
+        Map<Heightmap.Type, long[]> heightmaps = new EnumMap<>(Heightmap.Type.class);
+        for (Heightmap.Type type : chunk.getHeightmaps()) {
+            heightmaps.put(type, chunk.getHeightmap(type).getDataArray().clone());
         }
 
-        List<CompoundTag> blockEntities = new ArrayList<>();
-        for (BlockPos blockEntityPos : chunk.getBlockEntitiesPos()) {
-            CompoundTag tag = blockEntityNbtForSaving(chunk, blockEntityPos);
+        List<NBTTagCompound> blockEntities = new ArrayList<>();
+        for (BlockPos blockEntityPos : chunk.getTileEntitiesPos()) {
+            NBTTagCompound tag = blockEntityNbtForSaving(chunk, blockEntityPos);
             if (tag != null) {
                 blockEntities.add(tag.copy());
             }
@@ -93,30 +93,30 @@ public final class ChunkCodecImpl implements ChunkCodec {
     }
 
     @Override
-    public CompoundTag encode(ChunkSnapshotSource snapshot, boolean synthesizeBlending) {
+    public NBTTagCompound encode(ChunkSnapshotSource snapshot, boolean synthesizeBlending) {
         ChunkPos pos = snapshot.chunkPos();
-        CompoundTag tag = new CompoundTag();
+        NBTTagCompound tag = new NBTTagCompound();
         tag.putInt("DataVersion", CHUNK_DATA_VERSION);
-        CompoundTag levelTag = new CompoundTag();
+        NBTTagCompound levelTag = new NBTTagCompound();
         tag.put("Level", levelTag);
         levelTag.putInt("xPos", pos.x);
         levelTag.putInt("zPos", pos.z);
         levelTag.putLong("LastUpdate", snapshot.gameTime());
         levelTag.putLong("InhabitedTime", snapshot.inhabitedTime());
-        levelTag.putString("Status", snapshot.status().method_17052());
+        levelTag.putString("Status", snapshot.status().getName());
 
-        ListTag sectionsTag = new ListTag();
+        NBTTagList sectionsTag = new NBTTagList();
         for (ChunkSnapshotSource.SectionData section : snapshot.sections()) {
-            LevelChunkSection chunkSection = section.chunkSection();
+            ChunkSection chunkSection = section.chunkSection();
             if (chunkSection == null || section.y() < MIN_BLOCK_SECTION || section.y() > MAX_BLOCK_SECTION) {
                 continue;
             }
-            CompoundTag sectionTag = new CompoundTag();
+            NBTTagCompound sectionTag = new NBTTagCompound();
             sectionTag.putByte("Y", (byte) section.y());
-            chunkSection.getStates().write(sectionTag, "Palette", "BlockStates");
+            chunkSection.getData().writeChunkPalette(sectionTag, "Palette", "BlockStates");
             // Every non-empty section at this band carries both light arrays: the loader reads the block layer, and the
-            // sky layer in a dimension with sky light, straight into a DataLayer, which throws unless the byte array is
-            // exactly 2048 long, so an omitted or empty layer would crash the chunk on load.
+            // sky layer in a dimension with sky light, straight into a NibbleArray, which throws unless the byte array
+            // is exactly 2048 long, so an omitted or empty layer would crash the chunk on load.
             sectionTag.putByteArray("BlockLight", layerBytes(section.blockLight()));
             sectionTag.putByteArray("SkyLight", layerBytes(section.skyLight()));
             sectionsTag.add(sectionTag);
@@ -124,18 +124,18 @@ public final class ChunkCodecImpl implements ChunkCodec {
         levelTag.put("Sections", sectionsTag);
         levelTag.putIntArray("Biomes", snapshot.biomes());
 
-        ListTag blockEntitiesTag = new ListTag();
+        NBTTagList blockEntitiesTag = new NBTTagList();
         blockEntitiesTag.addAll(snapshot.blockEntities());
         levelTag.put("TileEntities", blockEntitiesTag);
 
-        levelTag.put("TileTicks", new ListTag());
-        levelTag.put("LiquidTicks", new ListTag());
-        levelTag.put("PostProcessing", class_1205.method_17180(NO_POST_PROCESSING));
+        levelTag.put("TileTicks", new NBTTagList());
+        levelTag.put("LiquidTicks", new NBTTagList());
+        levelTag.put("PostProcessing", AnvilChunkLoader.listArrayToTag(NO_POST_PROCESSING));
 
-        CompoundTag heightmapsTag = new CompoundTag();
+        NBTTagCompound heightmapsTag = new NBTTagCompound();
         snapshot.heightmaps().forEach((type, data) -> {
-            if (type.method_17251() == Heightmap.Usage.LIVE_WORLD) {
-                heightmapsTag.put(type.getSerializationKey(), new LongArrayTag(data));
+            if (type.getUsage() == Heightmap.Usage.LIVE_WORLD) {
+                heightmapsTag.put(type.getId(), new NBTTagLongArray(data));
             }
         });
         levelTag.put("Heightmaps", heightmapsTag);
@@ -144,56 +144,56 @@ public final class ChunkCodecImpl implements ChunkCodec {
         return tag;
     }
 
-    private static LevelChunkSection copySection(int sectionY, boolean hasSkyLight, LevelChunkSection section) {
-        LevelChunkSection copy = new LevelChunkSection(sectionY << 4, hasSkyLight);
+    private static ChunkSection copySection(int sectionY, boolean hasSkyLight, ChunkSection section) {
+        ChunkSection copy = new ChunkSection(sectionY << 4, hasSkyLight);
         for (int y = 0; y < 16; y++) {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
-                    copy.setBlockState(x, y, z, section.getBlockState(x, y, z));
+                    copy.set(x, y, z, section.get(x, y, z));
                 }
             }
         }
         return copy;
     }
 
-    private static int[] columnBiomes(LevelChunk chunk) {
+    private static int[] columnBiomes(Chunk chunk) {
         Biome[] biomes = chunk.getBiomes();
         int[] ids = new int[biomes.length];
         for (int i = 0; i < biomes.length; i++) {
-            ids[i] = Registry.BIOME.getId(biomes[i]);
+            ids[i] = IRegistry.BIOME.getId(biomes[i]);
         }
         return ids;
     }
 
-    private static @Nullable CompoundTag blockEntityNbtForSaving(LevelChunk chunk, BlockPos pos) {
-        BlockEntity blockEntity = chunk.getBlockEntity(pos);
+    private static @Nullable NBTTagCompound blockEntityNbtForSaving(Chunk chunk, BlockPos pos) {
+        TileEntity blockEntity = chunk.getTileEntity(pos);
         if (blockEntity != null) {
-            CompoundTag tag = new CompoundTag();
-            blockEntity.save(tag);
+            NBTTagCompound tag = new NBTTagCompound();
+            blockEntity.write(tag);
             tag.putBoolean("keepPacked", false);
             return tag;
         }
-        CompoundTag pending = chunk.getBlockEntityNbt(pos);
+        NBTTagCompound pending = chunk.getDeferredTileEntity(pos);
         if (pending == null) {
             return null;
         }
-        CompoundTag tag = pending.copy();
+        NBTTagCompound tag = pending.copy();
         tag.putBoolean("keepPacked", true);
         return tag;
     }
 
-    private static DataLayer copyLayer(DataLayer layer) {
-        return new DataLayer(layer.getData().clone());
+    private static NibbleArray copyLayer(NibbleArray layer) {
+        return new NibbleArray(layer.getData().clone());
     }
 
-    private static byte[] layerBytes(@Nullable DataLayer layer) {
+    private static byte[] layerBytes(@Nullable NibbleArray layer) {
         return layer != null ? layer.getData() : new byte[SECTION_LAYER_BYTES];
     }
 
-    private static CompoundTag emptyStructureData() {
-        CompoundTag structures = new CompoundTag();
-        structures.put("Starts", new CompoundTag());
-        structures.put("References", new CompoundTag());
+    private static NBTTagCompound emptyStructureData() {
+        NBTTagCompound structures = new NBTTagCompound();
+        structures.put("Starts", new NBTTagCompound());
+        structures.put("References", new NBTTagCompound());
         return structures;
     }
 
@@ -204,14 +204,14 @@ public final class ChunkCodecImpl implements ChunkCodec {
         private final long inhabitedTime;
         private final ChunkStatus status;
         private final boolean lightCorrect;
-        private final Map<Heightmap.Types, long[]> heightmaps;
+        private final Map<Heightmap.Type, long[]> heightmaps;
         private final List<ChunkSnapshotSource.SectionData> sections;
-        private final List<CompoundTag> blockEntities;
+        private final List<NBTTagCompound> blockEntities;
         private final int[] biomes;
 
         CapturedChunkSnapshot(ChunkPos chunkPos, int minSectionY, long gameTime, long inhabitedTime,
-                ChunkStatus status, boolean lightCorrect, Map<Heightmap.Types, long[]> heightmaps,
-                List<ChunkSnapshotSource.SectionData> sections, List<CompoundTag> blockEntities, int[] biomes) {
+                ChunkStatus status, boolean lightCorrect, Map<Heightmap.Type, long[]> heightmaps,
+                List<ChunkSnapshotSource.SectionData> sections, List<NBTTagCompound> blockEntities, int[] biomes) {
             this.chunkPos = chunkPos;
             this.minSectionY = minSectionY;
             this.gameTime = gameTime;
@@ -255,7 +255,7 @@ public final class ChunkCodecImpl implements ChunkCodec {
         }
 
         @Override
-        public Map<Heightmap.Types, long[]> heightmaps() {
+        public Map<Heightmap.Type, long[]> heightmaps() {
             return heightmaps;
         }
 
@@ -265,7 +265,7 @@ public final class ChunkCodecImpl implements ChunkCodec {
         }
 
         @Override
-        public List<CompoundTag> blockEntities() {
+        public List<NBTTagCompound> blockEntities() {
             return blockEntities;
         }
 

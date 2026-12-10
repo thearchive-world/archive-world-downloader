@@ -4,9 +4,9 @@
 package world.thearchive.wdl.adapter;
 
 import java.util.function.Consumer;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 
 final class ItemTreeWalk {
     private static final String TAG = "tag";
@@ -15,30 +15,30 @@ final class ItemTreeWalk {
 
     private ItemTreeWalk() {}
 
-    static void walkList(ListTag items, Consumer<CompoundTag> onLeaf) {
-        for (Tag element : items) {
-            if (element instanceof CompoundTag) {
-                CompoundTag item = (CompoundTag) element;
+    static void walkList(NBTTagList items, Consumer<NBTTagCompound> onLeaf) {
+        for (INBTBase element : items) {
+            if (element instanceof NBTTagCompound) {
+                NBTTagCompound item = (NBTTagCompound) element;
                 walkItem(item, onLeaf);
             }
         }
     }
 
-    static void walkItem(CompoundTag item, Consumer<CompoundTag> onLeaf) {
-        if (!(item.get(TAG) instanceof CompoundTag)) {
+    static void walkItem(NBTTagCompound item, Consumer<NBTTagCompound> onLeaf) {
+        if (!(item.get(TAG) instanceof NBTTagCompound)) {
             return;
         }
-        CompoundTag tag = (CompoundTag) item.get(TAG);
+        NBTTagCompound tag = (NBTTagCompound) item.get(TAG);
         onLeaf.accept(tag);
-        CompoundTag blockEntityTag = tag.get(BLOCK_ENTITY_TAG) instanceof CompoundTag
-                ? (CompoundTag) tag.get(BLOCK_ENTITY_TAG)
+        NBTTagCompound blockEntityTag = tag.get(BLOCK_ENTITY_TAG) instanceof NBTTagCompound
+                ? (NBTTagCompound) tag.get(BLOCK_ENTITY_TAG)
                 : null;
-        if (blockEntityTag != null && blockEntityTag.get(ITEMS) instanceof ListTag) {
-            ListTag shulkerItems = (ListTag) blockEntityTag.get(ITEMS);
+        if (blockEntityTag != null && blockEntityTag.get(ITEMS) instanceof NBTTagList) {
+            NBTTagList shulkerItems = (NBTTagList) blockEntityTag.get(ITEMS);
             walkList(shulkerItems, onLeaf);
         }
-        if (tag.get(ITEMS) instanceof ListTag) {
-            ListTag ownItems = (ListTag) tag.get(ITEMS);
+        if (tag.get(ITEMS) instanceof NBTTagList) {
+            NBTTagList ownItems = (NBTTagList) tag.get(ITEMS);
             walkList(ownItems, onLeaf);
         }
     }

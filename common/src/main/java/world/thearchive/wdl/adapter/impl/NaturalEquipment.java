@@ -9,13 +9,13 @@ import com.google.common.collect.ImmutableSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityType;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 
 /**
  * The inference is scoped to the mainhand and armor slots; the offhand is excluded because a mob can hold an
@@ -24,8 +24,9 @@ import net.minecraft.world.level.block.Blocks;
 final class NaturalEquipment {
     private NaturalEquipment() {}
 
-    static final List<EquipmentSlot> PICKUP_SLOTS = ImmutableList.of(
-            EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+    static final List<EntityEquipmentSlot> PICKUP_SLOTS = ImmutableList.of(
+            EntityEquipmentSlot.MAINHAND, EntityEquipmentSlot.HEAD, EntityEquipmentSlot.CHEST, EntityEquipmentSlot.LEGS,
+            EntityEquipmentSlot.FEET);
 
     private enum ArmorKind {
         BASE, NONE
@@ -55,14 +56,14 @@ final class NaturalEquipment {
     private static final Set<Item> NATURAL_HEAD_EXTRAS = ImmutableSet.of(
             Blocks.CARVED_PUMPKIN.asItem(), Blocks.JACK_O_LANTERN.asItem());
 
-    private static final Map<EquipmentSlot, Set<Item>> BASE_ARMOR = ImmutableMap.of(
-            EquipmentSlot.HEAD, ImmutableSet.of(Items.LEATHER_HELMET, Items.GOLDEN_HELMET,
+    private static final Map<EntityEquipmentSlot, Set<Item>> BASE_ARMOR = ImmutableMap.of(
+            EntityEquipmentSlot.HEAD, ImmutableSet.of(Items.LEATHER_HELMET, Items.GOLDEN_HELMET,
                     Items.CHAINMAIL_HELMET, Items.IRON_HELMET, Items.DIAMOND_HELMET),
-            EquipmentSlot.CHEST, ImmutableSet.of(Items.LEATHER_CHESTPLATE, Items.GOLDEN_CHESTPLATE,
+            EntityEquipmentSlot.CHEST, ImmutableSet.of(Items.LEATHER_CHESTPLATE, Items.GOLDEN_CHESTPLATE,
                     Items.CHAINMAIL_CHESTPLATE, Items.IRON_CHESTPLATE, Items.DIAMOND_CHESTPLATE),
-            EquipmentSlot.LEGS, ImmutableSet.of(Items.LEATHER_LEGGINGS, Items.GOLDEN_LEGGINGS,
+            EntityEquipmentSlot.LEGS, ImmutableSet.of(Items.LEATHER_LEGGINGS, Items.GOLDEN_LEGGINGS,
                     Items.CHAINMAIL_LEGGINGS, Items.IRON_LEGGINGS, Items.DIAMOND_LEGGINGS),
-            EquipmentSlot.FEET, ImmutableSet.of(Items.LEATHER_BOOTS, Items.GOLDEN_BOOTS,
+            EntityEquipmentSlot.FEET, ImmutableSet.of(Items.LEATHER_BOOTS, Items.GOLDEN_BOOTS,
                     Items.CHAINMAIL_BOOTS, Items.IRON_BOOTS, Items.DIAMOND_BOOTS));
 
     private static final Map<EntityType<?>, Profile> PROFILES = ImmutableMap.<EntityType<?>, Profile>builder()
@@ -87,18 +88,18 @@ final class NaturalEquipment {
         return PROFILES.containsKey(type);
     }
 
-    static boolean isNaturalFor(EntityType<?> type, EquipmentSlot slot, ItemStack item) {
+    static boolean isNaturalFor(EntityType<?> type, EntityEquipmentSlot slot, ItemStack item) {
         Profile profile = PROFILES.get(type);
         if (profile == null) {
             return true; // an unknown type is never inferred against
         }
-        if (slot == EquipmentSlot.OFFHAND) {
+        if (slot == EntityEquipmentSlot.OFFHAND) {
             return true;
         }
-        if (slot == EquipmentSlot.MAINHAND) {
+        if (slot == EntityEquipmentSlot.MAINHAND) {
             return profile.mainhand().contains(item.getItem());
         }
-        if (slot == EquipmentSlot.HEAD && NATURAL_HEAD_EXTRAS.contains(item.getItem())) {
+        if (slot == EntityEquipmentSlot.HEAD && NATURAL_HEAD_EXTRAS.contains(item.getItem())) {
             return true;
         }
         switch (profile.armor()) {
@@ -111,13 +112,13 @@ final class NaturalEquipment {
         }
     }
 
-    static boolean wasLootEquipped(Mob mob) {
+    static boolean wasLootEquipped(EntityLiving mob) {
         EntityType<?> type = mob.getType();
         if (!isGearedType(type)) {
             return false;
         }
-        for (EquipmentSlot slot : PICKUP_SLOTS) {
-            ItemStack item = mob.getItemBySlot(slot);
+        for (EntityEquipmentSlot slot : PICKUP_SLOTS) {
+            ItemStack item = mob.getItemStackFromSlot(slot);
             if (!item.isEmpty() && !isNaturalFor(type, slot, item)) {
                 return true;
             }

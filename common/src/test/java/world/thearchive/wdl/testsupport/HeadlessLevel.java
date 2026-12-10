@@ -3,37 +3,37 @@
 
 package world.thearchive.wdl.testsupport;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.TagManager;
-import net.minecraft.util.profiling.ActiveProfiler;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.crafting.RecipeManager;
-import net.minecraft.world.level.EmptyTickList;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.LevelType;
-import net.minecraft.world.level.TickList;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ChunkSource;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.storage.LevelData;
-import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.item.crafting.RecipeManager;
+import net.minecraft.profiler.Profiler;
+import net.minecraft.scoreboard.Scoreboard;
+import net.minecraft.tags.NetworkTagManager;
+import net.minecraft.util.SoundCategory;
+import net.minecraft.util.SoundEvent;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.EmptyTickList;
+import net.minecraft.world.GameType;
+import net.minecraft.world.ITickList;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.world.storage.WorldInfo;
 import org.jspecify.annotations.Nullable;
 
-public final class HeadlessLevel extends Level {
-    private final TagManager tags = new TagManager();
+public final class HeadlessLevel extends World {
+    private final NetworkTagManager tags = new NetworkTagManager();
 
     private HeadlessLevel() {
         super(null, null,
-                new LevelData(new LevelSettings(0L, GameType.SURVIVAL, false, false, LevelType.NORMAL), "MpServer"),
-                DimensionType.field_18954.method_17203(), new ActiveProfiler(), true);
+                new WorldInfo(new WorldSettings(0L, GameType.SURVIVAL, false, false, WorldType.DEFAULT), "MpServer"),
+                DimensionType.OVERWORLD.create(), new Profiler(), true);
     }
 
     /** A fresh headless overworld; runs the vanilla bootstrap first so the dimension registry is populated. */
@@ -43,44 +43,43 @@ public final class HeadlessLevel extends Level {
     }
 
     @Override
-    protected @Nullable ChunkSource method_3712() {
-        return null;
-    }
-
-    // hasChunk returns the ChunkAccess at the chunk coordinates despite the boolean-sounding name.
-    @Override
-    public @Nullable ChunkAccess hasChunk(int chunkX, int chunkZ) {
+    protected @Nullable IChunkProvider createChunkProvider() {
         return null;
     }
 
     @Override
-    public boolean setChunkForced(int chunkX, int chunkZ, boolean forced) {
+    public @Nullable Chunk getChunk(int chunkX, int chunkZ) {
+        return null;
+    }
+
+    @Override
+    public boolean isChunkLoaded(int chunkX, int chunkZ, boolean forced) {
         return false;
     }
 
     @Override
-    public void sendBlockUpdated(BlockPos pos, BlockState oldState, BlockState newState, int flags) {}
+    public void notifyBlockUpdate(BlockPos pos, IBlockState oldState, IBlockState newState, int flags) {}
 
     @Override
-    public void playSound(@Nullable Player player, double x, double y, double z, SoundEvent sound,
-            SoundSource source, float volume, float pitch) {}
+    public void playSound(@Nullable EntityPlayer player, double x, double y, double z, SoundEvent sound,
+            SoundCategory source, float volume, float pitch) {}
 
     @Override
-    public @Nullable Entity getEntity(int id) {
+    public @Nullable Entity getEntityByID(int id) {
         return null;
     }
 
     @Override
-    public void destroyBlockProgress(int breakerId, BlockPos pos, int progress) {}
+    public void sendBlockBreakProgress(int breakerId, BlockPos pos, int progress) {}
 
     @Override
-    public TickList<Block> getBlockTicks() {
-        return EmptyTickList.empty();
+    public ITickList<Block> getPendingBlockTicks() {
+        return EmptyTickList.get();
     }
 
     @Override
-    public TickList<Fluid> getLiquidTicks() {
-        return EmptyTickList.empty();
+    public ITickList<Fluid> getPendingFluidTicks() {
+        return EmptyTickList.get();
     }
 
     @Override
@@ -94,7 +93,7 @@ public final class HeadlessLevel extends Level {
     }
 
     @Override
-    public TagManager getTagManager() {
+    public NetworkTagManager getTags() {
         return this.tags;
     }
 }

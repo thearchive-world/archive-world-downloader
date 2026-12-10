@@ -10,8 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
-import net.minecraft.client.gui.components.toasts.ToastComponent;
-import net.minecraft.realms.class_356;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.toasts.GuiToast;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.core.ToastCopy;
@@ -25,24 +25,24 @@ class AbstractPlatformBridgeTest {
     @Test
     void cornerButtonDoesNotOutrankTheMenuColumn() {
         // A corner button: 20 by 20 at the bottom left, below every vanilla button.
-        class_356 corner = button(20, SCREEN_HEIGHT - 40, 20, 20);
-        class_356 disconnect = button(COLUMN_X, 150, 200, 20);
+        GuiButton corner = button(20, SCREEN_HEIGHT - 40, 20, 20);
+        GuiButton disconnect = button(COLUMN_X, 150, 200, 20);
         assertSame(disconnect, AbstractPlatformBridge.lowestColumnButton(
                 Arrays.asList(button(COLUMN_X, 126, 200, 20), disconnect, corner), SCREEN_WIDTH));
     }
 
     @Test
     void halfRowButtonsAreNotAnchors() {
-        class_356 disconnect = button(COLUMN_X, 126, 200, 20);
-        class_356 leftHalf = button(COLUMN_X, 150, 98, 20);
-        class_356 rightHalf = button(SCREEN_WIDTH / 2 + 2, 150, 98, 20);
+        GuiButton disconnect = button(COLUMN_X, 126, 200, 20);
+        GuiButton leftHalf = button(COLUMN_X, 150, 98, 20);
+        GuiButton rightHalf = button(SCREEN_WIDTH / 2 + 2, 150, 98, 20);
         assertSame(disconnect, AbstractPlatformBridge.lowestColumnButton(
                 Arrays.asList(disconnect, leftHalf, rightHalf), SCREEN_WIDTH));
     }
 
     @Test
     void theLowestColumnButtonWins() {
-        class_356 appended = button(COLUMN_X, 150, 200, 20);
+        GuiButton appended = button(COLUMN_X, 150, 200, 20);
         assertSame(appended, AbstractPlatformBridge.lowestColumnButton(
                 Arrays.asList(button(COLUMN_X, 126, 200, 20), appended), SCREEN_WIDTH));
     }
@@ -56,7 +56,7 @@ class AbstractPlatformBridgeTest {
     @Test
     void noAnchorOnAnEmptyScreen() {
         assertNull(AbstractPlatformBridge.lowestColumnButton(
-                Collections.<class_356>emptyList(), SCREEN_WIDTH));
+                Collections.<GuiButton>emptyList(), SCREEN_WIDTH));
     }
 
     @Test
@@ -90,19 +90,19 @@ class AbstractPlatformBridgeTest {
     void aRefusalGoesThroughTheWrappingToastAndTheSecondIsDropped() {
         WdlMultilineToast refusal = AbstractPlatformBridge.wrappingToast(ToastCopy.containerSkipped(), "title",
                 Collections.singletonList("body"));
-        assertSame(AbstractPlatformBridge.REFUSAL_TOAST_ID, refusal.getToken());
-        ToastComponent toasts = new ToastComponent(null);
-        toasts.addToast(AbstractPlatformBridge.wrappingToast(ToastCopy.restored("world"), "title",
+        assertSame(AbstractPlatformBridge.REFUSAL_TOAST_ID, refusal.getType());
+        GuiToast toasts = new GuiToast(null);
+        toasts.add(AbstractPlatformBridge.wrappingToast(ToastCopy.restored("world"), "title",
                 Collections.singletonList("body")));
         assertFalse(AbstractPlatformBridge.refusalShowing(toasts));
-        toasts.addToast(refusal);
+        toasts.add(refusal);
         assertTrue(AbstractPlatformBridge.refusalShowing(toasts));
     }
 
-    private static class_356 button(int x, int y, int width, int height) {
-        return new class_356(0, x, y, width, height, "test") {
+    private static GuiButton button(int x, int y, int width, int height) {
+        return new GuiButton(0, x, y, width, height, "test") {
             @Override
-            public void method_18374(double mouseX, double mouseY) {}
+            public void onClick(double mouseX, double mouseY) {}
         };
     }
 }

@@ -10,15 +10,15 @@ import static world.thearchive.wdl.testsupport.BlockEntityFixtures.blockEntity;
 import com.google.common.collect.ImmutableList;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagString;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -43,34 +43,34 @@ class LecternRecaptureSynergyTest {
 
     private static ItemStack writtenBook(String title) {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
-        CompoundTag tag = book.getOrCreateTag();
+        NBTTagCompound tag = book.getOrCreateTag();
         tag.putString("title", title);
         tag.putString("author", "Author");
         tag.putInt("generation", 0);
         tag.putBoolean("resolved", true);
-        ListTag pages = new ListTag();
-        pages.add(new StringTag(Component.Serializer.toJson(new TextComponent("page"))));
+        NBTTagList pages = new NBTTagList();
+        pages.add(new NBTTagString(ITextComponent.Serializer.toJson(new TextComponentString("page"))));
         tag.put("pages", pages);
         return book;
     }
 
-    private CompoundTag stashBook(String title, int page) {
+    private NBTTagCompound stashBook(String title, int page) {
         return sink.captureBook(writtenBook(title), page);
     }
 
-    private static String mergedTitle(CompoundTag chunkTag) {
-        ListTag blockEntities = chunkTag.getCompound("Level").getList("TileEntities", 10);
-        CompoundTag lectern = blockEntities.getCompound(0);
-        ItemStack back = ItemStack.of(lectern.getCompound("Book"));
+    private static String mergedTitle(NBTTagCompound chunkTag) {
+        NBTTagList blockEntities = chunkTag.getCompound("Level").getList("TileEntities", 10);
+        NBTTagCompound lectern = blockEntities.getCompound(0);
+        ItemStack back = ItemStack.read(lectern.getCompound("Book"));
         assertTrue(!back.isEmpty(), "the Book decodes to a non-empty stack");
         return back.getTag().getString("title");
     }
 
     @Test
     void withoutRecaptureNothingMergesOntoTheMissingLectern() {
-        CompoundTag snapshotOnceTag = codec.encode(SyntheticChunks.full(false), false);
+        NBTTagCompound snapshotOnceTag = codec.encode(SyntheticChunks.full(false), false);
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(new BlockPos(LECTERN_X, LECTERN_Y, LECTERN_Z), stashBook("Placed Late", 0));
 
         int merged = ContainerMerge.mergeLecternChunkStash(sink, snapshotOnceTag,
@@ -85,9 +85,9 @@ class LecternRecaptureSynergyTest {
     void reCapturingThePlacedLecternLetsTheStashMergeOntoIt() {
         ChunkSnapshotSource snapshot = SyntheticChunks.fullWithBlockEntities(false,
                 ImmutableList.of(blockEntity("minecraft:lectern", LECTERN_X, LECTERN_Y, LECTERN_Z)));
-        CompoundTag recapturedTag = codec.encode(snapshot, false);
+        NBTTagCompound recapturedTag = codec.encode(snapshot, false);
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(new BlockPos(LECTERN_X, LECTERN_Y, LECTERN_Z), stashBook("Recaptured", 2));
 
         int merged = ContainerMerge.mergeLecternChunkStash(sink, recapturedTag,
@@ -101,14 +101,14 @@ class LecternRecaptureSynergyTest {
     @Disabled("lecterns are a 1.14 block entity, absent at 1.13.2; a re-captured lectern block entity cannot be built "
             + "here, so this synergy is a documented limit at this band")
     void repeatedRecaptureBeforeFlushMergesContentsExactlyOnce() {
-        CompoundTag latestRecapture = null;
+        NBTTagCompound latestRecapture = null;
         for (int reencode = 0; reencode < 3; reencode++) {
             ChunkSnapshotSource snapshot = SyntheticChunks.fullWithBlockEntities(false,
                     ImmutableList.of(blockEntity("minecraft:lectern", LECTERN_X, LECTERN_Y, LECTERN_Z)));
             latestRecapture = codec.encode(snapshot, false);
         }
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(new BlockPos(LECTERN_X, LECTERN_Y, LECTERN_Z), stashBook("Stable", 1));
 
         ChunkPos chunkPos = new ChunkPos(new BlockPos(LECTERN_X, LECTERN_Y, LECTERN_Z));

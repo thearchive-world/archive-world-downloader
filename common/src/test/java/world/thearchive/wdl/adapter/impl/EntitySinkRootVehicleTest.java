@@ -10,18 +10,18 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityType;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.EnumHandSide;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.text.TextComponentString;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -43,13 +43,13 @@ class EntitySinkRootVehicleTest {
     void captureRootVehicleSerializesTheOnePlayerVehicleTheChunkPathDrops() {
         TestRegistries.bootstrap();
         RiddenVehicleEntity vehicle = new RiddenVehicleEntity();
-        assertTrue(vehicle.isVehicle() && vehicle.hasOnePlayerPassenger(),
+        assertTrue(vehicle.isBeingRidden() && vehicle.isOnePlayerRiding(),
                 "precondition: a vehicle carrying exactly one player");
 
         assertNull(sink.encodeChunk(ImmutableList.of(vehicle), new ChunkPos(0, 0), false, null),
                 "the chunk path drops it, exactly the loss the RootVehicle capture fixes");
 
-        CompoundTag tag = sink.captureRootVehicle(vehicle, false, null);
+        NBTTagCompound tag = sink.captureRootVehicle(vehicle, false, null);
         assertNotNull(tag, "captureRootVehicle serializes it regardless, the RootVehicle way vanilla persists a mount");
         assertEquals("minecraft:pig", tag.getString("id"),
                 "the vehicle NBT carries its type id so loadAndSpawnParentVehicle can respawn it");
@@ -60,21 +60,21 @@ class EntitySinkRootVehicleTest {
         TestRegistries.bootstrap();
         RiddenVehicleEntity vehicle = new RiddenVehicleEntity();
 
-        CompoundTag tag = sink.captureRootVehicle(vehicle, false, null);
+        NBTTagCompound tag = sink.captureRootVehicle(vehicle, false, null);
         assertNotNull(tag);
         assertEquals(0, tag.getList("Items", 10).size(),
                 "the captured mount serializes no Items of its own, so the fold is required");
 
         NonNullList<ItemStack> contents = NonNullList.withSize(27, ItemStack.EMPTY);
         contents.set(3, new ItemStack(Items.DIAMOND, 9));
-        CompoundTag holder = containerSink.captureItems(contents);
+        NBTTagCompound holder = containerSink.captureItems(contents);
 
-        CompoundTag folded = containerSink.merge(tag, holder);
+        NBTTagCompound folded = containerSink.merge(tag, holder);
 
         NonNullList<ItemStack> back = NonNullList.withSize(27, ItemStack.EMPTY);
-        CompoundTag probe = new CompoundTag();
+        NBTTagCompound probe = new NBTTagCompound();
         probe.put("Items", folded.getList("Items", 10));
-        ContainerHelper.loadAllItems(probe, back);
+        ItemStackHelper.loadAllItems(probe, back);
         assertEquals(Items.DIAMOND, back.get(3).getItem(),
                 "the captured container loot lands at its slot in the mount");
         assertEquals(9, back.get(3).getCount());
@@ -84,9 +84,9 @@ class EntitySinkRootVehicleTest {
     void namedRootMountKeepsTheServerPersistenceTheClientNeverCarries() {
         TestRegistries.bootstrap();
         RiddenMountMob mount = new RiddenMountMob();
-        mount.setCustomName(new TextComponent("Rocinante"));
+        mount.setCustomName(new TextComponentString("Rocinante"));
 
-        CompoundTag tag = sink.captureRootVehicle(mount, false, null);
+        NBTTagCompound tag = sink.captureRootVehicle(mount, false, null);
         assertNotNull(tag);
         assertTrue(tag.getBoolean("PersistenceRequired"),
                 "a name-tagged mount is persistence-required server-side, a flag the client entity arrives without, "
@@ -98,7 +98,7 @@ class EntitySinkRootVehicleTest {
         TestRegistries.bootstrap();
         RiddenMountMob mount = new RiddenMountMob();
 
-        CompoundTag tag = sink.captureRootVehicle(mount, false, null);
+        NBTTagCompound tag = sink.captureRootVehicle(mount, false, null);
         assertNotNull(tag);
         assertFalse(tag.getBoolean("PersistenceRequired"),
                 "an un-named mount has nothing proving server persistence, so it keeps vanilla despawn behavior");
@@ -109,7 +109,7 @@ class EntitySinkRootVehicleTest {
         TestRegistries.bootstrap();
         RiddenMountMob mount = new RiddenMountMob();
 
-        CompoundTag tag = sink.captureRootVehicle(mount, true, null);
+        NBTTagCompound tag = sink.captureRootVehicle(mount, true, null);
         assertNotNull(tag);
         assertTrue(tag.getBoolean("PersistenceRequired"),
                 "with forceMobPersistence set every captured mob keeps PersistenceRequired, named or not, so the "
@@ -122,44 +122,44 @@ class EntitySinkRootVehicleTest {
         }
 
         @Override
-        public boolean isVehicle() {
+        public boolean isBeingRidden() {
             return true;
         }
 
         @Override
-        public boolean hasOnePlayerPassenger() {
+        public boolean isOnePlayerRiding() {
             return true;
         }
 
         @Override
-        protected void addAdditionalSaveData(CompoundTag tag) {
+        protected void writeAdditional(NBTTagCompound tag) {
             // writes no save data, mirroring a live chest mount whose menu-only contents are absent from its serialize
         }
 
         @Override
-        protected void defineSynchedData() {}
+        protected void registerData() {}
 
         @Override
-        protected void readAdditionalSaveData(CompoundTag tag) {}
+        protected void readAdditional(NBTTagCompound tag) {}
 
         @Override
-        public boolean hurt(DamageSource source, float amount) {
+        public boolean attackEntityFrom(DamageSource source, float amount) {
             return false;
         }
     }
 
-    private static final class RiddenMountMob extends Mob {
+    private static final class RiddenMountMob extends EntityLiving {
         private RiddenMountMob() {
             super(EntityType.PIG, HeadlessLevel.get());
         }
 
         @Override
-        public HumanoidArm getMainArm() {
-            return HumanoidArm.RIGHT;
+        public EnumHandSide getPrimaryHand() {
+            return EnumHandSide.RIGHT;
         }
 
         @Override
-        public boolean hurt(DamageSource source, float amount) {
+        public boolean attackEntityFrom(DamageSource source, float amount) {
             return false;
         }
     }

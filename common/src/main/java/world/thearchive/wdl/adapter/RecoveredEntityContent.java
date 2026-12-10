@@ -6,10 +6,10 @@ package world.thearchive.wdl.adapter;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagInt;
+import net.minecraft.nbt.NBTTagList;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,30 +24,30 @@ import org.jspecify.annotations.Nullable;
  * entity write) and on another thread (the player's ridden vehicle). Hence the concurrent map.
  */
 final class RecoveredEntityContent {
-    private final Map<UUID, CompoundTag> holders = new ConcurrentHashMap<>();
+    private final Map<UUID, NBTTagCompound> holders = new ConcurrentHashMap<>();
 
     /**
      * Shares {@link EntityMerge#hasCapturedContent} with the outline's recovered set, so exactly the records the
      * outline calls recovered are the ones that can be carried forward.
      */
-    void record(CompoundTag onDiskEntityChunkTag) {
+    void record(NBTTagCompound onDiskEntityChunkTag) {
         // Reading a top-level Entities here banks nothing, with no error anywhere and the carry-forward simply
         // never firing. The apply side is deliberately not symmetric: it takes the flat envelope the fold passes.
-        Tag rawLevel = onDiskEntityChunkTag.get("Level");
-        if (!(rawLevel instanceof CompoundTag)) {
+        INBTBase rawLevel = onDiskEntityChunkTag.get("Level");
+        if (!(rawLevel instanceof NBTTagCompound)) {
             return;
         }
-        Tag rawEntities = ((CompoundTag) rawLevel).get("Entities");
-        if (!(rawEntities instanceof ListTag)) {
+        INBTBase rawEntities = ((NBTTagCompound) rawLevel).get("Entities");
+        if (!(rawEntities instanceof NBTTagList)) {
             return;
         }
-        ListTag entities = (ListTag) rawEntities;
-        for (Tag rawEntity : entities) {
-            if (!(rawEntity instanceof CompoundTag)) {
+        NBTTagList entities = (NBTTagList) rawEntities;
+        for (INBTBase rawEntity : entities) {
+            if (!(rawEntity instanceof NBTTagCompound)) {
                 continue;
             }
-            CompoundTag entity = (CompoundTag) rawEntity;
-            for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entity).entrySet()) {
+            NBTTagCompound entity = (NBTTagCompound) rawEntity;
+            for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entity).entrySet()) {
                 if (EntityMerge.hasCapturedContent(node.getValue())) {
                     holders.putIfAbsent(node.getKey(), carryKeysOf(node.getValue()));
                 }
@@ -59,20 +59,20 @@ final class RecoveredEntityContent {
      * Call after the chunk's own read-merge, never before: running it first would fill the keys that merge exists to
      * carry and silence it.
      */
-    int applyTo(CompoundTag freshEntitiesChunkTag) {
-        Tag rawEntities = freshEntitiesChunkTag.get("Entities");
-        if (holders.isEmpty() || !(rawEntities instanceof ListTag)) {
+    int applyTo(NBTTagCompound freshEntitiesChunkTag) {
+        INBTBase rawEntities = freshEntitiesChunkTag.get("Entities");
+        if (holders.isEmpty() || !(rawEntities instanceof NBTTagList)) {
             return 0;
         }
-        ListTag entities = (ListTag) rawEntities;
+        NBTTagList entities = (NBTTagList) rawEntities;
         int carried = 0;
-        for (Tag rawEntity : entities) {
-            if (!(rawEntity instanceof CompoundTag)) {
+        for (INBTBase rawEntity : entities) {
+            if (!(rawEntity instanceof NBTTagCompound)) {
                 continue;
             }
-            CompoundTag entity = (CompoundTag) rawEntity;
-            for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entity).entrySet()) {
-                CompoundTag holder = holders.get(node.getKey());
+            NBTTagCompound entity = (NBTTagCompound) rawEntity;
+            for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entity).entrySet()) {
+                NBTTagCompound holder = holders.get(node.getKey());
                 if (holder != null && carryInto(holder, node.getValue())) {
                     carried++;
                 }
@@ -86,35 +86,35 @@ final class RecoveredEntityContent {
      * through a sink that would alias the list.
      */
     @Nullable
-    CompoundTag holderFor(UUID uuid) {
+    NBTTagCompound holderFor(UUID uuid) {
         return holders.get(uuid);
     }
 
-    private static CompoundTag carryKeysOf(CompoundTag node) {
-        CompoundTag holder = new CompoundTag();
-        Tag rawItems = node.get("Items");
-        if (rawItems instanceof ListTag) {
-            holder.put("Items", ((ListTag) rawItems).copy());
+    private static NBTTagCompound carryKeysOf(NBTTagCompound node) {
+        NBTTagCompound holder = new NBTTagCompound();
+        INBTBase rawItems = node.get("Items");
+        if (rawItems instanceof NBTTagList) {
+            holder.put("Items", ((NBTTagList) rawItems).copy());
         }
-        Tag rawOffers = node.get("Offers");
-        if (rawOffers instanceof CompoundTag) {
-            holder.put("Offers", ((CompoundTag) rawOffers).copy());
+        INBTBase rawOffers = node.get("Offers");
+        if (rawOffers instanceof NBTTagCompound) {
+            holder.put("Offers", ((NBTTagCompound) rawOffers).copy());
         }
-        Tag rawXp = node.get("Xp");
-        if (rawXp instanceof IntTag) {
-            holder.put("Xp", ((IntTag) rawXp).copy());
+        INBTBase rawXp = node.get("Xp");
+        if (rawXp instanceof NBTTagInt) {
+            holder.put("Xp", ((NBTTagInt) rawXp).copy());
         }
         return holder;
     }
 
-    private static boolean carryInto(CompoundTag holder, CompoundTag node) {
+    private static boolean carryInto(NBTTagCompound holder, NBTTagCompound node) {
         boolean carried = NbtMerge.carryList(holder, node, "Items");
         carried |= NbtMerge.carryCompound(holder, node, "Offers", null);
         // Xp only rides along with offers: where the version writes Xp, a villager the client never traded with
         // serializes it at the client zero, so carrying it alone would restore a level for a merchant whose trades did
         // not come back.
         if (carried) {
-            carried |= NbtMerge.carryValue(holder, node, "Xp", new IntTag(0));
+            carried |= NbtMerge.carryValue(holder, node, "Xp", new NBTTagInt(0));
         }
         return carried;
     }

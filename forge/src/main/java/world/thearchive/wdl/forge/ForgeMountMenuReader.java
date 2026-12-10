@@ -3,16 +3,16 @@
 
 package world.thearchive.wdl.forge;
 
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.HorseInventoryMenu;
+import net.minecraft.entity.Entity;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ContainerHorseInventory;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.MountMenuReader;
 
 final class ForgeMountMenuReader extends MountMenuReader {
     @Override
-    protected @Nullable Entity mount(AbstractContainerMenu menu) {
-        return menu instanceof HorseInventoryMenu ? ((HorseInventoryMenu) menu).horse : null;
+    protected @Nullable Entity mount(Container menu) {
+        return menu instanceof ContainerHorseInventory ? ((ContainerHorseInventory) menu).horse : null;
     }
 }

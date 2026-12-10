@@ -3,19 +3,19 @@
 
 package world.thearchive.wdl.adapter;
 
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.ItemStack;
 
 final class EquipmentEntry {
-    private final EquipmentSlot slot;
+    private final EntityEquipmentSlot slot;
     private final ItemStack stack;
 
-    EquipmentEntry(EquipmentSlot slot, ItemStack stack) {
+    EquipmentEntry(EntityEquipmentSlot slot, ItemStack stack) {
         this.slot = slot;
         this.stack = stack;
     }
 
-    EquipmentSlot slot() {
+    EntityEquipmentSlot slot() {
         return slot;
     }
 

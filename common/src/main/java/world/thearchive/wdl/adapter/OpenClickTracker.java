@@ -4,17 +4,17 @@
 package world.thearchive.wdl.adapter;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.world.class_2610;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.AbstractMinecartContainer;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityMinecartContainer;
+import net.minecraft.entity.passive.AbstractHorse;
+import net.minecraft.entity.passive.EntityVillager;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntityEnderChest;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.world.ILockableContainer;
+import net.minecraft.world.World;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.core.EntityMenuCapability;
@@ -56,22 +56,23 @@ public final class OpenClickTracker {
      * its own block entity rather than the lockable-container test, its menu being built in the block's use handler
      * over the per-player ender container.
      */
-    public static void dispatchUseBlock(Player player, Level level, HitResult hit) {
+    public static void dispatchUseBlock(EntityPlayer player, World level, RayTraceResult hit) {
         OpenClickTracker tracker = active;
-        if (tracker != null && level.isClientSide() && player == Minecraft.getInstance().player
+        if (tracker != null && level.isRemote() && player == Minecraft.getInstance().player
                 && !suppressesBlockUse(player)
-                && opensMenuFor(level, hit.method_9344(), player.isSpectator())) {
-            tracker.intent.recordBlockClick(hit.method_9344().asLong(), tracker.currentTick);
+                && opensMenuFor(level, hit.getBlockPos(), player.isSpectator())) {
+            tracker.intent.recordBlockClick(hit.getBlockPos().toLong(), tracker.currentTick);
         }
     }
 
     /**
      * Vanilla's own gate: sneaking with a non-empty hand skips the block's use entirely, so no menu can open. Identical
-     * predicate on both sides ({@code MultiPlayerGameMode} / {@code ServerPlayerGameMode}), so a click in this state
+     * predicate on both sides ({@code PlayerControllerMP} / {@code PlayerInteractionManager}), so a click in this state
      * owes no open and must not be latched.
      */
-    private static boolean suppressesBlockUse(Player player) {
-        boolean haveSomethingInOurHands = !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty();
+    private static boolean suppressesBlockUse(EntityPlayer player) {
+        boolean haveSomethingInOurHands = !player.getHeldItemMainhand().isEmpty()
+                || !player.getHeldItemOffhand().isEmpty();
         return player.isSneaking() && haveSomethingInOurHands;
     }
 
@@ -87,40 +88,40 @@ public final class OpenClickTracker {
      * direction to the ender chest's. A block latched without ever receiving its open leaves an intent the next
      * unattributed open consumes.
      */
-    static boolean opensMenuFor(Level level, BlockPos pos, boolean spectator) {
-        if (level.getBlockEntity(pos) instanceof class_2610) {
+    static boolean opensMenuFor(World level, BlockPos pos, boolean spectator) {
+        if (level.getTileEntity(pos) instanceof ILockableContainer) {
             return true;
         }
-        return !spectator && level.getBlockEntity(pos) instanceof EnderChestBlockEntity
+        return !spectator && level.getTileEntity(pos) instanceof TileEntityEnderChest
                 && !enderChestObstructed(level, pos);
     }
 
-    private static boolean enderChestObstructed(Level level, BlockPos pos) {
-        BlockPos above = pos.above();
-        return level.getBlockState(above).method_16907();
+    private static boolean enderChestObstructed(World level, BlockPos pos) {
+        BlockPos above = pos.up();
+        return level.getBlockState(above).isNormalCube();
     }
 
     /**
      * Observe one local-player right-click on an entity, or no-op when no download is active or it is not local.
      */
-    public static void dispatchUseEntity(Player player, Level level, Entity entity) {
+    public static void dispatchUseEntity(EntityPlayer player, World level, Entity entity) {
         OpenClickTracker tracker = active;
-        if (tracker != null && level.isClientSide() && player == Minecraft.getInstance().player
+        if (tracker != null && level.isRemote() && player == Minecraft.getInstance().player
                 && anyEntityMayOpenMenu(entity)) {
             tracker.clickedEntity = entity;
-            tracker.intent.recordEntityClick(entity.getId(), tracker.currentTick, menuIncapable(entity));
+            tracker.intent.recordEntityClick(entity.getEntityId(), tracker.currentTick, menuIncapable(entity));
         }
     }
 
     private static boolean menuIncapable(Entity entity) {
         boolean vanilla = "minecraft".equals(
-                Registry.ENTITY_TYPE.getKey(entity.getType()).getNamespace());
-        boolean villager = entity instanceof Villager;
-        boolean baby = villager && ((Villager) entity).isBaby();
-        // At this band the villager profession is an int on the synced data (method_3115); nitwit is profession id 5.
-        boolean nitwit = villager && ((Villager) entity).method_3115() == 5;
-        return EntityMenuCapability.isMenuIncapable(vanilla, entity instanceof AbstractMinecartContainer,
-                entity instanceof AbstractHorse, entity instanceof Villager,
+                IRegistry.ENTITY_TYPE.getKey(entity.getType()).getNamespace());
+        boolean villager = entity instanceof EntityVillager;
+        boolean baby = villager && ((EntityVillager) entity).isChild();
+        // At this band the villager profession is an int on the synced data; nitwit is profession id 5.
+        boolean nitwit = villager && ((EntityVillager) entity).getProfession() == 5;
+        return EntityMenuCapability.isMenuIncapable(vanilla, entity instanceof EntityMinecartContainer,
+                entity instanceof AbstractHorse, entity instanceof EntityVillager,
                 villager, baby, nitwit);
     }
 
@@ -150,8 +151,8 @@ public final class OpenClickTracker {
             return;
         }
         openInventoryRequested = false;
-        if (vehicle instanceof AbstractMinecartContainer) {
-            intent.recordVehicleOpenIntent(vehicle.getId(), currentTick);
+        if (vehicle instanceof EntityMinecartContainer) {
+            intent.recordVehicleOpenIntent(vehicle.getEntityId(), currentTick);
         }
     }
 
@@ -163,7 +164,7 @@ public final class OpenClickTracker {
     void dismissClickOnMountedVehicle(@Nullable Entity vehicle) {
         Entity clicked = this.clickedEntity;
         if (vehicle != null && clicked == vehicle) {
-            intent.dismissEntityClick(clicked.getId());
+            intent.dismissEntityClick(clicked.getEntityId());
         }
     }
 

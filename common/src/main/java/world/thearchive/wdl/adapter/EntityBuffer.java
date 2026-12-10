@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.ChunkPos;
 import org.jspecify.annotations.Nullable;
 
 final class EntityBuffer {
@@ -22,9 +22,9 @@ final class EntityBuffer {
      * The buckets partition {@link #chunkByUuid} exactly: an entity in no bucket is never written and never counted as
      * a drop, so it would leave a silently short save that reports itself clean.
      */
-    private final Map<ChunkPos, Map<UUID, CompoundTag>> byChunk = new LinkedHashMap<>();
+    private final Map<ChunkPos, Map<UUID, NBTTagCompound>> byChunk = new LinkedHashMap<>();
 
-    void accumulate(UUID uuid, ChunkPos pos, CompoundTag tag) {
+    void accumulate(UUID uuid, ChunkPos pos, NBTTagCompound tag) {
         ChunkPos prior = chunkByUuid.put(uuid, pos);
         if (prior != null && !prior.equals(pos)) {
             byChunk.computeIfPresent(prior, (chunk, vacated) -> {
@@ -40,8 +40,8 @@ final class EntityBuffer {
         return chunkByUuid.get(uuid);
     }
 
-    List<CompoundTag> drainChunk(ChunkPos pos) {
-        Map<UUID, CompoundTag> bucket = byChunk.remove(pos);
+    List<NBTTagCompound> drainChunk(ChunkPos pos) {
+        Map<UUID, NBTTagCompound> bucket = byChunk.remove(pos);
         if (bucket == null) {
             return new ArrayList<>();
         }

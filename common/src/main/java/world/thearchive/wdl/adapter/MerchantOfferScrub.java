@@ -5,9 +5,9 @@ package world.thearchive.wdl.adapter;
 
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 
 /**
  * A merchant's real offers exist on the server and reach the client only over the open menu channel. Ask a client-side
@@ -32,24 +32,24 @@ final class MerchantOfferScrub {
     /**
      * Call before the merchant folds: they set the captured trades afterwards, so a scrub cannot cost a real capture.
      */
-    static int stripInventedOffers(CompoundTag entitiesChunkTag) {
-        Tag rawEntities = entitiesChunkTag.get("Entities");
-        if (!(rawEntities instanceof ListTag)) {
+    static int stripInventedOffers(NBTTagCompound entitiesChunkTag) {
+        INBTBase rawEntities = entitiesChunkTag.get("Entities");
+        if (!(rawEntities instanceof NBTTagList)) {
             return 0;
         }
-        ListTag entities = (ListTag) rawEntities;
+        NBTTagList entities = (NBTTagList) rawEntities;
         int stripped = 0;
-        for (Tag rawEntity : entities) {
-            if (rawEntity instanceof CompoundTag) {
-                stripped += stripInventedOffersFromRecord((CompoundTag) rawEntity);
+        for (INBTBase rawEntity : entities) {
+            if (rawEntity instanceof NBTTagCompound) {
+                stripped += stripInventedOffersFromRecord((NBTTagCompound) rawEntity);
             }
         }
         return stripped;
     }
 
-    static int stripInventedOffersFromRecord(CompoundTag entityRecord) {
+    static int stripInventedOffersFromRecord(NBTTagCompound entityRecord) {
         int stripped = 0;
-        for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entityRecord).entrySet()) {
+        for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entityRecord).entrySet()) {
             if (strip(node.getValue())) {
                 stripped++;
             }
@@ -62,7 +62,7 @@ final class MerchantOfferScrub {
      * on the versions that have them, so counting those would report every villager the download saw and say nothing
      * about invention.
      */
-    private static boolean strip(CompoundTag node) {
+    private static boolean strip(NBTTagCompound node) {
         boolean droppedOffers = node.contains("Offers");
         for (String key : CLIENT_INVENTED_KEYS) {
             node.remove(key);

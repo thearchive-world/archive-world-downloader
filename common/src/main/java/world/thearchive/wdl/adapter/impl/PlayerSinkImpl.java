@@ -3,31 +3,31 @@
 
 package world.thearchive.wdl.adapter.impl;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 
 import world.thearchive.wdl.adapter.PlayerSink;
 
 /**
- * Below 1.15 vanilla {@code ItemStack.save} puts the live stack's own {@code tag} compound into its output, so both
+ * Below 1.15 vanilla {@code ItemStack.write} puts the live stack's own {@code tag} compound into its output, so both
  * returned tags are detached before they are handed on: the caller owns them, and the client keeps nothing the map-id
  * remap, the coordinate scrub or the save writer could reach.
  */
 public final class PlayerSinkImpl implements PlayerSink {
     @Override
-    public CompoundTag capturePlayer(Player player) {
-        CompoundTag tag = new CompoundTag();
-        player.saveWithoutId(tag);
+    public NBTTagCompound capturePlayer(EntityPlayer player) {
+        NBTTagCompound tag = new NBTTagCompound();
+        player.writeWithoutTypeId(tag);
         return tag.copy();
     }
 
     @Override
-    public CompoundTag captureInventory(Inventory inventory, int dataVersion) {
-        CompoundTag tag = new CompoundTag();
-        tag.put("Inventory", inventory.save(new ListTag()).copy());
-        tag.putInt("SelectedItemSlot", inventory.selected);
+    public NBTTagCompound captureInventory(InventoryPlayer inventory, int dataVersion) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.put("Inventory", inventory.write(new NBTTagList()).copy());
+        tag.putInt("SelectedItemSlot", inventory.currentItem);
         tag.putInt("DataVersion", dataVersion);
         return tag;
     }

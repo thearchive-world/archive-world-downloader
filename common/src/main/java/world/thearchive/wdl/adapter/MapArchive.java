@@ -6,8 +6,8 @@ package world.thearchive.wdl.adapter;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.core.MapHash;
@@ -22,7 +22,7 @@ final class MapArchive {
     @FunctionalInterface
     public interface ImageResolver {
         @Nullable
-        Tag resolve(int sessionId);
+        INBTBase resolve(int sessionId);
     }
 
     /**
@@ -31,7 +31,7 @@ final class MapArchive {
      */
     @FunctionalInterface
     public interface MapDataSink {
-        void accept(int archiveId, Tag dataTag);
+        void accept(int archiveId, INBTBase dataTag);
     }
 
     private final MapManifest manifest;
@@ -67,7 +67,7 @@ final class MapArchive {
         if (cached != null && imagedIds.contains(cached.intValue())) {
             return cached;
         }
-        Tag dataTag = resolver.resolve(sessionId);
+        INBTBase dataTag = resolver.resolve(sessionId);
         if (dataTag != null) {
             int archiveId = manifest.lookupOrInsert(hashOf(dataTag));
             if (imagedIds.add(archiveId)) {
@@ -91,7 +91,7 @@ final class MapArchive {
     private int identityIdFor(int sessionId) {
         identityHighWater = Math.max(identityHighWater, sessionId);
         if (!imagedIds.contains(sessionId)) {
-            Tag dataTag = resolver.resolve(sessionId);
+            INBTBase dataTag = resolver.resolve(sessionId);
             if (dataTag != null) {
                 imagedIds.add(sessionId);
                 dataSink.accept(sessionId, dataTag);
@@ -103,14 +103,14 @@ final class MapArchive {
     /**
      * Single-pass in remap mode: call exactly once per captured holder.
      */
-    public void remap(CompoundTag holder, String listKey) {
+    public void remap(NBTTagCompound holder, String listKey) {
         MapIdRemap.remapFromItemList(holder, listKey, this::archiveIdFor);
     }
 
     /**
      * Single-pass in remap mode: call exactly once per captured entity item.
      */
-    public void remapItem(CompoundTag item) {
+    public void remapItem(NBTTagCompound item) {
         MapIdRemap.remapItem(item, this::archiveIdFor);
     }
 
@@ -118,11 +118,11 @@ final class MapArchive {
         return remap ? manifest.highestAssignedId() : identityHighWater;
     }
 
-    static String hashOf(Tag dataTag) {
-        if (!(dataTag instanceof CompoundTag)) {
+    static String hashOf(INBTBase dataTag) {
+        if (!(dataTag instanceof NBTTagCompound)) {
             return MapHash.of(new byte[0], 0, "");
         }
-        CompoundTag data = (CompoundTag) dataTag;
+        NBTTagCompound data = (NBTTagCompound) dataTag;
         return MapHash.of(data.getByteArray("colors"), data.getByte("scale"),
                 String.valueOf(data.getInt("dimension")));
     }

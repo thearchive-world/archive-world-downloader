@@ -3,27 +3,27 @@
 
 package world.thearchive.wdl.adapter.impl;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.world.storage.MapData;
 
 import world.thearchive.wdl.adapter.MapSink;
 
 public final class MapSinkImpl implements MapSink {
     @Override
-    public Tag serializeMap(MapItemSavedData saved) {
-        // save puts the live colors array into its compound rather than a copy of it, and vanilla's map packet handler
+    public INBTBase serializeMap(MapData saved) {
+        // write puts the live colors array into its compound rather than a copy of it, and vanilla's map packet handler
         // keeps writing received pixels into that same array.
         if (saved.dimension != null) {
-            return saved.save(new CompoundTag()).copy();
+            return saved.write(new NBTTagCompound()).copy();
         }
-        // A filled map can reach the client with a null dimension, which save dereferences (this.dimension.getId()).
+        // A filled map can reach the client with a null dimension, which write dereferences (this.dimension.getId()).
         // Stand in the overworld type for the serialize so the image still writes, then restore so the live client map
         // is left as received.
-        saved.dimension = DimensionType.field_18954;
+        saved.dimension = DimensionType.OVERWORLD;
         try {
-            return saved.save(new CompoundTag()).copy();
+            return saved.write(new NBTTagCompound()).copy();
         } finally {
             saved.dimension = null;
         }

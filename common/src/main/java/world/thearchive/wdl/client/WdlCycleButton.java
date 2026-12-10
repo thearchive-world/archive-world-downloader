@@ -6,17 +6,17 @@ package world.thearchive.wdl.client;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
-import net.minecraft.network.chat.Component;
-import net.minecraft.realms.class_356;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.util.text.ITextComponent;
 
-final class WdlCycleButton<T> extends class_356 {
+final class WdlCycleButton<T> extends GuiButton {
     private final List<T> values;
-    private final Function<T, Component> labelFor;
+    private final Function<T, ITextComponent> labelFor;
     private final BiConsumer<WdlCycleButton<T>, T> onChange;
     private int index;
 
     WdlCycleButton(int x, int y, int width, int height, List<T> values, T initial,
-            Function<T, Component> labelFor, BiConsumer<WdlCycleButton<T>, T> onChange) {
+            Function<T, ITextComponent> labelFor, BiConsumer<WdlCycleButton<T>, T> onChange) {
         super(0, x, y, width, height, labelFor.apply(initial).getString());
         this.values = values;
         this.labelFor = labelFor;
@@ -29,14 +29,14 @@ final class WdlCycleButton<T> extends class_356 {
         if (at >= 0) {
             this.index = at;
         }
-        this.field_1053 = this.labelFor.apply(this.values.get(this.index)).getString();
+        this.displayString = this.labelFor.apply(this.values.get(this.index)).getString();
     }
 
     @Override
-    public void method_18374(double mouseX, double mouseY) {
+    public void onClick(double mouseX, double mouseY) {
         this.index = (this.index + 1) % this.values.size();
         T value = this.values.get(this.index);
-        this.field_1053 = this.labelFor.apply(value).getString();
+        this.displayString = this.labelFor.apply(value).getString();
         this.onChange.accept(this, value);
     }
 }

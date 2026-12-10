@@ -12,14 +12,14 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.village.class_1144;
-import net.minecraft.village.class_1145;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.village.MerchantRecipe;
+import net.minecraft.village.MerchantRecipeList;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -59,7 +59,7 @@ class RiddenMountContentsFoldTest {
         LiveCaptureSession session = session(temporary);
         stashEntityContainer(session, MOUNT, capturedItems(new ItemStack(Items.DIAMOND, 5)));
 
-        CompoundTag folded = session.foldRidingVehicleContents(mountUnderCarrier());
+        NBTTagCompound folded = session.foldRidingVehicleContents(mountUnderCarrier());
 
         assertEquals(1, items(passengerOf(folded)).size(),
                 "the mule whose chest the player opened carries what the open captured, nested or not");
@@ -71,9 +71,9 @@ class RiddenMountContentsFoldTest {
         LiveCaptureSession session = session(temporary);
         stashEntityContainer(session, MOUNT, capturedItems(new ItemStack(Items.DIAMOND, 5)));
 
-        CompoundTag folded = session.foldRidingVehicleContents(EntityFixtures.entity("minecraft:mule", MOUNT));
+        NBTTagCompound folded = session.foldRidingVehicleContents(EntityFixtures.entity("minecraft:mule", MOUNT));
 
-        CompoundTag expected = EntityFixtures.entity("minecraft:mule", MOUNT);
+        NBTTagCompound expected = EntityFixtures.entity("minecraft:mule", MOUNT);
         expected.put("Items", capturedItems(new ItemStack(Items.DIAMOND, 5)).getList("Items", 10));
         assertEquals(expected, folded, "a mount standing on its own folds to the tag it always did, key for key");
     }
@@ -84,7 +84,7 @@ class RiddenMountContentsFoldTest {
         stashEntityContainer(session, UUID.fromString("11111111-2222-3333-4444-555555555555"),
                 capturedItems(new ItemStack(Items.DIAMOND, 5)));
 
-        CompoundTag folded = session.foldRidingVehicleContents(mountUnderCarrier());
+        NBTTagCompound folded = session.foldRidingVehicleContents(mountUnderCarrier());
 
         assertFalse(folded.contains("Items"), "a container captured for another entity is not this record's");
         assertFalse(passengerOf(folded).contains("Items"), "on neither node of it");
@@ -95,11 +95,11 @@ class RiddenMountContentsFoldTest {
     @Test
     void aMerchantRidingWithThePlayerLosesTheTradesItsClientMadeUp(@TempDir Path temporary) throws Exception {
         LiveCaptureSession session = session(temporary);
-        CompoundTag villager = EntityFixtures.entity("minecraft:villager", MOUNT);
+        NBTTagCompound villager = EntityFixtures.entity("minecraft:villager", MOUNT);
         villager.put("Offers", invented());
         villager.putInt("Career", 4);
 
-        CompoundTag folded = session.foldRidingVehicleContents(
+        NBTTagCompound folded = session.foldRidingVehicleContents(
                 EntityFixtures.entityCarrying(EntityFixtures.entity("minecraft:boat", CARRIER), villager));
 
         assertFalse(passengerOf(folded).contains("Offers"),
@@ -108,41 +108,41 @@ class RiddenMountContentsFoldTest {
         assertFalse(passengerOf(folded).contains("Career"));
     }
 
-    private static CompoundTag invented() {
-        class_1145 offers = new class_1145();
-        offers.add(new class_1144(new ItemStack(Items.EMERALD, 1), new ItemStack(Items.DIAMOND)));
-        return offers.method_3557();
+    private static NBTTagCompound invented() {
+        MerchantRecipeList offers = new MerchantRecipeList();
+        offers.add(new MerchantRecipe(new ItemStack(Items.EMERALD, 1), new ItemStack(Items.DIAMOND)));
+        return offers.write();
     }
 
-    private static CompoundTag mountUnderCarrier() {
+    private static NBTTagCompound mountUnderCarrier() {
         return EntityFixtures.entityCarrying(EntityFixtures.entity("minecraft:minecart", CARRIER),
                 EntityFixtures.entity("minecraft:mule", MOUNT));
     }
 
-    private static CompoundTag passengerOf(CompoundTag entity) {
+    private static NBTTagCompound passengerOf(NBTTagCompound entity) {
         return entity.getList("Passengers", 10).getCompound(0);
     }
 
-    private static ListTag items(CompoundTag entity) {
+    private static NBTTagList items(NBTTagCompound entity) {
         return entity.getList("Items", 10);
     }
 
-    private CompoundTag capturedItems(ItemStack stack) {
+    private NBTTagCompound capturedItems(ItemStack stack) {
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(0, stack);
         return sink.captureItems(items);
     }
 
-    private static void stashEntityContainer(LiveCaptureSession session, UUID uuid, CompoundTag holder)
+    private static void stashEntityContainer(LiveCaptureSession session, UUID uuid, NBTTagCompound holder)
             throws Exception {
         stash(session).put(uuid, holder);
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<UUID, CompoundTag> stash(LiveCaptureSession session) throws Exception {
+    private static Map<UUID, NBTTagCompound> stash(LiveCaptureSession session) throws Exception {
         Field field = LiveCaptureSession.class.getDeclaredField("entityContainerStash");
         field.setAccessible(true);
-        return (Map<UUID, CompoundTag>) field.get(session);
+        return (Map<UUID, NBTTagCompound>) field.get(session);
     }
 
     private static LiveCaptureSession session(Path configDirectory) {
@@ -153,7 +153,7 @@ class RiddenMountContentsFoldTest {
         assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,

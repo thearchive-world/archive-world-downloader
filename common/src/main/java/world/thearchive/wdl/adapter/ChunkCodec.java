@@ -3,15 +3,15 @@
 
 package world.thearchive.wdl.adapter;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.chunk.Chunk;
 
 public interface ChunkCodec {
     /**
      * Snapshot {@code chunk} (with its level) into an immutable {@link ChunkSnapshotSource} on the main thread,
      * detached so it may cross to the save writer thread for {@link #encode}.
      */
-    ChunkSnapshotSource capture(LevelChunk chunk);
+    ChunkSnapshotSource capture(Chunk chunk);
 
     /**
      * Encode an already-captured {@link ChunkSnapshotSource} to the vanilla region-file NBT. When
@@ -19,5 +19,5 @@ public interface ChunkCodec {
      * synthesized {@code blending_data} marker so a freshly generated neighbor blends against it instead of walling; on
      * other versions the encode ignores the flag.
      */
-    CompoundTag encode(ChunkSnapshotSource snapshot, boolean synthesizeBlending);
+    NBTTagCompound encode(ChunkSnapshotSource snapshot, boolean synthesizeBlending);
 }

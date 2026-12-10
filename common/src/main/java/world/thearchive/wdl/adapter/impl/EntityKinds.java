@@ -3,12 +3,12 @@
 
 package world.thearchive.wdl.adapter.impl;
 
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
-import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.server.SPacketSpawnExperienceOrb;
+import net.minecraft.network.play.server.SPacketSpawnMob;
+import net.minecraft.network.play.server.SPacketSpawnObject;
 
 import world.thearchive.wdl.core.RemovalRules;
 
@@ -28,16 +28,16 @@ public final class EntityKinds {
 
     /** The removal rules' kind of the entity {@code spawn} announces, for the client thread only. */
     public static RemovalRules.Kind of(Packet<?> spawn) {
-        if (spawn instanceof ClientboundAddMobPacket) {
+        if (spawn instanceof SPacketSpawnMob) {
             return RemovalRules.Kind.LIVING;
         }
-        if (spawn instanceof ClientboundAddExperienceOrbPacket) {
+        if (spawn instanceof SPacketSpawnExperienceOrb) {
             return RemovalRules.Kind.XP_ORB;
         }
-        if (!(spawn instanceof ClientboundAddEntityPacket)) {
+        if (!(spawn instanceof SPacketSpawnObject)) {
             return RemovalRules.Kind.OTHER;
         }
-        switch (((ClientboundAddEntityPacket) spawn).method_7626()) {
+        switch (((SPacketSpawnObject) spawn).getType()) {
             case SPAWN_OBJECT_SNOWBALL:
             case SPAWN_OBJECT_EGG:
                 return RemovalRules.Kind.THROWN;
@@ -58,17 +58,17 @@ public final class EntityKinds {
 
     /** Whether {@code spawn} announces a dropped item, safe on any thread. */
     public static boolean isItem(Packet<?> spawn) {
-        return spawn instanceof ClientboundAddEntityPacket
-                && ((ClientboundAddEntityPacket) spawn).method_7626() == SPAWN_OBJECT_ITEM;
+        return spawn instanceof SPacketSpawnObject
+                && ((SPacketSpawnObject) spawn).getType() == SPAWN_OBJECT_ITEM;
     }
 
     /** Whether {@code spawn} announces a hopper minecart, safe on any thread. */
     public static boolean isHopperMinecart(Packet<?> spawn) {
-        if (!(spawn instanceof ClientboundAddEntityPacket)) {
+        if (!(spawn instanceof SPacketSpawnObject)) {
             return false;
         }
-        ClientboundAddEntityPacket add = (ClientboundAddEntityPacket) spawn;
-        return add.method_7626() == SPAWN_OBJECT_MINECART && add.getData() == MINECART_DATA_HOPPER;
+        SPacketSpawnObject add = (SPacketSpawnObject) spawn;
+        return add.getType() == SPAWN_OBJECT_MINECART && add.getData() == MINECART_DATA_HOPPER;
     }
 
     public static boolean isHopperMinecart(Entity entity) {
@@ -77,16 +77,16 @@ public final class EntityKinds {
 
     /** The squared speed, in blocks a tick, in the spawn of a hopper minecart, safe on any thread. */
     public static double cartSpeedSquared(Packet<?> spawn) {
-        ClientboundAddEntityPacket add = (ClientboundAddEntityPacket) spawn;
-        double x = add.method_7620() / 8000.0;
-        double y = add.method_7622() / 8000.0;
-        double z = add.method_7623() / 8000.0;
+        SPacketSpawnObject add = (SPacketSpawnObject) spawn;
+        double x = add.getSpeedX() / 8000.0;
+        double y = add.getSpeedY() / 8000.0;
+        double z = add.getSpeedZ() / 8000.0;
         return x * x + y * y + z * z;
     }
 
     /** The squared length of {@code cart}'s velocity on this client, for the client thread only. */
     public static double cartSpeedSquared(Entity cart) {
-        return cart.field_3255 * cart.field_3255 + cart.field_3256 * cart.field_3256
-                + cart.field_3257 * cart.field_3257;
+        return cart.motionX * cart.motionX + cart.motionY * cart.motionY
+                + cart.motionZ * cart.motionZ;
     }
 }

@@ -14,15 +14,15 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.ints.IntSets;
 import java.util.List;
 import java.util.function.BooleanSupplier;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
-import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
-import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.protocol.game.ServerboundClientInformationPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.client.CPacketClientSettings;
+import net.minecraft.network.play.client.CPacketEntityAction;
+import net.minecraft.network.play.server.SPacketDestroyEntities;
+import net.minecraft.network.play.server.SPacketEntity;
+import net.minecraft.network.play.server.SPacketEntityMetadata;
+import net.minecraft.network.play.server.SPacketEntityStatus;
+import net.minecraft.network.play.server.SPacketWindowItems;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -69,17 +69,17 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         transferSignal = false;
     }
 
-    protected abstract Channel channel(Connection connection);
+    protected abstract Channel channel(NetworkManager connection);
 
-    protected abstract int entityId(ClientboundMoveEntityPacket move);
+    protected abstract int entityId(SPacketEntity move);
 
-    protected abstract short moveDeltaX(ClientboundMoveEntityPacket move);
+    protected abstract short moveDeltaX(SPacketEntity move);
 
-    protected abstract short moveDeltaY(ClientboundMoveEntityPacket move);
+    protected abstract short moveDeltaY(SPacketEntity move);
 
-    protected abstract short moveDeltaZ(ClientboundMoveEntityPacket move);
+    protected abstract short moveDeltaZ(SPacketEntity move);
 
-    protected abstract int entityId(ClientboundEntityEventPacket event);
+    protected abstract int entityId(SPacketEntityStatus event);
 
     protected abstract int healthDataId();
 
@@ -91,7 +91,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
      * Insert this tee into {@code connection}'s pipeline before {@code "packet_handler"}, once, and record whether the
      * connection is a playback channel.
      */
-    protected final void installInto(Connection connection) {
+    protected final void installInto(NetworkManager connection) {
         boolean playback = false;
         try {
             Channel channel = channel(connection);
@@ -145,18 +145,18 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
     }
 
     /**
-     * The packet names the PLAYER, not the vehicle ({@code ServerboundPlayerCommandPacket} is constructed from the
-     * sending entity), and this runs on the Netty event loop where no world state may be read, so it only raises a
-     * signal and {@link OpenClickTracker} stamps the vehicle on the main thread.
+     * The packet names the PLAYER, not the vehicle ({@code CPacketEntityAction} is constructed from the sending
+     * entity), and this runs on the Netty event loop where no world state may be read, so it only raises a signal and
+     * {@link OpenClickTracker} stamps the vehicle on the main thread.
      */
     @Override
     public void write(ChannelHandlerContext context, Object message, ChannelPromise promise) throws Exception {
-        if (message instanceof ServerboundPlayerCommandPacket
-                && ((ServerboundPlayerCommandPacket) message)
-                        .getAction() == ServerboundPlayerCommandPacket.Action.OPEN_INVENTORY) {
+        if (message instanceof CPacketEntityAction
+                && ((CPacketEntityAction) message)
+                        .getAction() == CPacketEntityAction.Action.OPEN_INVENTORY) {
             OpenClickTracker.signalOpenInventoryRequest();
         }
-        if (message instanceof ServerboundClientInformationPacket) {
+        if (message instanceof CPacketClientSettings) {
             try {
                 settingsSent();
             } catch (Throwable e) {
@@ -195,9 +195,9 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         if (signal == null) {
             return;
         }
-        if (message instanceof ClientboundContainerSetContentPacket) {
-            ClientboundContainerSetContentPacket contents = (ClientboundContainerSetContentPacket) message;
-            queueContentsMarker(context, signal, contents.getContainerId());
+        if (message instanceof SPacketWindowItems) {
+            SPacketWindowItems contents = (SPacketWindowItems) message;
+            queueContentsMarker(context, signal, contents.getWindowId());
         }
     }
 
@@ -229,15 +229,15 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
     private void routeOne(ChannelHandlerContext context, Packet<?> packet, EntityPacketCapture capture,
             IntSet bundleNamedIds) {
         capture.noteAdjacency(packet);
-        if (packet instanceof ClientboundMoveEntityPacket) {
-            ClientboundMoveEntityPacket move = (ClientboundMoveEntityPacket) packet;
+        if (packet instanceof SPacketEntity) {
+            SPacketEntity move = (SPacketEntity) packet;
             // A relative move's entity id has no public getter, so the capture cannot read it.
             capture.onMove(entityId(move), moveDeltaX(move), moveDeltaY(move), moveDeltaZ(move), move);
-        } else if (packet instanceof ClientboundEntityEventPacket) {
-            ClientboundEntityEventPacket event = (ClientboundEntityEventPacket) packet;
-            capture.onEntityEvent(entityId(event), event.getEventId());
-        } else if (packet instanceof ClientboundRemoveEntitiesPacket) {
-            ClientboundRemoveEntitiesPacket remove = (ClientboundRemoveEntitiesPacket) packet;
+        } else if (packet instanceof SPacketEntityStatus) {
+            SPacketEntityStatus event = (SPacketEntityStatus) packet;
+            capture.onEntityEvent(entityId(event), event.getOpCode());
+        } else if (packet instanceof SPacketDestroyEntities) {
+            SPacketDestroyEntities remove = (SPacketDestroyEntities) packet;
             List<EntityStreamEvent> events = ImmutableList.of();
             boolean appending = false;
             try {
@@ -259,8 +259,8 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
             }
             capture.noteOtherPacket();
             capture.accept(remove, bundleNamedIds);
-        } else if (packet instanceof ClientboundSetEntityDataPacket) {
-            ClientboundSetEntityDataPacket synced = (ClientboundSetEntityDataPacket) packet;
+        } else if (packet instanceof SPacketEntityMetadata) {
+            SPacketEntityMetadata synced = (SPacketEntityMetadata) packet;
             capture.accept(synced, bundleNamedIds);
             try {
                 capture.onServerCount(synced, itemDataId());

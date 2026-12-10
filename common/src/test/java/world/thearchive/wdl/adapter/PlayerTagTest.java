@@ -9,14 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -33,21 +33,21 @@ class PlayerTagTest {
         TestRegistries.bootstrap();
     }
 
-    private static CompoundTag playerTag() {
-        CompoundTag tag = new CompoundTag();
-        tag.put("Inventory", new ListTag());
+    private static NBTTagCompound playerTag() {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.put("Inventory", new NBTTagList());
         tag.putInt("SelectedItemSlot", 4);
-        CompoundTag equipment = new CompoundTag();
-        equipment.put("offhand", new CompoundTag());
+        NBTTagCompound equipment = new NBTTagCompound();
+        equipment.put("offhand", new NBTTagCompound());
         tag.put("equipment", equipment); // offhand and armor live here, not in Inventory, since 1.21.5
-        tag.put("EnderItems", new ListTag());
+        tag.put("EnderItems", new NBTTagList());
         tag.putShort("Air", (short) 300);
         return tag;
     }
 
     @Test
     void stripKnobInventoryOffRemovesInventorySelectedSlotAndEquipment() {
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
         PlayerTag.applyStripKnobs(tag, false, true);
         assertFalse(tag.contains("Inventory"), "Inventory dropped");
         assertFalse(tag.contains("SelectedItemSlot"), "SelectedItemSlot dropped with it");
@@ -58,7 +58,7 @@ class PlayerTagTest {
 
     @Test
     void stripKnobEnderChestOffRemovesEnderItemsOnly() {
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
         PlayerTag.applyStripKnobs(tag, true, false);
         assertFalse(tag.contains("EnderItems"), "EnderItems dropped");
         assertTrue(tag.contains("Inventory"), "inventory kept when only the ender knob is off");
@@ -68,7 +68,7 @@ class PlayerTagTest {
 
     @Test
     void stripKnobsAllOnKeepEverything() {
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
         PlayerTag.applyStripKnobs(tag, true, true);
         assertTrue(tag.contains("Inventory"));
         assertTrue(tag.contains("SelectedItemSlot"));
@@ -78,9 +78,9 @@ class PlayerTagTest {
 
     @Test
     void stripDeathLocationRemovesBothCoordinateFieldsAndNoToggleRestoresThem() {
-        CompoundTag tag = playerTag();
-        tag.put("LastDeathLocation", new CompoundTag());
-        tag.put("current_explosion_impact_pos", new ListTag());
+        NBTTagCompound tag = playerTag();
+        tag.put("LastDeathLocation", new NBTTagCompound());
+        tag.put("current_explosion_impact_pos", new NBTTagList());
 
         PlayerTag.stripDeathLocation(tag);
 
@@ -95,7 +95,7 @@ class PlayerTagTest {
 
     @Test
     void stripRespawnPointRemovesTheFlatSpawnKeys() {
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
         tag.putInt("SpawnX", 120); // the client's copy of the server's world spawn, never a bed
         tag.putInt("SpawnY", 72);
         tag.putInt("SpawnZ", -340);
@@ -112,8 +112,8 @@ class PlayerTagTest {
 
     @Test
     void stripRespawnPointRemovesThePerDimensionSpawnList() {
-        CompoundTag tag = playerTag();
-        tag.put("Spawns", new ListTag());
+        NBTTagCompound tag = playerTag();
+        tag.put("Spawns", new NBTTagList());
 
         PlayerTag.stripRespawnPoint(tag);
 
@@ -122,8 +122,8 @@ class PlayerTagTest {
 
     @Test
     void stripRespawnPointOnTagWithoutSpawnKeysChangesNothing() {
-        CompoundTag tag = playerTag();
-        CompoundTag before = tag.copy();
+        NBTTagCompound tag = playerTag();
+        NBTTagCompound before = tag.copy();
 
         PlayerTag.stripRespawnPoint(tag);
 
@@ -132,14 +132,14 @@ class PlayerTagTest {
 
     @Test
     void setDimensionWritesCanonicalVanillaIdForCanonicalKey() {
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
         PlayerTag.setDimension(tag, DimensionType.NETHER);
         assertEquals(DimensionType.NETHER.getId(), tag.getInt("Dimension"));
     }
 
     @Test
     void dimensionOfReadsBackWhatSetDimensionWrote() {
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
         PlayerTag.setDimension(tag, DimensionType.NETHER);
         assertEquals(DimensionType.NETHER, PlayerTag.dimensionOf(tag));
     }
@@ -148,7 +148,7 @@ class PlayerTagTest {
     void dimensionOfRefusesAnyDimensionThisCaptureNeverWrote() {
         // A resume reads this off a prior level.dat, so a tag from anywhere else must not resolve to a folder
         // by accident: the overworld is what an unroutable id would collapse onto if this fell back.
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
         assertNull(PlayerTag.dimensionOf(tag), "a player tag with no Dimension key names no dimension");
         tag.putString("Dimension", "examplepack:skylands");
         assertNull(PlayerTag.dimensionOf(tag), "nor does one naming a dimension the capture never routes to");
@@ -159,16 +159,16 @@ class PlayerTagTest {
         // Vanilla reads Pos as three doubles and Rotation as two floats in yaw-then-pitch order, and a list of another
         // element type loads silently as zeros, so the saved player would land somewhere the capture never anchored
         // with no error anywhere.
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
 
         PlayerTag.setPosition(tag, new BlockPos(12, 70, -34), 90.0f, -15.0f);
 
-        ListTag pos = tag.getList("Pos", 6);
+        NBTTagList pos = tag.getList("Pos", 6);
         assertEquals(3, pos.size(), "the anchor is written as three doubles");
         assertEquals(12.0, pos.getDouble(0));
         assertEquals(70.0, pos.getDouble(1));
         assertEquals(-34.0, pos.getDouble(2));
-        ListTag rotation = tag.getList("Rotation", 5);
+        NBTTagList rotation = tag.getList("Rotation", 5);
         assertEquals(2, rotation.size(), "the rotation is written as two floats");
         assertEquals(90.0f, rotation.getFloat(0), "yaw first");
         assertEquals(-15.0f, rotation.getFloat(1), "then pitch");
@@ -176,42 +176,42 @@ class PlayerTagTest {
 
     @Test
     void setEnderItemsRemapsTheCapturedItemsListIntoEnderItems() {
-        CompoundTag tag = playerTag(); // EnderItems starts as the empty list saveWithoutId wrote
+        NBTTagCompound tag = playerTag(); // EnderItems starts as the empty list writeWithoutTypeId wrote
         NonNullList<ItemStack> ender = NonNullList.withSize(27, ItemStack.EMPTY);
         ender.set(5, new ItemStack(Items.ENDER_PEARL, 9));
-        CompoundTag holder = sink.captureItems(ender);
+        NBTTagCompound holder = sink.captureItems(ender);
 
         PlayerTag.setEnderItems(tag, holder);
 
-        assertTrue(tag.get("EnderItems") instanceof ListTag, "EnderItems is now the captured list");
-        CompoundTag probe = new CompoundTag();
+        assertTrue(tag.get("EnderItems") instanceof NBTTagList, "EnderItems is now the captured list");
+        NBTTagCompound probe = new NBTTagCompound();
         probe.put("Items", tag.getList("EnderItems", 10));
         NonNullList<ItemStack> back = NonNullList.withSize(27, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(probe, back);
+        ItemStackHelper.loadAllItems(probe, back);
         assertEquals(Items.ENDER_PEARL, back.get(5).getItem(), "the captured ender item lands at its EnderItems slot");
         assertEquals(9, back.get(5).getCount());
     }
 
     @Test
     void setRootVehicleWritesTheVanillaAttachAndEntityShape() {
-        CompoundTag tag = playerTag();
+        NBTTagCompound tag = playerTag();
         UUID directVehicle = UUID.fromString("0fedcba9-8765-4321-fedc-ba9876543210");
-        CompoundTag vehicleTag = EntityFixtures.entityTag("minecraft:chest_boat");
+        NBTTagCompound vehicleTag = EntityFixtures.entityTag("minecraft:chest_boat");
 
         PlayerTag.setRootVehicle(tag, directVehicle, vehicleTag);
 
-        CompoundTag rootVehicle = tag.getCompound("RootVehicle");
+        NBTTagCompound rootVehicle = tag.getCompound("RootVehicle");
         assertEquals(directVehicle,
-                rootVehicle.getUUID("Attach"),
-                "Attach is the direct vehicle UUID in the pre-1.16 AttachMost/AttachLeast form ServerPlayer reads");
+                rootVehicle.getUniqueId("Attach"),
+                "Attach is the direct vehicle UUID in the pre-1.16 AttachMost/AttachLeast form EntityPlayerMP reads");
         assertEquals("minecraft:chest_boat", rootVehicle.getCompound("Entity").getString("id"),
                 "the vehicle NBT nests under Entity, the shape loadAndSpawnParentVehicle spawns from");
         assertTrue(tag.contains("Air"), "the rest of the player tag is untouched");
     }
 
-    private static CompoundTag priorPlayerWithRootVehicle() {
-        CompoundTag prior = new CompoundTag();
-        CompoundTag rootVehicle = new CompoundTag();
+    private static NBTTagCompound priorPlayerWithRootVehicle() {
+        NBTTagCompound prior = new NBTTagCompound();
+        NBTTagCompound rootVehicle = new NBTTagCompound();
         rootVehicle.put("Entity", EntityFixtures.entityTag("minecraft:chest_boat"));
         prior.put("RootVehicle", rootVehicle);
         return prior;
@@ -219,8 +219,8 @@ class PlayerTagTest {
 
     @Test
     void restorePriorMountContentsIgnoresAnUnseatedResume() {
-        CompoundTag prior = priorPlayerWithRootVehicle();
-        CompoundTag fresh = playerTag();
+        NBTTagCompound prior = priorPlayerWithRootVehicle();
+        NBTTagCompound fresh = playerTag();
 
         boolean restored = PlayerTag.restorePriorMountContents(prior, fresh);
 
@@ -232,9 +232,9 @@ class PlayerTagTest {
 
     @Test
     void restorePriorMountContentsNeedsBothEntityCompounds() {
-        CompoundTag prior = priorPlayerWithRootVehicle();
-        CompoundTag fresh = playerTag();
-        fresh.put("RootVehicle", new CompoundTag());
+        NBTTagCompound prior = priorPlayerWithRootVehicle();
+        NBTTagCompound fresh = playerTag();
+        fresh.put("RootVehicle", new NBTTagCompound());
 
         boolean restored = PlayerTag.restorePriorMountContents(prior, fresh);
 
@@ -245,9 +245,9 @@ class PlayerTagTest {
 
     @Test
     void restorePriorMountContentsYieldsToTheFreshMount() {
-        CompoundTag prior = priorPlayerWithRootVehicle();
-        CompoundTag fresh = playerTag();
-        CompoundTag freshEntity = EntityFixtures.entityTag("minecraft:oak_boat");
+        NBTTagCompound prior = priorPlayerWithRootVehicle();
+        NBTTagCompound fresh = playerTag();
+        NBTTagCompound freshEntity = EntityFixtures.entityTag("minecraft:oak_boat");
         PlayerTag.setRootVehicle(fresh, UUID.fromString("11111111-2222-3333-4444-555555555555"), freshEntity);
 
         boolean carried = PlayerTag.restorePriorMountContents(prior, fresh);
@@ -260,52 +260,53 @@ class PlayerTagTest {
 
     @Test
     void restorePriorMountContentsCarriesNothingWhenThePriorHasNone() {
-        CompoundTag prior = new CompoundTag();
-        CompoundTag fresh = playerTag();
+        NBTTagCompound prior = new NBTTagCompound();
+        NBTTagCompound fresh = playerTag();
 
         assertFalse(PlayerTag.restorePriorMountContents(prior, fresh), "no prior mount, nothing to carry");
         assertFalse(fresh.contains("RootVehicle"));
     }
 
-    private static CompoundTag mountRootVehicle(UUID mountUuid, ListTag items) {
-        CompoundTag rootVehicle = new CompoundTag();
-        CompoundTag entity = EntityFixtures.entity("minecraft:chest_boat", mountUuid);
+    private static NBTTagCompound mountRootVehicle(UUID mountUuid, NBTTagList items) {
+        NBTTagCompound rootVehicle = new NBTTagCompound();
+        NBTTagCompound entity = EntityFixtures.entity("minecraft:chest_boat", mountUuid);
         entity.put("Items", items);
         rootVehicle.put("Entity", entity);
         return rootVehicle;
     }
 
-    private static CompoundTag playerSeatedIn(CompoundTag rootVehicle) {
-        CompoundTag player = playerTag();
+    private static NBTTagCompound playerSeatedIn(NBTTagCompound rootVehicle) {
+        NBTTagCompound player = playerTag();
         player.put("RootVehicle", rootVehicle);
         return player;
     }
 
-    private static ListTag mountItems(CompoundTag player) {
+    private static NBTTagList mountItems(NBTTagCompound player) {
         return player.getCompound("RootVehicle").getCompound("Entity").getList("Items", 10);
     }
 
     @Test
     void restorePriorMountContentsWhenResumingSeatedInTheSameMount() {
         UUID mount = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-        CompoundTag prior = playerSeatedIn(
+        NBTTagCompound prior = playerSeatedIn(
                 mountRootVehicle(mount, itemList("minecraft:diamond", "minecraft:gold_ingot")));
-        CompoundTag fresh = playerSeatedIn(mountRootVehicle(mount, new ListTag())); // seated, container not reopened
+        // seated, container not reopened
+        NBTTagCompound fresh = playerSeatedIn(mountRootVehicle(mount, new NBTTagList()));
 
         boolean carried = PlayerTag.restorePriorMountContents(prior, fresh);
 
         assertTrue(carried, "the prior download's contents restore onto the same seated mount");
         assertEquals(2, mountItems(fresh).size(), "the empty seated capture is refilled from the prior download");
-        assertEquals(mount, fresh.getCompound("RootVehicle").getCompound("Entity").getUUID("UUID"),
+        assertEquals(mount, fresh.getCompound("RootVehicle").getCompound("Entity").getUniqueId("UUID"),
                 "the fresh mount identity is untouched");
     }
 
     @Test
     void restorePriorMountContentsYieldsToTheReopenedSeatedMount() {
         UUID mount = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-        CompoundTag prior = playerSeatedIn(
+        NBTTagCompound prior = playerSeatedIn(
                 mountRootVehicle(mount, itemList("minecraft:diamond", "minecraft:gold_ingot")));
-        CompoundTag fresh = playerSeatedIn(
+        NBTTagCompound fresh = playerSeatedIn(
                 mountRootVehicle(mount, itemList("minecraft:emerald")));
 
         boolean carried = PlayerTag.restorePriorMountContents(prior, fresh);
@@ -316,10 +317,10 @@ class PlayerTagTest {
 
     @Test
     void restorePriorMountContentsNeverGraftsAcrossTheMountSwitch() {
-        CompoundTag prior = playerSeatedIn(mountRootVehicle(
+        NBTTagCompound prior = playerSeatedIn(mountRootVehicle(
                 UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), itemList("minecraft:diamond")));
-        CompoundTag fresh = playerSeatedIn(mountRootVehicle(
-                UUID.fromString("11111111-2222-3333-4444-555555555555"), new ListTag()));
+        NBTTagCompound fresh = playerSeatedIn(mountRootVehicle(
+                UUID.fromString("11111111-2222-3333-4444-555555555555"), new NBTTagList()));
 
         boolean carried = PlayerTag.restorePriorMountContents(prior, fresh);
 
@@ -330,8 +331,8 @@ class PlayerTagTest {
     @Test
     void restorePriorMountContentsRestoresNothingWhenThePriorMountHeldNothing() {
         UUID mount = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-        CompoundTag prior = playerSeatedIn(mountRootVehicle(mount, new ListTag()));
-        CompoundTag fresh = playerSeatedIn(mountRootVehicle(mount, new ListTag()));
+        NBTTagCompound prior = playerSeatedIn(mountRootVehicle(mount, new NBTTagList()));
+        NBTTagCompound fresh = playerSeatedIn(mountRootVehicle(mount, new NBTTagList()));
 
         assertFalse(PlayerTag.restorePriorMountContents(prior, fresh), "an empty prior mount is not a recovery");
         assertTrue(mountItems(fresh).isEmpty(), "the fresh seated mount stays empty");
@@ -342,15 +343,15 @@ class PlayerTagTest {
      * vanilla stores is the tree from its root, so a mount in that state is not the root of its own record and the two
      * fixtures differ in nothing else.
      */
-    private static CompoundTag nestedMountRootVehicle(UUID carrierUuid, UUID mountUuid, ListTag items) {
-        CompoundTag rootVehicle = new CompoundTag();
-        CompoundTag mount = mountRootVehicle(mountUuid, items).getCompound("Entity");
+    private static NBTTagCompound nestedMountRootVehicle(UUID carrierUuid, UUID mountUuid, NBTTagList items) {
+        NBTTagCompound rootVehicle = new NBTTagCompound();
+        NBTTagCompound mount = mountRootVehicle(mountUuid, items).getCompound("Entity");
         rootVehicle.put("Entity",
                 EntityFixtures.entityCarrying(EntityFixtures.entity("minecraft:minecart", carrierUuid), mount));
         return rootVehicle;
     }
 
-    private static ListTag nestedMountItems(CompoundTag player) {
+    private static NBTTagList nestedMountItems(NBTTagCompound player) {
         return player.getCompound("RootVehicle").getCompound("Entity")
                 .getList("Passengers", 10).getCompound(0).getList("Items", 10);
     }
@@ -358,10 +359,10 @@ class PlayerTagTest {
     @Test
     void restorePriorMountContentsCarriesOntoTheSameMountNestedUnderTheFreshRoot() {
         UUID mount = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-        CompoundTag prior = playerSeatedIn(
+        NBTTagCompound prior = playerSeatedIn(
                 mountRootVehicle(mount, itemList("minecraft:diamond", "minecraft:gold_ingot")));
-        CompoundTag fresh = playerSeatedIn(nestedMountRootVehicle(
-                UUID.fromString("6b1d5f2c-9a30-4e11-b8c7-5d0e3a71f402"), mount, new ListTag()));
+        NBTTagCompound fresh = playerSeatedIn(nestedMountRootVehicle(
+                UUID.fromString("6b1d5f2c-9a30-4e11-b8c7-5d0e3a71f402"), mount, new NBTTagList()));
 
         boolean carried = PlayerTag.restorePriorMountContents(prior, fresh);
 
@@ -372,12 +373,12 @@ class PlayerTagTest {
 
     @Test
     void restorePriorMountContentsNeverGraftsWhenNoNodeMatchesAnywhereInTheTree() {
-        CompoundTag prior = playerSeatedIn(nestedMountRootVehicle(
+        NBTTagCompound prior = playerSeatedIn(nestedMountRootVehicle(
                 UUID.fromString("6b1d5f2c-9a30-4e11-b8c7-5d0e3a71f402"),
                 UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), itemList("minecraft:diamond")));
-        CompoundTag fresh = playerSeatedIn(nestedMountRootVehicle(
+        NBTTagCompound fresh = playerSeatedIn(nestedMountRootVehicle(
                 UUID.fromString("22222222-3333-4444-5555-666666666666"),
-                UUID.fromString("11111111-2222-3333-4444-555555555555"), new ListTag()));
+                UUID.fromString("11111111-2222-3333-4444-555555555555"), new NBTTagList()));
 
         boolean carried = PlayerTag.restorePriorMountContents(prior, fresh);
 
@@ -385,20 +386,20 @@ class PlayerTagTest {
         assertTrue(nestedMountItems(fresh).isEmpty(), "the different fresh mount is left empty");
     }
 
-    private static ListTag itemList(String... ids) {
+    private static NBTTagList itemList(String... ids) {
         return ItemFixtures.items(ids);
     }
 
-    private static CompoundTag priorPlayer(ListTag enderItems) {
-        CompoundTag player = new CompoundTag();
+    private static NBTTagCompound priorPlayer(NBTTagList enderItems) {
+        NBTTagCompound player = new NBTTagCompound();
         player.put("EnderItems", enderItems);
         return player;
     }
 
     @Test
     void aPriorEnderChestCarriesForwardWhenTheFreshOneIsEmpty() {
-        CompoundTag prior = priorPlayer(itemList("minecraft:diamond", "minecraft:gold_ingot"));
-        CompoundTag fresh = playerTag(); // EnderItems is the empty list saveWithoutId wrote (not re-opened)
+        NBTTagCompound prior = priorPlayer(itemList("minecraft:diamond", "minecraft:gold_ingot"));
+        NBTTagCompound fresh = playerTag(); // EnderItems is the empty list writeWithoutTypeId wrote (not re-opened)
 
         boolean carried = PlayerTag.carryForwardEnderItems(prior, fresh);
 
@@ -408,8 +409,8 @@ class PlayerTagTest {
 
     @Test
     void aFreshEnderChestIsKeptOverThePrior() {
-        CompoundTag prior = priorPlayer(itemList("minecraft:dirt"));
-        CompoundTag fresh = priorPlayer(itemList("minecraft:diamond", "minecraft:emerald"));
+        NBTTagCompound prior = priorPlayer(itemList("minecraft:dirt"));
+        NBTTagCompound fresh = priorPlayer(itemList("minecraft:diamond", "minecraft:emerald"));
 
         boolean carried = PlayerTag.carryForwardEnderItems(prior, fresh);
 
@@ -419,16 +420,16 @@ class PlayerTagTest {
 
     @Test
     void anEmptyPriorEnderChestCarriesNothing() {
-        CompoundTag prior = priorPlayer(new ListTag());
-        CompoundTag fresh = playerTag();
+        NBTTagCompound prior = priorPlayer(new NBTTagList());
+        NBTTagCompound fresh = playerTag();
 
         assertFalse(PlayerTag.carryForwardEnderItems(prior, fresh), "an empty prior is not a recovery");
     }
 
     @Test
     void aPriorWithNoEnderItemsKeyCarriesNothing() {
-        CompoundTag prior = new CompoundTag();
-        CompoundTag fresh = playerTag();
+        NBTTagCompound prior = new NBTTagCompound();
+        NBTTagCompound fresh = playerTag();
 
         assertFalse(PlayerTag.carryForwardEnderItems(prior, fresh));
     }

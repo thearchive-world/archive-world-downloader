@@ -11,15 +11,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.MultiPlayerLevel;
-import net.minecraft.util.profiling.ActiveProfiler;
-import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.LevelType;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.entity.monster.EntityZombie;
+import net.minecraft.profiler.Profiler;
+import net.minecraft.world.EnumDifficulty;
+import net.minecraft.world.GameType;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.Test;
 
 import world.thearchive.wdl.adapter.SeededMob;
@@ -30,19 +30,19 @@ class GameReadsTest {
     void aMobTheClientHasRemovedIsLeftOutAndOneDyingIsKept() {
         TestRegistries.bootstrap();
         Minecraft client = headlessClient();
-        MultiPlayerLevel level = new MultiPlayerLevel(
-                new ClientPacketListener(client, null, null, new GameProfile(UUID.randomUUID(), "wdl-test")),
-                new LevelSettings(0L, GameType.SURVIVAL, false, false, LevelType.NORMAL), DimensionType.field_18954,
-                Difficulty.NORMAL, new ActiveProfiler());
-        client.level = level;
-        Zombie standing = new Zombie(level);
-        Zombie dying = new Zombie(level);
+        WorldClient level = new WorldClient(
+                new NetHandlerPlayClient(client, null, null, new GameProfile(UUID.randomUUID(), "wdl-test")),
+                new WorldSettings(0L, GameType.SURVIVAL, false, false, WorldType.DEFAULT), DimensionType.OVERWORLD,
+                EnumDifficulty.NORMAL, new Profiler());
+        client.world = level;
+        EntityZombie standing = new EntityZombie(level);
+        EntityZombie dying = new EntityZombie(level);
         dying.setHealth(0.0F);
-        Zombie removed = new Zombie(level);
+        EntityZombie removed = new EntityZombie(level);
         removed.remove();
-        level.field_4541.add(standing);
-        level.field_4541.add(removed);
-        level.field_4541.add(dying);
+        level.loadedEntityList.add(standing);
+        level.loadedEntityList.add(removed);
+        level.loadedEntityList.add(dying);
 
         List<Integer> ids = new ArrayList<>();
         for (SeededMob mob : GameReads.mobsInView(client)) {
@@ -50,8 +50,8 @@ class GameReadsTest {
         }
 
         List<Integer> expected = new ArrayList<>();
-        expected.add(standing.getId());
-        expected.add(dying.getId());
+        expected.add(standing.getEntityId());
+        expected.add(dying.getEntityId());
         assertEquals(expected, ids);
     }
 

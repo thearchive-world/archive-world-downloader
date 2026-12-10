@@ -5,18 +5,18 @@ package world.thearchive.wdl.adapter;
 
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.DoubleTag;
-import net.minecraft.nbt.FloatTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagDouble;
+import net.minecraft.nbt.NBTTagFloat;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.jspecify.annotations.Nullable;
 
 final class PlayerTag {
     private PlayerTag() {}
 
-    static void applyStripKnobs(CompoundTag raw, boolean saveInventory, boolean saveEnderChest) {
+    static void applyStripKnobs(NBTTagCompound raw, boolean saveInventory, boolean saveEnderChest) {
         if (!saveInventory) {
             raw.remove("Inventory");
             raw.remove("SelectedItemSlot");
@@ -27,12 +27,12 @@ final class PlayerTag {
         }
     }
 
-    static void stripDeathLocation(CompoundTag raw) {
+    static void stripDeathLocation(NBTTagCompound raw) {
         raw.remove("LastDeathLocation");
         raw.remove("current_explosion_impact_pos");
     }
 
-    static void stripRespawnPoint(CompoundTag raw) {
+    static void stripRespawnPoint(NBTTagCompound raw) {
         raw.remove("SpawnX");
         raw.remove("SpawnY");
         raw.remove("SpawnZ");
@@ -41,14 +41,14 @@ final class PlayerTag {
     }
 
     /**
-     * Vanilla reads this back as the integer id ({@code Entity.load}), so it is written as the id, not the 1.16 string
+     * Vanilla reads this back as the integer id ({@code Entity.read}), so it is written as the id, not the 1.16 string
      * form: a string here is read by {@code getInt} as 0 and lands the player in the overworld.
      */
-    static void setDimension(CompoundTag raw, DimensionType dimension) {
+    static void setDimension(NBTTagCompound raw, DimensionType dimension) {
         raw.putInt("Dimension", dimension.getId());
     }
 
-    static @Nullable DimensionType dimensionOf(CompoundTag raw) {
+    static @Nullable DimensionType dimensionOf(NBTTagCompound raw) {
         // 99 is vanilla's any-numeric tag sentinel: an absent or non-numeric tag (a 1.16 string id) names no dimension
         // rather than getInt collapsing it to the overworld.
         if (!raw.contains("Dimension", 99)) {
@@ -61,28 +61,28 @@ final class PlayerTag {
      * Writes the shapes vanilla reads back (a three-double list, and a two-float list of yaw then pitch); a mismatched
      * shape loads silently.
      */
-    static void setPosition(CompoundTag raw, BlockPos pos, float yaw, float pitch) {
-        ListTag position = new ListTag();
-        position.add(new DoubleTag(pos.getX()));
-        position.add(new DoubleTag(pos.getY()));
-        position.add(new DoubleTag(pos.getZ()));
+    static void setPosition(NBTTagCompound raw, BlockPos pos, float yaw, float pitch) {
+        NBTTagList position = new NBTTagList();
+        position.add(new NBTTagDouble(pos.getX()));
+        position.add(new NBTTagDouble(pos.getY()));
+        position.add(new NBTTagDouble(pos.getZ()));
         raw.put("Pos", position);
-        ListTag rotation = new ListTag();
-        rotation.add(new FloatTag(yaw));
-        rotation.add(new FloatTag(pitch));
+        NBTTagList rotation = new NBTTagList();
+        rotation.add(new NBTTagFloat(yaw));
+        rotation.add(new NBTTagFloat(pitch));
         raw.put("Rotation", rotation);
     }
 
-    static void setEnderItems(CompoundTag raw, CompoundTag enderHolder) {
-        if (enderHolder.get("Items") instanceof ListTag) {
-            ListTag items = (ListTag) enderHolder.get("Items");
+    static void setEnderItems(NBTTagCompound raw, NBTTagCompound enderHolder) {
+        if (enderHolder.get("Items") instanceof NBTTagList) {
+            NBTTagList items = (NBTTagList) enderHolder.get("Items");
             raw.put("EnderItems", items);
         }
     }
 
-    static void setRootVehicle(CompoundTag raw, UUID attach, CompoundTag entityTag) {
-        CompoundTag rootVehicle = new CompoundTag();
-        rootVehicle.putUUID("Attach", attach);
+    static void setRootVehicle(NBTTagCompound raw, UUID attach, NBTTagCompound entityTag) {
+        NBTTagCompound rootVehicle = new NBTTagCompound();
+        rootVehicle.putUniqueId("Attach", attach);
         rootVehicle.put("Entity", entityTag);
         raw.put("RootVehicle", rootVehicle);
     }
@@ -92,12 +92,12 @@ final class PlayerTag {
      * ender chest reaches the client only through its open menu, so a resume that never opens it produces a fresh
      * player tag with empty {@code "EnderItems"} that would wipe the previously-downloaded one.
      */
-    static boolean carryForwardEnderItems(CompoundTag priorPlayer, CompoundTag freshRaw) {
-        if (freshRaw.get("EnderItems") instanceof ListTag && !((ListTag) freshRaw.get("EnderItems")).isEmpty()) {
+    static boolean carryForwardEnderItems(NBTTagCompound priorPlayer, NBTTagCompound freshRaw) {
+        if (freshRaw.get("EnderItems") instanceof NBTTagList && !((NBTTagList) freshRaw.get("EnderItems")).isEmpty()) {
             return false;
         }
-        ListTag prior = priorPlayer.get("EnderItems") instanceof ListTag
-                ? (ListTag) priorPlayer.get("EnderItems")
+        NBTTagList prior = priorPlayer.get("EnderItems") instanceof NBTTagList
+                ? (NBTTagList) priorPlayer.get("EnderItems")
                 : null;
         if (prior == null || prior.isEmpty()) {
             return false;
@@ -114,12 +114,12 @@ final class PlayerTag {
      * entity path, and writing it into the Player slot would wrongly re-seat the player and collide same-UUID with the
      * standalone copy.
      */
-    static boolean restorePriorMountContents(CompoundTag priorPlayer, CompoundTag freshRaw) {
-        CompoundTag prior = priorPlayer.get("RootVehicle") instanceof CompoundTag
-                ? (CompoundTag) priorPlayer.get("RootVehicle")
+    static boolean restorePriorMountContents(NBTTagCompound priorPlayer, NBTTagCompound freshRaw) {
+        NBTTagCompound prior = priorPlayer.get("RootVehicle") instanceof NBTTagCompound
+                ? (NBTTagCompound) priorPlayer.get("RootVehicle")
                 : null;
-        CompoundTag fresh = freshRaw.get("RootVehicle") instanceof CompoundTag
-                ? (CompoundTag) freshRaw.get("RootVehicle")
+        NBTTagCompound fresh = freshRaw.get("RootVehicle") instanceof NBTTagCompound
+                ? (NBTTagCompound) freshRaw.get("RootVehicle")
                 : null;
         if (prior == null || fresh == null) {
             return false;
@@ -133,16 +133,20 @@ final class PlayerTag {
      * differ whenever something has pushed itself under the mount since. Matching per node is what keeps a genuine
      * mount switch, which shares no node with the prior record, from grafting one mount's contents onto another.
      */
-    private static boolean restorePriorMountItems(CompoundTag prior, CompoundTag fresh) {
-        CompoundTag freshEntity = fresh.get("Entity") instanceof CompoundTag ? (CompoundTag) fresh.get("Entity") : null;
-        CompoundTag priorEntity = prior.get("Entity") instanceof CompoundTag ? (CompoundTag) prior.get("Entity") : null;
+    private static boolean restorePriorMountItems(NBTTagCompound prior, NBTTagCompound fresh) {
+        NBTTagCompound freshEntity = fresh.get("Entity") instanceof NBTTagCompound
+                ? (NBTTagCompound) fresh.get("Entity")
+                : null;
+        NBTTagCompound priorEntity = prior.get("Entity") instanceof NBTTagCompound
+                ? (NBTTagCompound) prior.get("Entity")
+                : null;
         if (freshEntity == null || priorEntity == null) {
             return false;
         }
-        Map<UUID, CompoundTag> freshNodes = EntityTreeWalk.byUuid(freshEntity);
+        Map<UUID, NBTTagCompound> freshNodes = EntityTreeWalk.byUuid(freshEntity);
         boolean restored = false;
-        for (Map.Entry<UUID, CompoundTag> priorNode : EntityTreeWalk.byUuid(priorEntity).entrySet()) {
-            CompoundTag freshNode = freshNodes.get(priorNode.getKey());
+        for (Map.Entry<UUID, NBTTagCompound> priorNode : EntityTreeWalk.byUuid(priorEntity).entrySet()) {
+            NBTTagCompound freshNode = freshNodes.get(priorNode.getKey());
             if (freshNode != null && NbtMerge.carryList(priorNode.getValue(), freshNode, "Items")) {
                 restored = true;
             }

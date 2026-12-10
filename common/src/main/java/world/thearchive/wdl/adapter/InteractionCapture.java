@@ -13,29 +13,29 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockJukebox;
+import net.minecraft.block.BlockShulkerBox;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
-import net.minecraft.core.Registry;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.BlockPlaceContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.RecordItem;
-import net.minecraft.world.item.UseOnContext;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.JukeboxBlock;
-import net.minecraft.world.level.block.ShulkerBoxBlock;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.BlockItemUseContext;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemRecord;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemUseContext;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntityType;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.world.World;
+import net.minecraft.world.chunk.ChunkSection;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -120,22 +120,22 @@ public final class InteractionCapture {
      * The guard is inert on a loader whose hook already declines to fire for a spectator and load-bearing on one whose
      * hook does not.
      */
-    public static void dispatchUseBlock(Player player, Level level, InteractionHand hand, HitResult hit) {
+    public static void dispatchUseBlock(EntityPlayer player, World level, EnumHand hand, RayTraceResult hit) {
         InteractionCapture capture = active;
-        if (capture != null && level.isClientSide() && player == Minecraft.getInstance().player
+        if (capture != null && level.isRemote() && player == Minecraft.getInstance().player
                 && !player.isSpectator()) {
             capture.onUseBlock(player, level, hand, hit);
         }
     }
 
     enum InteractionKind {
-        JUKEBOX(false, state -> state.getBlock() instanceof JukeboxBlock && state.getValue(JukeboxBlock.HAS_RECORD)),
-        SHULKER(true, state -> state.getBlock() instanceof ShulkerBoxBlock);
+        JUKEBOX(false, state -> state.getBlock() instanceof BlockJukebox && state.get(BlockJukebox.HAS_RECORD)),
+        SHULKER(true, state -> state.getBlock() instanceof BlockShulkerBox);
 
         private final boolean itemsBundle;
-        private final Predicate<BlockState> confirm;
+        private final Predicate<IBlockState> confirm;
 
-        InteractionKind(boolean itemsBundle, Predicate<BlockState> confirm) {
+        InteractionKind(boolean itemsBundle, Predicate<IBlockState> confirm) {
             this.itemsBundle = itemsBundle;
             this.confirm = confirm;
         }
@@ -144,7 +144,7 @@ public final class InteractionCapture {
             return itemsBundle;
         }
 
-        boolean confirms(BlockState state) {
+        boolean confirms(IBlockState state) {
             return confirm.test(state);
         }
     }
@@ -153,9 +153,9 @@ public final class InteractionCapture {
 
     static final class HolderCandidate implements Candidate {
         private final InteractionKind kind;
-        private final CompoundTag holder;
+        private final NBTTagCompound holder;
 
-        HolderCandidate(InteractionKind kind, CompoundTag holder) {
+        HolderCandidate(InteractionKind kind, NBTTagCompound holder) {
             this.kind = kind;
             this.holder = holder;
         }
@@ -164,31 +164,31 @@ public final class InteractionCapture {
             return kind;
         }
 
-        CompoundTag holder() {
+        NBTTagCompound holder() {
             return holder;
         }
     }
 
     static final class ChunkBundles {
-        private final Map<BlockPos, CompoundTag> items;
-        private final Map<BlockPos, CompoundTag> holders;
+        private final Map<BlockPos, NBTTagCompound> items;
+        private final Map<BlockPos, NBTTagCompound> holders;
 
-        ChunkBundles(Map<BlockPos, CompoundTag> items, Map<BlockPos, CompoundTag> holders) {
+        ChunkBundles(Map<BlockPos, NBTTagCompound> items, Map<BlockPos, NBTTagCompound> holders) {
             this.items = items;
             this.holders = holders;
         }
 
-        Map<BlockPos, CompoundTag> items() {
+        Map<BlockPos, NBTTagCompound> items() {
             return items;
         }
 
-        Map<BlockPos, CompoundTag> holders() {
+        Map<BlockPos, NBTTagCompound> holders() {
             return holders;
         }
     }
 
-    private void onUseBlock(Player player, Level level, InteractionHand hand, HitResult hit) {
-        recordFailSoft(hit.method_9344(), () -> recognize(player, level, hand, hit));
+    private void onUseBlock(EntityPlayer player, World level, EnumHand hand, RayTraceResult hit) {
+        recordFailSoft(hit.getBlockPos(), () -> recognize(player, level, hand, hit));
     }
 
     /**
@@ -203,12 +203,12 @@ public final class InteractionCapture {
         }
     }
 
-    private void recognize(Player player, Level level, InteractionHand hand, HitResult hit) {
-        ItemStack stack = player.getItemInHand(hand);
-        BlockPos clicked = hit.method_9344().immutable();
-        BlockState state = level.getBlockState(clicked);
+    private void recognize(EntityPlayer player, World level, EnumHand hand, RayTraceResult hit) {
+        ItemStack stack = player.getHeldItem(hand);
+        BlockPos clicked = hit.getBlockPos().toImmutable();
+        IBlockState state = level.getBlockState(clicked);
         boolean inserted = false;
-        if (state.getBlock() instanceof JukeboxBlock) {
+        if (state.getBlock() instanceof BlockJukebox) {
             inserted = recordJukeboxInsert(state, clicked, stack);
         }
         // A click that recorded no insert can still place the held block against that face, since the use path yields
@@ -218,8 +218,8 @@ public final class InteractionCapture {
         }
     }
 
-    boolean recordJukeboxInsert(BlockState state, BlockPos pos, ItemStack stack) {
-        if (state.getValue(JukeboxBlock.HAS_RECORD) || !(stack.getItem() instanceof RecordItem)
+    boolean recordJukeboxInsert(IBlockState state, BlockPos pos, ItemStack stack) {
+        if (state.get(BlockJukebox.HAS_RECORD) || !(stack.getItem() instanceof ItemRecord)
                 || !isCapturable(pos)) {
             return false;
         }
@@ -227,23 +227,23 @@ public final class InteractionCapture {
         return true;
     }
 
-    private void recordPlace(Player player, HitResult hit, ItemStack stack) {
-        if (!(stack.getItem() instanceof BlockItem)) {
+    private void recordPlace(EntityPlayer player, RayTraceResult hit, ItemStack stack) {
+        if (!(stack.getItem() instanceof ItemBlock)) {
             return;
         }
         // Without this check every right-click holding a block item predicts a placement into whatever cell the clicked
         // face points at, including a cell already occupied by the very block type the reconcile gate confirms on,
         // which is exactly the state that makes writing wrong.
-        BlockPos hitPos = hit.method_9344();
-        Vec3 loc = hit.location;
-        BlockPlaceContext context = new BlockPlaceContext(new UseOnContext(player, stack, hitPos, hit.field_10268,
+        BlockPos hitPos = hit.getBlockPos();
+        Vec3d loc = hit.hitVec;
+        BlockItemUseContext context = new BlockItemUseContext(new ItemUseContext(player, stack, hitPos, hit.sideHit,
                 (float) (loc.x - hitPos.getX()), (float) (loc.y - hitPos.getY()), (float) (loc.z - hitPos.getZ())));
         if (!context.canPlace()) {
             return;
         }
         // The cell the placement lands in: relative to the clicked face normally, but the clicked cell when the target
-        // is replaceable (grass, water), which the naive relative(face) gets wrong.
-        recordPlaceAt(context.getClickedPos().immutable(), stack);
+        // is replaceable (grass, water), which the naive offset(face) gets wrong.
+        recordPlaceAt(context.getPos().toImmutable(), stack);
     }
 
     void recordPlaceAt(BlockPos placedPos, ItemStack stack) {
@@ -252,24 +252,24 @@ public final class InteractionCapture {
         // block.
         placeStash.remove(placedPos);
         insertStash.remove(placedPos);
-        placementSink.blockPlacedAt(placedPos.asLong());
+        placementSink.blockPlacedAt(placedPos.toLong());
         if (!isCapturable(placedPos)) {
             // The open-time captures are kept here. The chunk will not be captured after this placement except by a
             // first capture still pending, so a capture held for this cell folds onto whichever copy of the chunk the
             // save ends with, and dropping it would delete a capture nothing else can write.
             return;
         }
-        replacementSink.blockReplacedAt(placedPos.asLong());
-        Block block = Block.byItem(stack.getItem());
-        if (block instanceof ShulkerBoxBlock) {
-            CompoundTag blockEntityTag = stack.getTagElement("BlockEntityTag");
+        replacementSink.blockReplacedAt(placedPos.toLong());
+        Block block = Block.getBlockFromItem(stack.getItem());
+        if (block instanceof BlockShulkerBox) {
+            NBTTagCompound blockEntityTag = stack.getChildTag("BlockEntityTag");
             if (blockEntityTag != null && blockEntityTag.contains("Items", 9)) {
                 NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
-                ContainerHelper.loadAllItems(blockEntityTag, items);
-                CompoundTag holder = containerSink.captureItems(items);
+                ItemStackHelper.loadAllItems(blockEntityTag, items);
+                NBTTagCompound holder = containerSink.captureItems(items);
                 placeStash.put(placedPos, new HolderCandidate(InteractionKind.SHULKER, holder));
                 if (items.stream().anyMatch(item -> !item.isEmpty())) {
-                    placedContainerSink.containerCaptured(placedPos.asLong(), shulkerBlockEntityId());
+                    placedContainerSink.containerCaptured(placedPos.toLong(), shulkerBlockEntityId());
                 }
             }
         }
@@ -277,7 +277,7 @@ public final class InteractionCapture {
 
     @SuppressWarnings("NullAway") // getKey is non-null for a registered vanilla block-entity type
     private static String shulkerBlockEntityId() {
-        return Registry.BLOCK_ENTITY_TYPE.getKey(BlockEntityType.SHULKER_BOX).toString();
+        return IRegistry.BLOCK_ENTITY_TYPE.getKey(TileEntityType.SHULKER_BOX).toString();
     }
 
     Set<ChunkPos> pendingCandidateChunks() {
@@ -327,7 +327,7 @@ public final class InteractionCapture {
     static ChunkBundles reconcile(Map<BlockPos, Candidate> candidates, ChunkSnapshotSource snapshot) {
         ChunkBundles bundles = new ChunkBundles(new LinkedHashMap<>(), new LinkedHashMap<>());
         for (Map.Entry<BlockPos, Candidate> entry : candidates.entrySet()) {
-            BlockState state = blockStateAt(snapshot, entry.getKey());
+            IBlockState state = blockStateAt(snapshot, entry.getKey());
             if (state == null) {
                 continue;
             }
@@ -337,7 +337,7 @@ public final class InteractionCapture {
         return bundles;
     }
 
-    private static void route(BlockPos pos, Candidate candidate, CompoundTag holder, ChunkBundles bundles) {
+    private static void route(BlockPos pos, Candidate candidate, NBTTagCompound holder, ChunkBundles bundles) {
         if (candidate instanceof HolderCandidate && !((HolderCandidate) candidate).kind().itemsBundle()) {
             bundles.holders().put(pos, holder);
         } else {
@@ -345,7 +345,7 @@ public final class InteractionCapture {
         }
     }
 
-    static Optional<CompoundTag> confirm(BlockState authoritative, Candidate candidate) {
+    static Optional<NBTTagCompound> confirm(IBlockState authoritative, Candidate candidate) {
         if (candidate instanceof HolderCandidate) {
             HolderCandidate held = (HolderCandidate) candidate;
             return held.kind().confirms(authoritative) ? Optional.of(held.holder()) : Optional.empty();
@@ -353,27 +353,27 @@ public final class InteractionCapture {
         throw new IllegalStateException("unhandled candidate: " + candidate);
     }
 
-    static @Nullable BlockState blockStateAt(ChunkSnapshotSource snapshot, BlockPos pos) {
+    static @Nullable IBlockState blockStateAt(ChunkSnapshotSource snapshot, BlockPos pos) {
         int sectionY = pos.getY() >> 4;
         for (ChunkSnapshotSource.SectionData section : snapshot.sections()) {
             if (section.y() == sectionY) {
-                LevelChunkSection chunkSection = section.chunkSection();
+                ChunkSection chunkSection = section.chunkSection();
                 if (chunkSection == null) {
                     return null;
                 }
-                return chunkSection.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+                return chunkSection.get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
             }
         }
         return null;
     }
 
     /**
-     * Below 1.15 vanilla {@code ItemStack.save} puts the live stack's own {@code tag} compound into its output, so the
+     * Below 1.15 vanilla {@code ItemStack.write} puts the live stack's own {@code tag} compound into its output, so the
      * returned holder is detached before it is handed on and the caller owns it.
      */
-    static CompoundTag captureRecordItem(ItemStack disc) {
-        CompoundTag holder = new CompoundTag();
-        holder.put("RecordItem", disc.save(new CompoundTag()).copy());
+    static NBTTagCompound captureRecordItem(ItemStack disc) {
+        NBTTagCompound holder = new NBTTagCompound();
+        holder.put("RecordItem", disc.write(new NBTTagCompound()).copy());
         holder.putBoolean("IsPlaying", true);
         holder.putLong("RecordStartTick", 0L);
         holder.putLong("TickCount", 0L);

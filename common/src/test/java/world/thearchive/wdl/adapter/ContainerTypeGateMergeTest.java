@@ -12,12 +12,12 @@ import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPos;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -32,10 +32,10 @@ class ContainerTypeGateMergeTest {
         TestRegistries.bootstrap();
     }
 
-    private CompoundTag holder(String recordedTypeId, int slot, ItemStack stack) {
+    private NBTTagCompound holder(String recordedTypeId, int slot, ItemStack stack) {
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(slot, stack);
-        CompoundTag holder = sink.captureItems(items);
+        NBTTagCompound holder = sink.captureItems(items);
         if (recordedTypeId != null) {
             holder.putString("wdl_block_entity_id", recordedTypeId);
         }
@@ -45,9 +45,9 @@ class ContainerTypeGateMergeTest {
     @Test
     void aStaleBarrelHolderDoesNotOverlayTheReplacementChest() {
         BlockPos pos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(blockEntity("minecraft:chest", 10, 70, 20));
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity("minecraft:chest", 10, 70, 20));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, holder("minecraft:shulker_box", 2, new ItemStack(Items.EMERALD, 7)));
 
         int merged = ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(pos), stash).merged();
@@ -63,15 +63,15 @@ class ContainerTypeGateMergeTest {
     @Test
     void aMatchingTypeStillOverlaysAndNeverWritesTheMarker() {
         BlockPos pos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(blockEntity("minecraft:shulker_box", 10, 70, 20));
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity("minecraft:shulker_box", 10, 70, 20));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, holder("minecraft:shulker_box", 2, new ItemStack(Items.EMERALD, 7)));
 
         int merged = ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(pos), stash).merged();
 
         assertEquals(1, merged, "a shulker box holder merges onto a shulker box at the same pos");
-        CompoundTag shulkerBox = findByPos(chunkTag.getCompound("Level").getList("TileEntities", 10), 10, 70,
+        NBTTagCompound shulkerBox = findByPos(chunkTag.getCompound("Level").getList("TileEntities", 10), 10, 70,
                 20);
         assertFalse(shulkerBox.getList("Items", 10).isEmpty(), "the shulker box gains its captured contents");
         assertFalse(shulkerBox.contains("wdl_block_entity_id"),
@@ -81,9 +81,9 @@ class ContainerTypeGateMergeTest {
     @Test
     void aHolderWithoutRecordedTypeOverlaysUnchanged() {
         BlockPos pos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(blockEntity("minecraft:chest", 10, 70, 20));
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity("minecraft:chest", 10, 70, 20));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, holder(null, 2, new ItemStack(Items.EMERALD, 7))); // the interaction path carries no type
 
         int merged = ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(pos), stash).merged();
@@ -96,9 +96,9 @@ class ContainerTypeGateMergeTest {
     @Test
     void aMismatchedHolderBrokenToAirStillNoOpsAndDrains() {
         BlockPos pos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(blockEntity("minecraft:chest", 11, 70, 20));
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity("minecraft:chest", 11, 70, 20));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, holder("minecraft:shulker_box", 0, new ItemStack(Items.DIAMOND, 1)));
 
         int merged = ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(pos), stash).merged();

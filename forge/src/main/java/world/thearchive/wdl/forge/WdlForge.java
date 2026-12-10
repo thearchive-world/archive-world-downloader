@@ -3,13 +3,13 @@
 
 package world.thearchive.wdl.forge;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.client.util.InputMappings;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -46,17 +46,17 @@ public final class WdlForge {
             if (tick.phase != TickEvent.Phase.END) {
                 return;
             }
-            ClientPacketListener listener = Minecraft.getInstance().getConnection();
+            NetHandlerPlayClient listener = Minecraft.getInstance().getConnection();
             boolean nowConnected = listener != null;
             if (nowConnected && !teeConnected[0]) {
-                ForgeConnectionTee.install(listener.getConnection());
+                ForgeConnectionTee.install(listener.getNetworkManager());
             }
             teeConnected[0] = nowConnected;
         });
         MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock event) -> {
             BlockPos clicked = event.getPos();
-            HitResult hit = new HitResult(
-                    new Vec3(clicked.getX() + 0.5, clicked.getY() + 0.5, clicked.getZ() + 0.5),
+            RayTraceResult hit = new RayTraceResult(
+                    new Vec3d(clicked.getX() + 0.5, clicked.getY() + 0.5, clicked.getZ() + 0.5),
                     event.getFace(), clicked);
             InteractionCapture.dispatchUseBlock(event.getEntityPlayer(), event.getWorld(), event.getHand(), hit);
             OpenClickTracker.dispatchUseBlock(event.getEntityPlayer(), event.getWorld(), hit);
@@ -64,8 +64,8 @@ public final class WdlForge {
         MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.EntityInteract event) -> OpenClickTracker
                 .dispatchUseEntity(event.getEntityPlayer(), event.getWorld(), event.getTarget()));
 
-        KeyMapping peekKey = new KeyMapping(
-                "key.wdl.peek_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, WdlKeyBinds.CATEGORY);
+        KeyBinding peekKey = new KeyBinding(
+                "key.wdl.peek_hud", InputMappings.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, WdlKeyBinds.CATEGORY);
         modEventBus.addListener((FMLClientSetupEvent event) -> DeferredWorkQueue
                 .runLater(() -> ClientRegistry.registerKeyBinding(peekKey)));
         WdlHudOverlay.bindPeekKey(peekKey);

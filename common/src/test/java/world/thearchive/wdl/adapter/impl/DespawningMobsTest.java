@@ -18,17 +18,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import net.minecraft.core.Registry;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.entity.EntityType;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.play.server.SPacketSpawnMob;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -55,8 +55,8 @@ class DespawningMobsTest {
     void everyListedKindResolvesInThisVersionsRegistry() {
         Set<String> names = new TreeSet<>();
         for (EntityType<?> type : DespawningMobs.KINDS) {
-            ResourceLocation key = Registry.ENTITY_TYPE.getKey(type);
-            assertSame(type, Registry.ENTITY_TYPE.getOptional(key), type + " is registered");
+            ResourceLocation key = IRegistry.ENTITY_TYPE.getKey(type);
+            assertSame(type, IRegistry.ENTITY_TYPE.get(key), type + " is registered");
             names.add(key.toString());
         }
 
@@ -122,7 +122,7 @@ class DespawningMobsTest {
 
     @Test
     void anEndermanCarryingBlockCarriesSign() {
-        Optional<?> grass = Optional.of(Blocks.GRASS_BLOCK.defaultBlockState());
+        Optional<?> grass = Optional.of(Blocks.GRASS_BLOCK.getDefaultState());
         assertEquals(SIGNED, facts(EntityType.ENDERMAN, ImmutableMap.of(CARRIED_BLOCK, grass), ImmutableMap.of()));
         assertEquals(LISTED, facts(EntityType.ENDERMAN, ImmutableMap.of(CARRIED_BLOCK, Optional.empty()),
                 ImmutableMap.of()));
@@ -133,31 +133,32 @@ class DespawningMobsTest {
     @Test
     void aZombieHoldingDiamondCarriesSign() {
         assertEquals(SIGNED, facts(EntityType.ZOMBIE, ImmutableMap.of(),
-                ImmutableMap.of(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND))));
+                ImmutableMap.of(EntityEquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND))));
         assertEquals(SIGNED, facts(EntityType.ZOMBIE, ImmutableMap.of(),
-                ImmutableMap.of(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND))), "a diamond worn on the feet");
+                ImmutableMap.of(EntityEquipmentSlot.FEET, new ItemStack(Items.DIAMOND))), "a diamond worn on the feet");
         assertEquals(LISTED, facts(EntityType.ZOMBIE, ImmutableMap.of(),
-                ImmutableMap.of(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD))),
+                ImmutableMap.of(EntityEquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD))),
                 "a sword a zombie spawns with");
         assertEquals(LISTED, facts(EntityType.ZOMBIE, ImmutableMap.of(),
-                ImmutableMap.of(EquipmentSlot.OFFHAND, new ItemStack(Items.DIAMOND))), "the off hand is not judged");
+                ImmutableMap.of(EntityEquipmentSlot.OFFHAND, new ItemStack(Items.DIAMOND))),
+                "the off hand is not judged");
     }
 
     @Test
     void aSkeletonHoldingItsBowDoesNot() {
         assertEquals(LISTED, facts(EntityType.SKELETON, ImmutableMap.of(),
-                ImmutableMap.of(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW))));
+                ImmutableMap.of(EntityEquipmentSlot.MAINHAND, new ItemStack(Items.BOW))));
         assertEquals(SIGNED, facts(EntityType.SKELETON, ImmutableMap.of(),
-                ImmutableMap.of(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND))),
+                ImmutableMap.of(EntityEquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND))),
                 "the same hand holding a diamond");
     }
 
     @Test
     void aKindWithoutGearProfileIsNotJudgedByItsGear() {
         assertEquals(LISTED, facts(EntityType.CREEPER, ImmutableMap.of(),
-                ImmutableMap.of(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND))));
+                ImmutableMap.of(EntityEquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND))));
         assertEquals(SIGNED, facts(EntityType.ZOMBIE, ImmutableMap.of(),
-                ImmutableMap.of(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND))), "a kind with a profile");
+                ImmutableMap.of(EntityEquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND))), "a kind with a profile");
     }
 
     @Test
@@ -173,20 +174,20 @@ class DespawningMobsTest {
         assertEquals(0, facts(EntityType.ITEM, ImmutableMap.of(CUSTOM_NAME, name()), ImmutableMap.of()));
     }
 
-    private static Optional<Component> name() {
-        return Optional.of(new TextComponent("Steve"));
+    private static Optional<ITextComponent> name() {
+        return Optional.of(new TextComponentString("Steve"));
     }
 
-    private static int facts(EntityType<?> type, Map<Integer, ?> values, Map<EquipmentSlot, ItemStack> stacks) {
+    private static int facts(EntityType<?> type, Map<Integer, ?> values, Map<EntityEquipmentSlot, ItemStack> stacks) {
         return DespawningMobs.facts(spawnOf(type), id -> values.get(id),
                 slot -> stacks.getOrDefault(slot, ItemStack.EMPTY), IDS);
     }
 
-    private static ClientboundAddMobPacket spawnOf(EntityType<?> type) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketSpawnMob spawnOf(EntityType<?> type) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
         buffer.writeVarInt(1);
-        buffer.writeUUID(new UUID(0, 1));
-        buffer.writeVarInt(Registry.ENTITY_TYPE.getId(type));
+        buffer.writeUniqueId(new UUID(0, 1));
+        buffer.writeVarInt(IRegistry.ENTITY_TYPE.getId(type));
         buffer.writeDouble(0.0);
         buffer.writeDouble(64.0);
         buffer.writeDouble(0.0);
@@ -197,9 +198,9 @@ class DespawningMobsTest {
         buffer.writeShort(0);
         buffer.writeShort(0);
         buffer.writeByte(255);
-        ClientboundAddMobPacket packet = new ClientboundAddMobPacket();
+        SPacketSpawnMob packet = new SPacketSpawnMob();
         try {
-            packet.read(buffer);
+            packet.readPacketData(buffer);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

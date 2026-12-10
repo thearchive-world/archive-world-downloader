@@ -8,10 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.world.storage.MapData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -26,30 +26,30 @@ class MapSinkRoundTripTest {
         TestRegistries.bootstrap();
     }
 
-    private static MapItemSavedData clientMap(byte scale) {
-        MapItemSavedData map = new MapItemSavedData("map");
+    private static MapData clientMap(byte scale) {
+        MapData map = new MapData("map");
         map.scale = scale;
-        map.dimension = DimensionType.field_18954;
+        map.dimension = DimensionType.OVERWORLD;
         map.colors[0] = (byte) 42;
         map.colors[100] = (byte) -7;
         map.colors[16383] = (byte) 99;
         return map;
     }
 
-    private MapItemSavedData roundTrip(MapItemSavedData map) {
-        Tag data = sink.serializeMap(map);
-        MapItemSavedData back = new MapItemSavedData("map");
-        back.load((CompoundTag) data);
+    private MapData roundTrip(MapData map) {
+        INBTBase data = sink.serializeMap(map);
+        MapData back = new MapData("map");
+        back.read((NBTTagCompound) data);
         return back;
     }
 
     @Test
     void serializeMapPreservesTheImageDimensionAndScale() {
-        MapItemSavedData map = clientMap((byte) 2);
+        MapData map = clientMap((byte) 2);
 
-        CompoundTag data = (CompoundTag) sink.serializeMap(map);
-        MapItemSavedData back = new MapItemSavedData("map");
-        back.load(data);
+        NBTTagCompound data = (NBTTagCompound) sink.serializeMap(map);
+        MapData back = new MapData("map");
+        back.read(data);
 
         assertArrayEquals(map.colors, back.colors, "the 128x128 image survives the serialize");
         assertEquals(map.dimension, back.dimension, "the dimension survives");
@@ -60,11 +60,11 @@ class MapSinkRoundTripTest {
 
     @Test
     void aMapSerializeWritesNoLockedKeyWithItsImage() {
-        MapItemSavedData map = clientMap((byte) 0);
+        MapData map = clientMap((byte) 0);
 
-        CompoundTag data = (CompoundTag) sink.serializeMap(map);
-        MapItemSavedData back = new MapItemSavedData("map");
-        back.load(data);
+        NBTTagCompound data = (NBTTagCompound) sink.serializeMap(map);
+        MapData back = new MapData("map");
+        back.read(data);
 
         assertFalse(data.contains("locked"),
                 "no map locking at this band, so the serialize writes no locked key the newer-band auto-lock would");
@@ -74,21 +74,21 @@ class MapSinkRoundTripTest {
     @Test
     void aDimensionlessMapStillSerializesItsImage() {
         // A filled map can reach the client with a null dimension, which vanilla save dereferences.
-        MapItemSavedData map = clientMap((byte) 1);
+        MapData map = clientMap((byte) 1);
         map.dimension = null;
 
-        MapItemSavedData back = roundTrip(map);
+        MapData back = roundTrip(map);
 
         assertArrayEquals(map.colors, back.colors, "the image survives a dimensionless serialize");
-        assertEquals(DimensionType.field_18954, back.dimension, "the serialize stands in the overworld key");
+        assertEquals(DimensionType.OVERWORLD, back.dimension, "the serialize stands in the overworld key");
         assertNull(map.dimension, "the live client map is left with its null dimension");
     }
 
     @Test
     void theSerializedTagDoesNotAliasTheLiveColors() {
-        MapItemSavedData map = clientMap((byte) 0);
+        MapData map = clientMap((byte) 0);
 
-        CompoundTag data = (CompoundTag) sink.serializeMap(map);
+        NBTTagCompound data = (NBTTagCompound) sink.serializeMap(map);
         data.getByteArray("colors")[0] = (byte) 7;
 
         assertEquals((byte) 42, map.colors[0],
@@ -98,10 +98,10 @@ class MapSinkRoundTripTest {
     @Test
     void theDimensionlessSerializeDoesNotAliasTheLiveColorsEither() {
         // The null-dimension stand-in is a second serialize return, which a fixture carrying a dimension never reaches.
-        MapItemSavedData map = clientMap((byte) 0);
+        MapData map = clientMap((byte) 0);
         map.dimension = null;
 
-        CompoundTag data = (CompoundTag) sink.serializeMap(map);
+        NBTTagCompound data = (NBTTagCompound) sink.serializeMap(map);
         data.getByteArray("colors")[0] = (byte) 7;
 
         assertEquals((byte) 42, map.colors[0],

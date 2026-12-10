@@ -5,7 +5,7 @@ package world.thearchive.wdl.adapter;
 
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.entity.EntityPlayerSP;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -13,8 +13,8 @@ final class ContentsMarker implements Runnable {
     private static final Logger LOGGER = LogManager.getLogger(ContentsMarker.class);
 
     static final ContentsSignal.Reads CLIENT_READS = () -> {
-        LocalPlayer player = Minecraft.getInstance().player;
-        return player == null ? null : player.containerMenu;
+        EntityPlayerSP player = Minecraft.getInstance().player;
+        return player == null ? null : player.openContainer;
     };
 
     private final ContentsSignal signal;

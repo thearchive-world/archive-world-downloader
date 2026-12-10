@@ -11,27 +11,27 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.entity.passive.class_2976;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
-import net.minecraft.world.entity.animal.horse.Horse;
-import net.minecraft.world.entity.animal.horse.Llama;
-import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.passive.AbstractHorse;
+import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.entity.passive.EntityLlama;
+import net.minecraft.entity.passive.HorseArmorType;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.EnumDyeColor;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.ChunkPos;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.EntitySink;
 import world.thearchive.wdl.adapter.PlayerIds;
 
 public final class EntitySinkImpl implements EntitySink {
-    /** Carpet blocks in {@link DyeColor#getId()} order, vanilla shipping no inverse of its carpet-to-color map. */
+    /** Carpet blocks in {@link EnumDyeColor#getId()} order, vanilla shipping no inverse of its carpet-to-color map. */
     private static final List<Block> CARPETS_BY_DYE_ID = ImmutableList.of(
             Blocks.WHITE_CARPET, Blocks.ORANGE_CARPET, Blocks.MAGENTA_CARPET, Blocks.LIGHT_BLUE_CARPET,
             Blocks.YELLOW_CARPET, Blocks.LIME_CARPET, Blocks.PINK_CARPET, Blocks.GRAY_CARPET,
@@ -40,24 +40,24 @@ public final class EntitySinkImpl implements EntitySink {
 
     private static boolean shouldSaveEntity(Entity entity) {
         return !entity.removed && !entity.isPassenger()
-                && (!entity.isVehicle() || !entity.hasOnePlayerPassenger());
+                && (!entity.isBeingRidden() || !entity.isOnePlayerRiding());
     }
 
     /**
-     * Below 1.15 vanilla {@code ItemStack.save} puts the live stack's own {@code tag} compound into its output, so each
-     * entity tag is detached before it is handed on: the caller owns it, and the client keeps nothing the map-id remap,
-     * the coordinate scrub or the save writer could reach.
+     * Below 1.15 vanilla {@code ItemStack.write} puts the live stack's own {@code tag} compound into its output, so
+     * each entity tag is detached before it is handed on: the caller owns it, and the client keeps nothing the map-id
+     * remap, the coordinate scrub or the save writer could reach.
      */
     @Override
-    public @Nullable CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos, boolean forceMobPersistence,
+    public @Nullable NBTTagCompound encodeChunk(List<Entity> entities, ChunkPos pos, boolean forceMobPersistence,
             @Nullable PlayerIds playerIds) {
-        List<CompoundTag> entityTags = new ArrayList<>();
+        List<NBTTagCompound> entityTags = new ArrayList<>();
         for (Entity entity : entities) {
             if (!shouldSaveEntity(entity)) {
                 continue;
             }
-            CompoundTag entityTag = new CompoundTag();
-            if (entity.save(entityTag)) {
+            NBTTagCompound entityTag = new NBTTagCompound();
+            if (entity.writeUnlessPassenger(entityTag)) {
                 if (playerIds != null) {
                     PlayerIdRewrite.apply(entityTag, playerIds);
                 }
@@ -71,10 +71,10 @@ public final class EntitySinkImpl implements EntitySink {
     }
 
     @Override
-    public @Nullable CompoundTag captureRootVehicle(Entity vehicle, boolean forceMobPersistence,
+    public @Nullable NBTTagCompound captureRootVehicle(Entity vehicle, boolean forceMobPersistence,
             @Nullable PlayerIds playerIds) {
-        CompoundTag tag = new CompoundTag();
-        if (!vehicle.save(tag)) {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (!vehicle.writeUnlessPassenger(tag)) {
             return null;
         }
         if (playerIds != null) {
@@ -94,9 +94,9 @@ public final class EntitySinkImpl implements EntitySink {
      * <p>An existing key is left alone rather than overwritten, so a stack that did reach slot 0 keeps whatever it
      * carries.
      */
-    static void applySaddleItem(CompoundTag entityTag, boolean saddled) {
+    static void applySaddleItem(NBTTagCompound entityTag, boolean saddled) {
         if (saddled && !entityTag.contains("SaddleItem", 10)) {
-            entityTag.put("SaddleItem", new ItemStack(Items.SADDLE).save(new CompoundTag()));
+            entityTag.put("SaddleItem", new ItemStack(Items.SADDLE).write(new NBTTagCompound()));
         }
     }
 
@@ -104,10 +104,10 @@ public final class EntitySinkImpl implements EntitySink {
      * The entity save has already recursed into {@code "Passengers"} by the time it returns, so a mount that is itself
      * a passenger reaches disk only as a nested compound, and a mount picked up by a plain minecart is exactly that.
      */
-    static void applySaddleItem(CompoundTag entityTag, Entity entity) {
+    static void applySaddleItem(NBTTagCompound entityTag, Entity entity) {
         Set<UUID> saddled = collectSaddled(entity, null);
-        if (entity.isVehicle()) {
-            for (Entity passenger : entity.getIndirectPassengers()) {
+        if (entity.isBeingRidden()) {
+            for (Entity passenger : entity.getRecursivePassengers()) {
                 saddled = collectSaddled(passenger, saddled);
             }
         }
@@ -117,27 +117,27 @@ public final class EntitySinkImpl implements EntitySink {
     }
 
     private static @Nullable Set<UUID> collectSaddled(Entity entity, @Nullable Set<UUID> saddled) {
-        if (entity instanceof AbstractHorse && ((AbstractHorse) entity).isSaddled()) {
+        if (entity instanceof AbstractHorse && ((AbstractHorse) entity).isHorseSaddled()) {
             Set<UUID> set = saddled != null ? saddled : new HashSet<>();
-            set.add(entity.getUUID());
+            set.add(entity.getUniqueID());
             return set;
         }
         return saddled;
     }
 
-    private static void stampSaddled(CompoundTag entityTag, Set<UUID> saddled) {
+    private static void stampSaddled(NBTTagCompound entityTag, Set<UUID> saddled) {
         UUID uuid = readUuid(entityTag);
         if (uuid != null && saddled.contains(uuid)) {
             applySaddleItem(entityTag, true);
         }
-        ListTag passengers = entityTag.getList("Passengers", 10);
+        NBTTagList passengers = entityTag.getList("Passengers", 10);
         for (int i = 0; i < passengers.size(); i++) {
             stampSaddled(passengers.getCompound(i), saddled);
         }
     }
 
-    private static @Nullable UUID readUuid(CompoundTag tag) {
-        return tag.hasUUID("UUID") ? tag.getUUID("UUID") : null;
+    private static @Nullable UUID readUuid(NBTTagCompound tag) {
+        return tag.hasUniqueId("UUID") ? tag.getUniqueId("UUID") : null;
     }
 
     /**
@@ -146,8 +146,8 @@ public final class EntitySinkImpl implements EntitySink {
      * never fills, so vanilla finds the slot empty and emits neither {@code ArmorItem} nor {@code DecorItem}, the two
      * keys it saves that one slot under.
      */
-    static void applyMountArmor(CompoundTag entityTag, CompoundTag worn) {
-        for (String key : worn.getAllKeys()) {
+    static void applyMountArmor(NBTTagCompound entityTag, NBTTagCompound worn) {
+        for (String key : worn.keySet()) {
             if (!entityTag.contains(key, 10)) {
                 entityTag.put(key, worn.getCompound(key));
             }
@@ -156,12 +156,12 @@ public final class EntitySinkImpl implements EntitySink {
 
     /**
      * Stamp each horse's armor and each llama's carpet in a saved group: the descent
-     * {@link #applySaddleItem(CompoundTag, Entity)} makes, and for the same reason.
+     * {@link #applySaddleItem(NBTTagCompound, Entity)} makes, and for the same reason.
      */
-    static void applyMountArmor(CompoundTag entityTag, Entity entity) {
-        Map<UUID, CompoundTag> worn = collectMountArmor(entity, null);
-        if (entity.isVehicle()) {
-            for (Entity passenger : entity.getIndirectPassengers()) {
+    static void applyMountArmor(NBTTagCompound entityTag, Entity entity) {
+        Map<UUID, NBTTagCompound> worn = collectMountArmor(entity, null);
+        if (entity.isBeingRidden()) {
+            for (Entity passenger : entity.getRecursivePassengers()) {
                 worn = collectMountArmor(passenger, worn);
             }
         }
@@ -170,25 +170,25 @@ public final class EntitySinkImpl implements EntitySink {
         }
     }
 
-    private static @Nullable Map<UUID, CompoundTag> collectMountArmor(Entity entity,
-            @Nullable Map<UUID, CompoundTag> worn) {
-        CompoundTag item = wornMountArmor(entity);
+    private static @Nullable Map<UUID, NBTTagCompound> collectMountArmor(Entity entity,
+            @Nullable Map<UUID, NBTTagCompound> worn) {
+        NBTTagCompound item = wornMountArmor(entity);
         if (item == null) {
             return worn;
         }
-        Map<UUID, CompoundTag> collected = worn != null ? worn : new HashMap<>();
-        collected.put(entity.getUUID(), item);
+        Map<UUID, NBTTagCompound> collected = worn != null ? worn : new HashMap<>();
+        collected.put(entity.getUniqueID(), item);
         return collected;
     }
 
-    private static @Nullable CompoundTag wornMountArmor(Entity entity) {
+    private static @Nullable NBTTagCompound wornMountArmor(Entity entity) {
         String key;
         ItemStack stack;
-        if (entity instanceof Horse) {
+        if (entity instanceof EntityHorse) {
             key = "ArmorItem";
-            stack = horseArmor((Horse) entity);
-        } else if (entity instanceof Llama) {
-            DyeColor color = ((Llama) entity).getSwag();
+            stack = horseArmor((EntityHorse) entity);
+        } else if (entity instanceof EntityLlama) {
+            EnumDyeColor color = ((EntityLlama) entity).getColor();
             if (color == null) {
                 return null;
             }
@@ -200,8 +200,8 @@ public final class EntitySinkImpl implements EntitySink {
         if (stack.isEmpty()) {
             return null;
         }
-        CompoundTag worn = new CompoundTag();
-        worn.put(key, stack.save(new CompoundTag()));
+        NBTTagCompound worn = new NBTTagCompound();
+        worn.put(key, stack.write(new NBTTagCompound()));
         return worn;
     }
 
@@ -209,10 +209,10 @@ public final class EntitySinkImpl implements EntitySink {
      * The tier accessor indexes the enum's own values array with no bounds check, so a value outside the vanilla range
      * throws rather than reading as NONE; catching it costs one horse's armor.
      */
-    private static ItemStack horseArmor(Horse horse) {
-        class_2976 tier;
+    private static ItemStack horseArmor(EntityHorse horse) {
+        HorseArmorType tier;
         try {
-            tier = horse.getArmor();
+            tier = horse.getHorseArmorType();
         } catch (ArrayIndexOutOfBoundsException e) {
             return ItemStack.EMPTY;
         }
@@ -228,13 +228,13 @@ public final class EntitySinkImpl implements EntitySink {
         }
     }
 
-    private static void stampMountArmor(CompoundTag entityTag, Map<UUID, CompoundTag> worn) {
+    private static void stampMountArmor(NBTTagCompound entityTag, Map<UUID, NBTTagCompound> worn) {
         UUID uuid = readUuid(entityTag);
-        CompoundTag item = uuid != null ? worn.get(uuid) : null;
+        NBTTagCompound item = uuid != null ? worn.get(uuid) : null;
         if (item != null) {
             applyMountArmor(entityTag, item);
         }
-        ListTag passengers = entityTag.getList("Passengers", 10);
+        NBTTagList passengers = entityTag.getList("Passengers", 10);
         for (int i = 0; i < passengers.size(); i++) {
             stampMountArmor(passengers.getCompound(i), worn);
         }
@@ -242,24 +242,24 @@ public final class EntitySinkImpl implements EntitySink {
 
     /**
      * Restore the server-authoritative {@code PersistenceRequired} the client never receives. Two vanilla mechanisms
-     * set it that the capture can reconstruct: the name-tag item sets it on any {@link Mob} it renames, and
-     * {@code Mob.pickUpItem} sets it when a mob equips a picked-up item. A named mob and a mob whose equipment proves
-     * such a pickup (an item impossible for its natural spawn, {@link NaturalEquipment#wasLootEquipped}) are both
-     * stamped unconditionally.
+     * set it that the capture can reconstruct: the name-tag item sets it on any {@link EntityLiving} it renames, and
+     * {@code EntityLiving.updateEquipmentIfNeeded} sets it when a mob equips a picked-up item. A named mob and a mob
+     * whose equipment proves such a pickup (an item impossible for its natural spawn,
+     * {@link NaturalEquipment#wasLootEquipped}) are both stamped unconditionally.
      */
-    static void applyMobPersistence(CompoundTag entityTag, boolean isMob, boolean namedMob,
+    static void applyMobPersistence(NBTTagCompound entityTag, boolean isMob, boolean namedMob,
             boolean derivedPickup, boolean forceMobPersistence) {
         if (namedMob || derivedPickup || (isMob && forceMobPersistence)) {
             entityTag.putBoolean("PersistenceRequired", true);
         }
     }
 
-    static void applyMobPersistence(CompoundTag entityTag, Entity entity, boolean forceMobPersistence) {
-        boolean isMob = entity instanceof Mob;
+    static void applyMobPersistence(NBTTagCompound entityTag, Entity entity, boolean forceMobPersistence) {
+        boolean isMob = entity instanceof EntityLiving;
         boolean namedMob = false;
         boolean derivedPickup = false;
-        if (entity instanceof Mob) {
-            Mob mob = (Mob) entity;
+        if (entity instanceof EntityLiving) {
+            EntityLiving mob = (EntityLiving) entity;
             namedMob = mob.hasCustomName();
             derivedPickup = NaturalEquipment.wasLootEquipped(mob);
         }
@@ -267,15 +267,15 @@ public final class EntitySinkImpl implements EntitySink {
     }
 
     @Override
-    public @Nullable CompoundTag encodeChunk(List<CompoundTag> entityTags, ChunkPos pos) {
+    public @Nullable NBTTagCompound encodeChunk(List<NBTTagCompound> entityTags, ChunkPos pos) {
         if (entityTags.isEmpty()) {
             return null;
         }
-        ListTag entities = new ListTag();
-        for (CompoundTag entityTag : entityTags) {
+        NBTTagList entities = new NBTTagList();
+        for (NBTTagCompound entityTag : entityTags) {
             entities.add(entityTag);
         }
-        CompoundTag tag = new CompoundTag();
+        NBTTagCompound tag = new NBTTagCompound();
         tag.put("Entities", entities);
         return tag;
     }

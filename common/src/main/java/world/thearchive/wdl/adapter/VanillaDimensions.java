@@ -3,7 +3,7 @@
 
 package world.thearchive.wdl.adapter;
 
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.dimension.DimensionType;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.core.WorldType;
@@ -20,24 +20,24 @@ final class VanillaDimensions {
         if (type == DimensionType.NETHER) {
             return DimensionType.NETHER;
         }
-        if (type == DimensionType.field_18956) {
-            return DimensionType.field_18956;
+        if (type == DimensionType.THE_END) {
+            return DimensionType.THE_END;
         }
-        return DimensionType.field_18954;
+        return DimensionType.OVERWORLD;
     }
 
     static @Nullable DimensionType forId(String id) {
-        if (DimensionType.getName(DimensionType.NETHER).toString().equals(id)) {
+        if (DimensionType.getKey(DimensionType.NETHER).toString().equals(id)) {
             return DimensionType.NETHER;
         }
-        if (DimensionType.getName(DimensionType.field_18956).toString().equals(id)) {
-            return DimensionType.field_18956;
+        if (DimensionType.getKey(DimensionType.THE_END).toString().equals(id)) {
+            return DimensionType.THE_END;
         }
-        return DimensionType.getName(DimensionType.field_18954).toString().equals(id) ? DimensionType.field_18954
+        return DimensionType.getKey(DimensionType.OVERWORLD).toString().equals(id) ? DimensionType.OVERWORLD
                 : null;
     }
 
     static boolean shouldSynthesizeBlending(WorldType worldType, DimensionType targetDimension) {
-        return worldType == WorldType.DEFAULT && DimensionType.field_18954.equals(targetDimension);
+        return worldType == WorldType.DEFAULT && DimensionType.OVERWORLD.equals(targetDimension);
     }
 }

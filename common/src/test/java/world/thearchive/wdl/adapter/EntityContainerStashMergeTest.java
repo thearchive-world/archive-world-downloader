@@ -12,13 +12,13 @@ import com.google.common.collect.ImmutableList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.ChunkPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -37,12 +37,12 @@ class EntityContainerStashMergeTest {
 
     private static final ContainerSink THROWING_SINK = new ContainerSink() {
         @Override
-        public CompoundTag captureItems(NonNullList<ItemStack> items) {
+        public NBTTagCompound captureItems(NonNullList<ItemStack> items) {
             throw new AssertionError("the failure path never serializes items");
         }
 
         @Override
-        public CompoundTag merge(CompoundTag blockEntityTag, CompoundTag capturedItemsHolder) {
+        public NBTTagCompound merge(NBTTagCompound blockEntityTag, NBTTagCompound capturedItemsHolder) {
             throw new IllegalStateException("a band merge blew up");
         }
     };
@@ -53,20 +53,20 @@ class EntityContainerStashMergeTest {
     }
 
     /**
-     * A serialized container-vehicle tag: an {@code id}, the {@code "UUID"} via {@code putUUID}, no items.
+     * A serialized container-vehicle tag: an {@code id}, the {@code "UUID"} via {@code putUniqueId}, no items.
      */
-    private static CompoundTag entityTag(String id, UUID uuid) {
+    private static NBTTagCompound entityTag(String id, UUID uuid) {
         return EntityFixtures.entity(id, uuid);
     }
 
     /** Build the chunk envelope via the real sink, so the merge runs against the live shape. */
-    private CompoundTag entitiesChunkTag(CompoundTag... entityTags) {
+    private NBTTagCompound entitiesChunkTag(NBTTagCompound... entityTags) {
         return entitySink.encodeChunk(ImmutableList.copyOf(entityTags), new ChunkPos(0, 0));
     }
 
-    private static CompoundTag findByUuid(ListTag entities, UUID uuid) {
+    private static NBTTagCompound findByUuid(NBTTagList entities, UUID uuid) {
         for (int i = 0; i < entities.size(); i++) {
-            CompoundTag tag = entities.getCompound(i);
+            NBTTagCompound tag = entities.getCompound(i);
             if (uuid.equals(EntityMerge.readUuid(tag))) {
                 return tag;
             }
@@ -74,7 +74,7 @@ class EntityContainerStashMergeTest {
         throw new AssertionError("no entity with uuid " + uuid);
     }
 
-    private CompoundTag holderWith(int slot, ItemStack stack) {
+    private NBTTagCompound holderWith(int slot, ItemStack stack) {
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(slot, stack);
         return containerSink.captureItems(items);
@@ -82,11 +82,11 @@ class EntityContainerStashMergeTest {
 
     @Test
     void mergeEntityStashFillsTheMatchingEntityAndDrainsOnlyThatEntry() {
-        CompoundTag chunkTag = entitiesChunkTag(
+        NBTTagCompound chunkTag = entitiesChunkTag(
                 entityTag("minecraft:chest_minecart", UUID_A),
                 entityTag("minecraft:chest_boat", UUID_B));
 
-        Map<UUID, CompoundTag> stash = new LinkedHashMap<>();
+        Map<UUID, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(UUID_A, holderWith(2, new ItemStack(Items.EMERALD, 7)));
         stash.put(UUID_C, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
 
@@ -96,11 +96,11 @@ class EntityContainerStashMergeTest {
         assertFalse(stash.containsKey(UUID_A), "the merged entry is drained");
         assertTrue(stash.containsKey(UUID_C), "an unmatched stash entry is left undrained (the lost-items edge)");
 
-        ListTag entities = chunkTag.getList("Entities", 10);
-        CompoundTag mergedEntity = findByUuid(entities, UUID_A);
+        NBTTagList entities = chunkTag.getList("Entities", 10);
+        NBTTagCompound mergedEntity = findByUuid(entities, UUID_A);
         assertEquals("minecraft:chest_minecart", mergedEntity.getString("id"), "the id is preserved (no clobber)");
         NonNullList<ItemStack> back = NonNullList.withSize(27, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(mergedEntity, back);
+        ItemStackHelper.loadAllItems(mergedEntity, back);
         assertEquals(Items.EMERALD, back.get(2).getItem(), "the chest minecart gains exactly the captured stack");
         assertEquals(7, back.get(2).getCount());
 
@@ -111,11 +111,11 @@ class EntityContainerStashMergeTest {
     void mergeEntityStashReachesTheHolderNestedUnderTheVehiclesPassengers() {
         // A chested mule pushed into a plain minecart saves nested under the minecart's Passengers, never as a
         // top-level entity, and the open-time fold must still reach it or the contents the player opened are lost.
-        CompoundTag chunkTag = entitiesChunkTag(
+        NBTTagCompound chunkTag = entitiesChunkTag(
                 EntityFixtures.entityCarrying(entityTag("minecraft:minecart", UUID_A),
                         entityTag("minecraft:mule", UUID_B)));
 
-        Map<UUID, CompoundTag> stash = new LinkedHashMap<>();
+        Map<UUID, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(UUID_B, holderWith(2, new ItemStack(Items.EMERALD, 7)));
 
         MergeTally tally = EntityContainerMerge.mergeEntityStash(containerSink, chunkTag, stash);
@@ -123,21 +123,21 @@ class EntityContainerStashMergeTest {
         assertEquals(1, tally.merged(), "the nested chested mule gains its captured contents");
         assertFalse(stash.containsKey(UUID_B), "and its stash entry is drained");
 
-        ListTag entities = chunkTag.getList("Entities", 10);
-        CompoundTag minecart = findByUuid(entities, UUID_A);
+        NBTTagList entities = chunkTag.getList("Entities", 10);
+        NBTTagCompound minecart = findByUuid(entities, UUID_A);
         assertFalse(minecart.contains("Items"), "the plain minecart it was pushed under carries no contents");
-        CompoundTag nestedMule = minecart.getList("Passengers", 10).getCompound(0);
+        NBTTagCompound nestedMule = minecart.getList("Passengers", 10).getCompound(0);
         NonNullList<ItemStack> back = NonNullList.withSize(27, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(nestedMule, back);
+        ItemStackHelper.loadAllItems(nestedMule, back);
         assertEquals(Items.EMERALD, back.get(2).getItem(), "the nested mule carries exactly the captured stack");
         assertEquals(7, back.get(2).getCount());
     }
 
     @Test
     void mergeEntityStashIsTotalOnMissingUuid() {
-        CompoundTag entity = EntityFixtures.entityWithoutUuid("minecraft:chest_minecart");
-        CompoundTag chunkTag = entitiesChunkTag(entity);
-        Map<UUID, CompoundTag> stash = new LinkedHashMap<>();
+        NBTTagCompound entity = EntityFixtures.entityWithoutUuid("minecraft:chest_minecart");
+        NBTTagCompound chunkTag = entitiesChunkTag(entity);
+        Map<UUID, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(UUID_A, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
 
         int merged = assertDoesNotThrow(
@@ -149,9 +149,9 @@ class EntityContainerStashMergeTest {
 
     @Test
     void mergeEntityStashIsTotalOnOddLengthUuid() {
-        CompoundTag entity = EntityFixtures.entityWithShortUuid("minecraft:chest_minecart", 1, 2, 3);
-        CompoundTag chunkTag = entitiesChunkTag(entity);
-        Map<UUID, CompoundTag> stash = new LinkedHashMap<>();
+        NBTTagCompound entity = EntityFixtures.entityWithShortUuid("minecraft:chest_minecart", 1, 2, 3);
+        NBTTagCompound chunkTag = entitiesChunkTag(entity);
+        Map<UUID, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(UUID_A, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
 
         int merged = assertDoesNotThrow(
@@ -163,9 +163,9 @@ class EntityContainerStashMergeTest {
 
     @Test
     void mergeEntityStashIsTotalOnWrongTypeUuid() {
-        CompoundTag entity = EntityFixtures.entityWithWrongTypeUuid("minecraft:chest_minecart", "not-a-uuid");
-        CompoundTag chunkTag = entitiesChunkTag(entity);
-        Map<UUID, CompoundTag> stash = new LinkedHashMap<>();
+        NBTTagCompound entity = EntityFixtures.entityWithWrongTypeUuid("minecraft:chest_minecart", "not-a-uuid");
+        NBTTagCompound chunkTag = entitiesChunkTag(entity);
+        Map<UUID, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(UUID_A, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
 
         int merged = assertDoesNotThrow(
@@ -177,9 +177,9 @@ class EntityContainerStashMergeTest {
 
     @Test
     void mergeEntityStashCountsThrowingMergeAsFailedButStillDrains() {
-        CompoundTag chunkTag = entitiesChunkTag(entityTag("minecraft:chest_minecart", UUID_A));
-        Map<UUID, CompoundTag> stash = new LinkedHashMap<>();
-        stash.put(UUID_A, new CompoundTag());
+        NBTTagCompound chunkTag = entitiesChunkTag(entityTag("minecraft:chest_minecart", UUID_A));
+        Map<UUID, NBTTagCompound> stash = new LinkedHashMap<>();
+        stash.put(UUID_A, new NBTTagCompound());
 
         MergeTally tally = EntityContainerMerge.mergeEntityStash(THROWING_SINK, chunkTag, stash);
 
@@ -190,12 +190,12 @@ class EntityContainerStashMergeTest {
 
     @Test
     void refoldFlushedContainersCountsEveryCopyItRewritesAndDrainsNone() {
-        CompoundTag chunkTag = entitiesChunkTag(
+        NBTTagCompound chunkTag = entitiesChunkTag(
                 entityTag("minecraft:chest_minecart", UUID_A),
                 entityTag("minecraft:chest_boat", UUID_B),
                 entityTag("minecraft:chest_minecart", UUID_C));
 
-        Map<UUID, CompoundTag> folded = new LinkedHashMap<>();
+        Map<UUID, NBTTagCompound> folded = new LinkedHashMap<>();
         folded.put(UUID_A, holderWith(2, new ItemStack(Items.EMERALD, 7)));
         folded.put(UUID_B, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
 
@@ -207,18 +207,18 @@ class EntityContainerStashMergeTest {
         assertTrue(folded.containsKey(UUID_A), "the holder stays for any later chunk the vehicle reaches");
         assertTrue(folded.containsKey(UUID_B));
 
-        ListTag entities = chunkTag.getList("Entities", 10);
+        NBTTagList entities = chunkTag.getList("Entities", 10);
         NonNullList<ItemStack> back = NonNullList.withSize(27, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(findByUuid(entities, UUID_A), back);
+        ItemStackHelper.loadAllItems(findByUuid(entities, UUID_A), back);
         assertEquals(Items.EMERALD, back.get(2).getItem(), "this copy carries the loot rather than being empty");
         assertFalse(findByUuid(entities, UUID_C).contains("Items"), "the unfolded neighbor is untouched");
     }
 
     @Test
     void refoldFlushedContainersCountsThrowingMergeAsFailed() {
-        CompoundTag chunkTag = entitiesChunkTag(entityTag("minecraft:chest_minecart", UUID_A));
-        Map<UUID, CompoundTag> folded = new LinkedHashMap<>();
-        folded.put(UUID_A, new CompoundTag());
+        NBTTagCompound chunkTag = entitiesChunkTag(entityTag("minecraft:chest_minecart", UUID_A));
+        Map<UUID, NBTTagCompound> folded = new LinkedHashMap<>();
+        folded.put(UUID_A, new NBTTagCompound());
 
         MergeTally tally = EntityContainerMerge.refoldFlushedContainers(THROWING_SINK, chunkTag, folded,
                 new LinkedHashMap<>());
@@ -230,7 +230,7 @@ class EntityContainerStashMergeTest {
 
     @Test
     void mergeEntityStashOnAnEmptyStashReturnsZeroTallyNotNull() {
-        CompoundTag chunkTag = entitiesChunkTag(entityTag("minecraft:chest_minecart", UUID_A));
+        NBTTagCompound chunkTag = entitiesChunkTag(entityTag("minecraft:chest_minecart", UUID_A));
         MergeTally tally = EntityContainerMerge.mergeEntityStash(containerSink, chunkTag, new LinkedHashMap<>());
         assertEquals(0, tally.merged(), "an empty stash merges nothing");
         assertEquals(0, tally.failed(), "and loses nothing");

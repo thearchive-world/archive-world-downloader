@@ -5,7 +5,7 @@ package world.thearchive.wdl.adapter;
 
 import java.nio.file.Path;
 import java.util.Map;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.dimension.DimensionType;
 
 /**
  * The per-band implementation pre-creates the {@code region/} directory before any region write.

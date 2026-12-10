@@ -14,15 +14,15 @@ import static world.thearchive.wdl.testsupport.BlockEntityFixtures.findByPos;
 import com.google.common.collect.ImmutableList;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -36,14 +36,14 @@ class ContainerStashMergeTest {
 
     private static final ContainerSink ITEMS_ONLY_SINK = new ContainerSink() {
         @Override
-        public CompoundTag captureItems(NonNullList<ItemStack> items) {
+        public NBTTagCompound captureItems(NonNullList<ItemStack> items) {
             throw new AssertionError("not used in merge tests");
         }
 
         @Override
-        public CompoundTag merge(CompoundTag blockEntityTag, CompoundTag capturedItemsHolder) {
-            CompoundTag merged = blockEntityTag.copy();
-            Tag items = capturedItemsHolder.get("Items");
+        public NBTTagCompound merge(NBTTagCompound blockEntityTag, NBTTagCompound capturedItemsHolder) {
+            NBTTagCompound merged = blockEntityTag.copy();
+            INBTBase items = capturedItemsHolder.get("Items");
             if (items != null) {
                 merged.put("Items", items.copy());
             }
@@ -56,7 +56,7 @@ class ContainerStashMergeTest {
         TestRegistries.bootstrap();
     }
 
-    private CompoundTag holderWith(int slot, ItemStack stack) {
+    private NBTTagCompound holderWith(int slot, ItemStack stack) {
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
         items.set(slot, stack);
         return sink.captureItems(items);
@@ -65,11 +65,11 @@ class ContainerStashMergeTest {
     @Test
     void mergeChunkStashFillsTheMatchingBlockEntityAndDrainsOnlyThatChunksEntries() {
         BlockPos chestPos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(
+        NBTTagCompound chunkTag = chunkTagWith(
                 blockEntity("minecraft:chest", 10, 70, 20),
                 blockEntity("minecraft:furnace", 11, 70, 20));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(chestPos, holderWith(2, new ItemStack(Items.EMERALD, 7)));
         BlockPos elsewhere = new BlockPos(100, 70, 200);
         stash.put(elsewhere, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
@@ -80,9 +80,9 @@ class ContainerStashMergeTest {
         assertFalse(stash.containsKey(chestPos), "the flushed chunk's stash entry is drained as the tag leaves memory");
         assertTrue(stash.containsKey(elsewhere), "another chunk's stash entry is left until its own flush");
 
-        ListTag blockEntities = chunkTag.getCompound("Level").getList("TileEntities", 10);
+        NBTTagList blockEntities = chunkTag.getCompound("Level").getList("TileEntities", 10);
         NonNullList<ItemStack> back = NonNullList.withSize(27, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(findByPos(blockEntities, 10, 70, 20), back);
+        ItemStackHelper.loadAllItems(findByPos(blockEntities, 10, 70, 20), back);
         assertEquals(Items.EMERALD, back.get(2).getItem(), "the chest gains exactly the captured stack");
         assertEquals(7, back.get(2).getCount());
         assertTrue(findByPos(blockEntities, 11, 70, 20).getList("Items", 10).isEmpty(),
@@ -93,8 +93,8 @@ class ContainerStashMergeTest {
     void anEmptyCaptureLeavesTheChestWithoutItsItemList() {
         BlockPos chestPos = new BlockPos(10, 70, 20);
         for (String id : ImmutableList.of(ChunkMerge.CHEST_ID, ChunkMerge.TRAPPED_CHEST_ID)) {
-            CompoundTag chunkTag = chunkTagWith(blockEntity(id, 10, 70, 20));
-            Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+            NBTTagCompound chunkTag = chunkTagWith(blockEntity(id, 10, 70, 20));
+            Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
             stash.put(chestPos, BlockEntityFixtures.emptyContainerHolder(27, id));
 
             assertEquals(1, ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(chestPos), stash)
@@ -108,24 +108,25 @@ class ContainerStashMergeTest {
     @Test
     void anEmptyCaptureLeavesAnotherContainerItsEmptyItemList() {
         BlockPos furnacePos = new BlockPos(10, 70, 20);
-        CompoundTag furnace = blockEntity("minecraft:furnace", 10, 70, 20);
-        assertEquals(new ListTag(), furnace.get("Items"), "guard: vanilla saves an empty furnace with its item list");
-        CompoundTag chunkTag = chunkTagWith(furnace);
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        NBTTagCompound furnace = blockEntity("minecraft:furnace", 10, 70, 20);
+        assertEquals(new NBTTagList(), furnace.get("Items"),
+                "guard: vanilla saves an empty furnace with its item list");
+        NBTTagCompound chunkTag = chunkTagWith(furnace);
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(furnacePos, BlockEntityFixtures.emptyContainerHolder(3, "minecraft:furnace"));
 
         assertEquals(1, ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(furnacePos), stash)
                 .merged(), "guard: the empty capture of the furnace landed");
-        assertEquals(new ListTag(), findByPos(chunkTag, 10, 70, 20).get("Items"),
+        assertEquals(new NBTTagList(), findByPos(chunkTag, 10, 70, 20).get("Items"),
                 "a container that is not a chest keeps its empty item list");
     }
 
     @Test
     void mergeChunkStashDrainsButDoesNotMergeWhenNoBlockEntityAtThePos() {
         BlockPos pos = new BlockPos(1, 64, 1);
-        CompoundTag chunkTag = chunkTagWith(blockEntity("minecraft:chest", 2, 64, 1));
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity("minecraft:chest", 2, 64, 1));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
 
         int merged = ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(pos), stash).merged();
@@ -143,19 +144,19 @@ class ContainerStashMergeTest {
     void mergeChunkStashCountsThrowingMergeAsFailedButStillDrains() {
         ContainerSink throwingSink = new ContainerSink() {
             @Override
-            public CompoundTag captureItems(NonNullList<ItemStack> items) {
+            public NBTTagCompound captureItems(NonNullList<ItemStack> items) {
                 throw new AssertionError("the failure path never serializes items");
             }
 
             @Override
-            public CompoundTag merge(CompoundTag blockEntityTag, CompoundTag capturedItemsHolder) {
+            public NBTTagCompound merge(NBTTagCompound blockEntityTag, NBTTagCompound capturedItemsHolder) {
                 throw new IllegalStateException("a band merge blew up");
             }
         };
         BlockPos chestPos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(blockEntity("minecraft:chest", 10, 70, 20));
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
-        stash.put(chestPos, new CompoundTag()); // an empty holder makes no type claim, so the merge is reached
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity("minecraft:chest", 10, 70, 20));
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
+        stash.put(chestPos, new NBTTagCompound()); // an empty holder makes no type claim, so the merge is reached
 
         MergeTally tally = ContainerMerge.mergeChunkStash(throwingSink, chunkTag, new ChunkPos(chestPos), stash);
 
@@ -171,10 +172,10 @@ class ContainerStashMergeTest {
         // minecraft:brewing_stand to match the holder's claim, or all four state-key assertions would fail on correct
         // code.
         BlockPos pos = new BlockPos(10, 70, 20);
-        CompoundTag chunkTag = chunkTagWith(blockEntity("minecraft:brewing_stand", 10, 70, 20));
+        NBTTagCompound chunkTag = chunkTagWith(blockEntity("minecraft:brewing_stand", 10, 70, 20));
 
-        CompoundTag holder = new CompoundTag();
-        holder.put("Items", new ListTag());
+        NBTTagCompound holder = new NBTTagCompound();
+        holder.put("Items", new NBTTagList());
         holder.putIntArray("disabled_slots", new int[] { 0, 4 });
         holder.putInt("triggered", 1);
         holder.putShort("BrewTime", (short) 123);
@@ -185,12 +186,12 @@ class ContainerStashMergeTest {
         holder.put("RecordItem", ItemFixtures.itemTag("minecraft:music_disc_cat"));
         holder.put("bees", BlockEntityFixtures.bees(20));
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, holder);
 
         ContainerMerge.mergeChunkStash(ITEMS_ONLY_SINK, chunkTag, new ChunkPos(pos), stash);
 
-        CompoundTag mergedBlockEntity = findByPos(chunkTag, 10, 70, 20);
+        NBTTagCompound mergedBlockEntity = findByPos(chunkTag, 10, 70, 20);
         assertArrayEquals(new int[] { 0, 4 }, mergedBlockEntity.getIntArray("disabled_slots"));
         assertEquals(1, mergedBlockEntity.getInt("triggered"));
         assertEquals((short) 123, mergedBlockEntity.getShort("BrewTime"));
@@ -205,20 +206,20 @@ class ContainerStashMergeTest {
     @Test
     void holderWithoutStateKeysMergesItemsOnly() {
         BlockPos pos = new BlockPos(10, 70, 20);
-        CompoundTag brewingStand = blockEntity("minecraft:brewing_stand", 10, 70, 20);
+        NBTTagCompound brewingStand = blockEntity("minecraft:brewing_stand", 10, 70, 20);
         brewingStand.putShort("BrewTime", (short) 220);
         brewingStand.putByte("Fuel", (byte) 12);
-        CompoundTag chunkTag = chunkTagWith(brewingStand);
+        NBTTagCompound chunkTag = chunkTagWith(brewingStand);
 
-        CompoundTag holder = new CompoundTag();
-        holder.put("Items", new ListTag());
+        NBTTagCompound holder = new NBTTagCompound();
+        holder.put("Items", new NBTTagList());
 
-        Map<BlockPos, CompoundTag> stash = new LinkedHashMap<>();
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, holder);
 
         ContainerMerge.mergeChunkStash(ITEMS_ONLY_SINK, chunkTag, new ChunkPos(pos), stash);
 
-        CompoundTag mergedBlockEntity = findByPos(chunkTag, 10, 70, 20);
+        NBTTagCompound mergedBlockEntity = findByPos(chunkTag, 10, 70, 20);
         assertEquals((short) 220, mergedBlockEntity.getShort("BrewTime"));
         assertEquals((byte) 12, (mergedBlockEntity.contains("Fuel") ? mergedBlockEntity.getByte("Fuel") : (byte) -1));
         assertFalse(mergedBlockEntity.contains("disabled_slots"));

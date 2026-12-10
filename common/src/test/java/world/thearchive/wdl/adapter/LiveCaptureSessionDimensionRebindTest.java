@@ -10,8 +10,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.Properties;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,7 +47,7 @@ class LiveCaptureSessionDimensionRebindTest {
         assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
@@ -75,7 +75,7 @@ class LiveCaptureSessionDimensionRebindTest {
 
         session.rebindDimension(DimensionType.NETHER, DimensionType.NETHER);
 
-        assertFalse(capturedPositions(session).contains(shared.toLong()),
+        assertFalse(capturedPositions(session).contains(shared.asLong()),
                 "the entered dimension starts from its own set, or its first chunk reads as already captured and "
                         + "the capture skips a chunk that has never been written");
         capture(session, shared);
@@ -97,7 +97,7 @@ class LiveCaptureSessionDimensionRebindTest {
     private static void capture(LiveCaptureSession session, ChunkPos... positions) throws Exception {
         LongOpenHashSet captured = capturedPositions(session);
         for (ChunkPos pos : positions) {
-            captured.add(pos.toLong());
+            captured.add(pos.asLong());
         }
     }
 

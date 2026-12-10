@@ -6,16 +6,16 @@ package world.thearchive.wdl.adapter;
 import io.netty.channel.ChannelHandlerContext;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.INetHandlerPlayClient;
 import org.jspecify.annotations.Nullable;
 
 final class ClientQueue {
     private ClientQueue() {}
 
     static @Nullable BooleanSupplier accepting(ChannelHandlerContext context) {
-        Connection connection = playConnection(context);
-        return connection == null ? null : connection::isConnected;
+        NetworkManager connection = playConnection(context);
+        return connection == null ? null : connection::isChannelOpen;
     }
 
     /**
@@ -30,16 +30,16 @@ final class ClientQueue {
         Minecraft minecraft = Minecraft.getInstance();
         // Sanctioned off-thread call: the game queues each packet bound for the client thread the same way, from this
         // thread.
-        minecraft.method_6635(task);
+        minecraft.addScheduledTask(task);
         return true;
     }
 
-    private static @Nullable Connection playConnection(ChannelHandlerContext context) {
+    private static @Nullable NetworkManager playConnection(ChannelHandlerContext context) {
         // Sanctioned off-thread read: the connection's listener, which the game sets and reads on this thread.
         Object handler = context.pipeline().get("packet_handler");
-        if (handler instanceof Connection
-                && ((Connection) handler).getPacketListener() instanceof ClientGamePacketListener) {
-            return (Connection) handler;
+        if (handler instanceof NetworkManager
+                && ((NetworkManager) handler).getNetHandler() instanceof INetHandlerPlayClient) {
+            return (NetworkManager) handler;
         }
         return null;
     }

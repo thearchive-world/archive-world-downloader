@@ -3,12 +3,12 @@
 
 package world.thearchive.wdl.client;
 
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiYesNo;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextFormatting;
 
 public final class ResumeConfirm {
     private ResumeConfirm() {}
@@ -17,50 +17,51 @@ public final class ResumeConfirm {
      * Build a resume-confirm screen for {@code folderName} keyed under {@code keyPrefix}; the caller shows it and
      * supplies both actions.
      */
-    public static Screen create(String keyPrefix, String folderName, String backupZipName, boolean zipOnResume,
+    public static GuiScreen create(String keyPrefix, String folderName, String backupZipName, boolean zipOnResume,
             Runnable onContinue, Runnable onCancel) {
-        Component message;
+        ITextComponent message;
         if (zipOnResume) {
-            message = new TranslatableComponent(keyPrefix + ".message", amber(folderName), amber(backupZipName));
+            message = new TextComponentTranslation(keyPrefix + ".message", amber(folderName), amber(backupZipName));
         } else {
-            message = new TranslatableComponent(keyPrefix + ".message_no_backup", amber(folderName));
+            message = new TextComponentTranslation(keyPrefix + ".message_no_backup", amber(folderName));
         }
-        return create(keyPrefix, message, new TranslatableComponent("gui.proceed"),
-                new TranslatableComponent("gui.cancel"),
+        return create(keyPrefix, message, new TextComponentTranslation("gui.proceed"),
+                new TextComponentTranslation("gui.cancel"),
                 onContinue, onCancel);
     }
 
-    public static Screen create(String keyPrefix, Component message, Component yesLabel, Component noLabel,
+    public static GuiScreen create(String keyPrefix, ITextComponent message, ITextComponent yesLabel,
+            ITextComponent noLabel,
             Runnable onYes, Runnable onNo) {
-        // This band's ConfirmScreen draws the title and message in a fixed white, so the brand amber (the gold title
-        // and the gold folder and zip names in the body) survives only as the legacy section codes getColoredString
-        // emits; getString would strip them and the text would render plain white.
-        return new ConfirmScreen((confirmed, dialogId) -> {
+        // This band's GuiYesNo draws the title and message in a fixed white, so the brand amber (the gold title and the
+        // gold folder and zip names in the body) survives only as the legacy section codes getFormattedText emits;
+        // getString would strip them and the text would render plain white.
+        return new GuiYesNo((confirmed, dialogId) -> {
             if (confirmed) {
                 onYes.run();
             } else {
                 onNo.run();
             }
-        }, amberComponent(new TranslatableComponent(keyPrefix + ".title")).getColoredString(),
-                message.getColoredString(), yesLabel.getString(), noLabel.getString(), 0);
+        }, amberComponent(new TextComponentTranslation(keyPrefix + ".title")).getFormattedText(),
+                message.getFormattedText(), yesLabel.getString(), noLabel.getString(), 0);
     }
 
     /**
      * Restore runs {@code onRestore}, Cancel runs {@code onCancel}.
      */
-    public static Screen createRestore(String keyPrefix, String folderName, String sourceZipName,
+    public static GuiScreen createRestore(String keyPrefix, String folderName, String sourceZipName,
             String snapshotZipName, boolean zipOnResume, Runnable onRestore, Runnable onCancel) {
-        Component message;
+        ITextComponent message;
         if (zipOnResume) {
-            message = new TranslatableComponent(keyPrefix + ".message", amber(folderName), amber(sourceZipName),
+            message = new TextComponentTranslation(keyPrefix + ".message", amber(folderName), amber(sourceZipName),
                     amber(snapshotZipName));
         } else {
-            message = new TranslatableComponent(keyPrefix + ".message_no_backup", amber(folderName),
+            message = new TextComponentTranslation(keyPrefix + ".message_no_backup", amber(folderName),
                     amber(sourceZipName));
         }
         return create(keyPrefix, message,
-                new TranslatableComponent("wdl.screen.downloads.restore_action"),
-                new TranslatableComponent("gui.cancel"),
+                new TextComponentTranslation("wdl.screen.downloads.restore_action"),
+                new TextComponentTranslation("gui.cancel"),
                 onRestore, onCancel);
     }
 
@@ -68,27 +69,27 @@ public final class ResumeConfirm {
      * The singleplayer-tainted confirm's restorable variant: the plain tainted body plus the tip line naming the clean
      * source zip a Restore could use instead, keeping the plain confirm's buttons because its yes still resumes.
      */
-    public static Screen createTaintedRestorable(String folderName, String sourceZipName, String backupZipName,
+    public static GuiScreen createTaintedRestorable(String folderName, String sourceZipName, String backupZipName,
             boolean zipOnResume, Runnable onContinue, Runnable onCancel) {
-        Component message;
+        ITextComponent message;
         if (zipOnResume) {
-            message = new TranslatableComponent("wdl.screen.downloads.confirm_tainted.message_restorable",
+            message = new TextComponentTranslation("wdl.screen.downloads.confirm_tainted.message_restorable",
                     amber(folderName), amber(backupZipName), amber(sourceZipName));
         } else {
-            message = new TranslatableComponent("wdl.screen.downloads.confirm_tainted.message_restorable_no_backup",
+            message = new TextComponentTranslation("wdl.screen.downloads.confirm_tainted.message_restorable_no_backup",
                     amber(folderName), amber(sourceZipName));
         }
         return create("wdl.screen.downloads.confirm_tainted", message,
-                new TranslatableComponent("gui.proceed"), new TranslatableComponent("gui.cancel"), onContinue,
+                new TextComponentTranslation("gui.proceed"), new TextComponentTranslation("gui.cancel"), onContinue,
                 onCancel);
     }
 
-    private static Component amber(String text) {
-        return amberComponent(new TextComponent(text));
+    private static ITextComponent amber(String text) {
+        return amberComponent(new TextComponentString(text));
     }
 
-    private static Component amberComponent(Component component) {
-        component.getStyle().setColor(ChatFormatting.GOLD);
+    private static ITextComponent amberComponent(ITextComponent component) {
+        component.getStyle().setColor(TextFormatting.GOLD);
         return component;
     }
 }

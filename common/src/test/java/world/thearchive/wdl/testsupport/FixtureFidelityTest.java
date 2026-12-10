@@ -10,10 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -27,26 +27,26 @@ class FixtureFidelityTest {
         TestRegistries.bootstrap();
     }
 
-    private static CompoundTag handBuiltEntry(String itemId, boolean withSlot, boolean withCount) {
-        CompoundTag entry = new CompoundTag();
+    private static NBTTagCompound handBuiltEntry(String itemId, boolean withSlot, boolean withCount) {
+        NBTTagCompound entry = new NBTTagCompound();
         if (withSlot) {
             entry.putByte("Slot", (byte) 1);
         }
         entry.putString("id", itemId);
         if (withCount) {
-            // Vanilla's own ItemStack#save writes "Count" as a byte; a count under any other key or shape means the
+            // Vanilla's own ItemStack#write writes "Count" as a byte; a count under any other key or shape means the
             // deliberately-omitted key below stops being the fixture's only divergence.
             entry.putByte("Count", (byte) 1);
         }
         return entry;
     }
 
-    private static CompoundTag holderOf(CompoundTag... entries) {
-        ListTag items = new ListTag();
-        for (CompoundTag entry : entries) {
+    private static NBTTagCompound holderOf(NBTTagCompound... entries) {
+        NBTTagList items = new NBTTagList();
+        for (NBTTagCompound entry : entries) {
             items.add(entry);
         }
-        CompoundTag holder = new CompoundTag();
+        NBTTagCompound holder = new NBTTagCompound();
         holder.put("Items", items);
         return holder;
     }
@@ -77,8 +77,8 @@ class FixtureFidelityTest {
     @Test
     void anItemEntryWithoutCountIsRejected() {
         // Unlike a missing Slot (which still round-trips as a valid entry at slot 0, so the divergence names
-        // "Slot" directly), a missing Count decodes to 0 via ItemStack.of, which ItemStack#isEmpty treats as
-        // empty; ContainerHelper.saveAllItems then skips it entirely, so the producer's list comes back one
+        // "Slot" directly), a missing Count decodes to 0 via ItemStack.read, which ItemStack#isEmpty treats as
+        // empty; ItemStackHelper.saveAllItems then skips it entirely, so the producer's list comes back one
         // element short rather than missing a single named key.
         String message = reject(() -> FixtureFidelity
                 .assertItemsHolderShape(holderOf(handBuiltEntry("minecraft:diamond", true, false))));
@@ -93,7 +93,7 @@ class FixtureFidelityTest {
 
     @Test
     void aBlockEntityTagCarryingOnlyItsMetadataIsRejected() {
-        CompoundTag handBuilt = new CompoundTag();
+        NBTTagCompound handBuilt = new NBTTagCompound();
         handBuilt.putString("id", "minecraft:furnace");
         handBuilt.putInt("x", 10);
         handBuilt.putInt("y", 70);
@@ -114,7 +114,7 @@ class FixtureFidelityTest {
 
     @Test
     void anotherContainerWithoutItsItemListIsStillRejected() {
-        CompoundTag furnace = BlockEntityFixtures.blockEntity("minecraft:furnace", 10, 70, 20);
+        NBTTagCompound furnace = BlockEntityFixtures.blockEntity("minecraft:furnace", 10, 70, 20);
         furnace.remove("Items");
 
         String message = reject(() -> FixtureFidelity.assertBlockEntityShape(furnace));
@@ -123,7 +123,7 @@ class FixtureFidelityTest {
 
     @Test
     void aBlockEntityTagMissingAnAlwaysWrittenStateKeyIsRejected() {
-        CompoundTag brewingStand = BlockEntityFixtures.blockEntity("minecraft:brewing_stand", 6, 64, 6);
+        NBTTagCompound brewingStand = BlockEntityFixtures.blockEntity("minecraft:brewing_stand", 6, 64, 6);
         brewingStand.remove("BrewTime");
 
         String message = reject(() -> FixtureFidelity.assertBlockEntityShape(brewingStand));
@@ -132,7 +132,7 @@ class FixtureFidelityTest {
 
     @Test
     void aBlockEntityTagCarryingAnInventedKeyIsRejected() {
-        CompoundTag jukebox = BlockEntityFixtures.blockEntity("minecraft:jukebox", 1, 64, 1);
+        NBTTagCompound jukebox = BlockEntityFixtures.blockEntity("minecraft:jukebox", 1, 64, 1);
         jukebox.putString("wdlProbeField", "keep-me");
 
         String message = reject(() -> FixtureFidelity.assertBlockEntityShape(jukebox));
@@ -149,32 +149,32 @@ class FixtureFidelityTest {
 
     @Test
     void aChestWithoutItsItemListLoadsInVanillaAsAnEmptyChest() {
-        try (LogCapture loaderLog = LogCapture.attach(BlockEntity.class.getName())) {
+        try (LogCapture loaderLog = LogCapture.attach(TileEntity.class.getName())) {
             for (String chestId : FixtureFidelity.chestIds()) {
-                BlockEntity fresh = FixtureFidelity.newBlockEntity(chestId, 10, 70, 20);
-                BlockEntity loaded = BlockEntity.loadStatic(BlockEntityFixtures.seenEmptyChest(chestId, 10, 70, 20));
+                TileEntity fresh = FixtureFidelity.newBlockEntity(chestId, 10, 70, 20);
+                TileEntity loaded = TileEntity.create(BlockEntityFixtures.seenEmptyChest(chestId, 10, 70, 20));
 
-                ChestBlockEntity chest = assertInstanceOf(ChestBlockEntity.class, loaded,
+                TileEntityChest chest = assertInstanceOf(TileEntityChest.class, loaded,
                         "vanilla must load a " + chestId + " saved without its Items as a chest");
                 assertEquals(fresh.getType(), chest.getType(), "the load must keep the chest's own type");
-                for (int slot = 0; slot < chest.getContainerSize(); slot++) {
-                    assertTrue(chest.getItem(slot).isEmpty(), chestId + " slot " + slot + " must load empty");
+                for (int slot = 0; slot < chest.getSizeInventory(); slot++) {
+                    assertTrue(chest.getStackInSlot(slot).isEmpty(), chestId + " slot " + slot + " must load empty");
                 }
                 assertEquals(0, loaderLog.count(), () -> "vanilla's loader logged while loading the " + chestId
                         + " saved without its Items: " + loaderLog.rendered(0));
             }
 
             String hostId = FixtureFidelity.chestIds().get(0);
-            CompoundTag unregistered = BlockEntityFixtures.seenEmptyChest(hostId, 10, 70, 20);
+            NBTTagCompound unregistered = BlockEntityFixtures.seenEmptyChest(hostId, 10, 70, 20);
             unregistered.putString("id", "wdl_test:unregistered");
-            BlockEntity.loadStatic(unregistered);
+            TileEntity.create(unregistered);
             assertTrue(loaderLog.count() > 0, "the capture must see the loader's log for an unregistered type");
         }
     }
 
     @Test
     void theChunkChokePointRejectsHandBuiltBlockEntities() {
-        CompoundTag handBuilt = new CompoundTag();
+        NBTTagCompound handBuilt = new NBTTagCompound();
         handBuilt.putString("id", "minecraft:furnace");
         handBuilt.putInt("x", 1);
         handBuilt.putInt("y", 64);
@@ -185,7 +185,7 @@ class FixtureFidelityTest {
 
     @Test
     void theEntityChokePointRejectsHandBuiltItemsHolders() {
-        CompoundTag vehicle = new CompoundTag();
+        NBTTagCompound vehicle = new NBTTagCompound();
         vehicle.putString("id", "minecraft:chest_minecart");
         vehicle.put("Items",
                 holderOf(handBuiltEntry("minecraft:diamond", false, true)).getList("Items", 10));
@@ -195,9 +195,9 @@ class FixtureFidelityTest {
 
     @Test
     void theChunkChokePointStampsTheKeyThatOnlyTheChunkLayerWrites() {
-        CompoundTag chunkTag = BlockEntityFixtures
+        NBTTagCompound chunkTag = BlockEntityFixtures
                 .chunkTagWith(BlockEntityFixtures.blockEntity("minecraft:chest", 1, 64, 1));
-        CompoundTag blockEntity = BlockEntityFixtures.findByPos(chunkTag, 1, 64, 1);
+        NBTTagCompound blockEntity = BlockEntityFixtures.findByPos(chunkTag, 1, 64, 1);
         assertEquals(false,
                 blockEntity.contains(FixtureFidelity.KEEP_PACKED) ? blockEntity.getBoolean(FixtureFidelity.KEEP_PACKED)
                         : true);

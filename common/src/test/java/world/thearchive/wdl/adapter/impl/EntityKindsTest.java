@@ -11,16 +11,16 @@ import io.netty.buffer.Unpooled;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket;
-import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
-import net.minecraft.network.protocol.game.ClientboundAddPaintingPacket;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.vehicle.MinecartHopper;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.item.EntityMinecartHopper;
+import net.minecraft.network.Packet;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.play.server.SPacketSpawnExperienceOrb;
+import net.minecraft.network.play.server.SPacketSpawnMob;
+import net.minecraft.network.play.server.SPacketSpawnObject;
+import net.minecraft.network.play.server.SPacketSpawnPainting;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.registry.IRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -88,7 +88,7 @@ class EntityKindsTest {
 
     @Test
     void theClientCartsSpeedIsItsLastVelocity() {
-        MinecartHopper cart = new MinecartHopper(HeadlessLevel.get());
+        EntityMinecartHopper cart = new EntityMinecartHopper(HeadlessLevel.get());
 
         setVelocity(cart, 0.3, 0.0, 0.4);
         assertEquals(0.25, EntityKinds.cartSpeedSquared(cart), 1.0E-12, "x and z");
@@ -120,10 +120,10 @@ class EntityKindsTest {
         return EntityKinds.of(spawnOf(objectType, 0, 0, 0, 0));
     }
 
-    private static ClientboundAddEntityPacket spawnOf(int objectType, int data, int xa, int ya, int za) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketSpawnObject spawnOf(int objectType, int data, int xa, int ya, int za) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
         buffer.writeVarInt(1);
-        buffer.writeUUID(new UUID(0, 1));
+        buffer.writeUniqueId(new UUID(0, 1));
         buffer.writeByte(objectType);
         buffer.writeDouble(0.0);
         buffer.writeDouble(64.0);
@@ -134,20 +134,20 @@ class EntityKindsTest {
         buffer.writeShort(xa);
         buffer.writeShort(ya);
         buffer.writeShort(za);
-        return decoded(new ClientboundAddEntityPacket(), buffer);
+        return decoded(new SPacketSpawnObject(), buffer);
     }
 
-    private static void setVelocity(MinecartHopper cart, double x, double y, double z) {
-        cart.field_3255 = x;
-        cart.field_3256 = y;
-        cart.field_3257 = z;
+    private static void setVelocity(EntityMinecartHopper cart, double x, double y, double z) {
+        cart.motionX = x;
+        cart.motionY = y;
+        cart.motionZ = z;
     }
 
-    private static ClientboundAddMobPacket mob(EntityType<?> type) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketSpawnMob mob(EntityType<?> type) {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
         buffer.writeVarInt(1);
-        buffer.writeUUID(new UUID(0, 1));
-        buffer.writeVarInt(Registry.ENTITY_TYPE.getId(type));
+        buffer.writeUniqueId(new UUID(0, 1));
+        buffer.writeVarInt(IRegistry.ENTITY_TYPE.getId(type));
         buffer.writeDouble(0.0);
         buffer.writeDouble(64.0);
         buffer.writeDouble(0.0);
@@ -158,32 +158,32 @@ class EntityKindsTest {
         buffer.writeShort(0);
         buffer.writeShort(0);
         buffer.writeByte(255);
-        return decoded(new ClientboundAddMobPacket(), buffer);
+        return decoded(new SPacketSpawnMob(), buffer);
     }
 
-    private static ClientboundAddPaintingPacket painting() {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketSpawnPainting painting() {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
         buffer.writeVarInt(1);
-        buffer.writeUUID(new UUID(0, 1));
+        buffer.writeUniqueId(new UUID(0, 1));
         buffer.writeVarInt(0);
         buffer.writeBlockPos(new BlockPos(0, 64, 0));
         buffer.writeByte(2);
-        return decoded(new ClientboundAddPaintingPacket(), buffer);
+        return decoded(new SPacketSpawnPainting(), buffer);
     }
 
-    private static ClientboundAddExperienceOrbPacket experienceOrb() {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    private static SPacketSpawnExperienceOrb experienceOrb() {
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
         buffer.writeVarInt(1);
         buffer.writeDouble(0.0);
         buffer.writeDouble(64.0);
         buffer.writeDouble(0.0);
         buffer.writeShort(7);
-        return decoded(new ClientboundAddExperienceOrbPacket(), buffer);
+        return decoded(new SPacketSpawnExperienceOrb(), buffer);
     }
 
-    private static <T extends Packet<?>> T decoded(T packet, FriendlyByteBuf buffer) {
+    private static <T extends Packet<?>> T decoded(T packet, PacketBuffer buffer) {
         try {
-            packet.read(buffer);
+            packet.readPacketData(buffer);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

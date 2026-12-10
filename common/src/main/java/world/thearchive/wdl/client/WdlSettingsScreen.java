@@ -5,7 +5,6 @@ package world.thearchive.wdl.client;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Maps;
-import com.mojang.blaze3d.platform.GlStateManager;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,18 +17,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.class_4122;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.class_1802;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.realms.class_356;
-import net.minecraft.util.Mth;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiListExtended;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.gui.GuiYesNo;
+import net.minecraft.client.gui.IGuiEventListener;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextFormatting;
 import org.jspecify.annotations.Nullable;
 
 import world.thearchive.wdl.adapter.RenderSurface;
@@ -48,7 +48,7 @@ import world.thearchive.wdl.core.SettingsLayout;
 import world.thearchive.wdl.core.WdlConfig;
 import world.thearchive.wdl.core.WorldType;
 
-public final class WdlSettingsScreen extends Screen {
+public final class WdlSettingsScreen extends GuiScreen {
     private static final int TAB_TOP = 6;
     private static final int TAB_HEIGHT = 20;
     private static final int ROW_BAND_MAX = 345;
@@ -67,18 +67,18 @@ public final class WdlSettingsScreen extends Screen {
     private static final Set<String> HIDDEN_ROWS = Collections.unmodifiableSet(
             new HashSet<>(Arrays.asList("lockDownloadedMaps", "saveItemCoordinates")));
 
-    private final @Nullable Screen parent;
+    private final @Nullable GuiScreen parent;
     private final SettingsDraft draft;
     private final Consumer<WdlConfig> onSave;
     private final Map<String, CuratedGameRule> curatedById;
     private final Predicate<String> modLoaded;
 
     private int activeTab;
-    private @Nullable class_356 defaults;
+    private @Nullable GuiButton defaults;
     private @Nullable SettingsList list;
-    private final List<Map.Entry<class_4122, Component>> hoverTooltips = new ArrayList<>();
+    private final List<Map.Entry<IGuiEventListener, ITextComponent>> hoverTooltips = new ArrayList<>();
 
-    public WdlSettingsScreen(@Nullable Screen parent, WdlConfig live, Consumer<WdlConfig> onSave,
+    public WdlSettingsScreen(@Nullable GuiScreen parent, WdlConfig live, Consumer<WdlConfig> onSave,
             List<CuratedGameRule> curatedGameRules, Predicate<String> modLoaded) {
         this.parent = parent;
         this.draft = SettingsDraft.of(live);
@@ -96,19 +96,19 @@ public final class WdlSettingsScreen extends Screen {
     }
 
     private void rebuildWidgets() {
-        this.field_1232.clear();
-        this.field_20307.clear();
-        init();
+        this.buttons.clear();
+        this.children.clear();
+        initGui();
     }
 
     @Override
-    protected void init() {
+    protected void initGui() {
         this.hoverTooltips.clear();
-        SettingsList settingsList = new SettingsList(Minecraft.getInstance(), this.field_1230, this.field_1231,
-                LIST_TOP, this.field_1231 - FOOTER_HEIGHT, ROW_HEIGHT);
+        SettingsList settingsList = new SettingsList(Minecraft.getInstance(), this.width, this.height,
+                LIST_TOP, this.height - FOOTER_HEIGHT, ROW_HEIGHT);
         populate(settingsList);
         this.list = settingsList;
-        this.field_20307.add(settingsList);
+        this.children.add(settingsList);
 
         buildTabStrip();
         buildFooter();
@@ -122,20 +122,21 @@ public final class WdlSettingsScreen extends Screen {
             int index = i;
             int tabX = column.left() + i * tabWidth;
             int thisTabWidth = i == count - 1 ? column.right() - tabX : tabWidth;
-            Component title = new TranslatableComponent(SettingsLayout.tabLabelKey(SettingsLayout.TABS.get(i).id()));
-            class_356 tab = new class_356(0, tabX, TAB_TOP, thisTabWidth, TAB_HEIGHT, title.getString()) {
+            ITextComponent title = new TextComponentTranslation(
+                    SettingsLayout.tabLabelKey(SettingsLayout.TABS.get(i).id()));
+            GuiButton tab = new GuiButton(0, tabX, TAB_TOP, thisTabWidth, TAB_HEIGHT, title.getString()) {
                 @Override
-                public void method_18374(double mouseX, double mouseY) {
+                public void onClick(double mouseX, double mouseY) {
                     selectTab(index);
                 }
             };
-            tab.field_1055 = i != this.activeTab; // the active tab reads as pressed by being inert
-            method_13411(tab);
+            tab.enabled = i != this.activeTab; // the active tab reads as pressed by being inert
+            addButton(tab);
         }
     }
 
     private int contentBandWidth() {
-        return Math.min(this.field_1230 - 20, ROW_BAND_MAX);
+        return Math.min(this.width - 20, ROW_BAND_MAX);
     }
 
     /**
@@ -144,7 +145,7 @@ public final class WdlSettingsScreen extends Screen {
      */
     private ColumnBounds optionColumn() {
         int band = contentBandWidth();
-        int left = this.field_1230 / 2 - band / 2 + 2;
+        int left = this.width / 2 - band / 2 + 2;
         int right = left + (band - 4) - REVERT_WIDTH - GAP;
         return new ColumnBounds(left, right);
     }
@@ -174,27 +175,27 @@ public final class WdlSettingsScreen extends Screen {
     private void buildFooter() {
         ColumnBounds column = optionColumn();
         int buttonWidth = (column.width() - 2 * GAP) / 3;
-        int footerY = this.field_1231 - 26;
+        int footerY = this.height - 26;
         int doneX = column.left();
         int defaultsX = doneX + buttonWidth + GAP;
         int discardX = defaultsX + buttonWidth + GAP;
-        method_13411(new class_356(0, doneX, footerY, buttonWidth, 20, I18n.get("gui.done")) {
+        addButton(new GuiButton(0, doneX, footerY, buttonWidth, 20, I18n.format("gui.done")) {
             @Override
-            public void method_18374(double mouseX, double mouseY) {
-                method_18608();
+            public void onClick(double mouseX, double mouseY) {
+                close();
             }
         });
-        this.defaults = method_13411(new class_356(0, defaultsX, footerY, buttonWidth, 20,
-                I18n.get("wdl.settings.defaults")) {
+        this.defaults = addButton(new GuiButton(0, defaultsX, footerY, buttonWidth, 20,
+                I18n.format("wdl.settings.defaults")) {
             @Override
-            public void method_18374(double mouseX, double mouseY) {
+            public void onClick(double mouseX, double mouseY) {
                 onDefaults();
             }
         });
-        method_13411(new class_356(0, discardX, footerY, column.right() - discardX, 20,
-                I18n.get("wdl.settings.discard")) {
+        addButton(new GuiButton(0, discardX, footerY, column.right() - discardX, 20,
+                I18n.format("wdl.settings.discard")) {
             @Override
-            public void method_18374(double mouseX, double mouseY) {
+            public void onClick(double mouseX, double mouseY) {
                 onDiscard();
             }
         });
@@ -202,69 +203,70 @@ public final class WdlSettingsScreen extends Screen {
 
     @Override
     public void render(int mouseX, int mouseY, float partialTick) {
-        this.method_1043();
+        this.drawDefaultBackground();
         // The Defaults button grays out (never hides, keeping the footer stable and the feature discoverable).
         if (this.defaults != null) {
             boolean atDefaults = this.draft.isAtDefaults(this::isRowVisible);
-            if (this.defaults.field_1055 == atDefaults) {
-                this.defaults.field_1055 = !atDefaults;
+            if (this.defaults.enabled == atDefaults) {
+                this.defaults.enabled = !atDefaults;
             }
         }
-        // Screen.render paints only its buttons and labels, so the list is drawn by hand. It draws before the buttons:
-        // this list fills tiled dirt above and below itself, which is what hides its unclipped row overflow at the top
-        // and bottom edges (it does not scissor), so drawing it first lets that fill hide the overflow while the tab
-        // strip and footer buttons paint on top of it. Drawing it after would bury both.
+        // GuiScreen.render paints only its buttons and labels, so the list is drawn by hand. It draws before the
+        // buttons: this list fills tiled dirt above and below itself, which is what hides its unclipped row overflow at
+        // the top and bottom edges (it does not scissor), so drawing it first lets that fill hide the overflow while
+        // the tab strip and footer buttons paint on top of it. Drawing it after would bury both.
         if (this.list != null) {
-            this.list.method_1053(mouseX, mouseY, partialTick);
+            this.list.drawScreen(mouseX, mouseY, partialTick);
         }
         super.render(mouseX, mouseY, partialTick);
-        for (Map.Entry<class_4122, Component> tip : this.hoverTooltips) {
+        for (Map.Entry<IGuiEventListener, ITextComponent> tip : this.hoverTooltips) {
             if (isControlHovered(tip.getKey(), mouseX, mouseY)) {
-                this.renderTooltip(this.field_1234.split(tip.getValue().getString(), 200), mouseX, mouseY);
+                this.drawHoveringText(this.fontRenderer.listFormattedStringToWidth(tip.getValue().getString(), 200),
+                        mouseX, mouseY);
                 break;
             }
         }
     }
 
-    private static void setControlActive(class_4122 control, boolean active) {
-        if (control instanceof class_356) {
-            ((class_356) control).field_1055 = active;
+    private static void setControlActive(IGuiEventListener control, boolean active) {
+        if (control instanceof GuiButton) {
+            ((GuiButton) control).enabled = active;
         } else {
-            ((EditBox) control).setEditable(active);
+            ((GuiTextField) control).setEnabled(active);
         }
     }
 
-    private static void setControlPosition(class_4122 control, int x, int y) {
-        if (control instanceof class_356) {
-            class_356 button = (class_356) control;
-            button.field_1051 = x;
-            button.field_1052 = y;
+    private static void setControlPosition(IGuiEventListener control, int x, int y) {
+        if (control instanceof GuiButton) {
+            GuiButton button = (GuiButton) control;
+            button.x = x;
+            button.y = y;
         } else {
-            EditBox box = (EditBox) control;
-            box.field_1117 = x;
-            box.field_1118 = y;
+            GuiTextField box = (GuiTextField) control;
+            box.x = x;
+            box.y = y;
         }
     }
 
-    private static int controlWidth(class_4122 control) {
-        return control instanceof class_356 ? ((class_356) control).getWidth() : CONTROL_WIDTH;
+    private static int controlWidth(IGuiEventListener control) {
+        return control instanceof GuiButton ? ((GuiButton) control).getWidth() : CONTROL_WIDTH;
     }
 
-    private static void renderControl(class_4122 control, int mouseX, int mouseY, float partialTick) {
-        if (control instanceof class_356) {
-            ((class_356) control).renderButton(mouseX, mouseY, partialTick);
+    private static void renderControl(IGuiEventListener control, int mouseX, int mouseY, float partialTick) {
+        if (control instanceof GuiButton) {
+            ((GuiButton) control).render(mouseX, mouseY, partialTick);
         } else {
-            ((EditBox) control).renderButton(mouseX, mouseY, partialTick);
+            ((GuiTextField) control).drawTextField(mouseX, mouseY, partialTick);
         }
     }
 
-    private static boolean isControlHovered(class_4122 control, int mouseX, int mouseY) {
-        if (control instanceof class_356) {
-            return ((class_356) control).method_4229();
+    private static boolean isControlHovered(IGuiEventListener control, int mouseX, int mouseY) {
+        if (control instanceof GuiButton) {
+            return ((GuiButton) control).isMouseOver();
         }
-        EditBox box = (EditBox) control;
-        return mouseX >= box.field_1117 && mouseX < box.field_1117 + CONTROL_WIDTH
-                && mouseY >= box.field_1118 && mouseY < box.field_1118 + CONTROL_HEIGHT;
+        GuiTextField box = (GuiTextField) control;
+        return mouseX >= box.x && mouseX < box.x + CONTROL_WIDTH
+                && mouseY >= box.y && mouseY < box.y + CONTROL_HEIGHT;
     }
 
     private void selectTab(int index) {
@@ -322,8 +324,8 @@ public final class WdlSettingsScreen extends Screen {
             case BOOLEAN:
                 WdlCycleButton<Boolean> toggle = new WdlCycleButton<>(0, 0, CONTROL_WIDTH, CONTROL_HEIGHT,
                         ImmutableList.of(Boolean.TRUE, Boolean.FALSE), this.draft.getBoolean(key),
-                        value -> value ? new TranslatableComponent("options.on")
-                                : new TranslatableComponent("options.off"),
+                        value -> value ? new TextComponentTranslation("options.on")
+                                : new TextComponentTranslation("options.off"),
                         (button, value) -> onBoolChange(key, value));
                 return new Control(toggle, () -> toggle.setValue(this.draft.getBoolean(key)));
             case INTEGER:
@@ -380,7 +382,7 @@ public final class WdlSettingsScreen extends Screen {
 
     private <E extends Enum<E>> Control cycleControl(String key, Class<E> type, List<E> values, E initial) {
         WdlCycleButton<E> cycle = new WdlCycleButton<>(0, 0, CONTROL_WIDTH, CONTROL_HEIGHT, values, initial,
-                value -> new TranslatableComponent(valueLabelKey(value)),
+                value -> new TextComponentTranslation(valueLabelKey(value)),
                 (button, value) -> this.draft.set(key, value.name()));
         return new Control(cycle, () -> cycle.setValue(this.draft.getEnum(key, type)));
     }
@@ -388,7 +390,7 @@ public final class WdlSettingsScreen extends Screen {
     private Control recaptureControl(String key) {
         WdlCycleButton<RecaptureMode> cycle = new WdlCycleButton<>(0, 0, CONTROL_WIDTH, CONTROL_HEIGHT,
                 ImmutableList.copyOf(RecaptureMode.values()), this.draft.getEnum(key, RecaptureMode.class),
-                value -> new TranslatableComponent(valueLabelKey(value)),
+                value -> new TextComponentTranslation(valueLabelKey(value)),
                 (button, value) -> onRecaptureChange(key, value));
         return new Control(cycle, () -> cycle.setValue(this.draft.getEnum(key, RecaptureMode.class)));
     }
@@ -408,25 +410,25 @@ public final class WdlSettingsScreen extends Screen {
             if (confirmed) {
                 this.draft.set(key, value.name());
             }
-            minecraft.setScreen(this);
+            minecraft.displayGuiScreen(this);
         };
         String messageKey = value == RecaptureMode.OFF
                 ? "wdl.settings.confirm.recapture.to_off.message"
                 : "wdl.settings.confirm.recapture.to_nearby.message";
-        minecraft.setScreen(new WdlCaptureDisableConfirmScreen(choice,
-                new TranslatableComponent("wdl.settings.confirm.recapture.title",
-                        amberComponent(new TranslatableComponent(valueLabelKey(value)))),
-                new TranslatableComponent(messageKey),
-                new TranslatableComponent("wdl.settings.confirm.recapture.confirm"),
-                new TranslatableComponent("gui.cancel")));
+        minecraft.displayGuiScreen(new WdlCaptureDisableConfirmScreen(choice,
+                new TextComponentTranslation("wdl.settings.confirm.recapture.title",
+                        amberComponent(new TextComponentTranslation(valueLabelKey(value)))),
+                new TextComponentTranslation(messageKey),
+                new TextComponentTranslation("wdl.settings.confirm.recapture.confirm"),
+                new TextComponentTranslation("gui.cancel")));
     }
 
     private Control textControl(String key) {
-        EditBox box = new EditBox(0, this.field_1234, 0, 0, CONTROL_WIDTH, CONTROL_HEIGHT);
-        box.setMaxLength(32);
-        box.setValue(currentText(key));
-        box.method_18387((editId, text) -> this.draft.set(key, text));
-        return new Control(box, () -> box.setValue(currentText(key)));
+        GuiTextField box = new GuiTextField(0, this.fontRenderer, 0, 0, CONTROL_WIDTH, CONTROL_HEIGHT);
+        box.setMaxStringLength(32);
+        box.setText(currentText(key));
+        box.setTextAcceptHandler((editId, text) -> this.draft.set(key, text));
+        return new Control(box, () -> box.setText(currentText(key)));
     }
 
     private String currentText(String key) {
@@ -438,10 +440,10 @@ public final class WdlSettingsScreen extends Screen {
         return SettingsLayout.valueLabelKey(value);
     }
 
-    private void applyTooltip(class_4122 widget, String key) {
+    private void applyTooltip(IGuiEventListener widget, String key) {
         String tooltipKey = SettingsLayout.optionTooltipKey(key);
-        if (I18n.exists(tooltipKey)) {
-            this.hoverTooltips.add(Maps.immutableEntry(widget, new TranslatableComponent(tooltipKey)));
+        if (I18n.hasKey(tooltipKey)) {
+            this.hoverTooltips.add(Maps.immutableEntry(widget, new TextComponentTranslation(tooltipKey)));
         }
     }
 
@@ -460,60 +462,61 @@ public final class WdlSettingsScreen extends Screen {
             if (confirmed) {
                 this.draft.set(key, "false");
             }
-            minecraft.setScreen(this);
+            minecraft.displayGuiScreen(this);
         };
-        minecraft.setScreen(new WdlCaptureDisableConfirmScreen(choice,
-                new TranslatableComponent(base + ".title",
-                        amberComponent(new TranslatableComponent(SettingsLayout.optionLabelKey(key)))),
-                new TranslatableComponent(SettingsLayout.confirmMessageKey(key)),
-                new TranslatableComponent(base + ".confirm"),
-                new TranslatableComponent("gui.cancel")));
+        minecraft.displayGuiScreen(new WdlCaptureDisableConfirmScreen(choice,
+                new TextComponentTranslation(base + ".title",
+                        amberComponent(new TextComponentTranslation(SettingsLayout.optionLabelKey(key)))),
+                new TextComponentTranslation(SettingsLayout.confirmMessageKey(key)),
+                new TextComponentTranslation(base + ".confirm"),
+                new TextComponentTranslation("gui.cancel")));
     }
 
     private void onDefaults() {
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.setScreen(new ConfirmScreen((confirmed, dialogId) -> {
+        minecraft.displayGuiScreen(new GuiYesNo((confirmed, dialogId) -> {
             if (confirmed) {
                 this.draft.revertAllToDefaults();
             }
-            minecraft.setScreen(this);
-        }, amberComponent(new TranslatableComponent("wdl.settings.defaults.title")).getColoredString(),
-                new TranslatableComponent("wdl.settings.defaults.message").getString(),
-                I18n.get("wdl.settings.defaults.confirm"),
-                I18n.get("gui.cancel"), 0));
+            minecraft.displayGuiScreen(this);
+        }, amberComponent(new TextComponentTranslation("wdl.settings.defaults.title")).getFormattedText(),
+                new TextComponentTranslation("wdl.settings.defaults.message").getString(),
+                I18n.format("wdl.settings.defaults.confirm"),
+                I18n.format("gui.cancel"), 0));
     }
 
     private void onDiscard() {
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.setScreen(new ConfirmScreen((confirmed, dialogId) -> minecraft.setScreen(confirmed ? this.parent
-                : this),
-                amberComponent(new TranslatableComponent("wdl.settings.discard.title")).getColoredString(),
-                new TranslatableComponent("wdl.settings.discard.message").getString(),
-                I18n.get("wdl.settings.discard.confirm"),
-                I18n.get("gui.cancel"), 0));
+        minecraft.displayGuiScreen(new GuiYesNo(
+                (confirmed, dialogId) -> minecraft.displayGuiScreen(confirmed ? this.parent
+                        : this),
+                amberComponent(new TextComponentTranslation("wdl.settings.discard.title")).getFormattedText(),
+                new TextComponentTranslation("wdl.settings.discard.message").getString(),
+                I18n.format("wdl.settings.discard.confirm"),
+                I18n.format("gui.cancel"), 0));
     }
 
     @Override
-    public void method_18608() {
+    public void close() {
         // Only write when something actually changed: a transient read failure at open seeds the draft from
         // DEFAULTS, so an unconditional close-write would overwrite an intact on-disk config with defaults, and
         // even a clean open+close would needlessly re-canonicalize the file.
         if (this.draft.isDirty()) {
             this.onSave.accept(this.draft.toConfig());
         }
-        Minecraft.getInstance().setScreen(this.parent);
+        Minecraft.getInstance().displayGuiScreen(this.parent);
     }
 
     private static final class Control {
-        private final class_4122 widget;
+        private final IGuiEventListener widget;
         private final Runnable refresh;
 
-        Control(class_4122 widget, Runnable refresh) {
+        Control(IGuiEventListener widget, Runnable refresh) {
             this.widget = widget;
             this.refresh = refresh;
         }
 
-        class_4122 widget() {
+        IGuiEventListener widget() {
             return widget;
         }
 
@@ -522,38 +525,38 @@ public final class WdlSettingsScreen extends Screen {
         }
     }
 
-    private final class SettingsList extends class_1802<SettingsEntry> {
+    private final class SettingsList extends GuiListExtended<SettingsEntry> {
         SettingsList(Minecraft minecraft, int width, int height, int top, int bottom, int itemHeight) {
             super(minecraft, width, height, top, bottom, itemHeight);
         }
 
         void add(SettingsEntry entry) {
-            method_18398(entry);
+            addEntry(entry);
         }
 
         @Override
-        public int method_6706() {
+        public int getListWidth() {
             return contentBandWidth();
         }
 
         @Override
-        protected int method_1069() {
+        protected int getScrollBarX() {
             // This band's default is a fixed width/2 + 124 that assumes the 220-wide default row, so with this screen's
             // wider row it lands inside each row and cuts through the controls.
-            return this.field_7734 + this.field_7733 / 2 + method_6706() / 2 + 10;
+            return this.left + this.width / 2 + getListWidth() / 2 + 10;
         }
     }
 
-    private abstract class SettingsEntry extends class_1802.class_1803<SettingsEntry> {
+    private abstract class SettingsEntry extends GuiListExtended.IGuiListEntry<SettingsEntry> {
         private int contentX;
         private int contentY;
         private int contentWidth;
 
         @Override
-        public void method_6700(int rowWidth, int rowHeight, int mouseX, int mouseY, boolean hovering,
+        public void drawEntry(int rowWidth, int rowHeight, int mouseX, int mouseY, boolean hovering,
                 float partialTick) {
-            this.contentX = method_18404();
-            this.contentY = method_18403();
+            this.contentX = getX();
+            this.contentY = getY();
             this.contentWidth = rowWidth;
             renderContent(mouseX, mouseY, hovering, partialTick);
         }
@@ -574,40 +577,40 @@ public final class WdlSettingsScreen extends Screen {
     }
 
     private final class HeaderRow extends SettingsEntry {
-        private final Component label;
+        private final ITextComponent label;
 
         HeaderRow(String labelKey) {
-            this.label = new TranslatableComponent(labelKey);
+            this.label = new TextComponentTranslation(labelKey);
         }
 
         @Override
         public void renderContent(int mouseX, int mouseY, boolean hovering, float partialTick) {
             RenderSurface surface = new RenderSurfaceImpl();
-            int textY = getContentY() + (ROW_HEIGHT - field_1234.lineHeight) / 2 + 2;
-            surface.text(field_1234, this.label, getContentX(), textY, BrandColors.opaque(BrandColors.AMBER));
+            int textY = getContentY() + (ROW_HEIGHT - fontRenderer.FONT_HEIGHT) / 2 + 2;
+            surface.text(fontRenderer, this.label, getContentX(), textY, BrandColors.opaque(BrandColors.AMBER));
         }
     }
 
     private abstract class ControlRow extends SettingsEntry {
-        private final Component label;
-        private final class_356 revert;
+        private final ITextComponent label;
+        private final GuiButton revert;
         private final @Nullable String masterKey;
 
-        ControlRow(Component label, @Nullable String masterKey) {
+        ControlRow(ITextComponent label, @Nullable String masterKey) {
             this.label = label;
             this.masterKey = masterKey;
-            this.revert = new class_356(0, 0, 0, REVERT_WIDTH, CONTROL_HEIGHT, "") {
+            this.revert = new GuiButton(0, 0, 0, REVERT_WIDTH, CONTROL_HEIGHT, "") {
                 @Override
-                public void method_18374(double mouseX, double mouseY) {
+                public void onClick(double mouseX, double mouseY) {
                     doRevert();
                     refresh();
                 }
             };
             WdlSettingsScreen.this.hoverTooltips.add(
-                    Maps.immutableEntry(this.revert, new TranslatableComponent("wdl.settings.defaults")));
+                    Maps.immutableEntry(this.revert, new TextComponentTranslation("wdl.settings.defaults")));
         }
 
-        abstract class_4122 control();
+        abstract IGuiEventListener control();
 
         abstract boolean isModified();
 
@@ -622,7 +625,7 @@ public final class WdlSettingsScreen extends Screen {
         @Override
         public void renderContent(int mouseX, int mouseY, boolean hovering, float partialTick) {
             RenderSurface surface = new RenderSurfaceImpl();
-            class_4122 control = control();
+            IGuiEventListener control = control();
             boolean enabled = this.masterKey == null || draft.getBoolean(this.masterKey);
             int rowX = getContentX();
             int rowTop = getContentY();
@@ -630,8 +633,8 @@ public final class WdlSettingsScreen extends Screen {
             int revertX = rowX + getContentWidth() - REVERT_WIDTH;
             int controlX = revertX - GAP - controlWidth(control);
 
-            int textY = rowTop + (ROW_HEIGHT - field_1234.lineHeight) / 2;
-            surface.text(field_1234, this.label, rowX, textY, BrandColors.opaque(enabled ? BrandColors.IVORY
+            int textY = rowTop + (ROW_HEIGHT - fontRenderer.FONT_HEIGHT) / 2;
+            surface.text(fontRenderer, this.label, rowX, textY, BrandColors.opaque(enabled ? BrandColors.IVORY
                     : BrandColors.GRAY));
 
             setControlActive(control, enabled);
@@ -639,24 +642,24 @@ public final class WdlSettingsScreen extends Screen {
             renderControl(control, mouseX, mouseY, partialTick);
 
             if (showsCaptureWarning()) {
-                int glyphY = controlY + (CONTROL_HEIGHT - field_1234.lineHeight) / 2;
-                surface.text(field_1234, CAPTURE_WARNING_GLYPH,
-                        controlX - GAP - field_1234.width(CAPTURE_WARNING_GLYPH), glyphY,
+                int glyphY = controlY + (CONTROL_HEIGHT - fontRenderer.FONT_HEIGHT) / 2;
+                surface.text(fontRenderer, CAPTURE_WARNING_GLYPH,
+                        controlX - GAP - fontRenderer.getStringWidth(CAPTURE_WARNING_GLYPH), glyphY,
                         BrandColors.opaque(BrandColors.AMBER));
             }
 
             // The revert affordance is shown only when the row differs from its default, hidden otherwise (not grayed).
             boolean modified = isModified();
-            this.revert.field_1056 = modified;
-            this.revert.field_1055 = enabled && modified;
-            this.revert.field_1051 = revertX;
-            this.revert.field_1052 = controlY;
-            this.revert.renderButton(mouseX, mouseY, partialTick);
+            this.revert.visible = modified;
+            this.revert.enabled = enabled && modified;
+            this.revert.x = revertX;
+            this.revert.y = controlY;
+            this.revert.render(mouseX, mouseY, partialTick);
 
             // The button carries a blank label so vanilla draws nothing underneath.
             if (modified) {
                 int iconColor = BrandColors.opaque(enabled ? BrandColors.WHITE : BrandColors.GRAY);
-                // Quarter-brightness of the foreground, matching vanilla Font's drop-shadow derivation.
+                // Quarter-brightness of the foreground, matching vanilla FontRenderer's drop-shadow derivation.
                 int shadowColor = (iconColor & 0xFCFCFC) >> 2 | (iconColor & 0xFF000000);
                 int iconX = revertX + (REVERT_WIDTH - REVERT_ICON_WIDTH) / 2;
                 int iconY = controlY + (CONTROL_HEIGHT - 1 - REVERT_ICON_HEIGHT) / 2;
@@ -694,18 +697,18 @@ public final class WdlSettingsScreen extends Screen {
 
     private final class OptionRow extends ControlRow {
         private final String key;
-        private final class_4122 control;
+        private final IGuiEventListener control;
         private final Runnable refresher;
 
-        OptionRow(String key, class_4122 control, Runnable refresher, @Nullable String masterKey) {
-            super(new TranslatableComponent(SettingsLayout.optionLabelKey(key)), masterKey);
+        OptionRow(String key, IGuiEventListener control, Runnable refresher, @Nullable String masterKey) {
+            super(new TextComponentTranslation(SettingsLayout.optionLabelKey(key)), masterKey);
             this.key = key;
             this.control = control;
             this.refresher = refresher;
         }
 
         @Override
-        class_4122 control() {
+        IGuiEventListener control() {
             return this.control;
         }
 
@@ -736,17 +739,18 @@ public final class WdlSettingsScreen extends Screen {
         private final WdlCycleButton<Boolean> toggle;
 
         GameRuleRow(CuratedGameRule rule) {
-            super(new TranslatableComponent(SettingsLayout.gameRuleLabelKey(rule.id())), "overrideGamerules");
+            super(new TextComponentTranslation(SettingsLayout.gameRuleLabelKey(rule.id())), "overrideGamerules");
             this.rule = rule;
             this.toggle = new WdlCycleButton<>(0, 0, CONTROL_WIDTH, CONTROL_HEIGHT,
                     ImmutableList.of(Boolean.TRUE, Boolean.FALSE), isOn(),
-                    value -> value ? new TranslatableComponent("options.on") : new TranslatableComponent("options.off"),
+                    value -> value ? new TextComponentTranslation("options.on")
+                            : new TextComponentTranslation("options.off"),
                     (button, value) -> draft.setGameRule(rule.bandId(),
                             value ? rule.enabledValue() : rule.disabledValue(), rule.curatedValue()));
         }
 
         @Override
-        class_4122 control() {
+        IGuiEventListener control() {
             return this.toggle;
         }
 
@@ -770,7 +774,7 @@ public final class WdlSettingsScreen extends Screen {
         }
     }
 
-    private abstract class RangeSlider extends class_356 {
+    private abstract class RangeSlider extends GuiButton {
         final String key;
         protected double value;
         private boolean sliding;
@@ -786,7 +790,7 @@ public final class WdlSettingsScreen extends Screen {
         abstract double draftFraction();
 
         protected void updateMessage() {
-            this.field_1053 = new TranslatableComponent(SettingsLayout.optionValueKey(this.key), currentText())
+            this.displayString = new TextComponentTranslation(SettingsLayout.optionValueKey(this.key), currentText())
                     .getString();
         }
 
@@ -799,10 +803,10 @@ public final class WdlSettingsScreen extends Screen {
             updateMessage();
         }
 
-        // The flat button face stands in for the slider groove (method_892 returning 0 selects the base texture
+        // The flat button face stands in for the slider groove (getHoverState returning 0 selects the base texture
         // row), and the handle is drawn over it here, matching vanilla's own slider.
         @Override
-        protected int method_892(boolean hovered) {
+        protected int getHoverState(boolean hovered) {
             return 0;
         }
 
@@ -811,26 +815,26 @@ public final class WdlSettingsScreen extends Screen {
             if (this.sliding) {
                 setValueFromMouse(mouseX);
             }
-            minecraft.getTextureManager().bind(field_6282);
-            GlStateManager.method_9825(1.0F, 1.0F, 1.0F, 1.0F);
-            int handleX = this.field_1051 + (int) (this.value * (this.field_1049 - 8));
-            this.method_992(handleX, this.field_1052, 0, 66, 4, 20);
-            this.method_992(handleX + 4, this.field_1052, 196, 66, 4, 20);
+            minecraft.getTextureManager().bindTexture(BUTTON_TEXTURES);
+            GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
+            int handleX = this.x + (int) (this.value * (this.width - 8));
+            this.drawTexturedModalRect(handleX, this.y, 0, 66, 4, 20);
+            this.drawTexturedModalRect(handleX + 4, this.y, 196, 66, 4, 20);
         }
 
         @Override
-        public void method_18374(double mouseX, double mouseY) {
+        public void onClick(double mouseX, double mouseY) {
             setValueFromMouse(mouseX);
             this.sliding = true;
         }
 
         @Override
-        public void method_18376(double mouseX, double mouseY) {
+        public void onRelease(double mouseX, double mouseY) {
             this.sliding = false;
         }
 
         private void setValueFromMouse(double mouseX) {
-            this.value = Mth.clamp((mouseX - (this.field_1051 + 4)) / (this.field_1049 - 8), 0.0, 1.0);
+            this.value = MathHelper.clamp((mouseX - (this.x + 4)) / (this.width - 8), 0.0, 1.0);
             updateMessage();
             applyValue();
         }
@@ -893,8 +897,8 @@ public final class WdlSettingsScreen extends Screen {
         return max == min ? 0.0 : (value - min) / (max - min);
     }
 
-    private static Component amberComponent(Component component) {
-        component.getStyle().setColor(ChatFormatting.GOLD);
+    private static ITextComponent amberComponent(ITextComponent component) {
+        component.getStyle().setColor(TextFormatting.GOLD);
         return component;
     }
 }

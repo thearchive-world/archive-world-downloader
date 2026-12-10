@@ -11,30 +11,30 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.block.BlockChest;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.multiplayer.ClientChunkCache;
-import net.minecraft.client.multiplayer.MultiPlayerLevel;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.Registry;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.horse.AbstractChestedHorse;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.vehicle.AbstractMinecartContainer;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.multiplayer.ChunkProviderClient;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityMinecartContainer;
+import net.minecraft.entity.passive.AbstractChestHorse;
+import net.minecraft.entity.passive.EntityVillager;
+import net.minecraft.state.properties.ChestType;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.tileentity.TileEntityEnderChest;
+import net.minecraft.tileentity.TileEntityLockable;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.shapes.VoxelShape;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.world.chunk.Chunk;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -71,7 +71,7 @@ public final class OutlineTracker {
 
     private final OutlineDrawSet drawSet = new OutlineDrawSet();
     private final Long2ObjectMap<ChunkContainers> chunkCache = new Long2ObjectOpenHashMap<>();
-    private @Nullable MultiPlayerLevel lastLevel;
+    private @Nullable WorldClient lastLevel;
     private long tickCounter;
     private final TimingWindow tickTiming = new TimingWindow(TIMING_WINDOW_TICKS);
     private boolean errorLogged;
@@ -134,14 +134,14 @@ public final class OutlineTracker {
      * <p>Every gate on whether a rim may be drawn at all comes from {@code toggles}, which the caller has already
      * reconciled against what the running download latched.
      */
-    public void tick(MultiPlayerLevel level, Vec3 cameraPos, OutlineConfig config, CaptureToggles toggles,
+    public void tick(WorldClient level, Vec3d cameraPos, OutlineConfig config, CaptureToggles toggles,
             CapturedContainers captured, RecoveredCoverage recovered) {
         try {
             if (!toggles.renderUnsavedOutline()) {
                 clear();
                 return;
             }
-            skippedContainers.outlineTick(Minecraft.getInstance().screen instanceof AbstractContainerScreen);
+            skippedContainers.outlineTick(Minecraft.getInstance().currentScreen instanceof GuiContainer);
             drawSet.clear();
             if (level != lastLevel) {
                 chunkCache.clear(); // a dimension change must not replay the prior dimension's cached geometry
@@ -173,12 +173,12 @@ public final class OutlineTracker {
         }
     }
 
-    private void buildBlockContainers(MultiPlayerLevel level, Vec3 cameraPos, double clamp, OutlineConfig config,
+    private void buildBlockContainers(WorldClient level, Vec3d cameraPos, double clamp, OutlineConfig config,
             CaptureToggles toggles, CapturedContainers captured, RecoveredCoverage recovered) {
-        int chunkRadius = Mth.ceil(clamp / 16.0);
-        int cameraChunkX = Mth.floor(cameraPos.x) >> 4;
-        int cameraChunkZ = Mth.floor(cameraPos.z) >> 4;
-        ClientChunkCache chunkSource = level.getChunkSource();
+        int chunkRadius = MathHelper.ceil(clamp / 16.0);
+        int cameraChunkX = MathHelper.floor(cameraPos.x) >> 4;
+        int cameraChunkZ = MathHelper.floor(cameraPos.z) >> 4;
+        ChunkProviderClient chunkSource = level.getChunkProvider();
         int rescans = 0;
         for (int cx = cameraChunkX - chunkRadius; cx <= cameraChunkX + chunkRadius; cx++) {
             for (int cz = cameraChunkZ - chunkRadius; cz <= cameraChunkZ + chunkRadius; cz++) {
@@ -216,10 +216,10 @@ public final class OutlineTracker {
         }
     }
 
-    private void rescan(MultiPlayerLevel level, ClientChunkCache chunkSource, int cx, int cz, long key,
+    private void rescan(WorldClient level, ChunkProviderClient chunkSource, int cx, int cz, long key,
             OutlineConfig config, ChunkContainers entry) {
         entry.containers.clear();
-        LevelChunk chunk = chunkSource.method_17044(cx, cz, true, false);
+        Chunk chunk = chunkSource.getChunk(cx, cz, true, false);
         if (chunk == null) {
             entry.nextRescanTick = tickCounter + 1L;
             return;
@@ -229,24 +229,24 @@ public final class OutlineTracker {
             return;
         }
         entry.nextRescanTick = tickCounter + RESCAN_PERIOD_TICKS + Math.floorMod(key, RESCAN_PERIOD_TICKS);
-        for (Map.Entry<BlockPos, BlockEntity> blockEntity : chunk.getBlockEntities().entrySet()) {
+        for (Map.Entry<BlockPos, TileEntity> blockEntity : chunk.getTileEntityMap().entrySet()) {
             cacheContainer(level, blockEntity.getKey(), blockEntity.getValue(), config, entry);
         }
     }
 
-    private void cacheContainer(MultiPlayerLevel level, BlockPos pos, BlockEntity blockEntity, OutlineConfig config,
+    private void cacheContainer(WorldClient level, BlockPos pos, TileEntity blockEntity, OutlineConfig config,
             ChunkContainers entry) {
         // Invariant, kept in sync by hand: every type outlined here and in rimCells (and in isContainerEntity and
         // isTradeableMerchant) must have an enabled capture path, or its rim is a to-do the player can never clear.
         long[] cells = rimCells(level, pos, blockEntity);
-        if (cells == null || pos.asLong() > cells[0]) {
+        if (cells == null || pos.toLong() > cells[0]) {
             return;
         }
-        AABB box = boxOf(level, pos);
+        AxisAlignedBB box = boxOf(level, pos);
         if (cells.length > 1) {
-            box = box.minmax(boxOf(level, BlockPos.method_10488(cells[1])));
+            box = box.union(boxOf(level, BlockPos.fromLong(cells[1])));
         }
-        boolean ender = blockEntity instanceof EnderChestBlockEntity;
+        boolean ender = blockEntity instanceof TileEntityEnderChest;
         OutlineRim rim = new OutlineRim(config.unscannedColor(), box, cells);
         long sectionKey = SectionKey.blockToSection(cells[0]);
         long secondSectionKey = cells.length > 1 ? SectionKey.blockToSection(cells[1]) : sectionKey;
@@ -259,33 +259,33 @@ public final class OutlineTracker {
      * The cells of the rim the outline draws for the container at {@code pos}: both halves of a double chest, lower key
      * first, from either half; one cell otherwise. Null for a block the outline does not rim.
      */
-    static long @Nullable [] rimCells(MultiPlayerLevel level, BlockPos pos) {
-        BlockEntity blockEntity = level.getBlockEntity(pos);
+    static long @Nullable [] rimCells(WorldClient level, BlockPos pos) {
+        TileEntity blockEntity = level.getTileEntity(pos);
         return blockEntity == null ? null : rimCells(level, pos, blockEntity);
     }
 
-    private static long @Nullable [] rimCells(MultiPlayerLevel level, BlockPos pos, BlockEntity blockEntity) {
-        if (blockEntity instanceof ChestBlockEntity) {
+    private static long @Nullable [] rimCells(WorldClient level, BlockPos pos, TileEntity blockEntity) {
+        if (blockEntity instanceof TileEntityChest) {
             BlockPos partner = doubleChestPartner(level, pos, level.getBlockState(pos));
             if (partner == null) {
-                return new long[] { pos.asLong() };
+                return new long[] { pos.toLong() };
             }
-            long own = pos.asLong();
-            long other = partner.asLong();
+            long own = pos.toLong();
+            long other = partner.toLong();
             return own < other ? new long[] { own, other } : new long[] { other, own };
         }
-        if (blockEntity instanceof EnderChestBlockEntity || blockEntity instanceof BaseContainerBlockEntity) {
-            return new long[] { pos.asLong() };
+        if (blockEntity instanceof TileEntityEnderChest || blockEntity instanceof TileEntityLockable) {
+            return new long[] { pos.toLong() };
         }
         return null;
     }
 
     @SuppressWarnings("NullAway") // getKey is non-null for a live block entity's registered type
-    static String blockEntityTypeId(BlockEntity blockEntity) {
-        return Registry.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString();
+    static String blockEntityTypeId(TileEntity blockEntity) {
+        return IRegistry.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString();
     }
 
-    private void emit(MultiPlayerLevel level, ChunkContainers entry, Vec3 cameraPos, double clamp, OutlineConfig config,
+    private void emit(WorldClient level, ChunkContainers entry, Vec3d cameraPos, double clamp, OutlineConfig config,
             CaptureToggles toggles, CapturedContainers captured, RecoveredCoverage recovered) {
         for (int i = 0; i < entry.containers.size(); i++) {
             CachedContainer container = entry.containers.get(i);
@@ -315,20 +315,21 @@ public final class OutlineTracker {
         }
     }
 
-    private void enumerateEntityContainers(MultiPlayerLevel level, Vec3 cameraPos, double clamp, OutlineConfig config,
+    private void enumerateEntityContainers(WorldClient level, Vec3d cameraPos, double clamp, OutlineConfig config,
             CapturedContainers captured, RecoveredCoverage recovered) {
-        AABB clampBox = new AABB(cameraPos.x - clamp, cameraPos.y - clamp, cameraPos.z - clamp, cameraPos.x + clamp,
+        AxisAlignedBB clampBox = new AxisAlignedBB(cameraPos.x - clamp, cameraPos.y - clamp, cameraPos.z - clamp,
+                cameraPos.x + clamp,
                 cameraPos.y + clamp, cameraPos.z + clamp);
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, clampBox,
+        for (Entity entity : level.getEntitiesWithinAABB(Entity.class, clampBox,
                 candidate -> isContainerEntity(candidate) || isTradeableMerchant(candidate))) {
             if (entity.isInvisible()) {
                 continue; // an invisible mob's body does not render, so its rim would reveal it: a fairness leak
             }
-            Vec3 center = new Vec3(entity.x, entity.y, entity.z);
+            Vec3d center = new Vec3d(entity.posX, entity.posY, entity.posZ);
             if (!OutlineClamp.isWithin(cameraPos.x, cameraPos.y, cameraPos.z, center.x, center.y, center.z, clamp)) {
                 continue;
             }
-            UUID uuid = entity.getUUID();
+            UUID uuid = entity.getUniqueID();
             OutlineClass classification = OutlineClassifier.classify(NO_CELLS, null, uuid, false, captured, recovered);
             boolean ready = skippedContainers.readyEntity(uuid);
             MarkerHue hue = OutlineClassifier.rimHue(classification, config, ready);
@@ -338,26 +339,26 @@ public final class OutlineTracker {
             if (ready && skippedContainers.hiddenEntity(uuid)) {
                 continue;
             }
-            long sectionKey = SectionKey.asLong(Mth.floor(center.x) >> 4, Mth.floor(center.y) >> 4,
-                    Mth.floor(center.z) >> 4);
+            long sectionKey = SectionKey.asLong(MathHelper.floor(center.x) >> 4, MathHelper.floor(center.y) >> 4,
+                    MathHelper.floor(center.z) >> 4);
             OutlineRim rim = new OutlineRim(hue, rimBox(entity), NO_CELLS);
             rim.face(RimFace.TOP);
             drawSet.add(sectionKey, rim);
         }
     }
 
-    private static AABB rimBox(Entity entity) {
-        AABB box = entity.getBoundingBox();
-        if (entity instanceof AbstractChestedHorse) {
+    private static AxisAlignedBB rimBox(Entity entity) {
+        AxisAlignedBB box = entity.getBoundingBox();
+        if (entity instanceof AbstractChestHorse) {
             return chestedRimBox(box);
         }
-        if (entity instanceof Villager) {
+        if (entity instanceof EntityVillager) {
             return merchantRimBox(box);
         }
         return box;
     }
 
-    static AABB chestedRimBox(AABB box) {
+    static AxisAlignedBB chestedRimBox(AxisAlignedBB box) {
         return cappedRimBox(box, CHESTED_RIM_HEIGHT_FRACTION);
     }
 
@@ -365,74 +366,74 @@ public final class OutlineTracker {
      * {@code box} with its top dropped below the villager's head (see {@link #MERCHANT_RIM_HEIGHT_FRACTION}), so a
      * trading-hall roof or a trapdoor at head height does not hide the rim.
      */
-    static AABB merchantRimBox(AABB box) {
+    static AxisAlignedBB merchantRimBox(AxisAlignedBB box) {
         return cappedRimBox(box, MERCHANT_RIM_HEIGHT_FRACTION);
     }
 
-    private static AABB cappedRimBox(AABB box, double heightFraction) {
+    private static AxisAlignedBB cappedRimBox(AxisAlignedBB box, double heightFraction) {
         double top = box.minY + (box.maxY - box.minY) * heightFraction;
-        return new AABB(box.minX, box.minY, box.minZ, box.maxX, top, box.maxZ);
+        return new AxisAlignedBB(box.minX, box.minY, box.minZ, box.maxX, top, box.maxZ);
     }
 
     static boolean isContainerEntity(Entity entity) {
         // Below 1.21 getInventoryColumns is nonzero without a chest, so it cannot substitute for hasChest.
-        return entity instanceof AbstractMinecartContainer
-                || (entity instanceof AbstractChestedHorse && ((AbstractChestedHorse) entity).hasChest());
+        return entity instanceof EntityMinecartContainer
+                || (entity instanceof AbstractChestHorse && ((AbstractChestHorse) entity).hasChest());
     }
 
     /**
      * A nitwit or baby villager has no trades in ordinary play, so its rim could never clear.
      */
     private static boolean isTradeableMerchant(Entity entity) {
-        if (entity instanceof Villager && !((Villager) entity).isBaby()) {
-            // Profession is an int on the synced data (method_3115) at this band; every profession trades except nitwit
-            // (id 5).
-            return ((Villager) entity).method_3115() != 5;
+        if (entity instanceof EntityVillager && !((EntityVillager) entity).isChild()) {
+            // Profession is an int on the synced data at this band; every profession trades except nitwit (id 5).
+            return ((EntityVillager) entity).getProfession() != 5;
         }
         return false;
     }
 
-    private static @Nullable BlockPos doubleChestPartner(MultiPlayerLevel level, BlockPos pos, BlockState state) {
-        if (!state.hasProperty(ChestBlock.TYPE) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) {
+    private static @Nullable BlockPos doubleChestPartner(WorldClient level, BlockPos pos, IBlockState state) {
+        if (!state.has(BlockChest.TYPE) || state.get(BlockChest.TYPE) == ChestType.SINGLE) {
             return null;
         }
-        BlockPos partner = pos.relative(ChestBlock.getConnectedDirection(state));
-        return level.getBlockEntity(partner) instanceof ChestBlockEntity ? partner : null;
+        BlockPos partner = pos.offset(BlockChest.getDirectionToAttached(state));
+        return level.getTileEntity(partner) instanceof TileEntityChest ? partner : null;
     }
 
-    private static AABB boxOf(MultiPlayerLevel level, BlockPos pos) {
+    private static AxisAlignedBB boxOf(WorldClient level, BlockPos pos) {
         VoxelShape shape = level.getBlockState(pos).getShape(level, pos);
-        AABB local = shape.isEmpty() ? new AABB(0.0, 0.0, 0.0, 1.0, 1.0, 1.0) : shape.bounds();
-        return local.move(pos);
+        AxisAlignedBB local = shape.isEmpty() ? new AxisAlignedBB(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
+                : shape.getBoundingBox();
+        return local.offset(pos);
     }
 
-    private static RimFace faceOf(MultiPlayerLevel level, long[] cells) {
-        if (!isSealed(level, cells, Direction.UP)) {
+    private static RimFace faceOf(WorldClient level, long[] cells) {
+        if (!isSealed(level, cells, EnumFacing.UP)) {
             return RimFace.TOP;
         }
         return RimFace.selectExposed(true,
-                isSealed(level, cells, Direction.DOWN),
-                isSealed(level, cells, Direction.NORTH),
-                isSealed(level, cells, Direction.SOUTH),
-                isSealed(level, cells, Direction.WEST),
-                isSealed(level, cells, Direction.EAST));
+                isSealed(level, cells, EnumFacing.DOWN),
+                isSealed(level, cells, EnumFacing.NORTH),
+                isSealed(level, cells, EnumFacing.SOUTH),
+                isSealed(level, cells, EnumFacing.WEST),
+                isSealed(level, cells, EnumFacing.EAST));
     }
 
     // A merged-box face is exposed when any cell is open in that direction, so a double chest with one half blocked
     // still rims rather than vanishing (a completeness tool must not hide a reachable container). A neighbor that is
     // itself one of the cells is interior to the merged box, not an exterior face, and is skipped, without which a
     // double chest's two end faces always read open, since each end cell's inward neighbor is the other half.
-    private static boolean isSealed(MultiPlayerLevel level, long[] cells, Direction direction) {
+    private static boolean isSealed(WorldClient level, long[] cells, EnumFacing direction) {
         for (long cell : cells) {
-            BlockPos cellPos = BlockPos.method_10488(cell);
-            int nx = cellPos.getX() + direction.getStepX();
-            int ny = cellPos.getY() + direction.getStepY();
-            int nz = cellPos.getZ() + direction.getStepZ();
-            if (cells.length > 1 && containsCell(cells, new BlockPos(nx, ny, nz).asLong())) {
+            BlockPos cellPos = BlockPos.fromLong(cell);
+            int nx = cellPos.getX() + direction.getXOffset();
+            int ny = cellPos.getY() + direction.getYOffset();
+            int nz = cellPos.getZ() + direction.getZOffset();
+            if (cells.length > 1 && containsCell(cells, new BlockPos(nx, ny, nz).toLong())) {
                 continue;
             }
-            neighbor.set(nx, ny, nz);
-            if (!level.getBlockState(neighbor).method_16907()) {
+            neighbor.setPos(nx, ny, nz);
+            if (!level.getBlockState(neighbor).isNormalCube()) {
                 return false;
             }
         }

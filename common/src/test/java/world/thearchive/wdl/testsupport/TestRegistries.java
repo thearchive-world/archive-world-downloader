@@ -3,7 +3,7 @@
 
 package world.thearchive.wdl.testsupport;
 
-import net.minecraft.server.Bootstrap;
+import net.minecraft.init.Bootstrap;
 
 public final class TestRegistries {
     private static boolean bootstrapped;
@@ -15,7 +15,7 @@ public final class TestRegistries {
         if (bootstrapped) {
             return;
         }
-        Bootstrap.bootStrap();
+        Bootstrap.register();
         bootstrapped = true;
     }
 }

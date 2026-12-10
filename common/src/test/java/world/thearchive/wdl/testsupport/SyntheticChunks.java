@@ -9,17 +9,17 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkStatus;
-import net.minecraft.world.level.chunk.DataLayer;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Biomes;
+import net.minecraft.init.Blocks;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.NibbleArray;
+import net.minecraft.world.gen.Heightmap;
 
 import world.thearchive.wdl.adapter.ChunkSnapshotSource;
 
@@ -30,9 +30,9 @@ public final class SyntheticChunks {
     public static final long GAME_TIME = 1234L;
 
     /**
-     * The terminal LEVELCHUNK status a saved full chunk carries: {@code field_18865} ("postprocessed").
+     * The terminal LEVELCHUNK status a saved full chunk carries, {@code "postprocessed"} in its NBT.
      */
-    private static final ChunkStatus FULL = ChunkStatus.field_18865;
+    private static final ChunkStatus FULL = ChunkStatus.POSTPROCESSED;
 
     public static final long WORLD_SURFACE_SENTINEL = 0x0102030405060708L;
 
@@ -59,7 +59,7 @@ public final class SyntheticChunks {
      * {@code x/y/z}).
      */
     public static ChunkSnapshotSource fullWithBlockEntities(boolean lightCorrect,
-            List<CompoundTag> blockEntities) {
+            List<NBTTagCompound> blockEntities) {
         return fullWithBlockEntities(lightCorrect, blockEntities, true);
     }
 
@@ -67,18 +67,18 @@ public final class SyntheticChunks {
      * As {@link #fullWithBlockEntities} without the producer-shape check.
      */
     public static ChunkSnapshotSource fullWithMalformedBlockEntities(boolean lightCorrect,
-            List<CompoundTag> blockEntities) {
+            List<NBTTagCompound> blockEntities) {
         return fullWithBlockEntities(lightCorrect, blockEntities, false);
     }
 
     private static ChunkSnapshotSource fullWithBlockEntities(boolean lightCorrect,
-            List<CompoundTag> blockEntities, boolean checkShape) {
+            List<NBTTagCompound> blockEntities, boolean checkShape) {
         TestRegistries.bootstrap();
         int minSectionY = MIN_Y;
 
-        LevelChunkSection bottom = new LevelChunkSection(minSectionY << 4, true);
-        bottom.setBlockState(0, 0, 0, Blocks.STONE.defaultBlockState());
-        LevelChunkSection air = new LevelChunkSection((minSectionY + 1) << 4, true);
+        ChunkSection bottom = new ChunkSection(minSectionY << 4, true);
+        bottom.set(0, 0, 0, Blocks.STONE.getDefaultState());
+        ChunkSection air = new ChunkSection((minSectionY + 1) << 4, true);
 
         List<ChunkSnapshotSource.SectionData> sections = new ArrayList<>();
         sections.add(new ChunkSnapshotSource.SectionData(minSectionY, bottom, null, null));
@@ -94,10 +94,10 @@ public final class SyntheticChunks {
      * Every block entity, checked against its producer's shape when {@code checkShape} is set; without the check a
      * snapshot is a way a hand-built block entity reaches production code unchecked.
      */
-    private static List<CompoundTag> saved(List<CompoundTag> blockEntities, boolean checkShape) {
-        List<CompoundTag> stamped = new ArrayList<>();
-        for (CompoundTag blockEntity : blockEntities) {
-            CompoundTag copy = blockEntity.copy();
+    private static List<NBTTagCompound> saved(List<NBTTagCompound> blockEntities, boolean checkShape) {
+        List<NBTTagCompound> stamped = new ArrayList<>();
+        for (NBTTagCompound blockEntity : blockEntities) {
+            NBTTagCompound copy = blockEntity.copy();
             if (checkShape) {
                 FixtureFidelity.assertBlockEntityShape(copy);
             }
@@ -107,52 +107,52 @@ public final class SyntheticChunks {
         return ImmutableList.copyOf(stamped);
     }
 
-    private static Map<Heightmap.Types, long[]> standardHeightmaps() {
-        Map<Heightmap.Types, long[]> heightmaps = new EnumMap<>(Heightmap.Types.class);
-        heightmaps.put(Heightmap.Types.OCEAN_FLOOR, new long[HEIGHTMAP_LONGS]);
-        heightmaps.put(Heightmap.Types.WORLD_SURFACE, filled(WORLD_SURFACE_SENTINEL));
-        heightmaps.put(Heightmap.Types.MOTION_BLOCKING, new long[HEIGHTMAP_LONGS]);
-        heightmaps.put(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new long[HEIGHTMAP_LONGS]);
+    private static Map<Heightmap.Type, long[]> standardHeightmaps() {
+        Map<Heightmap.Type, long[]> heightmaps = new EnumMap<>(Heightmap.Type.class);
+        heightmaps.put(Heightmap.Type.OCEAN_FLOOR, new long[HEIGHTMAP_LONGS]);
+        heightmaps.put(Heightmap.Type.WORLD_SURFACE, filled(WORLD_SURFACE_SENTINEL));
+        heightmaps.put(Heightmap.Type.MOTION_BLOCKING, new long[HEIGHTMAP_LONGS]);
+        heightmaps.put(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, new long[HEIGHTMAP_LONGS]);
         return heightmaps;
     }
 
     /**
      * A snapshot of {@code worldPos}'s chunk carrying {@code state} at {@code worldPos}.
      */
-    public static ChunkSnapshotSource withBlockAt(BlockPos worldPos, BlockState state) {
+    public static ChunkSnapshotSource withBlockAt(BlockPos worldPos, IBlockState state) {
         TestRegistries.bootstrap();
-        LevelChunkSection section = new LevelChunkSection((worldPos.getY() >> 4) << 4, true);
-        section.setBlockState(worldPos.getX() & 15, worldPos.getY() & 15, worldPos.getZ() & 15, state);
+        ChunkSection section = new ChunkSection((worldPos.getY() >> 4) << 4, true);
+        section.set(worldPos.getX() & 15, worldPos.getY() & 15, worldPos.getZ() & 15, state);
         List<ChunkSnapshotSource.SectionData> sections = ImmutableList
                 .of(new ChunkSnapshotSource.SectionData(worldPos.getY() >> 4, section, null, null));
         return new Snapshot(
                 new ChunkPos(worldPos), MIN_Y, GAME_TIME, 0L, FULL,
-                true, new EnumMap<>(Heightmap.Types.class), sections, ImmutableList.of(), plainsBiomes());
+                true, new EnumMap<>(Heightmap.Type.class), sections, ImmutableList.of(), plainsBiomes());
     }
 
     /**
      * As {@link #withBlockAt} but also carrying {@code blockEntity} in the snapshot's block-entity list.
      */
     public static ChunkSnapshotSource withBlockEntityAt(BlockPos worldPos,
-            BlockState state, CompoundTag blockEntity) {
+            IBlockState state, NBTTagCompound blockEntity) {
         return withBlockEntityAt(worldPos, state, blockEntity, true);
     }
 
     public static ChunkSnapshotSource withMalformedBlockEntityAt(BlockPos worldPos,
-            BlockState state, CompoundTag blockEntity) {
+            IBlockState state, NBTTagCompound blockEntity) {
         return withBlockEntityAt(worldPos, state, blockEntity, false);
     }
 
     private static ChunkSnapshotSource withBlockEntityAt(BlockPos worldPos,
-            BlockState state, CompoundTag blockEntity, boolean checkShape) {
+            IBlockState state, NBTTagCompound blockEntity, boolean checkShape) {
         TestRegistries.bootstrap();
-        LevelChunkSection section = new LevelChunkSection((worldPos.getY() >> 4) << 4, true);
-        section.setBlockState(worldPos.getX() & 15, worldPos.getY() & 15, worldPos.getZ() & 15, state);
+        ChunkSection section = new ChunkSection((worldPos.getY() >> 4) << 4, true);
+        section.set(worldPos.getX() & 15, worldPos.getY() & 15, worldPos.getZ() & 15, state);
         List<ChunkSnapshotSource.SectionData> sections = ImmutableList
                 .of(new ChunkSnapshotSource.SectionData(worldPos.getY() >> 4, section, null, null));
         return new Snapshot(
                 new ChunkPos(worldPos), MIN_Y, GAME_TIME, 0L, FULL,
-                true, new EnumMap<>(Heightmap.Types.class), sections, saved(ImmutableList.of(blockEntity), checkShape),
+                true, new EnumMap<>(Heightmap.Type.class), sections, saved(ImmutableList.of(blockEntity), checkShape),
                 plainsBiomes());
     }
 
@@ -166,17 +166,17 @@ public final class SyntheticChunks {
         TestRegistries.bootstrap();
         int minSectionY = MIN_Y;
 
-        LevelChunkSection bottom = new LevelChunkSection(minSectionY << 4, true);
-        bottom.setBlockState(0, 0, 0, Blocks.STONE.defaultBlockState());
-        LevelChunkSection air = new LevelChunkSection((minSectionY + 1) << 4, true);
+        ChunkSection bottom = new ChunkSection(minSectionY << 4, true);
+        bottom.set(0, 0, 0, Blocks.STONE.getDefaultState());
+        ChunkSection air = new ChunkSection((minSectionY + 1) << 4, true);
 
         List<ChunkSnapshotSource.SectionData> sections = new ArrayList<>();
         sections.add(new ChunkSnapshotSource.SectionData(minSectionY - 1, null, null,
-                new DataLayer(lightFill(SKY_LIGHT_FILL))));
+                new NibbleArray(lightFill(SKY_LIGHT_FILL))));
         sections.add(new ChunkSnapshotSource.SectionData(minSectionY, bottom,
-                new DataLayer(lightFill(BLOCK_LIGHT_FILL)), new DataLayer(lightFill(SKY_LIGHT_FILL))));
+                new NibbleArray(lightFill(BLOCK_LIGHT_FILL)), new NibbleArray(lightFill(SKY_LIGHT_FILL))));
         sections.add(new ChunkSnapshotSource.SectionData(minSectionY + 1, air, null,
-                new DataLayer(lightFill(SKY_LIGHT_FILL))));
+                new NibbleArray(lightFill(SKY_LIGHT_FILL))));
 
         return new Snapshot(new ChunkPos(0, 0), minSectionY, GAME_TIME, 0L, FULL,
                 true, standardHeightmaps(), ImmutableList.copyOf(sections), ImmutableList.of(),
@@ -197,7 +197,7 @@ public final class SyntheticChunks {
     }
 
     private static int[] plainsBiomes() {
-        int plainsId = Registry.BIOME.getId(Biomes.PLAINS);
+        int plainsId = IRegistry.BIOME.getId(Biomes.PLAINS);
         int[] biomes = new int[16 * 16];
         Arrays.fill(biomes, plainsId);
         return biomes;
@@ -210,14 +210,14 @@ public final class SyntheticChunks {
         private final long inhabitedTime;
         private final ChunkStatus status;
         private final boolean lightCorrect;
-        private final Map<Heightmap.Types, long[]> heightmaps;
+        private final Map<Heightmap.Type, long[]> heightmaps;
         private final List<ChunkSnapshotSource.SectionData> sections;
-        private final List<CompoundTag> blockEntities;
+        private final List<NBTTagCompound> blockEntities;
         private final int[] biomes;
 
         Snapshot(ChunkPos chunkPos, int minSectionY, long gameTime, long inhabitedTime, ChunkStatus status,
-                boolean lightCorrect, Map<Heightmap.Types, long[]> heightmaps,
-                List<ChunkSnapshotSource.SectionData> sections, List<CompoundTag> blockEntities, int[] biomes) {
+                boolean lightCorrect, Map<Heightmap.Type, long[]> heightmaps,
+                List<ChunkSnapshotSource.SectionData> sections, List<NBTTagCompound> blockEntities, int[] biomes) {
             this.chunkPos = chunkPos;
             this.minSectionY = minSectionY;
             this.gameTime = gameTime;
@@ -261,7 +261,7 @@ public final class SyntheticChunks {
         }
 
         @Override
-        public Map<Heightmap.Types, long[]> heightmaps() {
+        public Map<Heightmap.Type, long[]> heightmaps() {
             return heightmaps;
         }
 
@@ -271,7 +271,7 @@ public final class SyntheticChunks {
         }
 
         @Override
-        public List<CompoundTag> blockEntities() {
+        public List<NBTTagCompound> blockEntities() {
             return blockEntities;
         }
 

@@ -3,26 +3,25 @@
 
 package world.thearchive.wdl.reobftest;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
 
-// Negative reobf fixture. Its compiled bytecode carries Mojmap Minecraft names in the constant pool
-// (net/minecraft/nbt/CompoundTag, net/minecraft/core/BlockPos, and members putString/putInt/below) plus one member the
-// bridge leaves at its Legacy Fabric intermediary name, HitResult.field_595.
+// Negative reobf fixture. Its compiled bytecode carries MCP member names in the constant pool (putString, putInt, down
+// and the field RayTraceResult.type), where a reobfuscated class carries searge ids.
 public final class ReobfNegativeFixture {
 
     private ReobfNegativeFixture() {}
 
-    public static CompoundTag write(BlockPos pos) {
-        CompoundTag tag = new CompoundTag();
-        BlockPos anchor = pos.below();
+    public static NBTTagCompound write(BlockPos pos) {
+        NBTTagCompound tag = new NBTTagCompound();
+        BlockPos anchor = pos.down();
         tag.putInt("depth", anchor == pos ? 0 : 1);
         tag.putString("id", "wdl");
         return tag;
     }
 
-    public static Object leakIntermediaryField(HitResult hit) {
-        return hit.field_595;
+    public static Object leakField(RayTraceResult hit) {
+        return hit.type;
     }
 }

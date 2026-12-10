@@ -20,11 +20,11 @@ import java.nio.file.Path;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -74,7 +74,7 @@ class LiveCaptureSessionLossLogWiringTest {
         assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
@@ -109,21 +109,21 @@ class LiveCaptureSessionLossLogWiringTest {
         }, (archiveId, dataTag) -> {});
     }
 
-    private static CompoundTag mapData() {
-        CompoundTag data = new CompoundTag();
+    private static NBTTagCompound mapData() {
+        NBTTagCompound data = new NBTTagCompound();
         data.putString("dimension", "minecraft:overworld");
         data.putByteArray("colors", new byte[16384]);
         return data;
     }
 
-    private CompoundTag entityChunkDisplaying(UUID uuid, ItemStack stack) {
-        CompoundTag entity = EntityFixtures.entity("minecraft:item_frame", uuid);
+    private NBTTagCompound entityChunkDisplaying(UUID uuid, ItemStack stack) {
+        NBTTagCompound entity = EntityFixtures.entity("minecraft:item_frame", uuid);
         entity.put("Item", itemTagOf(stack));
         return EntityFixtures.entityChunkTagWith(entity);
     }
 
-    private CompoundTag itemTagOf(ItemStack stack) {
-        return (CompoundTag) ((ListTag) holderOf(sink, stack).get("Items")).get(0);
+    private NBTTagCompound itemTagOf(ItemStack stack) {
+        return (NBTTagCompound) ((NBTTagList) holderOf(sink, stack).get("Items")).get(0);
     }
 
     @Test
@@ -276,13 +276,13 @@ class LiveCaptureSessionLossLogWiringTest {
         }
     }
 
-    private static void remapHolderItems(LiveCaptureSession session, CompoundTag holder, Object identifier) {
-        drive(session, "scrubAndRemapItems", new Class<?>[] { CompoundTag.class, Object.class }, holder, identifier);
+    private static void remapHolderItems(LiveCaptureSession session, NBTTagCompound holder, Object identifier) {
+        drive(session, "scrubAndRemapItems", new Class<?>[] { NBTTagCompound.class, Object.class }, holder, identifier);
     }
 
-    private static void remapEntityItems(LiveCaptureSession session, CompoundTag entityChunkTag,
+    private static void remapEntityItems(LiveCaptureSession session, NBTTagCompound entityChunkTag,
             MapArchive archive) {
-        drive(session, "remapEntityItems", new Class<?>[] { CompoundTag.class, MapArchive.class },
+        drive(session, "remapEntityItems", new Class<?>[] { NBTTagCompound.class, MapArchive.class },
                 entityChunkTag, archive);
     }
 

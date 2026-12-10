@@ -4,9 +4,9 @@
 package world.thearchive.wdl.adapter;
 
 import java.util.List;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.entity.Entity;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.ChunkPos;
 import org.jspecify.annotations.Nullable;
 
 public interface EntitySink {
@@ -18,7 +18,7 @@ public interface EntitySink {
      * owner from the server id to the singleplayer id. Returns {@code null} when nothing is saveable.
      */
     @Nullable
-    CompoundTag encodeChunk(List<Entity> entities, ChunkPos pos, boolean forceMobPersistence,
+    NBTTagCompound encodeChunk(List<Entity> entities, ChunkPos pos, boolean forceMobPersistence,
             @Nullable PlayerIds playerIds);
 
     /**
@@ -26,7 +26,7 @@ public interface EntitySink {
      * and nothing else.
      */
     @Nullable
-    CompoundTag encodeChunk(List<CompoundTag> entityTags, ChunkPos pos);
+    NBTTagCompound encodeChunk(List<NBTTagCompound> entityTags, ChunkPos pos);
 
     /**
      * Serialize a seated player's root vehicle to its standalone NBT for the player tag's {@code "RootVehicle"} record.
@@ -37,5 +37,5 @@ public interface EntitySink {
      * from {@code entity.save} as a {@code ReportedException}, which the caller must isolate.
      */
     @Nullable
-    CompoundTag captureRootVehicle(Entity vehicle, boolean forceMobPersistence, @Nullable PlayerIds playerIds);
+    NBTTagCompound captureRootVehicle(Entity vehicle, boolean forceMobPersistence, @Nullable PlayerIds playerIds);
 }

@@ -10,16 +10,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
 
 import world.thearchive.wdl.core.AtomicFileWrite;
 
 /**
  * The {@code data/idcounts.dat} file is the map allocator's high-water, and at 1.13.2 it is a different on-disk shape
  * than the map file: a root {@code {map: int}} written UNCOMPRESSED, with no {@code data} wrapper and no
- * {@code DataVersion}, the bytes vanilla's {@code DimensionDataStorage} writes and reads.
+ * {@code DataVersion}, the bytes vanilla's {@code DimensionSavedDataManager} writes and reads.
  */
 final class MapDataWriter {
     private static final String ID_COUNTS_KEY = "idcounts";
@@ -29,8 +29,8 @@ final class MapDataWriter {
 
     private MapDataWriter() {}
 
-    public static CompoundTag serializeIdCounts(int maxId) {
-        CompoundTag idCounts = new CompoundTag();
+    public static NBTTagCompound serializeIdCounts(int maxId) {
+        NBTTagCompound idCounts = new NBTTagCompound();
         idCounts.putInt(MAP_KEY, maxId);
         return idCounts;
     }
@@ -39,9 +39,9 @@ final class MapDataWriter {
      * Wrap {@code dataTag} as {@code {data, DataVersion}} and gzip it to {@code dataDirectory/<key>.dat} through
      * {@link AtomicFileWrite}, so a rewrite leaves the old file or the new one.
      */
-    public static void write(Path dataDirectory, String key, Tag dataTag) throws IOException {
+    public static void write(Path dataDirectory, String key, INBTBase dataTag) throws IOException {
         ByteArrayOutputStream staged = new ByteArrayOutputStream();
-        NbtIo.writeCompressed(envelope(dataTag), staged);
+        CompressedStreamTools.writeCompressed(envelope(dataTag), staged);
         AtomicFileWrite.write(dataDirectory.resolve(key + ".dat"), staged.toByteArray());
     }
 
@@ -49,16 +49,16 @@ final class MapDataWriter {
      * Write {@code dataTag} to {@code dataDirectory/idcounts.dat}. Losing this file restarts the reopened world's map
      * allocator at id 0, which overwrites archived map data.
      */
-    public static void writeIdCounts(Path dataDirectory, Tag dataTag) throws IOException {
+    public static void writeIdCounts(Path dataDirectory, INBTBase dataTag) throws IOException {
         ByteArrayOutputStream staged = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(staged);
-        NbtIo.write((CompoundTag) dataTag, out);
+        CompressedStreamTools.write((NBTTagCompound) dataTag, out);
         out.flush();
         AtomicFileWrite.write(dataDirectory.resolve(ID_COUNTS_KEY + ".dat"), staged.toByteArray());
     }
 
-    private static CompoundTag envelope(Tag dataTag) {
-        CompoundTag envelope = new CompoundTag();
+    private static NBTTagCompound envelope(INBTBase dataTag) {
+        NBTTagCompound envelope = new NBTTagCompound();
         envelope.put("data", dataTag);
         envelope.putInt("DataVersion", DATA_VERSION);
         return envelope;
@@ -69,9 +69,9 @@ final class MapDataWriter {
         if (!Files.exists(file)) {
             return -1;
         }
-        CompoundTag root;
+        NBTTagCompound root;
         try (InputStream input = Files.newInputStream(file)) {
-            root = NbtIo.read(new DataInputStream(input));
+            root = CompressedStreamTools.read(new DataInputStream(input));
         }
         return root.contains(MAP_KEY) ? root.getInt(MAP_KEY) : -1;
     }

@@ -3,38 +3,39 @@
 
 package world.thearchive.wdl.adapter;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.village.class_1145;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.village.MerchantRecipeList;
 import org.jspecify.annotations.Nullable;
 
 final class MerchantOfferCapture {
     private MerchantOfferCapture() {}
 
     /**
-     * Below 1.15 vanilla {@code ItemStack.save} puts each offer item's live {@code tag} compound into its output, so
+     * Below 1.15 vanilla {@code ItemStack.write} puts each offer item's live {@code tag} compound into its output, so
      * the offers are detached before they are handed on. Without that, the drain-time scrub and map-id remap write into
      * the merchant's own stacks, and a re-stash on the next tick resolves the rewritten id as a fresh one.
      */
-    static CompoundTag serialize(class_1145 offers) {
-        CompoundTag holder = new CompoundTag();
-        holder.put("Offers", offers.method_3557().copy());
+    static NBTTagCompound serialize(MerchantRecipeList offers) {
+        NBTTagCompound holder = new NBTTagCompound();
+        holder.put("Offers", offers.write().copy());
         return holder;
     }
 
-    static void scrubAndRemapOffers(CompoundTag holder, boolean scrubCoordinates, @Nullable MapArchive archive) {
-        CompoundTag offers = holder.get("Offers") instanceof CompoundTag ? (CompoundTag) holder.get("Offers") : null;
-        ListTag recipes = offers != null && offers.get("Recipes") instanceof ListTag
-                ? (ListTag) offers.get("Recipes")
+    static void scrubAndRemapOffers(NBTTagCompound holder, boolean scrubCoordinates, @Nullable MapArchive archive) {
+        NBTTagCompound offers = holder.get("Offers") instanceof NBTTagCompound ? (NBTTagCompound) holder.get("Offers")
+                : null;
+        NBTTagList recipes = offers != null && offers.get("Recipes") instanceof NBTTagList
+                ? (NBTTagList) offers.get("Recipes")
                 : null;
         if (offers == null || recipes == null) {
             return;
         }
-        for (Tag element : recipes) {
-            CompoundTag recipe = element instanceof CompoundTag ? (CompoundTag) element : null;
-            CompoundTag sell = recipe != null && recipe.get("sell") instanceof CompoundTag
-                    ? (CompoundTag) recipe.get("sell")
+        for (INBTBase element : recipes) {
+            NBTTagCompound recipe = element instanceof NBTTagCompound ? (NBTTagCompound) element : null;
+            NBTTagCompound sell = recipe != null && recipe.get("sell") instanceof NBTTagCompound
+                    ? (NBTTagCompound) recipe.get("sell")
                     : null;
             if (recipe == null || sell == null) {
                 continue;

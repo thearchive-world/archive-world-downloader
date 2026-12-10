@@ -10,17 +10,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
 import java.lang.reflect.Field;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.world.Container;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
-import net.minecraft.world.entity.animal.horse.Horse;
-import net.minecraft.world.entity.vehicle.Minecart;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityMinecartEmpty;
+import net.minecraft.entity.passive.AbstractHorse;
+import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.text.TextComponentString;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -49,15 +49,15 @@ class SaddleCaptureTest {
 
     @Test
     void aSaddledMountIsWrittenSaddledThoughItsInventoryIsEmpty() {
-        Horse horse = saddledHorse();
+        EntityHorse horse = saddledHorse();
 
-        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null);
+        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the horse is written at all");
-        CompoundTag saved = chunk.getList("Entities", 10).getCompound(0);
+        NBTTagCompound saved = chunk.getList("Entities", 10).getCompound(0);
         assertTrue(saved.contains("SaddleItem", 10),
                 "a mount the client sees as saddled must reach disk carrying the key vanilla reads its saddle from");
-        ItemStack loaded = ItemStack.of(saved.getCompound("SaddleItem"));
+        ItemStack loaded = ItemStack.read(saved.getCompound("SaddleItem"));
         assertTrue(loaded.getItem() == Items.SADDLE,
                 "vanilla keeps the stack only when it is a saddle, so anything else is silently dropped on load");
         assertEquals(1, loaded.getCount(), "one saddle, the stack a mount wears");
@@ -67,13 +67,13 @@ class SaddleCaptureTest {
 
     @Test
     void anUnsaddledMountIsWrittenBare() {
-        Horse horse = new Horse(HeadlessLevel.get());
-        assertFalse(horse.isSaddled(), "precondition: the client sees this mount as unsaddled");
+        EntityHorse horse = new EntityHorse(HeadlessLevel.get());
+        assertFalse(horse.isHorseSaddled(), "precondition: the client sees this mount as unsaddled");
 
-        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null);
+        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the horse is written at all");
-        CompoundTag saved = chunk.getList("Entities", 10).getCompound(0);
+        NBTTagCompound saved = chunk.getList("Entities", 10).getCompound(0);
         assertFalse(saved.contains("SaddleItem"), "an unsaddled mount must not be given a saddle it never wore");
     }
 
@@ -83,26 +83,26 @@ class SaddleCaptureTest {
      */
     @Test
     void aSaddledMountNestedUnderItsVehicleIsWrittenSaddledToo() {
-        Minecart cart = new Minecart(HeadlessLevel.get());
-        Horse horse = saddledHorse();
+        EntityMinecartEmpty cart = new EntityMinecartEmpty(HeadlessLevel.get());
+        EntityHorse horse = saddledHorse();
         horse.startRiding(cart, true);
-        assertTrue(horse.isPassenger() && cart.isVehicle(), "precondition: the mount rides the cart");
+        assertTrue(horse.isPassenger() && cart.isBeingRidden(), "precondition: the mount rides the cart");
 
-        CompoundTag chunk = sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false, null);
+        NBTTagCompound chunk = sink.encodeChunk(ImmutableList.<Entity>of(cart, horse), new ChunkPos(0, 0), false, null);
 
         assertNotNull(chunk, "precondition: the vehicle group is written at all");
-        ListTag entities = chunk.getList("Entities", 10);
+        NBTTagList entities = chunk.getList("Entities", 10);
         assertEquals(1, entities.size(), "precondition: the passenger has no standalone entry of its own");
-        CompoundTag savedCart = entities.getCompound(0);
+        NBTTagCompound savedCart = entities.getCompound(0);
         assertFalse(savedCart.contains("SaddleItem"), "the vehicle itself wears nothing");
-        CompoundTag savedHorse = savedCart.getList("Passengers", 10).getCompound(0);
+        NBTTagCompound savedHorse = savedCart.getList("Passengers", 10).getCompound(0);
         assertTrue(savedHorse.contains("SaddleItem", 10),
                 "a saddled mount nested under its vehicle must be written saddled, not skipped for being nested");
     }
 
     @Test
     void aRiddenSaddledMountIsWrittenSaddledOnTheRootVehiclePath() {
-        CompoundTag saved = sink.captureRootVehicle(saddledHorse(), false, null);
+        NBTTagCompound saved = sink.captureRootVehicle(saddledHorse(), false, null);
 
         assertNotNull(saved, "precondition: the ridden mount is serialized at all");
         assertTrue(saved.contains("SaddleItem", 10),
@@ -112,10 +112,10 @@ class SaddleCaptureTest {
     @Test
     void aSaddleAlreadyOnTheTagIsLeftByteForByteAlone() {
         ItemStack named = new ItemStack(Items.SADDLE);
-        named.setHoverName(new TextComponent("Old Faithful"));
-        net.minecraft.nbt.Tag original = named.save(new CompoundTag());
+        named.setDisplayName(new TextComponentString("Old Faithful"));
+        net.minecraft.nbt.INBTBase original = named.write(new NBTTagCompound());
 
-        CompoundTag saved = new CompoundTag();
+        NBTTagCompound saved = new NBTTagCompound();
         saved.put("SaddleItem", original.copy());
         EntitySinkImpl.applySaddleItem(saved, true);
 
@@ -125,17 +125,17 @@ class SaddleCaptureTest {
 
     @Test
     void anUnsaddledFlagWritesNothingAtAll() {
-        CompoundTag saved = new CompoundTag();
+        NBTTagCompound saved = new NBTTagCompound();
         EntitySinkImpl.applySaddleItem(saved, false);
 
         assertFalse(saved.contains("SaddleItem"), "the flag is the only thing that authorizes the write");
     }
 
     /** A real horse in the exact state a client holds: the synced saddled bit set, inventory slot 0 still empty. */
-    private static Horse saddledHorse() {
-        Horse horse = new Horse(HeadlessLevel.get());
-        horse.setSaddled(true); // writes only the synced byte, never the inventory: the state under test
-        assertTrue(horse.isSaddled(), "fixture: the client must see this mount as saddled");
+    private static EntityHorse saddledHorse() {
+        EntityHorse horse = new EntityHorse(HeadlessLevel.get());
+        horse.setHorseSaddled(true); // writes only the synced byte, never the inventory: the state under test
+        assertTrue(horse.isHorseSaddled(), "fixture: the client must see this mount as saddled");
         assertTrue(saddleSlotIsEmpty(horse),
                 "fixture: slot 0 must stay empty, or vanilla writes the key itself and the test proves nothing");
         return horse;
@@ -143,9 +143,9 @@ class SaddleCaptureTest {
 
     private static boolean saddleSlotIsEmpty(AbstractHorse horse) {
         try {
-            Field field = AbstractHorse.class.getDeclaredField("inventory");
+            Field field = AbstractHorse.class.getDeclaredField("horseChest");
             field.setAccessible(true);
-            return ((Container) field.get(horse)).getItem(0).isEmpty();
+            return ((IInventory) field.get(horse)).getStackInSlot(0).isEmpty();
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("could not reach the mount inventory", e);
         }

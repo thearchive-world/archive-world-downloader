@@ -10,13 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -55,7 +55,7 @@ class ItemKeysTest {
     @Test
     void anEmptyTagIsNoTag() throws ReflectiveOperationException {
         ItemStack emptyTag = new ItemStack(Items.DIAMOND, 3);
-        emptyTag.setTag(new CompoundTag());
+        emptyTag.setTag(new NBTTagCompound());
         ItemStack noTag = new ItemStack(Items.DIAMOND, 5);
 
         assertTrue(gameMerges(emptyTag, noTag), "the game's own merge takes them as one item");
@@ -101,12 +101,14 @@ class ItemKeysTest {
         named.setCount(3);
         Object key = ItemKeys.of(named);
 
-        SynchedEntityData.DataItem<ItemStack> value = ItemKeys.value(ITEM_DATA, key, 9);
+        EntityDataManager.DataEntry<ItemStack> value = ItemKeys.value(ITEM_DATA, key, 9);
 
-        assertEquals(ITEM_DATA, value.getAccessor().getId());
-        assertSame(EntityDataSerializers.ITEM_STACK, value.getAccessor().getSerializer());
+        assertEquals(ITEM_DATA, value.getKey().getId());
+        assertSame(DataSerializers.ITEM_STACK, value.getKey().getSerializer());
         assertEquals(9, value.getValue().getCount());
-        assertTrue(ItemStack.isSame(named, value.getValue()) && ItemStack.tagMatches(named, value.getValue()),
+        assertTrue(
+                ItemStack.areItemsEqual(named, value.getValue())
+                        && ItemStack.areItemStackTagsEqual(named, value.getValue()),
                 "the item and its tag are kept");
 
         value.getValue().getTag().putString("Note", "written later");
@@ -118,18 +120,18 @@ class ItemKeysTest {
 
     @Test
     void onlyAnEmptyStackIsEmptied() {
-        assertTrue(ItemKeys.emptied(new SynchedEntityData.DataItem<>(
-                new EntityDataAccessor<>(ITEM_DATA, EntityDataSerializers.ITEM_STACK), ItemStack.EMPTY)));
-        assertFalse(ItemKeys.emptied(new SynchedEntityData.DataItem<>(
-                new EntityDataAccessor<>(ITEM_DATA, EntityDataSerializers.ITEM_STACK),
+        assertTrue(ItemKeys.emptied(new EntityDataManager.DataEntry<>(
+                new DataParameter<>(ITEM_DATA, DataSerializers.ITEM_STACK), ItemStack.EMPTY)));
+        assertFalse(ItemKeys.emptied(new EntityDataManager.DataEntry<>(
+                new DataParameter<>(ITEM_DATA, DataSerializers.ITEM_STACK),
                 new ItemStack(Items.DIAMOND, 1))));
     }
 
     private static boolean gameMerges(ItemStack first, ItemStack second) throws ReflectiveOperationException {
         HeadlessLevel level = HeadlessLevel.get();
-        ItemEntity into = new ItemEntity(level, 0.0, 64.0, 0.0, first.copy());
-        ItemEntity from = new ItemEntity(level, 0.0, 64.0, 0.0, second.copy());
-        Method merge = ItemEntity.class.getDeclaredMethod("method_3057", ItemEntity.class);
+        EntityItem into = new EntityItem(level, 0.0, 64.0, 0.0, first.copy());
+        EntityItem from = new EntityItem(level, 0.0, 64.0, 0.0, second.copy());
+        Method merge = EntityItem.class.getDeclaredMethod("combineItems", EntityItem.class);
         merge.setAccessible(true);
         merge.invoke(into, from);
         return into.removed || from.removed;

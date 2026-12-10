@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -29,24 +29,24 @@ class VanillaDimensionsTest {
 
     @Test
     void endTypeMapsToEnd() {
-        assertEquals(DimensionType.field_18956, VanillaDimensions.forType(DimensionType.field_18956));
+        assertEquals(DimensionType.THE_END, VanillaDimensions.forType(DimensionType.THE_END));
     }
 
     @Test
     void overworldTypeMapsToOverworld() {
-        assertEquals(DimensionType.field_18954, VanillaDimensions.forType(DimensionType.field_18954));
+        assertEquals(DimensionType.OVERWORLD, VanillaDimensions.forType(DimensionType.OVERWORLD));
     }
 
     @Test
     void unknownOrUnregisteredTypeFallsBackToOverworld() {
-        assertEquals(DimensionType.field_18954, VanillaDimensions.forType(null));
+        assertEquals(DimensionType.OVERWORLD, VanillaDimensions.forType(null));
     }
 
     @Test
     void everyRoutedDimensionReadsBackFromTheIdItWrites() {
-        for (DimensionType routed : ImmutableList.of(DimensionType.field_18954, DimensionType.NETHER,
-                DimensionType.field_18956)) {
-            assertEquals(routed, VanillaDimensions.forId(DimensionType.getName(routed).toString()),
+        for (DimensionType routed : ImmutableList.of(DimensionType.OVERWORLD, DimensionType.NETHER,
+                DimensionType.THE_END)) {
+            assertEquals(routed, VanillaDimensions.forId(DimensionType.getKey(routed).toString()),
                     routed + " must survive the id round trip");
         }
     }
@@ -60,23 +60,23 @@ class VanillaDimensionsTest {
 
     @Test
     void defaultOverworldByTypeBlendsWhereCustomLevelKeyWouldNot() {
-        DimensionType routedByType = VanillaDimensions.forType(DimensionType.field_18954);
-        assertEquals(DimensionType.field_18954, routedByType);
+        DimensionType routedByType = VanillaDimensions.forType(DimensionType.OVERWORLD);
+        assertEquals(DimensionType.OVERWORLD, routedByType);
         assertTrue(VanillaDimensions.shouldSynthesizeBlending(WorldType.DEFAULT, routedByType));
     }
 
     @Test
     void onlyTheDefaultGeneratorBlendsTheOverworld() {
-        assertTrue(VanillaDimensions.shouldSynthesizeBlending(WorldType.DEFAULT, DimensionType.field_18954));
-        assertFalse(VanillaDimensions.shouldSynthesizeBlending(WorldType.FLAT, DimensionType.field_18954),
+        assertTrue(VanillaDimensions.shouldSynthesizeBlending(WorldType.DEFAULT, DimensionType.OVERWORLD));
+        assertFalse(VanillaDimensions.shouldSynthesizeBlending(WorldType.FLAT, DimensionType.OVERWORLD),
                 "flat writes fixed layers, so a blending marker would be inert");
-        assertFalse(VanillaDimensions.shouldSynthesizeBlending(WorldType.VOID, DimensionType.field_18954),
+        assertFalse(VanillaDimensions.shouldSynthesizeBlending(WorldType.VOID, DimensionType.OVERWORLD),
                 "a void world has no terrain to blend, so its output stays byte-unchanged");
     }
 
     @Test
     void netherAndEndAreNeverBlended() {
         assertFalse(VanillaDimensions.shouldSynthesizeBlending(WorldType.DEFAULT, DimensionType.NETHER));
-        assertFalse(VanillaDimensions.shouldSynthesizeBlending(WorldType.DEFAULT, DimensionType.field_18956));
+        assertFalse(VanillaDimensions.shouldSynthesizeBlending(WorldType.DEFAULT, DimensionType.THE_END));
     }
 }

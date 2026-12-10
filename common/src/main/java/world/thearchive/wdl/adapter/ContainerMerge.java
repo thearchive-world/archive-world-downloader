@@ -7,11 +7,11 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.BiFunction;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -20,10 +20,10 @@ final class ContainerMerge {
 
     private ContainerMerge() {}
 
-    static MergeTally mergeChunkStash(ContainerSink sink, CompoundTag chunkTag, ChunkPos pos,
-            Map<BlockPos, CompoundTag> stash) {
+    static MergeTally mergeChunkStash(ContainerSink sink, NBTTagCompound chunkTag, ChunkPos pos,
+            Map<BlockPos, NBTTagCompound> stash) {
         return mergeStashWith((blockEntityTag, holder) -> {
-            CompoundTag merged = mergeStateKeys(sink.merge(blockEntityTag, holder), holder);
+            NBTTagCompound merged = mergeStateKeys(sink.merge(blockEntityTag, holder), holder);
             ChunkMerge.markSeenEmpty(merged);
             return merged;
         }, chunkTag, pos, stash);
@@ -33,12 +33,12 @@ final class ContainerMerge {
      * Still a whitelist, and still fails closed, so an internal holder key ({@code wdl_block_entity_id}) can never leak
      * to disk.
      */
-    private static CompoundTag mergeStateKeys(CompoundTag merged, CompoundTag holder) {
+    private static NBTTagCompound mergeStateKeys(NBTTagCompound merged, NBTTagCompound holder) {
         for (CapturedBlockField field : CapturedBlockField.fields()) {
             if (!field.openTimeState()) {
                 continue;
             }
-            Tag value = holder.get(field.key());
+            INBTBase value = holder.get(field.key());
             if (value != null) {
                 merged.put(field.key(), value);
             }
@@ -46,12 +46,13 @@ final class ContainerMerge {
         return merged;
     }
 
-    static MergeTally mergeLecternChunkStash(LecternSink sink, CompoundTag chunkTag, ChunkPos pos,
-            Map<BlockPos, CompoundTag> stash) {
+    static MergeTally mergeLecternChunkStash(LecternSink sink, NBTTagCompound chunkTag, ChunkPos pos,
+            Map<BlockPos, NBTTagCompound> stash) {
         return mergeStashWith(sink::merge, chunkTag, pos, stash);
     }
 
-    static MergeTally mergeHolderChunkStash(CompoundTag chunkTag, ChunkPos pos, Map<BlockPos, CompoundTag> stash) {
+    static MergeTally mergeHolderChunkStash(NBTTagCompound chunkTag, ChunkPos pos,
+            Map<BlockPos, NBTTagCompound> stash) {
         return mergeStashWith(ContainerMerge::mergeHolderFields, chunkTag, pos, stash);
     }
 
@@ -59,10 +60,10 @@ final class ContainerMerge {
      * An opened menu is ground truth and supersedes a place-time snapshot for the same pos, which can have gone stale
      * after the placement was opened and edited.
      */
-    static Map<BlockPos, CompoundTag> mergePlaceCandidates(Map<BlockPos, CompoundTag> openTimeBundle,
-            Map<BlockPos, CompoundTag> confirmedPlace) {
-        Map<BlockPos, CompoundTag> surviving = new LinkedHashMap<>();
-        for (Map.Entry<BlockPos, CompoundTag> entry : confirmedPlace.entrySet()) {
+    static Map<BlockPos, NBTTagCompound> mergePlaceCandidates(Map<BlockPos, NBTTagCompound> openTimeBundle,
+            Map<BlockPos, NBTTagCompound> confirmedPlace) {
+        Map<BlockPos, NBTTagCompound> surviving = new LinkedHashMap<>();
+        for (Map.Entry<BlockPos, NBTTagCompound> entry : confirmedPlace.entrySet()) {
             if (!openTimeBundle.containsKey(entry.getKey())) {
                 surviving.put(entry.getKey(), entry.getValue());
             }
@@ -70,10 +71,10 @@ final class ContainerMerge {
         return surviving;
     }
 
-    private static CompoundTag mergeHolderFields(CompoundTag blockEntityTag, CompoundTag holder) {
-        CompoundTag merged = blockEntityTag.copy();
-        for (String key : holder.getAllKeys()) {
-            Tag value = holder.get(key);
+    private static NBTTagCompound mergeHolderFields(NBTTagCompound blockEntityTag, NBTTagCompound holder) {
+        NBTTagCompound merged = blockEntityTag.copy();
+        for (String key : holder.keySet()) {
+            INBTBase value = holder.get(key);
             if (value != null) {
                 merged.put(key, value);
             }
@@ -81,13 +82,13 @@ final class ContainerMerge {
         return merged;
     }
 
-    private static MergeTally mergeStashWith(BiFunction<CompoundTag, CompoundTag, CompoundTag> merge,
-            CompoundTag chunkTag, ChunkPos pos, Map<BlockPos, CompoundTag> stash) {
+    private static MergeTally mergeStashWith(BiFunction<NBTTagCompound, NBTTagCompound, NBTTagCompound> merge,
+            NBTTagCompound chunkTag, ChunkPos pos, Map<BlockPos, NBTTagCompound> stash) {
         int merged = 0;
         int failed = 0;
-        Iterator<Map.Entry<BlockPos, CompoundTag>> entries = stash.entrySet().iterator();
+        Iterator<Map.Entry<BlockPos, NBTTagCompound>> entries = stash.entrySet().iterator();
         while (entries.hasNext()) {
-            Map.Entry<BlockPos, CompoundTag> entry = entries.next();
+            Map.Entry<BlockPos, NBTTagCompound> entry = entries.next();
             if (!new ChunkPos(entry.getKey()).equals(pos)) {
                 continue;
             }
@@ -104,15 +105,15 @@ final class ContainerMerge {
         return new MergeTally(merged, failed);
     }
 
-    private static boolean mergeOne(BiFunction<CompoundTag, CompoundTag, CompoundTag> merge,
-            CompoundTag chunkTag, BlockPos pos, CompoundTag holder) {
-        if (!(chunkTag.getCompound("Level").get("TileEntities") instanceof ListTag)) {
+    private static boolean mergeOne(BiFunction<NBTTagCompound, NBTTagCompound, NBTTagCompound> merge,
+            NBTTagCompound chunkTag, BlockPos pos, NBTTagCompound holder) {
+        if (!(chunkTag.getCompound("Level").get("TileEntities") instanceof NBTTagList)) {
             return false;
         }
-        ListTag blockEntities = (ListTag) chunkTag.getCompound("Level").get("TileEntities");
+        NBTTagList blockEntities = (NBTTagList) chunkTag.getCompound("Level").get("TileEntities");
         for (int i = 0; i < blockEntities.size(); i++) {
-            CompoundTag blockEntityTag = blockEntities.get(i) instanceof CompoundTag
-                    ? (CompoundTag) blockEntities.get(i)
+            NBTTagCompound blockEntityTag = blockEntities.get(i) instanceof NBTTagCompound
+                    ? (NBTTagCompound) blockEntities.get(i)
                     : null;
             if (blockEntityTag != null && NbtMerge.isBlockEntityAt(blockEntityTag, pos)) {
                 if (!recordedTypeMatches(holder, blockEntityTag)) {
@@ -129,8 +130,8 @@ final class ContainerMerge {
      * The registry-key strings compare like for like, so a mismatch means the position was replaced by a different
      * block entity after capture and the stale items must not be written.
      */
-    static boolean recordedTypeMatches(CompoundTag holder, CompoundTag blockEntityTag) {
-        Tag recorded = holder.get("wdl_block_entity_id");
+    static boolean recordedTypeMatches(NBTTagCompound holder, NBTTagCompound blockEntityTag) {
+        INBTBase recorded = holder.get("wdl_block_entity_id");
         return recorded == null || recorded.equals(blockEntityTag.get("id"));
     }
 }

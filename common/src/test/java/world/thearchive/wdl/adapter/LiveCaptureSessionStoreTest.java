@@ -22,18 +22,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
-import net.minecraft.core.Registry;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundAddMobPacket;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.entity.EntityType;
+import net.minecraft.network.Packet;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.play.server.SPacketDestroyEntities;
+import net.minecraft.network.play.server.SPacketEntityMetadata;
+import net.minecraft.network.play.server.SPacketSpawnMob;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.world.dimension.DimensionType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -307,10 +307,10 @@ class LiveCaptureSessionStoreTest {
     }
 
     private static void spawn(EntityPacketCapture capture, int id, UUID uuid) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        PacketBuffer buffer = new PacketBuffer(Unpooled.buffer());
         buffer.writeVarInt(id);
-        buffer.writeUUID(uuid);
-        buffer.writeVarInt(Registry.ENTITY_TYPE.getId(EntityType.ZOMBIE));
+        buffer.writeUniqueId(uuid);
+        buffer.writeVarInt(IRegistry.ENTITY_TYPE.getId(EntityType.ZOMBIE));
         buffer.writeDouble(0.0);
         buffer.writeDouble(64.0);
         buffer.writeDouble(0.0);
@@ -321,27 +321,27 @@ class LiveCaptureSessionStoreTest {
         buffer.writeShort(0);
         buffer.writeShort(0);
         buffer.writeByte(255);
-        capture.spawn(id, uuid, new ChunkPos(0, 0).toLong(), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
-                decoded(new ClientboundAddMobPacket(), buffer));
+        capture.spawn(id, uuid, new ChunkPos(0, 0).asLong(), new EntityPos(0.0, 64.0, 0.0, 0f, 0f),
+                decoded(new SPacketSpawnMob(), buffer));
     }
 
     private static void kill(EntityPacketCapture capture, int id) {
-        FriendlyByteBuf data = new FriendlyByteBuf(Unpooled.buffer());
+        PacketBuffer data = new PacketBuffer(Unpooled.buffer());
         data.writeVarInt(id);
         try {
-            SynchedEntityData.pack(ImmutableList.of(new SynchedEntityData.DataItem<>(
-                    new EntityDataAccessor<>(HEALTH, EntityDataSerializers.FLOAT), 0.0f)), data);
+            EntityDataManager.writeEntries(ImmutableList.of(new EntityDataManager.DataEntry<>(
+                    new DataParameter<>(HEALTH, DataSerializers.FLOAT), 0.0f)), data);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        capture.accept(decoded(new ClientboundSetEntityDataPacket(), data), IntSets.EMPTY_SET);
+        capture.accept(decoded(new SPacketEntityMetadata(), data), IntSets.EMPTY_SET);
         capture.onEntityEvent(id, END_EVENT);
-        capture.append(capture.onRemoval(new ClientboundRemoveEntitiesPacket(id), HEALTH, MOB_DATA_IDS, null));
+        capture.append(capture.onRemoval(new SPacketDestroyEntities(id), HEALTH, MOB_DATA_IDS, null));
     }
 
-    private static <T extends Packet<?>> T decoded(T packet, FriendlyByteBuf buffer) {
+    private static <T extends Packet<?>> T decoded(T packet, PacketBuffer buffer) {
         try {
-            packet.read(buffer);
+            packet.readPacketData(buffer);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -379,8 +379,8 @@ class LiveCaptureSessionStoreTest {
         assertFalse(config.captureEntities(), "the fixture must not publish an entity capture");
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         assertEquals(showChatMessages, config.showChatMessages());
-        return new LiveCaptureSession(new VersionAdapterImpl(), bridge, config, null, DimensionType.field_18954,
-                DimensionType.field_18954, new DownloadTarget("headless", null, DownloadMode.NEW),
+        return new LiveCaptureSession(new VersionAdapterImpl(), bridge, config, null, DimensionType.OVERWORLD,
+                DimensionType.OVERWORLD, new DownloadTarget("headless", null, DownloadMode.NEW),
                 new SavedChunkIndex(), new CoveredChunkIndex(), new SendRangeEstimator(), false, false,
                 BobbyChunkFilter.INACTIVE, true, () -> true, poll -> poll.player(0, 64, 0), () -> {}, null,
                 new PlayerEntityIds());
@@ -390,7 +390,7 @@ class LiveCaptureSessionStoreTest {
             throws Exception {
         EntityPacketCapture capture = new EntityPacketCapture(false, new SendRangeEstimator(),
                 new SendRangeSampler(System::nanoTime, false),
-                DimensionType.getName(DimensionType.field_18954).toString(), budget, new PlayerEntityIds(), true, true,
+                DimensionType.getKey(DimensionType.OVERWORLD).toString(), budget, new PlayerEntityIds(), true, true,
                 new HopperLookupImpl(BobbyChunkFilter.INACTIVE));
         field("packetCapture").set(session, capture);
         return capture;
@@ -398,7 +398,7 @@ class LiveCaptureSessionStoreTest {
 
     private static void captureTerrain(LiveCaptureSession session, ChunkPos pos) throws Exception {
         LongOpenHashSet allCaptured = (LongOpenHashSet) field("allCaptured").get(session);
-        allCaptured.add(pos.toLong());
+        allCaptured.add(pos.asLong());
     }
 
     @SuppressWarnings("unchecked")

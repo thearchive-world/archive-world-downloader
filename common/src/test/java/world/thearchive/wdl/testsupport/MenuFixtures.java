@@ -3,20 +3,20 @@
 
 package world.thearchive.wdl.testsupport;
 
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
 
 public final class MenuFixtures {
     private MenuFixtures() {}
 
-    public static AbstractContainerMenu menu(int containerId) {
-        AbstractContainerMenu menu = new AbstractContainerMenu() {
+    public static Container menu(int containerId) {
+        Container menu = new Container() {
             @Override
-            public boolean stillValid(Player player) {
+            public boolean canInteractWith(EntityPlayer player) {
                 return true;
             }
         };
-        menu.containerId = containerId;
+        menu.windowId = containerId;
         return menu;
     }
 }

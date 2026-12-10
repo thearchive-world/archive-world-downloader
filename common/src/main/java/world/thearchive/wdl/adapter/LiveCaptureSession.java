@@ -43,55 +43,55 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.advancements.AdvancementProgress;
+import net.minecraft.block.BlockChest;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.MerchantScreen;
-import net.minecraft.client.multiplayer.ClientChunkCache;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.MultiPlayerGameMode;
-import net.minecraft.client.multiplayer.MultiPlayerLevel;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.GuiMerchant;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.multiplayer.ChunkProviderClient;
+import net.minecraft.client.multiplayer.PlayerControllerMP;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
-import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.util.Mth;
-import net.minecraft.village.class_1145;
-import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.horse.AbstractChestedHorse;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.AbstractMinecartContainer;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.item.MapItem;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.chunk.ChunkStatus;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.minecraft.world.level.storage.LevelStorage;
-import net.minecraft.world.level.storage.LevelStorageSource;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.item.EntityMinecartContainer;
+import net.minecraft.entity.passive.AbstractChestHorse;
+import net.minecraft.entity.passive.EntityVillager;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ContainerChest;
+import net.minecraft.inventory.ContainerMerchant;
+import net.minecraft.item.ItemMap;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.Packet;
+import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.play.client.CPacketClientStatus;
+import net.minecraft.state.properties.ChestType;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.tileentity.TileEntityEnderChest;
+import net.minecraft.tileentity.TileEntityLockable;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.registry.IRegistry;
+import net.minecraft.village.MerchantRecipeList;
+import net.minecraft.world.EnumDifficulty;
+import net.minecraft.world.GameType;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.world.storage.ISaveFormat;
+import net.minecraft.world.storage.MapData;
+import net.minecraft.world.storage.SaveHandler;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -184,11 +184,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private double lastTickPlayerZ;
     private boolean tickBaselineValid;
     private boolean seedsRequested;
-    private WeakReference<LocalPlayer> lastPlayer = new WeakReference<>(null);
+    private WeakReference<EntityPlayerSP> lastPlayer = new WeakReference<>(null);
     private final boolean overlayActive;
     private final Set<String> overlaySeededDimensions = new HashSet<>();
     private final DownloadTarget target;
-    private @Nullable MultiPlayerLevel level;
+    private @Nullable WorldClient level;
     private DimensionType targetDimension;
     private String liveDimensionId;
     private final @Nullable PlayerIds playerIds;
@@ -227,13 +227,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private final Map<BlockPos, StashHolder> lecternStash = new LinkedHashMap<>();
 
-    private @Nullable CompoundTag enderChestStash;
+    private @Nullable NBTTagCompound enderChestStash;
 
-    private final Map<UUID, CompoundTag> entityContainerStash = new LinkedHashMap<>();
+    private final Map<UUID, NBTTagCompound> entityContainerStash = new LinkedHashMap<>();
     // Captured villager trades by villager UUID, last-seen-wins, mirroring entityContainerStash so the flush's
     // map-id remap allocates archive ids in a deterministic order. A villager whose offers encode threw is
     // remembered in merchantEncodeFailed so it is not retried every tick the screen is open.
-    private final Map<UUID, CompoundTag> merchantStash = new LinkedHashMap<>();
+    private final Map<UUID, NBTTagCompound> merchantStash = new LinkedHashMap<>();
     private final Set<UUID> merchantEncodeFailed = new HashSet<>();
 
     /**
@@ -352,16 +352,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private int primeFlushDrops;
 
-    private final Set<CompoundTag> preparedEntityContainers = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<NBTTagCompound> preparedEntityContainers = Collections.newSetFromMap(new IdentityHashMap<>());
     // An offer holder is scrubbed and map-remapped exactly once, tracked by identity, since the map remap is not
     // idempotent.
-    private final Set<CompoundTag> preparedMerchantHolders = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<NBTTagCompound> preparedMerchantHolders = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private @Nullable UUID boundEntityUuid;
 
     private @Nullable UUID rootVehicleAttach;
 
-    private @Nullable CompoundTag rootVehicleTag;
+    private @Nullable NBTTagCompound rootVehicleTag;
 
     /**
      * The root vehicle and its non-player passengers, held from the standalone entity write so the {@code RootVehicle}
@@ -374,8 +374,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * keeping the holder lets a later flush of the same vehicle, in another entity-chunk or another dimension, be
      * written carrying its contents too, so a reader that reaches any copy finds the loot rather than an empty vehicle.
      */
-    private final Map<UUID, CompoundTag> foldedContainerVehicles = new HashMap<>();
-    private final Map<UUID, CompoundTag> foldedMerchants = new LinkedHashMap<>();
+    private final Map<UUID, NBTTagCompound> foldedContainerVehicles = new HashMap<>();
+    private final Map<UUID, NBTTagCompound> foldedMerchants = new LinkedHashMap<>();
 
     private volatile @Nullable CapturedPlayer capturedPlayer;
     private volatile @Nullable CapturedProgress capturedProgress;
@@ -527,7 +527,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * tolerate running synchronously on the caller's stack, since a {@link #finish()} with nothing to write runs it
      * inline from inside {@link CaptureController#stop()}.
      */
-    public LiveCaptureSession(VersionAdapter adapter, PlatformBridge bridge, WdlConfig config, MultiPlayerLevel level,
+    public LiveCaptureSession(VersionAdapter adapter, PlatformBridge bridge, WdlConfig config, WorldClient level,
             DownloadTarget target, SavedChunkIndex overlayIndex, CoveredChunkIndex coveredIndex,
             SendRangeEstimator sendRange, boolean overlayActive, boolean cameraDetachedAtStart,
             BobbyChunkFilter bobbyFilter, boolean sourceKnown, BooleanSupplier cleanUpMobs, Runnable saveCompletePoke) {
@@ -540,7 +540,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     LiveCaptureSession(VersionAdapter adapter, PlatformBridge bridge, WdlConfig config,
-            @Nullable MultiPlayerLevel level, DimensionType targetDimension, DimensionType liveDimension,
+            @Nullable WorldClient level, DimensionType targetDimension, DimensionType liveDimension,
             DownloadTarget target, SavedChunkIndex overlayIndex,
             CoveredChunkIndex coveredIndex, SendRangeEstimator sendRange, boolean overlayActive,
             boolean cameraDetachedAtStart, BobbyChunkFilter bobbyFilter, boolean sourceKnown,
@@ -606,8 +606,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private MultiPlayerLevel level() {
-        MultiPlayerLevel bound = this.level;
+    private WorldClient level() {
+        WorldClient bound = this.level;
         if (bound == null) {
             throw new IllegalStateException("a capture path ran on a session built without a level");
         }
@@ -649,7 +649,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      */
     private boolean isInteractionChunkCapturable(ChunkPos chunk) {
         return config.recaptureChunks().refreshesHotChunks() && (captured.containsKey(chunk)
-                || !allCaptured.contains(chunk.toLong()) || config.recaptureChunks().overwritesRevisitedChunks());
+                || !allCaptured.contains(chunk.asLong()) || config.recaptureChunks().overwritesRevisitedChunks());
     }
 
     /**
@@ -704,7 +704,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * so no downstream guard can tell the stale contents from the new block's.
      */
     private void onBlockReplacedAt(long posKey) {
-        BlockPos pos = BlockPos.method_10488(posKey);
+        BlockPos pos = BlockPos.fromLong(posKey);
         containerStash.remove(pos);
         lecternStash.remove(pos);
         replacedBlockKeys.add(posKey);
@@ -746,9 +746,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * <p>A removed camera entity is deliberately kept rather than replaced by the player. The client never clears it;
      * falling back to the player would reintroduce the defect for the length of the gap.
      */
-    private Entity anchorEntity(Minecraft minecraft, LocalPlayer player) {
-        Entity camera = minecraft.getCameraEntity();
-        return camera != null && camera.level == this.level() ? camera : player;
+    private Entity anchorEntity(Minecraft minecraft, EntityPlayerSP player) {
+        Entity camera = minecraft.getRenderViewEntity();
+        return camera != null && camera.world == this.level() ? camera : player;
     }
 
     /**
@@ -757,25 +757,25 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * passenger-offset seat coordinate.
      */
     static Entity captureAnchor(Entity player, Entity cameraAnchor) {
-        return player.isPassenger() ? player.getRootVehicle() : cameraAnchor;
+        return player.isPassenger() ? player.getLowestRidingEntity() : cameraAnchor;
     }
 
     @Override
     public void captureTick() {
         pollRemovals();
         Minecraft minecraft = Minecraft.getInstance();
-        LocalPlayer player = minecraft.player;
-        MultiPlayerLevel current = minecraft.level;
+        EntityPlayerSP player = minecraft.player;
+        WorldClient current = minecraft.world;
         if (player != null && current != null && current != level()) {
             rebindDimension(current);
         }
         if (player != null && lastPlayer.get() != player) {
             lastPlayer = new WeakReference<>(player);
             if (openClickTracker != null) {
-                // A respawn builds a fresh LocalPlayer even when the dimension is unchanged, and copies the old entity
-                // id onto it, so object identity is the only signal that one happened. Without this, dying with a
-                // latched click and opening a same-size container at the respawn point inside the window writes it onto
-                // the death-site pos.
+                // A respawn builds a fresh EntityPlayerSP even when the dimension is unchanged, and copies the old
+                // entity id onto it, so object identity is the only signal that one happened. Without this, dying with
+                // a latched click and opening a same-size container at the respawn point inside the window writes it
+                // onto the death-site pos.
                 openClickTracker.reset();
             }
             if (skipHint != null) {
@@ -784,7 +784,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
         @Nullable
         ChunkPos hotCenter = null;
-        if (player != null && minecraft.level == level()) {
+        if (player != null && minecraft.world == level()) {
             Entity anchor = anchorEntity(minecraft, player);
             hotCenter = new ChunkPos(new BlockPos(anchor));
             capturedThisTick.clear();
@@ -792,31 +792,31 @@ public final class LiveCaptureSession implements CaptureController.Session {
             // displacement before the prime loop can seed against un-pruned far entities.
             EntityPacketCapture capture = this.packetCapture;
             if (capture != null) {
-                double dx = player.x - lastTickPlayerX;
-                double dz = player.z - lastTickPlayerZ;
+                double dx = player.posX - lastTickPlayerX;
+                double dz = player.posZ - lastTickPlayerZ;
                 double displacement = tickBaselineValid ? Math.sqrt(dx * dx + dz * dz) : 0.0;
                 capture.sampler().gateArmTick(displacement,
-                        minecraft.getCameraEntity() != player);
+                        minecraft.getRenderViewEntity() != player);
             }
             if (capture != null) {
-                int viewBlocks = SendRangeSampler.plausibleMaxBlocks(minecraft.options.renderDistance);
-                capture.publishView(HopperLookupImpl.dimensionId(level().getDimension().getType()), anchor.x,
-                        anchor.z, viewBlocks);
+                int viewBlocks = SendRangeSampler.plausibleMaxBlocks(minecraft.gameSettings.renderDistanceChunks);
+                capture.publishView(HopperLookupImpl.dimensionId(level().getDimension().getType()), anchor.posX,
+                        anchor.posZ, viewBlocks);
                 if (!seedsRequested) {
                     seedsRequested = true;
                     capture.requestSeeds();
                 }
             }
-            lastTickPlayerX = player.x;
-            lastTickPlayerZ = player.z;
+            lastTickPlayerX = player.posX;
+            lastTickPlayerZ = player.posZ;
             tickBaselineValid = true;
-            int capChunks = Math.max(minecraft.options.renderDistance, 2);
+            int capChunks = Math.max(minecraft.gameSettings.renderDistanceChunks, 2);
             recordCoveredDisc(hotCenter, capChunks);
             if (capture != null) {
                 SendRangeSampler sampler = capture.sampler();
                 int sweepGeneration = sampler.sweepBeginGeneration();
                 if (sweepGeneration != 0) {
-                    String dimensionId = DimensionType.getName(level().getDimension().getType()).toString();
+                    String dimensionId = DimensionType.getKey(level().getDimension().getType()).toString();
                     int boundBlocks = capChunks * 16;
                     boolean aborted = false;
                     for (int id : sampler.sweepIds()) {
@@ -824,10 +824,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
                             aborted = true;
                             break;
                         }
-                        if (level().getEntity(id) == null) {
+                        if (level().getEntityByID(id) == null) {
                             continue;
                         }
-                        int distanceBlocks = sampler.seedSample(id, player.x, player.z);
+                        int distanceBlocks = sampler.seedSample(id, player.posX, player.posZ);
                         if (distanceBlocks != SendRangeSampler.NO_SAMPLE && distanceBlocks <= boundBlocks) {
                             sendRange.observe(dimensionId, distanceBlocks);
                         }
@@ -865,16 +865,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 compactClosedStashHolders();
             }
             if (config.captureStatistics() && captureTicks % STATS_REFRESH_PERIOD_TICKS == 0) {
-                ClientPacketListener connection = minecraft.getConnection();
+                NetHandlerPlayClient connection = minecraft.getConnection();
                 if (connection != null) {
-                    connection.send(new ServerboundClientCommandPacket(
-                            ServerboundClientCommandPacket.Action.REQUEST_STATS));
+                    connection.sendPacket(new CPacketClientStatus(
+                            CPacketClientStatus.State.REQUEST_STATS));
                 }
             }
             if (openClickTracker != null) {
                 openClickTracker.tick();
-                openClickTracker.dismissClickOnMountedVehicle(player.getVehicle());
-                openClickTracker.claimOpenInventoryRequest(player.getVehicle());
+                openClickTracker.dismissClickOnMountedVehicle(player.getRidingEntity());
+                openClickTracker.claimOpenInventoryRequest(player.getRidingEntity());
             }
             captureTicks++;
         }
@@ -933,7 +933,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * the whole trail even while the player stands still.
      */
     private void recordCoveredDisc(ChunkPos hotCenter, int capChunks) {
-        String dimensionId = DimensionType.getName(level().getDimension().getType()).toString();
+        String dimensionId = DimensionType.getKey(level().getDimension().getType()).toString();
         int radius = sendRange.radiusChunks(dimensionId, capChunks);
         if (radius != lastCoveredRadius) {
             coveredIndex.recompute(dimensionId, radius);
@@ -981,7 +981,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * the new one. The bound level, writer target and live dimension key advance after that call, since the drains
      * write through them and must reach the dimension being left.
      */
-    private void rebindDimension(MultiPlayerLevel newLevel) {
+    private void rebindDimension(WorldClient newLevel) {
         rebindDimension(VanillaDimensions.forType(newLevel.getDimension().getType()),
                 newLevel.getDimension().getType());
         this.level = newLevel;
@@ -1022,20 +1022,20 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private @Nullable LevelChunk liveChunkAt(ClientChunkCache chunkSource, ChunkPos pos) {
-        LevelChunk chunk = chunkSource.method_17044(pos.x, pos.z, true, false);
+    private @Nullable Chunk liveChunkAt(ChunkProviderClient chunkSource, ChunkPos pos) {
+        Chunk chunk = chunkSource.getChunk(pos.x, pos.z, true, false);
         if (chunk == null || bobbyFilter.isBobbyChunk(chunk)) {
             return null;
         }
         // A client-networked chunk carries no status at this band (the constructor and the packet load never set one,
         // so getStatus returns EMPTY, a PROTOCHUNK type), and the codec serializes whatever getStatus returns. Promote
-        // it to the terminal LEVELCHUNK status (field_18865, "postprocessed") so the saved chunk's Status string loads
-        // as a full chunk without the mod rather than regenerating.
-        chunk.setStatus(ChunkStatus.field_18865);
+        // it to the terminal LEVELCHUNK status ("postprocessed") so the saved chunk's Status string loads as a full
+        // chunk without the mod rather than regenerating.
+        chunk.setStatus(ChunkStatus.POSTPROCESSED);
         return chunk;
     }
 
-    private void captureLoadedChunks(Minecraft minecraft, LocalPlayer player, ChunkPos anchor) {
+    private void captureLoadedChunks(Minecraft minecraft, EntityPlayerSP player, ChunkPos anchor) {
         captureSquareAround(minecraft, player, anchor);
         ChunkPos playerChunk = new ChunkPos(new BlockPos(player));
         if (!playerChunk.equals(anchor)) {
@@ -1043,21 +1043,21 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void captureSquareAround(Minecraft minecraft, LocalPlayer player, ChunkPos center) {
-        int radius = minecraft.options.renderDistance;
+    private void captureSquareAround(Minecraft minecraft, EntityPlayerSP player, ChunkPos center) {
+        int radius = minecraft.gameSettings.renderDistanceChunks;
         int plausibleMaxBlocks = SendRangeSampler.plausibleMaxBlocks(radius);
-        ClientChunkCache chunkSource = level().getChunkSource();
+        ChunkProviderClient chunkSource = level().getChunkProvider();
         ChunkCodec codec = adapter.chunkCodec();
 
         // The live client dimension id, which is what the overlay providers query the overlay under, so the overlay
         // index keys by this rather than the vanilla-mapped disk key.
-        String overlayDimension = DimensionType.getName(level().getDimension().getType()).toString();
+        String overlayDimension = DimensionType.getKey(level().getDimension().getType()).toString();
 
         RecaptureMode recaptureMode = config.recaptureChunks();
         int[] offsets = ringOffsets(radius);
         for (int i = 0; i < offsets.length; i += 2) {
             ChunkPos pos = new ChunkPos(center.x + offsets[i], center.z + offsets[i + 1]);
-            long posKey = pos.toLong();
+            long posKey = pos.asLong();
             if (captured.containsKey(pos)) {
                 continue;
             }
@@ -1065,14 +1065,14 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (revisit && !recaptureMode.overwritesRevisitedChunks()) {
                 continue;
             }
-            LevelChunk chunk = liveChunkAt(chunkSource, pos);
+            Chunk chunk = liveChunkAt(chunkSource, pos);
             if (chunk == null) {
                 continue;
             }
             if (!hasEncodeBudget()) {
                 break;
             }
-            assert chunk.getLevel() == level : "capture touched a chunk outside the bound MultiPlayerLevel";
+            assert chunk.getWorld() == level : "capture touched a chunk outside the bound WorldClient";
             // The snapshot stands alone in its own try because it is the only statement here whose failure
             // loses the chunk: past the buffer insert the terrain is already committed to flush, so a throw
             // costs this chunk's entity prime or its re-capture arm instead, which is a different loss and a
@@ -1112,7 +1112,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     void recordChunkCaptureLoss(ChunkPos pos, Throwable cause) {
         LongOpenHashSet counted = captureFailedByDimension.computeIfAbsent(targetDimension,
                 dimension -> new LongOpenHashSet());
-        if (counted.add(pos.toLong())) {
+        if (counted.add(pos.asLong())) {
             chunksCaptureFailed++;
             chunkCaptureLoss.lost(pos, cause);
         }
@@ -1122,7 +1122,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * The captured-chunk privacy gate holds by construction: this runs only for a chunk just added to
      * {@code allCaptured}.
      */
-    private void captureLoadedEntities(ChunkPos pos, LocalPlayer player, int plausibleMaxBlocks,
+    private void captureLoadedEntities(ChunkPos pos, EntityPlayerSP player, int plausibleMaxBlocks,
             String overlayDimensionId) {
         EntityPacketCapture capture = this.packetCapture;
         if (capture == null) {
@@ -1131,15 +1131,15 @@ public final class LiveCaptureSession implements CaptureController.Session {
         // An entity resting on the topmost placeable block has its box bottom exactly where a build-height bound stops,
         // and the intersection test is strict, so such a bound misses it. The result is narrowed to the chunk's own
         // column below, and vanilla keys a saved entity by that column alone.
-        AABB bounds = new AABB(pos.getMinBlockX(), -2048, pos.getMinBlockZ(),
-                pos.getMaxBlockX() + 1, 2048, pos.getMaxBlockZ() + 1);
-        for (Entity entity : level().getEntitiesOfClass(Entity.class, bounds, candidate -> true)) {
-            capture.primeSeed(entity, player.x, player.z, plausibleMaxBlocks, overlayDimensionId);
-            if (entity instanceof Player || capture.tracks(entity.getId())
+        AxisAlignedBB bounds = new AxisAlignedBB(pos.getXStart(), -2048, pos.getZStart(),
+                pos.getXEnd() + 1, 2048, pos.getZEnd() + 1);
+        for (Entity entity : level().getEntitiesWithinAABB(Entity.class, bounds, candidate -> true)) {
+            capture.primeSeed(entity, player.posX, player.posZ, plausibleMaxBlocks, overlayDimensionId);
+            if (entity instanceof EntityPlayer || capture.tracks(entity.getEntityId())
                     || !new ChunkPos(new BlockPos(entity)).equals(pos) || isDropped(entity)) {
                 continue;
             }
-            UUID uuid = entity.getUUID();
+            UUID uuid = entity.getUniqueID();
             if (shouldSaveEntity(entity)) {
                 reportCounts.addEntity(uuid);
                 primeRefusedEntities.remove(uuid);
@@ -1149,7 +1149,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (entityBuffer.chunkOf(uuid) != null) {
                 continue;
             }
-            CompoundTag tag = encodeSingleEntity(entity, pos, EntitySource.PRIMED);
+            NBTTagCompound tag = encodeSingleEntity(entity, pos, EntitySource.PRIMED);
             if (tag != null) {
                 entityBuffer.accumulate(uuid, pos, tag);
                 bufferedEntitySources.put(uuid, EntitySource.PRIMED);
@@ -1160,8 +1160,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private void recordSaved(UUID uuid, Entity entity) {
         savedEntities.add(uuid);
-        for (Entity passenger : entity.getIndirectPassengers()) {
-            savedEntities.add(passenger.getUUID());
+        for (Entity passenger : entity.getRecursivePassengers()) {
+            savedEntities.add(passenger.getUniqueID());
         }
     }
 
@@ -1186,20 +1186,20 @@ public final class LiveCaptureSession implements CaptureController.Session {
                     continue;
                 }
                 Entity entity = entityByUuid(uuid);
-                if (entity == null || !shouldSaveEntity(entity) || capture.tracks(entity.getId())
+                if (entity == null || !shouldSaveEntity(entity) || capture.tracks(entity.getEntityId())
                         || savedEntities.contains(uuid)) {
                     // Asked again here: one prime pass can reach a passenger before the vehicle whose tag nests it.
                     continue;
                 }
                 ChunkPos pos = new ChunkPos(new BlockPos(entity));
-                if (!allCaptured.contains(pos.toLong())) {
+                if (!allCaptured.contains(pos.asLong())) {
                     continue;
                 }
                 if (entityBuffer.chunkOf(uuid) != null) {
                     continue;
                 }
                 reportCounts.addEntity(uuid);
-                CompoundTag tag = encodeSingleEntity(entity, pos, EntitySource.PRIMED);
+                NBTTagCompound tag = encodeSingleEntity(entity, pos, EntitySource.PRIMED);
                 if (tag != null) {
                     entityBuffer.accumulate(uuid, pos, tag);
                     bufferedEntitySources.put(uuid, EntitySource.PRIMED);
@@ -1218,16 +1218,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private @Nullable Entity entityByUuid(UUID uuid) {
-        for (Entity entity : level().field_4541) {
-            if (entity.getUUID().equals(uuid)) {
+        for (Entity entity : level().loadedEntityList) {
+            if (entity.getUniqueID().equals(uuid)) {
                 return entity;
             }
         }
         return null;
     }
 
-    private void attachRecapture(LevelChunk chunk, ChunkPos pos) {
-        capturedThisTick.add(pos.toLong());
+    private void attachRecapture(Chunk chunk, ChunkPos pos) {
+        capturedThisTick.add(pos.asLong());
         rearmUnsaved(chunk);
     }
 
@@ -1236,7 +1236,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (dirtySet == null) {
             return;
         }
-        ClientChunkCache chunkSource = level().getChunkSource();
+        ChunkProviderClient chunkSource = level().getChunkProvider();
         ChunkCodec codec = adapter.chunkCodec();
         LongOpenHashSet reencodedThisTick = new LongOpenHashSet();
 
@@ -1249,11 +1249,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
         runFloorSlice(slice, codec, chunkSource, reencodedThisTick);
     }
 
-    private void pollDirtyChunks(ClientChunkCache chunkSource, LongOpenHashSet dirtySet) {
+    private void pollDirtyChunks(ChunkProviderClient chunkSource, LongOpenHashSet dirtySet) {
         for (ChunkPos pos : captured.keySet()) {
-            LevelChunk chunk = liveChunkAt(chunkSource, pos);
-            if (chunk != null && chunk.method_3893(false)) {
-                dirtySet.add(pos.toLong());
+            Chunk chunk = liveChunkAt(chunkSource, pos);
+            if (chunk != null && chunk.needsSaving(false)) {
+                dirtySet.add(pos.asLong());
             }
         }
     }
@@ -1261,7 +1261,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     /**
      * Replacing a buffered value never structurally modifies the key set, so iterating it directly is safe.
      */
-    private void recaptureEditZone(ChunkPos center, ChunkCodec codec, ClientChunkCache chunkSource,
+    private void recaptureEditZone(ChunkPos center, ChunkCodec codec, ChunkProviderClient chunkSource,
             LongOpenHashSet reencodedThisTick) {
         for (ChunkPos pos : captured.keySet()) {
             if (!RecapturePolicy.isInEditZone(pos.x, pos.z, center.x, center.z, EDIT_ZONE_RADIUS)) {
@@ -1275,7 +1275,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private void drainDirtySlice(LongOpenHashSet dirtySet, int slice, ChunkCodec codec,
-            ClientChunkCache chunkSource, LongOpenHashSet reencodedThisTick) {
+            ChunkProviderClient chunkSource, LongOpenHashSet reencodedThisTick) {
         if (slice <= 0 || dirtySet.isEmpty()) {
             return;
         }
@@ -1293,7 +1293,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void runFloorSlice(int slice, ChunkCodec codec, ClientChunkCache chunkSource,
+    private void runFloorSlice(int slice, ChunkCodec codec, ChunkProviderClient chunkSource,
             LongOpenHashSet reencodedThisTick) {
         for (int step = 0; step < slice; step++) {
             if (!hasEncodeBudget()) {
@@ -1309,13 +1309,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void reencode(ChunkPos pos, ChunkCodec codec, ClientChunkCache chunkSource,
+    private void reencode(ChunkPos pos, ChunkCodec codec, ChunkProviderClient chunkSource,
             LongOpenHashSet reencodedThisTick) {
-        long key = pos.toLong();
+        long key = pos.asLong();
         if (reencodedThisTick.contains(key) || capturedThisTick.contains(key)) {
             return;
         }
-        LevelChunk chunk = liveChunkAt(chunkSource, pos);
+        Chunk chunk = liveChunkAt(chunkSource, pos);
         if (!RecapturePolicy.shouldRecapture(captured.containsKey(pos), chunk != null)) {
             dirtyRemove(key); // a flushed chunk's stale dirty entry is dropped so the set stays bounded
             return;
@@ -1323,7 +1323,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (chunk == null) {
             return;
         }
-        assert chunk.getLevel() == level : "re-capture touched a chunk outside the bound MultiPlayerLevel";
+        assert chunk.getWorld() == level : "re-capture touched a chunk outside the bound WorldClient";
         try {
             captured.put(pos, codec.capture(chunk));
             reencodedThisTick.add(key);
@@ -1334,13 +1334,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    static void rearmUnsaved(LevelChunk chunk) {
-        chunk.setUnsaved(false);
+    static void rearmUnsaved(Chunk chunk) {
+        chunk.setModified(false);
         // The stamp is load-bearing, not bookkeeping. Nothing but the should-save query reads a client chunk's
         // last-save time, and without it that query's entity arm stays permanently true on a world older than 600
         // ticks, so the poll would silently re-flag every entity-bearing chunk every tick and spend the encode budget
         // re-encoding unchanged ones.
-        chunk.setLastSaveTime(chunk.getLevel().getGameTime());
+        chunk.setLastSaveTime(chunk.getWorld().getGameTime());
     }
 
     private void dirtyRemove(long key) {
@@ -1355,7 +1355,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         floorQueue.clear();
     }
 
-    private void reencodePendingInteractionChunks(ClientChunkCache chunkSource, ChunkCodec codec,
+    private void reencodePendingInteractionChunks(ChunkProviderClient chunkSource, ChunkCodec codec,
             LongOpenHashSet reencodedThisTick) {
         InteractionCapture capture = this.interactionCapture;
         if (capture == null) {
@@ -1432,17 +1432,17 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * confidently is DROPPED: mis-binding would write the wrong items onto a block or entity (a corrupt archive) while
      * an empty container is correct.
      */
-    private void captureOpenContainer(Minecraft minecraft, LocalPlayer player) {
-        AbstractContainerMenu menu = player.containerMenu;
-        if (menu == null || menu == player.inventoryMenu) {
+    private void captureOpenContainer(Minecraft minecraft, EntityPlayerSP player) {
+        Container menu = player.openContainer;
+        if (menu == null || menu == player.inventoryContainer) {
             association.close();
             stashChangeTracker.reset();
             openContainerId = NO_MENU;
             onContainerScreenClosed();
             return;
         }
-        if (menu.containerId != openContainerId) {
-            openContainerId = menu.containerId;
+        if (menu.windowId != openContainerId) {
+            openContainerId = menu.windowId;
             stashChangeTracker.reset();
             // Bind to the target the open resolved to, not the live crosshair: the crosshair keeps tracking the view
             // during the click-to-open round trip (no screen is open yet, so the camera is not frozen), so a nudge
@@ -1452,7 +1452,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             Entity entity = target.entity();
             boolean vehicleClaimsOpen = config.captureEntities()
                     && containerCapture.shouldClaimVehicleOpen(player, entity, target.vehicleIntent());
-            AbstractChestedHorse chestedAnimal = config.captureEntities()
+            AbstractChestHorse chestedAnimal = config.captureEntities()
                     ? containerCapture.chestedAnimal(menu)
                     : null;
             // Branch order is load-bearing: the chested-animal branch precedes the entity-vehicle branch.
@@ -1460,7 +1460,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             // by E while riding it soon after an unanswered click on a hopper minecart (size 5) would otherwise be
             // claimed by the vehicle branch and mis-merge the chest into the minecart. Only a mount menu names a
             // chested animal (no vehicle opens one), so peeling it off first cannot starve a vehicle capture.
-            if (menu instanceof MerchantMenu) {
+            if (menu instanceof ContainerMerchant) {
                 if (config.captureEntities()) {
                     bindOpenedMerchant(entity);
                 } else {
@@ -1468,7 +1468,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                     // the ender-chest toggle arm does, or the menu's slots stash onto a stale container's position.
                     association.close();
                 }
-            } else if (menu instanceof ChestMenu && containerCapture.isEnderChestAt(level(), block)) {
+            } else if (menu instanceof ContainerChest && containerCapture.isEnderChestAt(level(), block)) {
                 if (config.savePlayerEnderChest()) {
                     bindOpenedEnderChest(menu, player, block);
                 } else {
@@ -1492,10 +1492,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
             }
         }
         // Dispatch the stash by the remembered bind KIND, not the menu type: an ender chest, a chest minecart,
-        // and a normal chest are all a ChestMenu, so only the kind set at bind time tells them apart.
+        // and a normal chest are all a ContainerChest, so only the kind set at bind time tells them apart.
         association.boundPos().ifPresent(posKey -> {
             if (association.boundKind() == ContainerAssociation.BindKind.MERCHANT
-                    && menu instanceof MerchantMenu) {
+                    && menu instanceof ContainerMerchant) {
                 // The offers are disjoint from the three trade slots the change gate keys on, so re-stash every tick on
                 // its own path: a switch case behind the gate would drop a mid-open offers change and lose a whole
                 // villager whose offers packet lands after the open.
@@ -1510,7 +1510,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             }
             int page = 0;
             int[] data = MenuChangeTracker.NO_DATA;
-            if (!stashChangeTracker.changedSince(menu.slots, page, data)) {
+            if (!stashChangeTracker.changedSince(menu.inventorySlots, page, data)) {
                 return;
             }
             switch (association.boundKind()) {
@@ -1535,27 +1535,27 @@ public final class LiveCaptureSession implements CaptureController.Session {
         });
     }
 
-    private void bindOpenedContainer(AbstractContainerMenu menu, LocalPlayer player, @Nullable BlockPos target) {
+    private void bindOpenedContainer(Container menu, EntityPlayerSP player, @Nullable BlockPos target) {
         boolean atBlock = false;
         long posKey = 0L;
         int menuSlotCount = 0;
         int blockContainerSize = 0;
         if (target != null) {
             atBlock = true;
-            posKey = target.asLong();
+            posKey = target.toLong();
             menuSlotCount = ContainerCapture.countBlockSlots(menu, player);
-            if (level().getBlockEntity(target) instanceof BaseContainerBlockEntity) {
-                BaseContainerBlockEntity blockContainer = (BaseContainerBlockEntity) level().getBlockEntity(target);
-                blockContainerSize = blockContainer.getContainerSize();
+            if (level().getTileEntity(target) instanceof TileEntityLockable) {
+                TileEntityLockable blockContainer = (TileEntityLockable) level().getTileEntity(target);
+                blockContainerSize = blockContainer.getSizeInventory();
             }
         }
         OptionalLong bound = association.open(atBlock, posKey, menuSlotCount, blockContainerSize);
         if (bound.isPresent()) {
-            LOGGER.debug("bound open container to {}", BlockPos.method_10488(bound.getAsLong()));
+            LOGGER.debug("bound open container to {}", BlockPos.fromLong(bound.getAsLong()));
         } else if (target != null) {
             LOGGER.info("dropped open container at {}: menuSlots={}, blockContainerSize={}, chunkLoaded={}",
                     target, menuSlotCount, blockContainerSize,
-                    level().hasChunk(target.getX() >> 4, target.getZ() >> 4));
+                    level().getChunk(target.getX() >> 4, target.getZ() >> 4));
         }
     }
 
@@ -1563,25 +1563,25 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * The contents still come from the menu, as on every other leg: the client's ender container is never synced, so
      * only its size is trustworthy here.
      */
-    private void bindOpenedEnderChest(AbstractContainerMenu menu, LocalPlayer player, @Nullable BlockPos target) {
+    private void bindOpenedEnderChest(Container menu, EntityPlayerSP player, @Nullable BlockPos target) {
         boolean atBlock = false;
         long posKey = 0L;
         boolean blockIsEnderChest = false;
         int menuSlotCount = 0;
         if (target != null) {
             atBlock = true;
-            posKey = target.asLong();
-            blockIsEnderChest = level().getBlockEntity(target) instanceof EnderChestBlockEntity;
+            posKey = target.toLong();
+            blockIsEnderChest = level().getTileEntity(target) instanceof TileEntityEnderChest;
             menuSlotCount = ContainerCapture.countBlockSlots(menu, player);
         }
-        OptionalLong bound = association.openEnderChest(atBlock, posKey, menu instanceof ChestMenu,
-                blockIsEnderChest, menuSlotCount, player.getEnderChestInventory().getContainerSize());
+        OptionalLong bound = association.openEnderChest(atBlock, posKey, menu instanceof ContainerChest,
+                blockIsEnderChest, menuSlotCount, player.getInventoryEnderChest().getSizeInventory());
         if (bound.isPresent()) {
-            LOGGER.debug("bound open ender chest to {}", BlockPos.method_10488(bound.getAsLong()));
+            LOGGER.debug("bound open ender chest to {}", BlockPos.fromLong(bound.getAsLong()));
         }
     }
 
-    private void bindOpenedDoubleChest(AbstractContainerMenu menu, LocalPlayer player, @Nullable BlockPos target) {
+    private void bindOpenedDoubleChest(Container menu, EntityPlayerSP player, @Nullable BlockPos target) {
         boolean atBlock = false;
         boolean atRightHalf = false;
         long targetPosKey = 0L;
@@ -1589,45 +1589,45 @@ public final class LiveCaptureSession implements CaptureController.Session {
         int menuSlotCount = 0;
         int combinedContainerSize = 0;
         if (target != null) {
-            BlockState state = level().getBlockState(target);
-            ChestBlockEntity targetHalf = level().getBlockEntity(target) instanceof ChestBlockEntity
-                    ? (ChestBlockEntity) level().getBlockEntity(target)
+            IBlockState state = level().getBlockState(target);
+            TileEntityChest targetHalf = level().getTileEntity(target) instanceof TileEntityChest
+                    ? (TileEntityChest) level().getTileEntity(target)
                     : null;
             if (targetHalf != null
-                    && state.hasProperty(ChestBlock.TYPE) && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+                    && state.has(BlockChest.TYPE) && state.get(BlockChest.TYPE) != ChestType.SINGLE) {
                 atBlock = true;
-                atRightHalf = state.getValue(ChestBlock.TYPE) == ChestType.RIGHT;
-                targetPosKey = target.asLong();
-                BlockPos partner = target.relative(ChestBlock.getConnectedDirection(state));
-                partnerPosKey = partner.asLong();
+                atRightHalf = state.get(BlockChest.TYPE) == ChestType.RIGHT;
+                targetPosKey = target.toLong();
+                BlockPos partner = target.offset(BlockChest.getDirectionToAttached(state));
+                partnerPosKey = partner.toLong();
                 menuSlotCount = ContainerCapture.countBlockSlots(menu, player);
-                combinedContainerSize = targetHalf.getContainerSize();
-                if (level().getBlockEntity(partner) instanceof ChestBlockEntity) {
-                    ChestBlockEntity partnerBlockEntity = (ChestBlockEntity) level().getBlockEntity(partner);
-                    combinedContainerSize += partnerBlockEntity.getContainerSize();
+                combinedContainerSize = targetHalf.getSizeInventory();
+                if (level().getTileEntity(partner) instanceof TileEntityChest) {
+                    TileEntityChest partnerBlockEntity = (TileEntityChest) level().getTileEntity(partner);
+                    combinedContainerSize += partnerBlockEntity.getSizeInventory();
                 }
             }
         }
         if (association.openDoubleChest(atBlock, atRightHalf, targetPosKey, partnerPosKey,
                 menuSlotCount, combinedContainerSize)) {
-            LOGGER.debug("bound double chest at {} + {}", BlockPos.method_10488(targetPosKey),
-                    BlockPos.method_10488(partnerPosKey));
+            LOGGER.debug("bound double chest at {} + {}", BlockPos.fromLong(targetPosKey),
+                    BlockPos.fromLong(partnerPosKey));
         }
     }
 
-    private void bindOpenedEntityContainer(AbstractContainerMenu menu, LocalPlayer player, @Nullable Entity target) {
+    private void bindOpenedEntityContainer(Container menu, EntityPlayerSP player, @Nullable Entity target) {
         boolean atEntity = false;
         boolean entityIsVehicle = false;
         int menuSlotCount = 0;
         int entityContainerSize = 0;
         UUID uuid = null;
-        Entity vehicle = target instanceof AbstractMinecartContainer ? target : player.getVehicle();
-        if (vehicle instanceof AbstractMinecartContainer) {
-            AbstractMinecartContainer containerVehicle = (AbstractMinecartContainer) vehicle;
+        Entity vehicle = target instanceof EntityMinecartContainer ? target : player.getRidingEntity();
+        if (vehicle instanceof EntityMinecartContainer) {
+            EntityMinecartContainer containerVehicle = (EntityMinecartContainer) vehicle;
             atEntity = true;
             entityIsVehicle = true;
-            entityContainerSize = containerVehicle.getContainerSize();
-            uuid = vehicle.getUUID();
+            entityContainerSize = containerVehicle.getSizeInventory();
+            uuid = vehicle.getUniqueID();
             menuSlotCount = ContainerCapture.countBlockSlots(menu, player);
         }
         if (association.openEntityContainer(atEntity, entityIsVehicle, menuSlotCount, entityContainerSize)
@@ -1637,12 +1637,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void bindOpenedChestedAnimal(AbstractContainerMenu menu, LocalPlayer player,
-            AbstractChestedHorse animal) {
+    private void bindOpenedChestedAnimal(Container menu, EntityPlayerSP player,
+            AbstractChestHorse animal) {
         int entityChestSize = animal.getInventoryColumns() * 3;
         int menuChestSlotCount = ContainerCapture.countChestSlots(menu, player);
         if (association.openChestedAnimal(true, true, menuChestSlotCount, entityChestSize)) {
-            UUID uuid = animal.getUUID();
+            UUID uuid = animal.getUniqueID();
             boundEntityUuid = uuid;
             LOGGER.debug("bound open chested animal to {}", uuid);
         }
@@ -1654,33 +1654,33 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * can land after the open.
      */
     private void bindOpenedMerchant(@Nullable Entity target) {
-        if (association.openMerchant(target instanceof Villager, true)
-                && target instanceof Villager) {
-            Villager villager = (Villager) target;
-            boundEntityUuid = villager.getUUID();
-            LOGGER.debug("bound open merchant to {}", villager.getUUID());
+        if (association.openMerchant(target instanceof EntityVillager, true)
+                && target instanceof EntityVillager) {
+            EntityVillager villager = (EntityVillager) target;
+            boundEntityUuid = villager.getUniqueID();
+            LOGGER.debug("bound open merchant to {}", villager.getUniqueID());
         }
     }
 
     @SuppressWarnings("NullAway") // getKey is non-null for a live block entity's registered type
     private @Nullable String liveBlockEntityTypeId(BlockPos pos) {
-        BlockEntity blockEntity = level().getBlockEntity(pos);
+        TileEntity blockEntity = level().getTileEntity(pos);
         if (blockEntity == null) {
             return null;
         }
-        return Registry.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString();
+        return IRegistry.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString();
     }
 
-    void stashOpenedBlock(Map<BlockPos, StashHolder> stash, BlockPos pos, CompoundTag holder,
+    void stashOpenedBlock(Map<BlockPos, StashHolder> stash, BlockPos pos, NBTTagCompound holder,
             @Nullable String liveTypeId, String countKey) {
         if (liveTypeId != null) {
             holder.putString("wdl_block_entity_id", liveTypeId);
         }
         boolean saved = openIsSaved(pos, holder, liveTypeId);
         if (saved) {
-            capturedBlockKeys.add(pos.asLong());
+            capturedBlockKeys.add(pos.toLong());
             if (liveTypeId != null) {
-                capturedBlockTypes.put(pos.asLong(), liveTypeId);
+                capturedBlockTypes.put(pos.toLong(), liveTypeId);
             }
             reportCounts.addContainer(countKey);
         } else if (!containerNotSavedShown) {
@@ -1694,7 +1694,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private boolean openIsSaved(BlockPos pos, CompoundTag holder, @Nullable String liveTypeId) {
+    private boolean openIsSaved(BlockPos pos, NBTTagCompound holder, @Nullable String liveTypeId) {
         ChunkPos chunk = new ChunkPos(pos);
         ChunkSnapshotSource snapshot = captured.get(chunk);
         if (snapshot != null) {
@@ -1703,13 +1703,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
             }
             return ChunkFlushPlan.holderLandsAt(snapshot, pos, holder);
         }
-        if (!allCaptured.contains(chunk.toLong())) {
+        if (!allCaptured.contains(chunk.asLong())) {
             return true;
         }
         if (config.recaptureChunks().overwritesRevisitedChunks()) {
             return true;
         }
-        return ChunkFlushPlan.writtenMatch(writtenBlockEntityTypes, pos.asLong(), liveTypeId);
+        return ChunkFlushPlan.writtenMatch(writtenBlockEntityTypes, pos.toLong(), liveTypeId);
     }
 
     void onContainerScreenClosed() {
@@ -1720,36 +1720,36 @@ public final class LiveCaptureSession implements CaptureController.Session {
         containerNotSavedPending = false;
     }
 
-    private void stashContainerItems(AbstractContainerMenu menu, LocalPlayer player, long posKey) {
-        CompoundTag holder = containerCapture.captureBlockSlots(menu, player);
+    private void stashContainerItems(Container menu, EntityPlayerSP player, long posKey) {
+        NBTTagCompound holder = containerCapture.captureBlockSlots(menu, player);
         if (holder != null) {
-            BlockPos pos = BlockPos.method_10488(posKey);
+            BlockPos pos = BlockPos.fromLong(posKey);
             stashOpenedBlock(containerStash, pos, holder, liveBlockEntityTypeId(pos), "b:" + posKey);
         }
     }
 
-    private void stashDoubleChestItems(AbstractContainerMenu menu, LocalPlayer player) {
+    private void stashDoubleChestItems(Container menu, EntityPlayerSP player) {
         OptionalLong first = association.boundPos();
         OptionalLong second = association.boundSecondaryPos();
         if (!first.isPresent() || !second.isPresent()) {
             return;
         }
         int half = ContainerCapture.countBlockSlots(menu, player) / 2;
-        CompoundTag firstHolder = containerCapture.captureHalfSlots(menu, player, 0, half);
-        CompoundTag secondHolder = containerCapture.captureHalfSlots(menu, player, half, 2 * half);
+        NBTTagCompound firstHolder = containerCapture.captureHalfSlots(menu, player, 0, half);
+        NBTTagCompound secondHolder = containerCapture.captureHalfSlots(menu, player, half, 2 * half);
         String countKey = "d:" + first.getAsLong();
         if (firstHolder != null) {
-            BlockPos firstPos = BlockPos.method_10488(first.getAsLong());
+            BlockPos firstPos = BlockPos.fromLong(first.getAsLong());
             stashOpenedBlock(containerStash, firstPos, firstHolder, liveBlockEntityTypeId(firstPos), countKey);
         }
         if (secondHolder != null) {
-            BlockPos secondPos = BlockPos.method_10488(second.getAsLong());
+            BlockPos secondPos = BlockPos.fromLong(second.getAsLong());
             stashOpenedBlock(containerStash, secondPos, secondHolder, liveBlockEntityTypeId(secondPos), countKey);
         }
     }
 
-    private void stashEnderItems(AbstractContainerMenu menu, LocalPlayer player) {
-        CompoundTag holder = containerCapture.captureBlockSlots(menu, player);
+    private void stashEnderItems(Container menu, EntityPlayerSP player) {
+        NBTTagCompound holder = containerCapture.captureBlockSlots(menu, player);
         if (holder != null) {
             enderChestStash = holder;
             // One shared inventory, so one fixed id: the set counts it once however often it is stashed.
@@ -1757,12 +1757,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void stashEntityContainerItems(AbstractContainerMenu menu, LocalPlayer player) {
+    private void stashEntityContainerItems(Container menu, EntityPlayerSP player) {
         UUID uuid = boundEntityUuid;
         if (uuid == null) {
             return;
         }
-        CompoundTag holder = containerCapture.captureBlockSlots(menu, player);
+        NBTTagCompound holder = containerCapture.captureBlockSlots(menu, player);
         if (holder != null) {
             entityContainerStash.put(uuid, holder);
             reportCounts.addContainer("v:" + uuid);
@@ -1770,12 +1770,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void stashChestedAnimalItems(AbstractContainerMenu menu, LocalPlayer player) {
+    private void stashChestedAnimalItems(Container menu, EntityPlayerSP player) {
         UUID uuid = boundEntityUuid;
         if (uuid == null) {
             return;
         }
-        CompoundTag holder = containerCapture.captureChestSlots(menu, player);
+        NBTTagCompound holder = containerCapture.captureChestSlots(menu, player);
         if (holder != null) {
             entityContainerStash.put(uuid, holder);
             reportCounts.addContainer("a:" + uuid);
@@ -1795,15 +1795,15 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (uuid == null || merchantEncodeFailed.contains(uuid)) {
             return;
         }
-        Screen screen = Minecraft.getInstance().screen;
-        if (!(screen instanceof MerchantScreen)) {
+        GuiScreen screen = Minecraft.getInstance().currentScreen;
+        if (!(screen instanceof GuiMerchant)) {
             return;
         }
-        class_1145 offers = ((MerchantScreen) screen).method_1160().method_3545(Minecraft.getInstance().player);
+        MerchantRecipeList offers = ((GuiMerchant) screen).getMerchant().getRecipes(Minecraft.getInstance().player);
         if (offers == null || offers.isEmpty()) {
             return;
         }
-        CompoundTag holder;
+        NBTTagCompound holder;
         try {
             holder = MerchantOfferCapture.serialize(offers);
         } catch (RuntimeException e) {
@@ -1828,13 +1828,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
             flushBuffer(activeWriter, true, 0, 0, 0);
             return;
         }
-        int keepHot = Minecraft.getInstance().options.renderDistance + KEEP_HOT_MARGIN;
+        int keepHot = Minecraft.getInstance().gameSettings.renderDistanceChunks + KEEP_HOT_MARGIN;
         flushBuffer(activeWriter, false, hotCenter.x, hotCenter.z, keepHot);
     }
 
     @Override
     public void finish() {
-        completeThroughWriter(runnable -> Minecraft.getInstance().method_6635(runnable), this::finishCapture);
+        completeThroughWriter(runnable -> Minecraft.getInstance().addScheduledTask(runnable), this::finishCapture);
     }
 
     @Override
@@ -1865,15 +1865,15 @@ public final class LiveCaptureSession implements CaptureController.Session {
         // Save-time re-capture burst: refresh the player's immediate area one last time so a just-placed block or
         // edited sign is current at save, the freshness guarantee the coarse-cadence edit zone leaves to here.
         Minecraft minecraft = Minecraft.getInstance();
-        LocalPlayer player = minecraft.player;
-        if (config.recaptureChunks().refreshesHotChunks() && player != null && minecraft.level == level()) {
+        EntityPlayerSP player = minecraft.player;
+        if (config.recaptureChunks().refreshesHotChunks() && player != null && minecraft.world == level()) {
             capturedThisTick.clear();
             LongOpenHashSet reencodedThisTick = new LongOpenHashSet();
             ChunkPos anchor = new ChunkPos(new BlockPos(anchorEntity(minecraft, player)));
-            recaptureEditZone(anchor, adapter.chunkCodec(), level().getChunkSource(), reencodedThisTick);
+            recaptureEditZone(anchor, adapter.chunkCodec(), level().getChunkProvider(), reencodedThisTick);
             // Re-encode any still-loaded pending-candidate chunk outside the edit zone, so the reconcile gate reads a
             // post-ack snapshot rather than a stale-present one and cannot persist content the player just reverted.
-            reencodePendingInteractionChunks(level().getChunkSource(), adapter.chunkCodec(), reencodedThisTick);
+            reencodePendingInteractionChunks(level().getChunkProvider(), adapter.chunkCodec(), reencodedThisTick);
         }
         detachRecapture();
         deactivateInteractionCapture();
@@ -1933,7 +1933,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void discardDroppedStashEntries(Map<UUID, CompoundTag> stash, Map<UUID, CompoundTag> folded,
+    private void discardDroppedStashEntries(Map<UUID, NBTTagCompound> stash, Map<UUID, NBTTagCompound> folded,
             String... containerPrefixes) {
         Iterator<UUID> uuids = stash.keySet().iterator();
         while (uuids.hasNext()) {
@@ -1968,7 +1968,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 + "while connected captures the player again", surface);
     }
 
-    private void drainToWriter(AsyncSaveWriter activeWriter, Minecraft minecraft, @Nullable LocalPlayer player,
+    private void drainToWriter(AsyncSaveWriter activeWriter, Minecraft minecraft, @Nullable EntityPlayerSP player,
             long finishStartNanos) {
         // Stop the inbound tee before the finish drain so no spawn arrives mid-drain to be left unwritten and
         // uncounted; the drain and the reconciliation then see a settled accumulator.
@@ -2009,8 +2009,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 (liveStateNanos - finishStartNanos) / 1_000_000L, (drainDoneNanos - finishStartNanos) / 1_000_000L);
     }
 
-    private void captureLiveClientState(Minecraft minecraft, @Nullable LocalPlayer player) {
-        if (player != null && minecraft.level == level()) {
+    private void captureLiveClientState(Minecraft minecraft, @Nullable EntityPlayerSP player) {
+        if (player != null && minecraft.world == level()) {
             // The mount is player-state, so this is not gated on captureEntities.
             prepareRootVehicleCapture(player);
             this.capturedPlayer = failSoft("player", () -> assembleCapturedPlayer(player, minecraft));
@@ -2028,8 +2028,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
         // Deliberately outside the guard above, so an icon can still survive a finish already too late for the player
         // record.
-        ServerData iconServer = minecraft.getCurrentServer();
-        String iconB64 = iconServer != null ? iconServer.getIconB64() : null;
+        ServerData iconServer = minecraft.getCurrentServerData();
+        String iconB64 = iconServer != null ? iconServer.getBase64EncodedIconData() : null;
         this.reportIconBytes = iconB64 != null ? Base64.getDecoder().decode(iconB64) : null;
     }
 
@@ -2307,39 +2307,39 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void prepareRootVehicleCapture(LocalPlayer player) {
+    private void prepareRootVehicleCapture(EntityPlayerSP player) {
         if (!player.isPassenger()) {
             return;
         }
         // Everything fallible is inside the try, including the vehicle-tree traversals: a modded Entity could override
-        // getVehicle/getRootVehicle/hasOnePlayerPassenger to throw, and any throw here must not propagate into
+        // getRidingEntity/getLowestRidingEntity/isOnePlayerRiding to throw, and any throw here must not propagate into
         // finish().
         try {
-            Entity root = player.getRootVehicle();
-            Entity direct = player.getVehicle();
-            if (direct == null || root == player || !root.hasOnePlayerPassenger()) {
+            Entity root = player.getLowestRidingEntity();
+            Entity direct = player.getRidingEntity();
+            if (direct == null || root == player || !root.isOnePlayerRiding()) {
                 return;
             }
             if (isDropped(root)) {
                 return;
             }
             Set<UUID> excluded = new HashSet<>();
-            if (!(root instanceof Player)) {
-                excluded.add(root.getUUID());
+            if (!(root instanceof EntityPlayer)) {
+                excluded.add(root.getUniqueID());
             }
-            for (Entity entity : root.getIndirectPassengers()) {
-                if (!(entity instanceof Player)) {
-                    excluded.add(entity.getUUID());
+            for (Entity entity : root.getRecursivePassengers()) {
+                if (!(entity instanceof EntityPlayer)) {
+                    excluded.add(entity.getUniqueID());
                 }
             }
-            CompoundTag entityTag = adapter.entitySink().captureRootVehicle(root, config.forceMobPersistence(),
+            NBTTagCompound entityTag = adapter.entitySink().captureRootVehicle(root, config.forceMobPersistence(),
                     playerIds);
             if (entityTag == null) {
                 return;
             }
             entityTag = foldRidingVehicleContents(entityTag);
             excludedRootVehicleUuids.addAll(excluded);
-            this.rootVehicleAttach = direct.getUUID();
+            this.rootVehicleAttach = direct.getUniqueID();
             this.rootVehicleTag = entityTag;
         } catch (RuntimeException e) {
             LOGGER.warn("skipping the ridden vehicle capture: the player loads without a mount", e);
@@ -2352,13 +2352,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * opened need not be that root, and while the player rides, the finish writes that tree nowhere else. Draining the
      * stash entry keeps the finish-time "contents not saved" warning from counting it.
      */
-    CompoundTag foldRidingVehicleContents(CompoundTag vehicleTag) {
-        CompoundTag result = vehicleTag.copy();
+    NBTTagCompound foldRidingVehicleContents(NBTTagCompound vehicleTag) {
+        NBTTagCompound result = vehicleTag.copy();
         // The entity write never sees this tree, dropExcludedRootVehicles having removed it, so the scrub the flush
         // applies to every other merchant has to be repeated here or a merchant riding with the player is the one
         // that reaches the archive still carrying what the client made up for it.
         inventedMerchantOffersDropped += MerchantOfferScrub.stripInventedOffersFromRecord(result);
-        for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(result).entrySet()) {
+        for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(result).entrySet()) {
             foldEntityContents(node.getKey(), node.getValue());
         }
         if (!config.saveItemCoordinates()) {
@@ -2367,8 +2367,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         return result;
     }
 
-    private void foldEntityContents(UUID uuid, CompoundTag entityTag) {
-        CompoundTag holder = entityContainerStash.remove(uuid);
+    private void foldEntityContents(UUID uuid, NBTTagCompound entityTag) {
+        NBTTagCompound holder = entityContainerStash.remove(uuid);
         boolean fromRetention = holder == null;
         if (holder == null) {
             // Use the retained object itself and never a copy of it: the guard below is keyed on identity, and a copy
@@ -2396,16 +2396,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private CapturedPlayer assembleCapturedPlayer(LocalPlayer player, Minecraft minecraft) {
+    private CapturedPlayer assembleCapturedPlayer(EntityPlayerSP player, Minecraft minecraft) {
         return assemblePlayer(player, minecraft, adapter.playerSink().capturePlayer(player));
     }
 
-    private CapturedPlayer assembleSalvagedPlayer(LocalPlayer player, Minecraft minecraft) {
+    private CapturedPlayer assembleSalvagedPlayer(EntityPlayerSP player, Minecraft minecraft) {
         return assemblePlayer(player, minecraft,
                 adapter.playerSink().captureInventory(player.inventory, currentDataVersion()));
     }
 
-    private CapturedPlayer assemblePlayer(LocalPlayer player, Minecraft minecraft, CompoundTag raw) {
+    private CapturedPlayer assemblePlayer(EntityPlayerSP player, Minecraft minecraft, NBTTagCompound raw) {
         Entity anchor = captureAnchor(player, anchorEntity(minecraft, player));
         PlayerTag.applyStripKnobs(raw, config.savePlayerInventory(), config.savePlayerEnderChest());
         PlayerTag.stripDeathLocation(raw);
@@ -2418,18 +2418,18 @@ public final class LiveCaptureSession implements CaptureController.Session {
         MapArchive archive = this.mapArchive;
         if (archive != null) {
             archive.remap(raw, "Inventory");
-            if (raw.get("equipment") instanceof CompoundTag) {
-                CompoundTag equipment = (CompoundTag) raw.get("equipment");
-                for (String slot : equipment.getAllKeys()) {
-                    if (equipment.get(slot) instanceof CompoundTag) {
-                        CompoundTag item = (CompoundTag) equipment.get(slot);
+            if (raw.get("equipment") instanceof NBTTagCompound) {
+                NBTTagCompound equipment = (NBTTagCompound) raw.get("equipment");
+                for (String slot : equipment.keySet()) {
+                    if (equipment.get(slot) instanceof NBTTagCompound) {
+                        NBTTagCompound item = (NBTTagCompound) equipment.get(slot);
                         archive.remapItem(item);
                     }
                 }
             }
         }
         PlayerTag.setDimension(raw, targetDimension);
-        PlayerTag.setPosition(raw, new BlockPos(anchor), anchor.yRot, anchor.xRot);
+        PlayerTag.setPosition(raw, new BlockPos(anchor), anchor.rotationYaw, anchor.rotationPitch);
         if (config.savePlayerEnderChest()) {
             if (enderChestStash != null) {
                 if (!config.saveItemCoordinates()) {
@@ -2451,37 +2451,37 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
         GameType gameType = GameType.CREATIVE;
         if (!config.worldOutput().overrideWorldDefaults() || !config.worldOutput().openInCreative()) {
-            MultiPlayerGameMode gameMode = minecraft.gameMode;
+            PlayerControllerMP gameMode = minecraft.playerController;
             if (gameMode == null) {
                 noteLivePlayerStateLost("game mode");
             }
-            gameType = gameMode != null ? gameMode.getPlayerMode() : GameType.SURVIVAL;
+            gameType = gameMode != null ? gameMode.getCurrentGameType() : GameType.SURVIVAL;
             if (gameType == GameType.SPECTATOR) {
                 // Vanilla applies the saved game type to every opener, so a spectator stamp opens the world in
                 // spectator.
                 gameType = GameType.SURVIVAL;
             }
         }
-        Difficulty difficulty = level().getLevelData().getDifficulty();
-        return new CapturedPlayer(raw, new BlockPos(anchor), anchor.yRot, anchor.xRot,
+        EnumDifficulty difficulty = level().getWorldInfo().getDifficulty();
+        return new CapturedPlayer(raw, new BlockPos(anchor), anchor.rotationYaw, anchor.rotationPitch,
                 targetDimension, gameType, difficulty);
     }
 
-    private CapturedProgress assembleCapturedProgress(LocalPlayer player, Minecraft minecraft) {
+    private CapturedProgress assembleCapturedProgress(EntityPlayerSP player, Minecraft minecraft) {
         int dataVersion = currentDataVersion();
         byte[] advancements = null;
         if (config.captureAdvancements()) {
             // Per-surface fail-soft: an advancement-encode throw nulls only this blob, so the sibling stats surface
             // still lands.
             advancements = failSoft("advancements", () -> {
-                ClientPacketListener connection = minecraft.getConnection();
+                NetHandlerPlayClient connection = minecraft.getConnection();
                 if (connection == null) {
                     noteLivePlayerStateLost("advancements");
                     // Null, not an empty blob: the writer skips a null surface and writes an empty one, so
                     // serializing nothing here would overwrite a resume's prior advancements.
                     return null;
                 }
-                Map<String, AdvancementProgress> byId = AdvancementSnapshot.byId(connection.getAdvancements());
+                Map<String, AdvancementProgress> byId = AdvancementSnapshot.byId(connection.getAdvancementManager());
                 return PlayerProgressSerializer.advancementsJson(byId, dataVersion);
             });
         }
@@ -2492,24 +2492,24 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (captureStatistics && stats == null) {
             LOGGER.warn("statistics not captured: no stats reply received before finish");
         }
-        return new CapturedProgress(player.getUUID(), singleplayerId(minecraft), advancements, stats);
+        return new CapturedProgress(player.getUniqueID(), singleplayerId(minecraft), advancements, stats);
     }
 
     private static UUID singleplayerId(Minecraft minecraft) {
-        return SingleplayerId.of(minecraft.getUser());
+        return SingleplayerId.of(minecraft.getSession());
     }
 
     private static PlayerIds resolvePlayerIds(Minecraft minecraft) {
-        return new PlayerIds(Objects.requireNonNull(minecraft.player).getUUID(), singleplayerId(minecraft));
+        return new PlayerIds(Objects.requireNonNull(minecraft.player).getUniqueID(), singleplayerId(minecraft));
     }
 
-    private static PlayerEntityIds playersInView(Minecraft minecraft, MultiPlayerLevel level) {
-        LocalPlayer downloader = Objects.requireNonNull(minecraft.player);
+    private static PlayerEntityIds playersInView(Minecraft minecraft, WorldClient level) {
+        EntityPlayerSP downloader = Objects.requireNonNull(minecraft.player);
         PlayerEntityIds players = new PlayerEntityIds();
-        players.login(downloader.getId());
-        for (Player other : level.field_4544) {
+        players.login(downloader.getEntityId());
+        for (EntityPlayer other : level.playerEntities) {
             if (other != downloader) {
-                players.add(other.getId());
+                players.add(other.getEntityId());
             }
         }
         return players;
@@ -2528,8 +2528,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * archive-remapped from the prior session, so they are not re-remapped. Fail-soft: a missing or unreadable prior
      * player leaves the (empty) fresh ender chest rather than aborting the player assembly.
      */
-    private void carryForwardPriorEnderChest(CompoundTag raw) {
-        CompoundTag priorPlayer = readPriorPlayerTag();
+    private void carryForwardPriorEnderChest(NBTTagCompound raw) {
+        NBTTagCompound priorPlayer = readPriorPlayerTag();
         if (priorPlayer == null) {
             return;
         }
@@ -2543,15 +2543,15 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * {@code scrub(raw, key)}, a no-op on a compound, and not {@code scrubEntity(raw)}, which does not descend a
      * {@code RootVehicle} child); the prior session already map-remapped it, so it is not re-remapped.
      */
-    private void restorePriorMountContents(CompoundTag raw) {
-        CompoundTag priorPlayer = readPriorPlayerTag();
+    private void restorePriorMountContents(NBTTagCompound raw) {
+        NBTTagCompound priorPlayer = readPriorPlayerTag();
         if (priorPlayer == null) {
             return;
         }
         if (PlayerTag.restorePriorMountContents(priorPlayer, raw) && !config.saveItemCoordinates()
-                && raw.get("RootVehicle") instanceof CompoundTag
-                && ((CompoundTag) raw.get("RootVehicle")).get("Entity") instanceof CompoundTag) {
-            CompoundTag entity = (CompoundTag) ((CompoundTag) raw.get("RootVehicle")).get("Entity");
+                && raw.get("RootVehicle") instanceof NBTTagCompound
+                && ((NBTTagCompound) raw.get("RootVehicle")).get("Entity") instanceof NBTTagCompound) {
+            NBTTagCompound entity = (NBTTagCompound) ((NBTTagCompound) raw.get("RootVehicle")).get("Entity");
             ItemLocationScrub.scrubEntity(entity);
         }
     }
@@ -2562,7 +2562,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * disconnect flush, a failed assembly or a crash); the entity chunks fill only what it leaves empty. Swapping them
      * lets the entity-chunk copy take any node both hold, since each carries only into a node that is still empty.
      */
-    void restoreSeatedMountContents(CompoundTag raw) {
+    void restoreSeatedMountContents(NBTTagCompound raw) {
         restorePriorMountContents(raw);
         restoreRecoveredMountContents(raw);
     }
@@ -2570,19 +2570,19 @@ public final class LiveCaptureSession implements CaptureController.Session {
     /**
      * Scrubbed like the sibling and not re-remapped, the banked copy having come off disk already remapped.
      */
-    private void restoreRecoveredMountContents(CompoundTag raw) {
-        Tag rawRootVehicle = raw.get("RootVehicle");
-        if (!(rawRootVehicle instanceof CompoundTag)) {
+    private void restoreRecoveredMountContents(NBTTagCompound raw) {
+        INBTBase rawRootVehicle = raw.get("RootVehicle");
+        if (!(rawRootVehicle instanceof NBTTagCompound)) {
             return;
         }
-        Tag rawEntity = ((CompoundTag) rawRootVehicle).get("Entity");
-        if (!(rawEntity instanceof CompoundTag)) {
+        INBTBase rawEntity = ((NBTTagCompound) rawRootVehicle).get("Entity");
+        if (!(rawEntity instanceof NBTTagCompound)) {
             return;
         }
-        CompoundTag entity = (CompoundTag) rawEntity;
+        NBTTagCompound entity = (NBTTagCompound) rawEntity;
         boolean restored = false;
-        for (Map.Entry<UUID, CompoundTag> node : EntityTreeWalk.byUuid(entity).entrySet()) {
-            CompoundTag recovered = recoveredEntityContent.holderFor(node.getKey());
+        for (Map.Entry<UUID, NBTTagCompound> node : EntityTreeWalk.byUuid(entity).entrySet()) {
+            NBTTagCompound recovered = recoveredEntityContent.holderFor(node.getKey());
             if (recovered != null) {
                 restored |= NbtMerge.carryList(recovered, node.getValue(), "Items");
             }
@@ -2608,12 +2608,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (target.mode() != DownloadMode.RESUME) {
             return;
         }
-        CompoundTag priorPlayer = readPriorPlayerTag();
-        CompoundTag priorRoot = priorPlayer != null && priorPlayer.get("RootVehicle") instanceof CompoundTag
-                ? (CompoundTag) priorPlayer.get("RootVehicle")
+        NBTTagCompound priorPlayer = readPriorPlayerTag();
+        NBTTagCompound priorRoot = priorPlayer != null && priorPlayer.get("RootVehicle") instanceof NBTTagCompound
+                ? (NBTTagCompound) priorPlayer.get("RootVehicle")
                 : null;
-        CompoundTag priorEntity = priorRoot != null && priorRoot.get("Entity") instanceof CompoundTag
-                ? (CompoundTag) priorRoot.get("Entity")
+        NBTTagCompound priorEntity = priorRoot != null && priorRoot.get("Entity") instanceof NBTTagCompound
+                ? (NBTTagCompound) priorRoot.get("Entity")
                 : null;
         if (priorPlayer == null || priorRoot == null || priorEntity == null) {
             return;
@@ -2636,7 +2636,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 recordResumedMountLoss("its prior tag carries no readable position");
                 return;
             }
-            CompoundTag envelope = adapter.entitySink().encodeChunk(ImmutableList.of(priorEntity.copy()), pos);
+            NBTTagCompound envelope = adapter.entitySink().encodeChunk(ImmutableList.of(priorEntity.copy()), pos);
             if (envelope == null) {
                 recordResumedMountLoss("the entity sink refused its tag");
                 return;
@@ -2656,18 +2656,18 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 + "contents the previous download archived in it are absent from the save", reason);
     }
 
-    private @Nullable ChunkPos mountEntityChunk(CompoundTag entity) {
-        ListTag pos = entity.getList("Pos", 6);
+    private @Nullable ChunkPos mountEntityChunk(NBTTagCompound entity) {
+        NBTTagList pos = entity.getList("Pos", 6);
         if (pos.size() < 3) {
             return null;
         }
         double x = pos.getDouble(0);
         double y = pos.getDouble(1);
         double z = pos.getDouble(2);
-        return new ChunkPos(new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z)));
+        return new ChunkPos(new BlockPos(MathHelper.floor(x), MathHelper.floor(y), MathHelper.floor(z)));
     }
 
-    private @Nullable CompoundTag readPriorPlayerTag() {
+    private @Nullable NBTTagCompound readPriorPlayerTag() {
         Path file = levelDatFile;
         if (file == null) {
             return null;
@@ -2680,14 +2680,14 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private @Nullable CompoundTag readPriorData() throws IOException {
+    private @Nullable NBTTagCompound readPriorData() throws IOException {
         Path file = levelDatFile;
         if (file == null || !Files.exists(file)) {
             return null;
         }
         try (InputStream input = Files.newInputStream(file)) {
-            CompoundTag root = NbtIo.readCompressed(input);
-            return root.get("Data") instanceof CompoundTag ? (CompoundTag) root.get("Data") : null;
+            NBTTagCompound root = CompressedStreamTools.readCompressed(input);
+            return root.get("Data") instanceof NBTTagCompound ? (NBTTagCompound) root.get("Data") : null;
         }
     }
 
@@ -2699,9 +2699,9 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (target.mode() != DownloadMode.RESUME || !config.savePlayerEnderChest()) {
             return;
         }
-        CompoundTag priorPlayer = readPriorPlayerTag();
-        if (priorPlayer != null && priorPlayer.get("EnderItems") instanceof ListTag
-                && !((ListTag) priorPlayer.get("EnderItems")).isEmpty()) {
+        NBTTagCompound priorPlayer = readPriorPlayerTag();
+        if (priorPlayer != null && priorPlayer.get("EnderItems") instanceof NBTTagList
+                && !((NBTTagList) priorPlayer.get("EnderItems")).isEmpty()) {
             recoveredScan.markEnderRecovered();
         }
     }
@@ -2715,7 +2715,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private @Nullable String readPriorLevelName() {
         try {
-            CompoundTag data = readPriorData();
+            NBTTagCompound data = readPriorData();
             if (data != null) {
                 return data.contains("LevelName") ? data.getString("LevelName") : null;
             }
@@ -2747,21 +2747,21 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private @Nullable Tag resolveMapImage(int sessionId) {
-        MapItemSavedData saved = MapItem.method_16115(level(), "map_" + sessionId);
+    private @Nullable INBTBase resolveMapImage(int sessionId) {
+        MapData saved = ItemMap.loadMapData(level(), "map_" + sessionId);
         if (saved == null) {
             return null;
         }
-        Tag mapTag = adapter.mapSink().serializeMap(saved);
-        if (config.lockDownloadedMaps() && mapTag instanceof CompoundTag) {
-            ((CompoundTag) mapTag).putBoolean("locked", true);
+        INBTBase mapTag = adapter.mapSink().serializeMap(saved);
+        if (config.lockDownloadedMaps() && mapTag instanceof NBTTagCompound) {
+            ((NBTTagCompound) mapTag).putBoolean("locked", true);
         }
         return mapTag;
     }
 
     private static boolean shouldSaveEntity(Entity entity) {
         return !entity.removed && !entity.isPassenger()
-                && (!entity.isVehicle() || !entity.hasOnePlayerPassenger());
+                && (!entity.isBeingRidden() || !entity.isOnePlayerRiding());
     }
 
     /**
@@ -2829,7 +2829,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      *
      * <p>The writer thread owns {@code dataTag} once the task is handed to it; the caller must not touch it again.
      */
-    static Runnable mapWriteTask(Path dataDirectory, String key, Tag dataTag, AtomicInteger failures,
+    static Runnable mapWriteTask(Path dataDirectory, String key, INBTBase dataTag, AtomicInteger failures,
             CaptureLossLog loss) {
         return () -> {
             try {
@@ -2844,7 +2844,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     /**
      * The caller must not touch {@code dataTag} after this call, since the writer thread may be serializing it.
      */
-    void streamMapData(int archiveId, Tag dataTag) {
+    void streamMapData(int archiveId, INBTBase dataTag) {
         AsyncSaveWriter activeWriter = this.writer;
         WorldPaths paths = this.worldPaths;
         if (activeWriter == null || paths == null) {
@@ -2965,8 +2965,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
             return null;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        AsyncSaveWriter opened = openWorld(minecraft.getLevelSource(),
-                minecraft.gameDirectory.toPath().resolve("saves"), saveRoot -> beginReport(minecraft, saveRoot));
+        AsyncSaveWriter opened = openWorld(minecraft.getSaveLoader(),
+                minecraft.gameDir.toPath().resolve("saves"), saveRoot -> beginReport(minecraft, saveRoot));
         if (opened != null && encodeQuiesced) {
             opened.pauseEncoding();
         }
@@ -2974,10 +2974,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     @Nullable
-    AsyncSaveWriter openWorld(LevelStorageSource source, Path savesDirectory, Consumer<Path> reportStep) {
-        LevelStorage storage;
+    AsyncSaveWriter openWorld(ISaveFormat source, Path savesDirectory, Consumer<Path> reportStep) {
+        SaveHandler storage;
         try {
-            // Path containment: assert the resolved level root stays under the saves base before selectLevel, which
+            // Path containment: assert the resolved level root stays under the saves base before getSaveLoader, which
             // creates the folder plus its advisory session.lock, so the check must run first or an escape touches disk.
             // toRealPath canonicalizes the base so a symlinked saves directory cannot defeat the lexical check.
             Path savesBase = savesDirectory.toRealPath();
@@ -2988,13 +2988,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (!resolved.startsWith(savesBase) || !savesBase.equals(resolved.getParent())) {
                 throw new IOException("the download folder escapes the saves directory: " + saveName);
             }
-            storage = (LevelStorage) source.selectLevel(saveName, null);
+            storage = (SaveHandler) source.getSaveLoader(saveName, null);
         } catch (IOException | RuntimeException e) {
             startError = e;
             return null;
         }
         try {
-            Path saveRoot = storage.getFolder().toPath();
+            Path saveRoot = storage.getWorldDirectory().toPath();
             WorldPaths paths = adapter.worldPaths(saveRoot);
             this.worldPaths = paths;
             this.mapIdsFile = MapManifest.pathIn(saveRoot);
@@ -3065,7 +3065,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         if (!overlayActive || target.mode() != DownloadMode.RESUME || paths == null) {
             return;
         }
-        String dimensionId = DimensionType.getName(level().getDimension().getType()).toString();
+        String dimensionId = DimensionType.getKey(level().getDimension().getType()).toString();
         if (!overlaySeededDimensions.add(dimensionId)) {
             return;
         }
@@ -3105,7 +3105,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             // cosmetic setting decide whether a villager keeps its trades.
             boolean scanPriorBlocks = config.captureContainers() && config.outline().renderUnsavedOutline();
             boolean scanPriorEntities = config.captureEntities();
-            if (resumeDownload && (scanPriorBlocks || scanPriorEntities) && recoveryScanned.add(pos.toLong())) {
+            if (resumeDownload && (scanPriorBlocks || scanPriorEntities) && recoveryScanned.add(pos.asLong())) {
                 if (scanPriorBlocks) {
                     activeWriter.submitResumeScan(targetDimension, pos);
                 }
@@ -3120,21 +3120,21 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (skipVoid
                     && isVoidChunk(pos, snapshot, bufferedEntityChunks, accumulatedEntityChunks,
                             pendingInteractionChunks)) {
-                allCaptured.remove(pos.toLong());
+                allCaptured.remove(pos.asLong());
                 entries.remove();
                 continue;
             }
             // Drain this chunk's open-time holders out of the shared stashes into a per-submit bundle the writer thunk
             // then solely owns. The main thread prepares them and forgets them, so only detached data crosses to the
             // writer.
-            Map<BlockPos, CompoundTag> containers = drainChunkHolders(containerStash, pos);
-            Map<BlockPos, CompoundTag> lecterns = drainChunkHolders(lecternStash, pos);
+            Map<BlockPos, NBTTagCompound> containers = drainChunkHolders(containerStash, pos);
+            Map<BlockPos, NBTTagCompound> lecterns = drainChunkHolders(lecternStash, pos);
             // Scrub and on-sight map remap each drained holder exactly once, here at drain time and never as a
             // whole-stash pass: the stash holds every not-yet-flushed container, which a dense storage room keeps hot
             // for a whole session, so a per-tick pass over it scales with everything opened, while the drain-time
             // prepare costs only the holders actually flushing and still precedes everything writer-bound.
             prepareDrainedItems(containers);
-            final Map<BlockPos, CompoundTag> holders;
+            final Map<BlockPos, NBTTagCompound> holders;
             if (interactionCapture != null) {
                 // Placed-shulker durability: drainChunk reconciles each candidate against this snapshot, the very
                 // one the writer thunk below encodes and merges against, so a jukebox-then-shulker replacement at
@@ -3143,7 +3143,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 InteractionCapture.ChunkBundles confirmed = interactionCapture.drainChunk(pos, snapshot);
                 // Drop the open-time-wins losers before the remap, since prepareDrainedItems allocates a map id
                 // and writes map_<id>.dat per holder: remapping a same-pos loser would orphan that file.
-                Map<BlockPos, CompoundTag> placedItems = ContainerMerge.mergePlaceCandidates(containers,
+                Map<BlockPos, NBTTagCompound> placedItems = ContainerMerge.mergePlaceCandidates(containers,
                         confirmed.items());
                 prepareDrainedItems(placedItems);
                 containers.putAll(placedItems);
@@ -3162,7 +3162,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             // Blank any item-borne coordinate riding a block entity's own NBT, the one item-borne surface the item-list
             // scrub above never sees.
             if (!config.saveItemCoordinates()) {
-                for (CompoundTag blockEntity : snapshot.blockEntities()) {
+                for (NBTTagCompound blockEntity : snapshot.blockEntities()) {
                     ItemLocationScrub.scrubBlockEntity(blockEntity);
                 }
             }
@@ -3177,7 +3177,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             queueIdCountsIfRaised(activeWriter);
             activeWriter.submitChunk(targetDimension, pos,
                     () -> {
-                        CompoundTag tag = codec.encode(snapshot, synthesizeBlending);
+                        NBTTagCompound tag = codec.encode(snapshot, synthesizeBlending);
                         blockContainersFailed += ChunkFlushPlan.foldChunkStashes(tag, pos, containerSink,
                                 lecternSink, containers, lecterns, holders).failed();
                         return tag;
@@ -3197,7 +3197,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
      */
     private boolean isVoidChunk(ChunkPos pos, ChunkSnapshotSource snapshot, Set<ChunkPos> bufferedEntityChunks,
             LongSet accumulatedEntityChunks, Set<ChunkPos> pendingInteractionChunks) {
-        boolean hasEntities = bufferedEntityChunks.contains(pos) || accumulatedEntityChunks.contains(pos.toLong());
+        boolean hasEntities = bufferedEntityChunks.contains(pos) || accumulatedEntityChunks.contains(pos.asLong());
         boolean hasContainers = anyHolderInChunk(containerStash, pos) || anyHolderInChunk(lecternStash, pos)
                 || pendingInteractionChunks.contains(pos);
         return VoidChunkPolicy.isVoidChunk(
@@ -3206,7 +3206,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private static boolean hasNonAirBlocks(ChunkSnapshotSource snapshot) {
         for (ChunkSnapshotSource.SectionData section : snapshot.sections()) {
-            LevelChunkSection chunkSection = section.chunkSection();
+            ChunkSection chunkSection = section.chunkSection();
             if (chunkSection != null && !chunkSection.isEmpty()) {
                 return true;
             }
@@ -3228,8 +3228,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * captured, so the outline re-rims it and a re-open can recover the contents; a retry would deterministically
      * re-fail against the same packed bytes.
      */
-    private Map<BlockPos, CompoundTag> drainChunkHolders(Map<BlockPos, StashHolder> stash, ChunkPos pos) {
-        Map<BlockPos, CompoundTag> bundle = new LinkedHashMap<>();
+    private Map<BlockPos, NBTTagCompound> drainChunkHolders(Map<BlockPos, StashHolder> stash, ChunkPos pos) {
+        Map<BlockPos, NBTTagCompound> bundle = new LinkedHashMap<>();
         Iterator<Map.Entry<BlockPos, StashHolder>> holders = stash.entrySet().iterator();
         while (holders.hasNext()) {
             Map.Entry<BlockPos, StashHolder> holder = holders.next();
@@ -3237,7 +3237,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
                 try {
                     bundle.put(holder.getKey(), holder.getValue().unpack());
                 } catch (IOException e) {
-                    long posKey = holder.getKey().asLong();
+                    long posKey = holder.getKey().toLong();
                     capturedBlockKeys.remove(posKey);
                     capturedBlockTypes.remove(posKey);
                     LOGGER.warn("failed to unpack stashed container {}; its contents are lost and its outline re-arms",
@@ -3258,8 +3258,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         DimensionType dimension = targetDimension;
         for (ChunkPos pos : ChunkFlushPlan.residualHolderChunks(containerStash.keySet(),
                 lecternStash.keySet())) {
-            Map<BlockPos, CompoundTag> containers = drainChunkHolders(containerStash, pos);
-            Map<BlockPos, CompoundTag> lecterns = drainChunkHolders(lecternStash, pos);
+            Map<BlockPos, NBTTagCompound> containers = drainChunkHolders(containerStash, pos);
+            Map<BlockPos, NBTTagCompound> lecterns = drainChunkHolders(lecternStash, pos);
             prepareDrainedItems(containers);
             queueIdCountsIfRaised(activeWriter);
             activeWriter.submitChunkRewrite(dimension, pos, onDisk -> {
@@ -3280,7 +3280,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     private boolean compactOneStashHolder(Map<BlockPos, StashHolder> stash) {
         for (Map.Entry<BlockPos, StashHolder> entry : stash.entrySet()) {
             StashHolder holder = entry.getValue();
-            if (!holder.shouldCompact() || isBoundOpen(entry.getKey().asLong())) {
+            if (!holder.shouldCompact() || isBoundOpen(entry.getKey().toLong())) {
                 continue;
             }
             try {
@@ -3317,13 +3317,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     void flushEntityChunk(AsyncSaveWriter activeWriter, ChunkPos pos) {
-        List<CompoundTag> tags = entityBuffer.drainChunk(pos);
+        List<NBTTagCompound> tags = entityBuffer.drainChunk(pos);
         dropExcludedRootVehicles(tags);
         if (tags.isEmpty()) {
             return;
         }
         try {
-            CompoundTag envelope = adapter.entitySink().encodeChunk(tags, pos);
+            NBTTagCompound envelope = adapter.entitySink().encodeChunk(tags, pos);
             if (envelope == null) {
                 LOGGER.warn("skipping {} entities for chunk {}: the entity sink returned no envelope",
                         tags.size(), pos);
@@ -3363,16 +3363,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * are about to be folded into the standalone entity write, keyed by UUID, before {@code mergeEntityStash} drains
      * the stash.
      */
-    private void recordStandaloneFoldedContainers(List<CompoundTag> tags) {
-        for (CompoundTag tag : tags) {
+    private void recordStandaloneFoldedContainers(List<NBTTagCompound> tags) {
+        for (NBTTagCompound tag : tags) {
             for (UUID uuid : EntityTreeWalk.byUuid(tag).keySet()) {
-                CompoundTag holder = entityContainerStash.get(uuid);
+                NBTTagCompound holder = entityContainerStash.get(uuid);
                 if (holder != null) {
                     // Retain a copy rather than the holder itself: the sink aliases the list it is handed into the
                     // envelope crossing to the writer, and this retention outlives that envelope. Mark the copy
                     // prepared in the same breath, because it is a copy of an already-scrubbed, already-remapped
                     // holder and the map remap is not idempotent; a later fold must not re-run it.
-                    CompoundTag retained = holder.copy();
+                    NBTTagCompound retained = holder.copy();
                     preparedEntityContainers.add(retained);
                     foldedContainerVehicles.put(uuid, retained);
                 }
@@ -3384,12 +3384,12 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * The copy is marked prepared, since it is a copy of an already-scrubbed, already-remapped holder the
      * non-idempotent remap must not re-run.
      */
-    private void recordStandaloneFoldedMerchants(List<CompoundTag> tags) {
-        for (CompoundTag tag : tags) {
+    private void recordStandaloneFoldedMerchants(List<NBTTagCompound> tags) {
+        for (NBTTagCompound tag : tags) {
             for (UUID uuid : EntityTreeWalk.byUuid(tag).keySet()) {
-                CompoundTag holder = merchantStash.get(uuid);
+                NBTTagCompound holder = merchantStash.get(uuid);
                 if (holder != null) {
-                    CompoundTag retained = holder.copy();
+                    NBTTagCompound retained = holder.copy();
                     preparedMerchantHolders.add(retained);
                     foldedMerchants.put(uuid, retained);
                 }
@@ -3397,7 +3397,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void dropExcludedRootVehicles(List<CompoundTag> tags) {
+    private void dropExcludedRootVehicles(List<NBTTagCompound> tags) {
         if (excludedRootVehicleUuids.isEmpty()) {
             return;
         }
@@ -3411,8 +3411,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         });
     }
 
-    private void countEntitiesSubmitted(List<CompoundTag> tags) {
-        for (CompoundTag tag : tags) {
+    private void countEntitiesSubmitted(List<NBTTagCompound> tags) {
+        for (NBTTagCompound tag : tags) {
             UUID uuid = EntityMerge.readUuid(tag);
             if (uuid == null) {
                 continue;
@@ -3425,8 +3425,8 @@ public final class LiveCaptureSession implements CaptureController.Session {
         }
     }
 
-    private void countEntityFlushDrop(List<CompoundTag> tags) {
-        for (CompoundTag tag : tags) {
+    private void countEntityFlushDrop(List<NBTTagCompound> tags) {
+        for (NBTTagCompound tag : tags) {
             UUID uuid = EntityMerge.readUuid(tag);
             if (uuid != null && bufferedEntitySources.remove(uuid) == EntitySource.PRIMED) {
                 primeFlushDrops++;
@@ -3437,7 +3437,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private void prepareEntityContainers() {
-        for (Map.Entry<UUID, CompoundTag> entry : entityContainerStash.entrySet()) {
+        for (Map.Entry<UUID, NBTTagCompound> entry : entityContainerStash.entrySet()) {
             if (preparedEntityContainers.add(entry.getValue())) {
                 scrubAndRemapItems(entry.getValue(), entry.getKey());
             }
@@ -3446,7 +3446,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private void prepareMerchantHolders() {
         MapArchive archive = this.mapArchive;
-        for (Map.Entry<UUID, CompoundTag> entry : merchantStash.entrySet()) {
+        for (Map.Entry<UUID, NBTTagCompound> entry : merchantStash.entrySet()) {
             if (!preparedMerchantHolders.add(entry.getValue())) {
                 continue;
             }
@@ -3465,28 +3465,29 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * and we cannot always pre-sanitize it, so one entity is skipped rather than crashing the download.
      */
     @Nullable
-    CompoundTag encodeSingleEntity(Entity entity, ChunkPos pos, EntitySource source) {
-        CompoundTag envelope;
+    NBTTagCompound encodeSingleEntity(Entity entity, ChunkPos pos, EntitySource source) {
+        NBTTagCompound envelope;
         try {
             envelope = adapter.entitySink().encodeChunk(ImmutableList.of(entity), pos,
                     config.forceMobPersistence(), playerIds);
         } catch (RuntimeException e) {
             recordEntityEncodeFailure(source);
-            LOGGER.warn("skipping entity {}: capture failed", entity.getUUID(), e);
+            LOGGER.warn("skipping entity {}: capture failed", entity.getUniqueID(), e);
             return null;
         }
         if (envelope == null) {
             recordEntitySinkSkip(source);
             return null;
         }
-        ListTag entities = envelope.get("Entities") instanceof ListTag ? (ListTag) envelope.get("Entities") : null;
-        if (entities != null && !entities.isEmpty() && entities.get(0) instanceof CompoundTag) {
-            return (CompoundTag) entities.get(0);
+        NBTTagList entities = envelope.get("Entities") instanceof NBTTagList ? (NBTTagList) envelope.get("Entities")
+                : null;
+        if (entities != null && !entities.isEmpty() && entities.get(0) instanceof NBTTagCompound) {
+            return (NBTTagCompound) entities.get(0);
         }
         // A non-null envelope means the sink did save this entity, so failing to lift it back out loses one it was
         // willing to write.
         recordEntityEncodeFailure(source);
-        LOGGER.warn("skipping entity {}: the entity sink returned an envelope without it", entity.getUUID());
+        LOGGER.warn("skipping entity {}: the entity sink returned an envelope without it", entity.getUniqueID());
         return null;
     }
 
@@ -3558,10 +3559,10 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private void promoteChunk(ChunkPos pos,
-            List<PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry>> held) {
+            List<PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry>> held) {
         List<Promoted> built = new ArrayList<>();
         Map<Integer, Entity> byId = new HashMap<>();
-        for (PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry> frame : held) {
+        for (PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry> frame : held) {
             if (excludedRootVehicleUuids.contains(frame.uuid())) {
                 continue;
             }
@@ -3589,11 +3590,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
                     rider.startRiding(promoted.entity(), true);
                 }
             }
-            if (promoted.frame().leashHolderId() != 0 && promoted.entity() instanceof Mob) {
-                Mob mob = (Mob) promoted.entity();
+            if (promoted.frame().leashHolderId() != 0 && promoted.entity() instanceof EntityLiving) {
+                EntityLiving mob = (EntityLiving) promoted.entity();
                 Entity holder = byId.get(promoted.frame().leashHolderId());
                 if (holder != null) {
-                    mob.setLeashedTo(holder, false);
+                    mob.setLeashHolder(holder, false);
                 }
             }
         }
@@ -3606,7 +3607,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (shouldSaveEntity(entity)) {
                 reportCounts.addEntity(promoted.frame().uuid());
             }
-            CompoundTag tag = encodeSingleEntity(entity, pos, EntitySource.RECONSTRUCTED);
+            NBTTagCompound tag = encodeSingleEntity(entity, pos, EntitySource.RECONSTRUCTED);
             if (tag != null) {
                 entityBuffer.accumulate(promoted.frame().uuid(), pos, tag);
                 bufferedEntitySources.put(promoted.frame().uuid(), EntitySource.RECONSTRUCTED);
@@ -3616,16 +3617,16 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private static final class Promoted {
-        private final PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry> frame;
+        private final PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry> frame;
         private final Entity entity;
 
-        Promoted(PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry> frame,
+        Promoted(PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry> frame,
                 Entity entity) {
             this.frame = frame;
             this.entity = entity;
         }
 
-        PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry> frame() {
+        PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry> frame() {
             return frame;
         }
 
@@ -3635,23 +3636,23 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private @Nullable Entity reconstructPacketEntity(
-            PacketEntity<Packet<?>, SynchedEntityData.DataItem<?>, EquipmentEntry> frame) {
+            PacketEntity<Packet<?>, EntityDataManager.DataEntry<?>, EquipmentEntry> frame) {
         Entity entity = EntityPacketCapture.createSpawnEntity(frame.spawn(), level());
         if (entity == null) {
             return null;
         }
-        entity.setId(frame.id());
-        entity.setUUID(frame.uuid());
+        entity.setEntityId(frame.id());
+        entity.setUniqueId(frame.uuid());
         EntityPos pos = frame.pos();
-        entity.moveTo(pos.x(), pos.y(), pos.z(), pos.yRot(), pos.xRot());
-        List<SynchedEntityData.DataItem<?>> synced = frame.synced();
+        entity.setLocationAndAngles(pos.x(), pos.y(), pos.z(), pos.yRot(), pos.xRot());
+        List<EntityDataManager.DataEntry<?>> synced = frame.synced();
         if (!synced.isEmpty()) {
-            entity.getEntityData().assignValues(synced);
+            entity.getDataManager().setEntryValues(synced);
         }
-        if (entity instanceof LivingEntity) {
-            LivingEntity living = (LivingEntity) entity;
+        if (entity instanceof EntityLivingBase) {
+            EntityLivingBase living = (EntityLivingBase) entity;
             for (EquipmentEntry equipment : frame.equipment()) {
-                living.setItemSlot(equipment.slot(), equipment.stack());
+                living.setItemStackToSlot(equipment.slot(), equipment.stack());
             }
         }
         return entity;
@@ -3661,13 +3662,13 @@ public final class LiveCaptureSession implements CaptureController.Session {
      * Called only on drained holders, never on a still-stashed one, so the non-idempotent remap runs exactly once per
      * holder.
      */
-    private void prepareDrainedItems(Map<BlockPos, CompoundTag> holders) {
-        for (Map.Entry<BlockPos, CompoundTag> entry : holders.entrySet()) {
+    private void prepareDrainedItems(Map<BlockPos, NBTTagCompound> holders) {
+        for (Map.Entry<BlockPos, NBTTagCompound> entry : holders.entrySet()) {
             scrubAndRemapItems(entry.getValue(), entry.getKey());
         }
     }
 
-    private void scrubAndRemapItems(CompoundTag holder, Object identifier) {
+    private void scrubAndRemapItems(NBTTagCompound holder, Object identifier) {
         if (!config.saveItemCoordinates()) {
             ItemLocationScrub.scrub(holder, "Items");
         }
@@ -3689,35 +3690,35 @@ public final class LiveCaptureSession implements CaptureController.Session {
 
     private void tallyInteractionPositions(Set<BlockPos> positions) {
         for (BlockPos pos : positions) {
-            if (bookshelfSlots.containsKey(pos.asLong())) {
+            if (bookshelfSlots.containsKey(pos.toLong())) {
                 continue;
             }
-            reportCounts.addContainer("i:" + pos.asLong());
+            reportCounts.addContainer("i:" + pos.toLong());
         }
     }
 
-    private void scrubEntityItems(CompoundTag entityChunkTag) {
-        if (!(entityChunkTag.get("Entities") instanceof ListTag)) {
+    private void scrubEntityItems(NBTTagCompound entityChunkTag) {
+        if (!(entityChunkTag.get("Entities") instanceof NBTTagList)) {
             return;
         }
-        ListTag entities = (ListTag) entityChunkTag.get("Entities");
+        NBTTagList entities = (NBTTagList) entityChunkTag.get("Entities");
         for (int i = 0; i < entities.size(); i++) {
-            if (entities.get(i) instanceof CompoundTag) {
-                CompoundTag entity = (CompoundTag) entities.get(i);
+            if (entities.get(i) instanceof NBTTagCompound) {
+                NBTTagCompound entity = (NBTTagCompound) entities.get(i);
                 ItemLocationScrub.scrubEntity(entity);
             }
         }
     }
 
-    private void remapEntityItems(CompoundTag entityChunkTag, MapArchive archive) {
-        if (!(entityChunkTag.get("Entities") instanceof ListTag)) {
+    private void remapEntityItems(NBTTagCompound entityChunkTag, MapArchive archive) {
+        if (!(entityChunkTag.get("Entities") instanceof NBTTagList)) {
             return;
         }
-        ListTag entities = (ListTag) entityChunkTag.get("Entities");
+        NBTTagList entities = (NBTTagList) entityChunkTag.get("Entities");
         for (int i = 0; i < entities.size(); i++) {
-            CompoundTag entity = entities.get(i) instanceof CompoundTag ? (CompoundTag) entities.get(i) : null;
-            if (entity != null && entity.get("Item") instanceof CompoundTag) {
-                CompoundTag item = (CompoundTag) entity.get("Item");
+            NBTTagCompound entity = entities.get(i) instanceof NBTTagCompound ? (NBTTagCompound) entities.get(i) : null;
+            if (entity != null && entity.get("Item") instanceof NBTTagCompound) {
+                NBTTagCompound item = (NBTTagCompound) entity.get("Item");
                 try {
                     archive.remapItem(item);
                 } catch (RuntimeException e) {
@@ -3749,7 +3750,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
             if (partial) {
                 bridge.sendChat(ChatCopy.downloadIncomplete(failed));
             }
-            Path saveFolder = Minecraft.getInstance().gameDirectory.toPath().resolve("saves").resolve(saveName)
+            Path saveFolder = Minecraft.getInstance().gameDir.toPath().resolve("saves").resolve(saveName)
                     .toAbsolutePath();
             bridge.sendChat(ChatCopy.savedTo(saveName, saveFolder.toString()));
         }
@@ -3835,24 +3836,24 @@ public final class LiveCaptureSession implements CaptureController.Session {
     }
 
     private ReportEnvironment unidentifiedEnvironment() {
-        return new ReportEnvironment("", 0, DimensionType.getName(targetDimension).toString(), Wdl.mcVersion(),
+        return new ReportEnvironment("", 0, DimensionType.getKey(targetDimension).toString(), Wdl.mcVersion(),
                 bridge.modVersion());
     }
 
     private ReportEnvironment buildReportEnvironment(Minecraft minecraft) {
         String brand = "";
-        LocalPlayer player = minecraft.player;
+        EntityPlayerSP player = minecraft.player;
         if (player != null && player.getServerBrand() != null) {
             brand = player.getServerBrand();
         }
-        return new ReportEnvironment(brand, minecraft.options.renderDistance,
-                DimensionType.getName(targetDimension).toString(), Wdl.mcVersion(), bridge.modVersion());
+        return new ReportEnvironment(brand, minecraft.gameSettings.renderDistanceChunks,
+                DimensionType.getKey(targetDimension).toString(), Wdl.mcVersion(), bridge.modVersion());
     }
 
     private DownloadIdentity buildReportIdentity(Minecraft minecraft) {
         String downloaderName = "";
         String downloaderUuid = "";
-        LocalPlayer player = minecraft.player;
+        EntityPlayerSP player = minecraft.player;
         if (player != null) {
             downloaderName = player.getGameProfile().getName();
             downloaderUuid = player.getGameProfile().getId().toString();
@@ -3861,11 +3862,11 @@ public final class LiveCaptureSession implements CaptureController.Session {
         String sourceName = "";
         String motd = "";
         String sourceKind = "unidentified";
-        ServerData server = minecraft.getCurrentServer();
+        ServerData server = minecraft.getCurrentServerData();
         if (server != null) {
-            address = server.ip;
-            sourceName = server.name;
-            motd = server.motd != null ? server.motd : "";
+            address = server.serverIP;
+            sourceName = server.serverName;
+            motd = server.serverMOTD != null ? server.serverMOTD : "";
             sourceKind = "";
         }
         String worldName = target.worldName();
@@ -3898,7 +3899,7 @@ public final class LiveCaptureSession implements CaptureController.Session {
         int chunkTotal = 0;
         for (Map.Entry<DimensionType, LongOpenHashSet> dimension : capturedByDimension.entrySet()) {
             int chunks = dimension.getValue().size();
-            dimensions.add(new DimensionChunks(DimensionType.getName(dimension.getKey()).toString(), chunks));
+            dimensions.add(new DimensionChunks(DimensionType.getKey(dimension.getKey()).toString(), chunks));
             chunkTotal += chunks;
         }
         this.pendingReport = new PendingReport(root, identity, environment,

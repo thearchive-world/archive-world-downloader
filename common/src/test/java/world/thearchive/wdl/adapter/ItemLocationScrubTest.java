@@ -12,17 +12,17 @@ import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Properties;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.INBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTUtil;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.dimension.DimensionType;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -64,16 +64,16 @@ class ItemLocationScrubTest {
 
     private static ItemStack lodestoneCompass() {
         ItemStack compass = new ItemStack(Items.COMPASS);
-        CompoundTag tag = compass.getOrCreateTag();
-        tag.put(LODESTONE_POS, NbtUtils.writeBlockPos(LODESTONE_TARGET));
-        tag.putString(LODESTONE_DIMENSION, DimensionType.getName(DimensionType.field_18954).toString());
+        NBTTagCompound tag = compass.getOrCreateTag();
+        tag.put(LODESTONE_POS, NBTUtil.writeBlockPos(LODESTONE_TARGET));
+        tag.putString(LODESTONE_DIMENSION, DimensionType.getKey(DimensionType.OVERWORLD).toString());
         tag.putBoolean(LODESTONE_TRACKED, true);
         return compass;
     }
 
     private static ItemStack shulkerHoldingLodestone() {
         ItemStack shulker = new ItemStack(Blocks.SHULKER_BOX);
-        CompoundTag blockEntityTag = new CompoundTag();
+        NBTTagCompound blockEntityTag = new NBTTagCompound();
         blockEntityTag.put("Items", ItemFixtures.items(lodestoneCompass()));
         shulker.getOrCreateTag().put(BLOCK_ENTITY_TAG, blockEntityTag);
         return shulker;
@@ -84,13 +84,13 @@ class ItemLocationScrubTest {
      */
     private static ItemStack beehiveWithBeeFlowerPos() {
         ItemStack hive = new ItemStack(Blocks.CHEST);
-        CompoundTag blockEntityTag = new CompoundTag();
-        blockEntityTag.put(FLOWER_POS, NbtUtils.writeBlockPos(new BlockPos(130, 64, -510)));
-        CompoundTag entityData = new CompoundTag();
-        entityData.put(FLOWER_POS, NbtUtils.writeBlockPos(new BlockPos(128, 64, -512)));
-        CompoundTag occupant = new CompoundTag();
+        NBTTagCompound blockEntityTag = new NBTTagCompound();
+        blockEntityTag.put(FLOWER_POS, NBTUtil.writeBlockPos(new BlockPos(130, 64, -510)));
+        NBTTagCompound entityData = new NBTTagCompound();
+        entityData.put(FLOWER_POS, NBTUtil.writeBlockPos(new BlockPos(128, 64, -512)));
+        NBTTagCompound occupant = new NBTTagCompound();
         occupant.put(ENTITY_DATA, entityData);
-        ListTag bees = new ListTag();
+        NBTTagList bees = new NBTTagList();
         bees.add(occupant);
         blockEntityTag.put(BEES, bees);
         hive.getOrCreateTag().put(BLOCK_ENTITY_TAG, blockEntityTag);
@@ -98,51 +98,51 @@ class ItemLocationScrubTest {
     }
 
     private static boolean hiveFlowerPosPresent(ItemStack hive) {
-        CompoundTag tag = hive.getTag();
-        return tag != null && tag.get(BLOCK_ENTITY_TAG) instanceof CompoundTag
-                && ((CompoundTag) tag.get(BLOCK_ENTITY_TAG)).contains(FLOWER_POS);
+        NBTTagCompound tag = hive.getTag();
+        return tag != null && tag.get(BLOCK_ENTITY_TAG) instanceof NBTTagCompound
+                && ((NBTTagCompound) tag.get(BLOCK_ENTITY_TAG)).contains(FLOWER_POS);
     }
 
     private static boolean beeFlowerPresent(ItemStack hive) {
-        ListTag bees = beesOf(hive);
-        return !bees.isEmpty() && bees.getCompound(0).get(ENTITY_DATA) instanceof CompoundTag
-                && ((CompoundTag) bees.getCompound(0).get(ENTITY_DATA)).contains(FLOWER_POS);
+        NBTTagList bees = beesOf(hive);
+        return !bees.isEmpty() && bees.getCompound(0).get(ENTITY_DATA) instanceof NBTTagCompound
+                && ((NBTTagCompound) bees.getCompound(0).get(ENTITY_DATA)).contains(FLOWER_POS);
     }
 
-    private static @Nullable Tag lodestoneTrackerOf(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
+    private static @Nullable INBTBase lodestoneTrackerOf(ItemStack stack) {
+        NBTTagCompound tag = stack.getTag();
         return tag == null ? null : tag.get(LODESTONE_TRACKED);
     }
 
-    private static Optional<Tag> targetOf(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
+    private static Optional<INBTBase> targetOf(ItemStack stack) {
+        NBTTagCompound tag = stack.getTag();
         return tag == null ? Optional.empty() : Optional.ofNullable(tag.get(LODESTONE_POS));
     }
 
-    private static Optional<Tag> targetDimensionOf(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
+    private static Optional<INBTBase> targetDimensionOf(ItemStack stack) {
+        NBTTagCompound tag = stack.getTag();
         return tag == null ? Optional.empty() : Optional.ofNullable(tag.get(LODESTONE_DIMENSION));
     }
 
-    private static ListTag beesOf(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !(tag.get(BLOCK_ENTITY_TAG) instanceof CompoundTag)) {
-            return new ListTag();
+    private static NBTTagList beesOf(ItemStack stack) {
+        NBTTagCompound tag = stack.getTag();
+        if (tag == null || !(tag.get(BLOCK_ENTITY_TAG) instanceof NBTTagCompound)) {
+            return new NBTTagList();
         }
-        CompoundTag blockEntityTag = (CompoundTag) tag.get(BLOCK_ENTITY_TAG);
+        NBTTagCompound blockEntityTag = (NBTTagCompound) tag.get(BLOCK_ENTITY_TAG);
         return blockEntityTag.getList(BEES, 10);
     }
 
-    private static @Nullable ListTag containerItemsOf(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !(tag.get(BLOCK_ENTITY_TAG) instanceof CompoundTag)) {
+    private static @Nullable NBTTagList containerItemsOf(ItemStack stack) {
+        NBTTagCompound tag = stack.getTag();
+        if (tag == null || !(tag.get(BLOCK_ENTITY_TAG) instanceof NBTTagCompound)) {
             return null;
         }
-        CompoundTag blockEntityTag = (CompoundTag) tag.get(BLOCK_ENTITY_TAG);
+        NBTTagCompound blockEntityTag = (NBTTagCompound) tag.get(BLOCK_ENTITY_TAG);
         return blockEntityTag.getList("Items", 10);
     }
 
-    private CompoundTag holderOf(ItemStack... stacks) {
+    private NBTTagCompound holderOf(ItemStack... stacks) {
         NonNullList<ItemStack> items = NonNullList.withSize(stacks.length, ItemStack.EMPTY);
         for (int i = 0; i < stacks.length; i++) {
             items.set(i, stacks[i]);
@@ -150,9 +150,9 @@ class ItemLocationScrubTest {
         return sink.captureItems(items);
     }
 
-    private NonNullList<ItemStack> readBack(CompoundTag holder, int size) {
+    private NonNullList<ItemStack> readBack(NBTTagCompound holder, int size) {
         NonNullList<ItemStack> back = NonNullList.withSize(size, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(holder, back);
+        ItemStackHelper.loadAllItems(holder, back);
         return back;
     }
 
@@ -171,17 +171,17 @@ class ItemLocationScrubTest {
         assertFalse(config.captureContainers(), "the fixture must not publish an interaction capture");
         assertEquals(saveItemCoordinates, config.saveItemCoordinates(), "the fixture must set the opt-out it names");
         return new LiveCaptureSession(new VersionAdapterImpl(), new HeadlessPlatformBridge(configDirectory),
-                config, null, DimensionType.field_18954, DimensionType.field_18954,
+                config, null, DimensionType.OVERWORLD, DimensionType.OVERWORLD,
                 new DownloadTarget("headless", null, DownloadMode.NEW), new SavedChunkIndex(),
                 new CoveredChunkIndex(), new SendRangeEstimator(), false, false, BobbyChunkFilter.INACTIVE, true,
                 () -> true,
                 poll -> poll.player(0, 64, 0), () -> {}, null, new PlayerEntityIds());
     }
 
-    private static void scrubAndRemapItems(LiveCaptureSession session, CompoundTag holder) {
+    private static void scrubAndRemapItems(LiveCaptureSession session, NBTTagCompound holder) {
         try {
             Method method = LiveCaptureSession.class
-                    .getDeclaredMethod("scrubAndRemapItems", CompoundTag.class, Object.class);
+                    .getDeclaredMethod("scrubAndRemapItems", NBTTagCompound.class, Object.class);
             method.setAccessible(true);
             method.invoke(session, holder, "holder");
         } catch (ReflectiveOperationException e) {
@@ -189,37 +189,37 @@ class ItemLocationScrubTest {
         }
     }
 
-    private CompoundTag blockEntityWithItem(ItemStack item) {
-        CompoundTag blockEntity = BlockEntityFixtures.blockEntity("minecraft:jukebox", 0, 64, 0);
+    private NBTTagCompound blockEntityWithItem(ItemStack item) {
+        NBTTagCompound blockEntity = BlockEntityFixtures.blockEntity("minecraft:jukebox", 0, 64, 0);
         blockEntity.put("item", ItemFixtures.itemTag(item));
         return blockEntity;
     }
 
-    private ItemStack itemOf(CompoundTag blockEntity) {
-        return ItemStack.of(blockEntity.getCompound("item"));
+    private ItemStack itemOf(NBTTagCompound blockEntity) {
+        return ItemStack.read(blockEntity.getCompound("item"));
     }
 
-    private CompoundTag itemNbt(ItemStack stack) {
-        return stack.save(new CompoundTag());
+    private NBTTagCompound itemNbt(ItemStack stack) {
+        return stack.write(new NBTTagCompound());
     }
 
-    private ItemStack itemFrom(Tag itemNbt) {
-        return ItemStack.of((CompoundTag) itemNbt);
+    private ItemStack itemFrom(INBTBase itemNbt) {
+        return ItemStack.read((NBTTagCompound) itemNbt);
     }
 
-    private CompoundTag entity(String id) {
+    private NBTTagCompound entity(String id) {
         return EntityFixtures.entityTag(id);
     }
 
-    private CompoundTag blockEntityWithItems(ItemStack... stacks) {
-        CompoundTag blockEntity = BlockEntityFixtures.blockEntity("minecraft:chest", 0, 64, 0);
+    private NBTTagCompound blockEntityWithItems(ItemStack... stacks) {
+        NBTTagCompound blockEntity = BlockEntityFixtures.blockEntity("minecraft:chest", 0, 64, 0);
         blockEntity.put("Items", holderOf(stacks).getList("Items", 10));
         return blockEntity;
     }
 
     @Test
     void scrubBlanksTheLodestoneTargetButKeepsTheCompass() {
-        CompoundTag holder = holderOf(lodestoneCompass(), new ItemStack(Items.DIAMOND, 3));
+        NBTTagCompound holder = holderOf(lodestoneCompass(), new ItemStack(Items.DIAMOND, 3));
         NonNullList<ItemStack> before = readBack(holder, 2);
         assertTrue(targetOf(before.get(0)).isPresent(), "precondition: the fixture compass has a target");
         assertTrue(targetDimensionOf(before.get(0)).isPresent(),
@@ -239,7 +239,7 @@ class ItemLocationScrubTest {
 
     @Test
     void scrubItemBlanksLodestoneTargetOnOneItem() {
-        CompoundTag item = itemNbt(lodestoneCompass());
+        NBTTagCompound item = itemNbt(lodestoneCompass());
         assertTrue(targetOf(itemFrom(item)).isPresent(), "precondition: the single item has a target");
 
         ItemLocationScrub.scrubItem(item);
@@ -249,20 +249,20 @@ class ItemLocationScrubTest {
 
     @Test
     void scrubReachesLodestonesNestedInShulker() {
-        CompoundTag holder = holderOf(shulkerHoldingLodestone());
+        NBTTagCompound holder = holderOf(shulkerHoldingLodestone());
 
         ItemLocationScrub.scrub(holder, "Items");
 
         NonNullList<ItemStack> back = readBack(holder, 1);
-        ListTag container = containerItemsOf(back.get(0));
+        NBTTagList container = containerItemsOf(back.get(0));
         assertNotNull(container, "the shulker keeps its contents");
-        ItemStack nestedInShulker = ItemStack.of(container.getCompound(0));
+        ItemStack nestedInShulker = ItemStack.read(container.getCompound(0));
         assertTrue(!targetOf(nestedInShulker).isPresent(), "a compass nested in a shulker box is blanked");
     }
 
     @Test
     void theHolderCallSiteScrubsByDefault(@TempDir Path configDirectory) {
-        CompoundTag holder = holderOf(lodestoneCompass());
+        NBTTagCompound holder = holderOf(lodestoneCompass());
         assertTrue(targetOf(readBack(holder, 1).get(0)).isPresent(), "precondition: the fixture compass has a target");
 
         scrubAndRemapItems(session(configDirectory, false), holder);
@@ -272,7 +272,7 @@ class ItemLocationScrubTest {
 
     @Test
     void theHolderCallSiteKeepsTheTargetWhenTheUserOptsIn(@TempDir Path configDirectory) {
-        CompoundTag holder = holderOf(lodestoneCompass());
+        NBTTagCompound holder = holderOf(lodestoneCompass());
         assertTrue(targetOf(readBack(holder, 1).get(0)).isPresent(), "precondition: the fixture compass has a target");
 
         scrubAndRemapItems(session(configDirectory, true), holder);
@@ -282,7 +282,7 @@ class ItemLocationScrubTest {
 
     @Test
     void scrubBlockEntityBlanksLodestoneStoredUnderItem() {
-        CompoundTag pot = blockEntityWithItem(lodestoneCompass());
+        NBTTagCompound pot = blockEntityWithItem(lodestoneCompass());
         assertTrue(targetOf(itemOf(pot)).isPresent(), "precondition: the pot's compass has a target");
 
         ItemLocationScrub.scrubBlockEntity(pot);
@@ -295,7 +295,7 @@ class ItemLocationScrubTest {
 
     @Test
     void scrubBlockEntityBlanksLodestoneInItemsList() {
-        CompoundTag blockEntity = blockEntityWithItems(lodestoneCompass(), new ItemStack(Items.DIAMOND, 3));
+        NBTTagCompound blockEntity = blockEntityWithItems(lodestoneCompass(), new ItemStack(Items.DIAMOND, 3));
 
         ItemLocationScrub.scrubBlockEntity(blockEntity);
 
@@ -307,25 +307,25 @@ class ItemLocationScrubTest {
 
     @Test
     void scrubBlockEntityReachesLodestonesNestedInShulker() {
-        CompoundTag potWithShulker = blockEntityWithItem(shulkerHoldingLodestone());
+        NBTTagCompound potWithShulker = blockEntityWithItem(shulkerHoldingLodestone());
         ItemLocationScrub.scrubBlockEntity(potWithShulker);
-        ListTag containerPot = containerItemsOf(itemOf(potWithShulker));
+        NBTTagList containerPot = containerItemsOf(itemOf(potWithShulker));
         assertNotNull(containerPot, "the shulker keeps its contents");
-        assertTrue(!targetOf(ItemStack.of(containerPot.getCompound(0))).isPresent(),
+        assertTrue(!targetOf(ItemStack.read(containerPot.getCompound(0))).isPresent(),
                 "a compass nested in a shulker stored as the block entity's item is blanked");
     }
 
     @Test
     void scrubBlockEntityLeavesNonItemBlockEntityUnchanged() {
-        CompoundTag blockEntity = BlockEntityFixtures.blockEntityWithForeignKey("minecraft:sign", 1, 2, 3,
+        NBTTagCompound blockEntity = BlockEntityFixtures.blockEntityWithForeignKey("minecraft:sign", 1, 2, 3,
                 "wdl_test_marker", "urn");
-        ListTag sherds = new ListTag();
-        CompoundTag sherd = new CompoundTag();
+        NBTTagList sherds = new NBTTagList();
+        NBTTagCompound sherd = new NBTTagCompound();
         sherd.putString("front", "minecraft:brick");
         sherds.add(sherd);
         blockEntity.put("sherds", sherds);
 
-        CompoundTag before = blockEntity.copy();
+        NBTTagCompound before = blockEntity.copy();
         ItemLocationScrub.scrubBlockEntity(blockEntity);
 
         assertEquals(before, blockEntity, "a block entity carrying no real item round-trips unchanged");
@@ -333,7 +333,7 @@ class ItemLocationScrubTest {
 
     @Test
     void scrubBlanksBeeFlowerPosButKeepsTheOccupant() {
-        CompoundTag holder = holderOf(beehiveWithBeeFlowerPos(), new ItemStack(Items.DIAMOND, 3));
+        NBTTagCompound holder = holderOf(beehiveWithBeeFlowerPos(), new ItemStack(Items.DIAMOND, 3));
         ItemStack precondition = readBack(holder, 2).get(0);
         assertTrue(hiveFlowerPosPresent(precondition), "precondition: the fixture hive has its own flower_pos");
         assertTrue(beeFlowerPresent(precondition), "precondition: the fixture bee has a flower_pos");
@@ -342,12 +342,12 @@ class ItemLocationScrubTest {
 
         NonNullList<ItemStack> back = readBack(holder, 2);
         assertFalse(hiveFlowerPosPresent(back.get(0)), "the hive's own flower_pos is blanked too");
-        ListTag bees = beesOf(back.get(0));
+        NBTTagList bees = beesOf(back.get(0));
         assertFalse(bees.isEmpty(), "the bees are kept");
         assertEquals(1, bees.size(), "the occupant is kept");
         assertFalse(
-                bees.getCompound(0).get(ENTITY_DATA) instanceof CompoundTag
-                        && ((CompoundTag) bees.getCompound(0).get(ENTITY_DATA)).contains(FLOWER_POS),
+                bees.getCompound(0).get(ENTITY_DATA) instanceof NBTTagCompound
+                        && ((NBTTagCompound) bees.getCompound(0).get(ENTITY_DATA)).contains(FLOWER_POS),
                 "the bee flower_pos is blanked");
         assertEquals(Blocks.CHEST.asItem(), back.get(0).getItem(), "the carrier item is unchanged");
         assertEquals(Items.DIAMOND, back.get(1).getItem(), "an item carrying no such NBT is untouched");
@@ -356,32 +356,32 @@ class ItemLocationScrubTest {
     @Test
     void scrubReachesBeeFlowerPosNestedInShulker() {
         ItemStack shulker = new ItemStack(Blocks.SHULKER_BOX);
-        CompoundTag blockEntityTag = new CompoundTag();
+        NBTTagCompound blockEntityTag = new NBTTagCompound();
         blockEntityTag.put("Items", ItemFixtures.items(beehiveWithBeeFlowerPos()));
         shulker.getOrCreateTag().put(BLOCK_ENTITY_TAG, blockEntityTag);
-        CompoundTag holder = holderOf(shulker);
+        NBTTagCompound holder = holderOf(shulker);
 
         ItemLocationScrub.scrub(holder, "Items");
 
-        ListTag container = containerItemsOf(readBack(holder, 1).get(0));
+        NBTTagList container = containerItemsOf(readBack(holder, 1).get(0));
         assertNotNull(container, "the shulker keeps its contents");
-        assertFalse(beeFlowerPresent(ItemStack.of(container.getCompound(0))),
+        assertFalse(beeFlowerPresent(ItemStack.read(container.getCompound(0))),
                 "a beehive nested in a shulker box has its bee flower_pos blanked");
     }
 
     @Test
     void scrubOnAnEmptyBeehiveIsNoop() {
-        CompoundTag holder = holderOf(new ItemStack(Blocks.CHEST));
-        CompoundTag before = holder.copy();
+        NBTTagCompound holder = holderOf(new ItemStack(Blocks.CHEST));
+        NBTTagCompound before = holder.copy();
         ItemLocationScrub.scrub(holder, "Items");
         assertEquals(before, holder, "an item carrying no location NBT round-trips unchanged");
     }
 
     @Test
     void scrubEntityBlanksItemFrameAndItemDisplay() {
-        CompoundTag frame = entity("minecraft:item_frame");
+        NBTTagCompound frame = entity("minecraft:item_frame");
         frame.put("Item", itemNbt(lodestoneCompass()));
-        CompoundTag display = entity("minecraft:item_display");
+        NBTTagCompound display = entity("minecraft:item_display");
         display.put("item", itemNbt(lodestoneCompass()));
 
         ItemLocationScrub.scrubEntity(frame);
@@ -393,22 +393,22 @@ class ItemLocationScrubTest {
 
     @Test
     void scrubEntityBlanksEquipmentAndInventory() {
-        CompoundTag zombie = entity("minecraft:zombie");
-        CompoundTag equipment = new CompoundTag();
+        NBTTagCompound zombie = entity("minecraft:zombie");
+        NBTTagCompound equipment = new NBTTagCompound();
         equipment.put("mainhand", itemNbt(lodestoneCompass()));
         zombie.put("equipment", equipment);
 
-        CompoundTag allay = entity("minecraft:allay");
-        ListTag inventory = new ListTag();
+        NBTTagCompound allay = entity("minecraft:allay");
+        NBTTagList inventory = new NBTTagList();
         inventory.add(itemNbt(lodestoneCompass()));
         allay.put("Inventory", inventory);
 
         ItemLocationScrub.scrubEntity(zombie);
         ItemLocationScrub.scrubEntity(allay);
 
-        assertTrue(!targetOf(itemFrom(((CompoundTag) zombie.get("equipment")).get("mainhand"))).isPresent(),
+        assertTrue(!targetOf(itemFrom(((NBTTagCompound) zombie.get("equipment")).get("mainhand"))).isPresent(),
                 "equipment slot-map item blanked");
-        assertTrue(!targetOf(itemFrom(((ListTag) allay.get("Inventory")).get(0))).isPresent(),
+        assertTrue(!targetOf(itemFrom(((NBTTagList) allay.get("Inventory")).get(0))).isPresent(),
                 "Inventory list item blanked");
     }
 
@@ -416,15 +416,15 @@ class ItemLocationScrubTest {
     void scrubEntityBlanksPre1215HandAndArmorItems() {
         // Mob equipment as HandItems/ArmorItems ListTags of item NBT (empty slots are {}), the shape a version without
         // the slot-map "equipment" compound writes.
-        CompoundTag zombie = entity("minecraft:zombie");
-        ListTag handItems = new ListTag();
+        NBTTagCompound zombie = entity("minecraft:zombie");
+        NBTTagList handItems = new NBTTagList();
         handItems.add(itemNbt(lodestoneCompass()));
         handItems.add(itemNbt(shulkerHoldingLodestone()));
         zombie.put("HandItems", handItems);
-        ListTag armorItems = new ListTag();
-        armorItems.add(new CompoundTag());
-        armorItems.add(new CompoundTag());
-        armorItems.add(new CompoundTag());
+        NBTTagList armorItems = new NBTTagList();
+        armorItems.add(new NBTTagCompound());
+        armorItems.add(new NBTTagCompound());
+        armorItems.add(new NBTTagCompound());
         armorItems.add(itemNbt(lodestoneCompass()));
         zombie.put("ArmorItems", armorItems);
         assertTrue(targetOf(itemFrom(handItems.get(0))).isPresent(), "precondition: the mainhand compass has a target");
@@ -432,19 +432,19 @@ class ItemLocationScrubTest {
 
         ItemLocationScrub.scrubEntity(zombie);
 
-        assertTrue(!targetOf(itemFrom(((ListTag) zombie.get("HandItems")).get(0))).isPresent(),
+        assertTrue(!targetOf(itemFrom(((NBTTagList) zombie.get("HandItems")).get(0))).isPresent(),
                 "a compass in a pre-1.21.5 HandItems mainhand slot is blanked");
-        ListTag offhandContainer = containerItemsOf(itemFrom(((ListTag) zombie.get("HandItems")).get(1)));
+        NBTTagList offhandContainer = containerItemsOf(itemFrom(((NBTTagList) zombie.get("HandItems")).get(1)));
         assertNotNull(offhandContainer, "the offhand shulker keeps its contents");
-        assertTrue(!targetOf(ItemStack.of(offhandContainer.getCompound(0))).isPresent(),
+        assertTrue(!targetOf(ItemStack.read(offhandContainer.getCompound(0))).isPresent(),
                 "a compass nested in a shulker in a pre-1.21.5 HandItems slot is blanked");
-        assertTrue(!targetOf(itemFrom(((ListTag) zombie.get("ArmorItems")).get(3))).isPresent(),
+        assertTrue(!targetOf(itemFrom(((NBTTagList) zombie.get("ArmorItems")).get(3))).isPresent(),
                 "a compass in a pre-1.21.5 ArmorItems slot is blanked");
     }
 
     @Test
     void scrubEntityBlanksBeehiveHeldByAnEntity() {
-        CompoundTag frame = entity("minecraft:item_frame");
+        NBTTagCompound frame = entity("minecraft:item_frame");
         frame.put("Item", itemNbt(beehiveWithBeeFlowerPos()));
 
         ItemLocationScrub.scrubEntity(frame);
@@ -456,29 +456,29 @@ class ItemLocationScrubTest {
 
     @Test
     void scrubEntityRecursesIntoPassengers() {
-        CompoundTag boat = entity("minecraft:boat");
-        CompoundTag rider = entity("minecraft:zombie");
-        CompoundTag riderEquip = new CompoundTag();
+        NBTTagCompound boat = entity("minecraft:boat");
+        NBTTagCompound rider = entity("minecraft:zombie");
+        NBTTagCompound riderEquip = new NBTTagCompound();
         riderEquip.put("mainhand", itemNbt(lodestoneCompass()));
         rider.put("equipment", riderEquip);
-        ListTag passengers = new ListTag();
+        NBTTagList passengers = new NBTTagList();
         passengers.add(rider);
         boat.put("Passengers", passengers);
 
         ItemLocationScrub.scrubEntity(boat);
 
-        CompoundTag scrubbedRider = (CompoundTag) ((ListTag) boat.get("Passengers")).get(0);
-        assertTrue(!targetOf(itemFrom(((CompoundTag) scrubbedRider.get("equipment")).get("mainhand"))).isPresent(),
+        NBTTagCompound scrubbedRider = (NBTTagCompound) ((NBTTagList) boat.get("Passengers")).get(0);
+        assertTrue(!targetOf(itemFrom(((NBTTagCompound) scrubbedRider.get("equipment")).get("mainhand"))).isPresent(),
                 "a compass on a passenger mob's equipment is blanked");
     }
 
     @Test
     void scrubEntityWithoutCoordinateItemsIsNoop() {
-        CompoundTag zombie = entity("minecraft:zombie");
-        CompoundTag equipment = new CompoundTag();
+        NBTTagCompound zombie = entity("minecraft:zombie");
+        NBTTagCompound equipment = new NBTTagCompound();
         equipment.put("mainhand", itemNbt(new ItemStack(Items.DIAMOND_SWORD)));
         zombie.put("equipment", equipment);
-        CompoundTag before = zombie.copy();
+        NBTTagCompound before = zombie.copy();
 
         ItemLocationScrub.scrubEntity(zombie);
 
