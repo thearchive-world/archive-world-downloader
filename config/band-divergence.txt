@@ -1229,9 +1229,10 @@ settings.gradle.kts
 # net.fabricmc.loom package, so a Fabric Loom on the root plugin classpath would shadow it there, and common and fabric
 # each declare Fabric Loom with its version instead. The pattern also credits the subproject scripts: common, fabric and
 # forge/build.gradle.kts pin the 1.x JourneyMap API (journeymap-api 1.14.4-1.5-SNAPSHOT from jm.gserv.me) where 1.16.5
-# pins the 2.0 API from blamejared, and forge/build.gradle.kts builds the Forge jar on Architectury Loom, which dev does
-# not ship. It also credits build-logic/build.gradle.kts, which depends on the catalog's asm for the NullMarked rewrite
-# wdl.nullness-conventions runs below Java 11; dev's build-logic has no such dependency.
+# pins the 2.0 API from blamejared, fabric/build.gradle.kts takes the Mojang mappings alone, Parchment publishing
+# nothing for 1.15.2 where 1.16.5 layers it, and forge/build.gradle.kts builds the Forge jar on Architectury Loom, which
+# dev does not ship. It also credits build-logic/build.gradle.kts, which depends on the catalog's asm for the NullMarked
+# rewrite wdl.nullness-conventions runs below Java 11; dev's build-logic has no such dependency.
 build.gradle.kts
 
 # The catalog carries only the plugins some build on 1.15.2 applies, so it has no moddev entry (dev's carries loom,
