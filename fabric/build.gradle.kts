@@ -105,6 +105,7 @@ tasks.named<ProcessResources>("processResources") {
         "fabric_loader_version_min" to project.property("fabric_loader_version_min").toString(),
         "modrinth_id" to project.property("modrinth_id").toString(),
     )
+    // Gradle does not track the values expand() fills in, so without this line a changed token leaves stale resources.
     inputs.properties(tokens)
     filesMatching("fabric.mod.json") { expand(tokens) }
     filesMatching("wdl-publishing.properties") { expand(tokens) }
