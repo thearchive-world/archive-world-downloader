@@ -206,10 +206,6 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/ToastReadback.java
 # non-daemon worker would hold nothing open, where from 26.2 the JVM has to exit on its own.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDriver.java
 
-# 26.1.2's fabric-api 0.155 line still carries the client game test network synchronizer 0.160.0 for 26.2 removed, so
-# this build script keeps the paragraph over the clientGameTest vmArg that 26.2 and dev drop.
-fabric/build.gradle.kts
-
 # 26.1.2 keeps the entity type constants on EntityType and has no sulfur cube, so the mob data ids are five; 26.2
 # moved the constants to EntityTypes and added the sulfur cube's id.
 common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
