@@ -112,7 +112,7 @@ common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 # clock pushed through WorldInfo.setWorldTotalTime.
 common/src/test/java/world/thearchive/wdl/adapter/RecaptureRearmTest.java
 
-# The toast host is 1.12.2's Minecraft.getToastGui (getToasts from 1.13 through 1.21.1, getToastManager from 1.21.2
+# The toast host is 1.12.2's Minecraft.getToastGui (getToasts from 1.14.4 through 1.21.1, getToastManager from 1.21.2
 # through 26.1 and Gui.toastManager at 26.2), and below 1.16 there is no SystemToast.multiline, so every toast, refusals
 # included, goes through WdlMultilineToast, and the refusal dedupe looks that class up by the bridge's own refusal token
 # rather than a SystemToast.Type. 1.12.2 has no Brigadier: the /wdl command is a CommandBase (execute and
@@ -179,8 +179,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatWorldOutputTest.java
 
 # The headless entity double overrides 1.12.2's three abstract Entity members, entityInit, readEntityFromNBT and
 # writeEntityToNBT, where dev's overrides hurtServer, defineSynchedData and the addAdditionalSaveData pair, and the seat
-# helper sets the ride link by reflection on 1.12.2's ridingEntity and riddenByEntities fields, named vehicle and
-# passengers from 1.13 up.
+# helper sets the ride link by reflection on 1.12.2's ridingEntity and riddenByEntities fields, the second named
+# passengers from 1.13.2 up and the first vehicle from 1.14.4 up.
 common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 
 # The headless entity doubles override 1.12.2's abstract entityInit rather than hurt or defineSynchedData; below 1.20.5
@@ -451,9 +451,9 @@ common/src/main/java/world/thearchive/wdl/adapter/OutlineDrawSet.java
 # stripDeathLocation is a no-op kept for signature parity. The dimension is the classic three-constant DimensionType,
 # written as its int id, and since getById throws for an unregistered id dimensionOf compares against the three
 # constants directly; the RootVehicle Attach UUID is written through NBTTagCompound.setUniqueId rather than dev's store
-# with UUIDUtil.CODEC (putUUID from 1.13 through 1.21.4). The salvaged mount record, which 1.13.2 to 1.15.2 do not
-# have, stamps the DataVersion literal EntityPlayer.writeEntityToNBT writes (1343 at 1.12.2), held in
-# PLAYER_DATA_VERSION.
+# with UUIDUtil.CODEC (putUniqueId at 1.13.2, putUUID at 1.14.4 and 1.15.2). The salvaged mount record, which
+# 1.13.2 to 1.15.2 do not have, stamps the DataVersion literal EntityPlayer.writeEntityToNBT writes (1343 at 1.12.2),
+# held in PLAYER_DATA_VERSION.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 
 # At 1.12.2 the level-data write targets the classic ISaveHandler (saveWorldInfoWithPlayer with a player tag,
@@ -462,7 +462,7 @@ common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 common/src/main/java/world/thearchive/wdl/adapter/LevelDataWriter.java
 
 # At 1.12.2 the field types are the classic net.minecraft.world.DimensionType, GameType and EnumDifficulty (Difficulty
-# from 1.13 up) with an NBTTagCompound tag and a net.minecraft.util.math.BlockPos, rather than the Mojmap
+# from 1.14.4 up) with an NBTTagCompound tag and a net.minecraft.util.math.BlockPos, rather than the Mojmap
 # dimension.DimensionType, level.GameType, Difficulty, CompoundTag and core.BlockPos.
 common/src/main/java/world/thearchive/wdl/adapter/CapturedPlayer.java
 
@@ -575,8 +575,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityMergeTest.java
 # captureRecordItem takes no registries argument. At 1.12.2 the shulker is the per-color Blocks.PURPLE_SHULKER_BOX, the
 # discs are Items.RECORD_CAT and RECORD_11, the jukebox state is set with withProperty(BlockJukebox.HAS_RECORD, true) on
 # an IBlockState, and the beehive and chiseled-bookshelf cases dev carries are absent, 1.12.2 having neither block.
-# Below 1.13 a test clicks the ItemBlockSpecial items, which are BlockItem from 1.13, through recordPlace, in a
-# WorldClient and EntityPlayerSP subclass.
+# Below 1.13 a test clicks the ItemBlockSpecial items, which extend ItemBlock at 1.13.2 and BlockItem from 1.14.4,
+# through recordPlace, in a WorldClient and EntityPlayerSP subclass.
 common/src/test/java/world/thearchive/wdl/adapter/InteractionStashMergeTest.java
 
 # Below 1.20.5 an item's data lives in its tag rather than a components map: the lodestone target is the raw
@@ -765,11 +765,10 @@ common/src/main/java/world/thearchive/wdl/adapter/MountMenuReader.java
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.java
 
 # Added, absent from dev and 1.13.2: the legacy JSON mod manifest FML reads below the Forge 25 (1.13.2) TOML floor, its
-# version token expanded by the island's processResources, where 1.13.2's island ships META-INF/mods.toml and dev no
-# Forge island at all.
+# version token expanded by forge's processResources, where 1.13.2 ships META-INF/mods.toml and dev no Forge at all.
 forge/src/main/resources/mcmod.info
 
-# Absent from dev: the island's access transformer in the classic SRG field_NNNNN_ scheme, widening the SPacketEntity
+# Absent from dev: the Forge access transformer in the classic SRG field_NNNNN_ scheme, widening the SPacketEntity
 # entity id and the ContainerHorseInventory horse alone. Against 1.13.2's it drops the NetworkManager channel
 # widening, 1.12.2's NetworkManager exposing a public channel() getter, the entity-event packet's entity id and the
 # EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and EntityEnderman.CARRIED_BLOCK widenings, which the
@@ -800,32 +799,21 @@ forge/src/main/java/world/thearchive/wdl/forge/ForgeMountMenuReader.java
 # itself.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConfigGuiFactory.java
 
-# Absent from dev: the island's resource pack.mcmeta, whose pack_format is 3 at 1.12.2, the one value
+# Absent from dev: the Forge resource pack.mcmeta, whose pack_format is 3 at 1.12.2, the one value
 # ResourcePackRepository accepts, where 1.13.2 pins 4.
 forge/src/main/resources/pack.mcmeta
 
-# Absent from dev: the island's reobf fixtures. At 1.12.2 Unimined reobfuscates the shipped jar MCP to searge natively
-# (defaultRemapJar), so a wrong compiled Minecraft reference cannot compile and the fixtures instead carry reflective
-# SRG-shaped string literals that checkReobfNegative resolves against the pinned mcp_config joined.tsrg oracle, where
-# 1.13.2's fixtures reference Mojmap members.
+# Absent from dev: the Forge reobf fixtures. checkShipJar looks up the shipped jar's searge-shaped string literals, so
+# the fixtures carry such literals, which checkReobfNegative resolves against the pinned mcp_config joined.tsrg oracle.
+# 1.13.2's checkReobf looks for members left un-reobfuscated, so its fixtures name Minecraft members by MCP name.
 forge/src/reobftest/**
 
-# Absent from dev: the island's own gradle.properties, carrying the JVM args alone at 1.12.2 as at 1.13.2, the Unimined
-# island having no Architectury Loom and so no loom.platform switch (1.14.4's island sets loom.platform=forge).
-forge/gradle.properties
-
-# Absent from dev, which has no island: at 1.12.2 the island wrapper is the root's wrapper file, as on 1.13.2's island.
-forge/gradle/wrapper/gradle-wrapper.properties
-
-# Absent from dev: the island build, at 1.12.2 provisioning Forge 14.23 through Unimined's minecraftForge loader and
-# reobfuscating natively (defaultRemapJar) where 1.13.2's reads island-classpath.txt and runs its own reobfJar; it
-# extracts the mcp_config joined.tsrg oracle checkShipJar reads and gates forge_version_min in checkForgeFloor.
+# Absent from dev, which ships no Forge: the Forge build, at 1.12.2 provisioning Forge 14.23 through Unimined's
+# minecraftForge loader and reobfuscating with Unimined's remapJar, as 1.13.2's does. Against 1.13.2's, which writes
+# Unimined an MCP-named access transformer and scans the reobfuscated jar in checkReobf, it converts the lang catalog to
+# .lang, packs the license texts into the jar, leaves checkReobf an alias of checkShipJar, which reads the mcp_config
+# joined.tsrg oracle, and gates forge_version_min in checkForgeFloor.
 forge/build.gradle.kts
-
-# Absent from dev: the island's settings. At 1.12.2 the island resolves the Unimined plugin from WagYourTail's mavens
-# and Forge from MinecraftForge's, excluding log4j from the plugin portal, where 1.13.2's plain-java island declares no
-# plugin repositories.
-forge/settings.gradle.kts
 
 # Deleted: the whole Fabric tree (the loader entry points, the platform bridge, the loader metadata and the gametest
 # suite) dev carries. 1.12.2 is Forge-only below the Mojmap floor, as 1.13.2 is, and its root build includes no fabric
@@ -870,7 +858,7 @@ common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 common/src/main/java/world/thearchive/wdl/Wdl.java
 
 # At 1.12.2 the resume and confirm flow names the classic Minecraft API: Minecraft.getMinecraft, displayGuiScreen for
-# the confirm screens (setScreen from 1.13 up), and the saves directory resolved as gameDir/saves, there being no
+# the confirm screens (setScreen from 1.14.4 up), and the saves directory resolved as gameDir/saves, there being no
 # LevelStorageSource.
 common/src/main/java/world/thearchive/wdl/ResumeFlow.java
 
@@ -1082,7 +1070,7 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionMapTallyTest
 # built from a MerchantRecipeList of MerchantRecipe through getRecipiesAsTags, the dimension is the classic
 # DimensionType.OVERWORLD, and the tags are NBTTagCompound and NBTTagList. The class Javadoc keeps the disk-level loss a
 # root-only fold causes, which 1.13.2 drops: the root vehicle capture here counts EntityPlayer passengers, so the client
-# player's mount is captured, where 1.13.2's hasOnePlayerPassenger counts only server players.
+# player's mount is captured, where 1.13.2's isOnePlayerRiding counts only server players.
 common/src/test/java/world/thearchive/wdl/adapter/RiddenMountContentsFoldTest.java
 
 # Below 1.18 the merge test reads chunk block entities from Level.TileEntities rather than the root block_entities;
@@ -1281,8 +1269,8 @@ common/src/main/java/world/thearchive/wdl/platform/WdlMultilineToast.java
 
 # The loader-root loop is skip-if-absent for a loader root rather than dev's hard assertTrue, since 1.12.2 ships neither
 # a fabric nor a neoforge tree; common's own root stays required and scanned. key.wdl.peek_hud is enrolled as an
-# external consumer, the island's WdlForge constructing it outside the scanned roots, and the keys the 1.12.2 screens
-# never reach (two button tooltips, two screen titles, a text field's message) sit in BAND_DROPPED_KEYS with their en_us
+# external consumer, forge's WdlForge constructing it outside the scanned roots, and the keys the 1.12.2 screens never
+# reach (two button tooltips, two screen titles, a text field's message) sit in BAND_DROPPED_KEYS with their en_us
 # strings kept so the catalog matches dev's. The file also carries the Java 8 forms the test tree uses throughout (Guava
 # immutable collections, Paths.get).
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
@@ -1310,8 +1298,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionCompletionRe
 # NBTTagCompound and BlockPos.ORIGIN, so the fail-soft test builds its captured player from those. The packet capture
 # the finish test installs takes the dimension as DimensionType.OVERWORLD.getName().
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionFailSoftTest.java
-# At 1.12.2 the session takes the classic DimensionType.OVERWORLD in net.minecraft.world (field_18954 in
-# net.minecraft.world.level.dimension at 1.13.2).
+# At 1.12.2 the session takes the classic DimensionType.OVERWORLD in net.minecraft.world (net.minecraft.world.dimension
+# at 1.13.2).
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionContentsSignalTest.java
 
 # At 1.12.2 DimensionType is the classic three-constant net.minecraft.world enum, so the finish-loss-line test feeds
@@ -1399,8 +1387,8 @@ common/src/main/resources/assets/wdl/lang/*.json
 common/src/main/java/world/thearchive/wdl/platform/PlatformBridge.java
 
 # Pins the pause-menu row placement against 1.12.2's GuiButton over the 200-wide column of the 1.12.2 pause screen
-# (1.14.4's Button column is 204 wide), where 1.13.2's test builds the unnamed class_356 buttons. It also pins the
-# refusal dedupe in 1.12.2's GuiToast, which reads a toast's token through IToast.getType (Toast.getToken from 1.13).
+# (1.14.4's Button column is 204 wide), where 1.13.2's test gives each GuiButton an onClick override. It also pins the
+# refusal dedupe in 1.12.2's GuiToast, which reads a toast's token through IToast.getType (Toast.getToken from 1.14.4).
 common/src/test/java/world/thearchive/wdl/platform/AbstractPlatformBridgeTest.java
 
 # Implements the 1.13.2 and 1.12.2 PlatformBridge.onLevelTeardown as the same no-op registration every other arm of this
@@ -1450,32 +1438,33 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # constant and carry no such rewrite.
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
-# The root includes only common, 1.12.2 being Forge-only with its jar built by the island under forge/, where dev
-# includes common, fabric and neoforge; its pluginManagement resolves the Unimined plugin from WagYourTail's mavens and
-# the Forge loader and universal jars from MinecraftForge's, in place of the fabricmc, neoforged and parchment ones, and
-# excludes log4j from the plugin portal. Against 1.13.2's it carries no tools/mojmap-bridge included build, 1.12.2
-# building on classic MCP names with no Mojmap bridge to generate.
+# This root includes common and forge, since 1.12.2 is Forge-only, where dev includes common, fabric and neoforge. Its
+# pluginManagement lists Forge's and Unimined's Mavens for the Unimined both apply, which dev does not, and excludes
+# log4j from the plugin portal; it lists neither Fabric's, NeoForged's nor Parchment's, which dev lists, since no plugin
+# 1.12.2 applies resolves from them.
 /settings.gradle.kts
 
-# The apply-false plugin block declares only the catalog-pinned Spotless plugin, the one a subproject of the Forge-only
-# 1.12.2 root applies, where dev declares the set for common, fabric and neoforge (loom, moddev and mod-publish-plugin
-# too).
+# The apply-false plugin block declares unimined, which common and forge apply, beside spotless and mod-publish-plugin,
+# where dev declares loom and moddev for common, fabric and neoforge. Its buildscript block, which dev's root does not
+# have, raises the ASM Unimined puts on the root plugin classpath to the catalog's, the release forge's remapJar and jar
+# scans run on.
 /build.gradle.kts
 
-# No NeoForm, NeoGradle or Mojang mapping exists for 1.12.2, so common builds on Unimined over the classic MCP mappings
-# with the Forge loader in view, where 1.13.2 builds on Fabric Loom in vanilla mode over a Mojmap bridge and dev on
-# ModDevGradle: defaultRemapJar off, the test source set fed main's compile classpath, a bootsmoke source set added.
+# Mojang published no official mappings for 1.12.2, so common builds on Unimined with MCP names, where dev builds on
+# Fabric Loom with Mojang's: defaultRemapJar off, the test source set fed main's compile classpath. Against 1.13.2's,
+# which compiles against vanilla Minecraft, the Forge loader is in view, a bootsmoke source set is added and PIT is
+# pinned to a release that runs on Java 8.
 common/build.gradle.kts
 
-# The catalog carries only the plugins some build of the Forge-only 1.12.2 root applies, so it has no loom, moddev or
-# mod-publish-plugin entry (dev's carries the three for its fabric and neoforge subprojects; 1.13.2's keeps loom for its
-# Loom-built common); the tool libraries match dev's except JSpecify, which dev holds at the release Minecraft ships
-# from 1.21.11 on, and the JUnit BOM, on the 5 line because the tests run on Java 8; asm, which dev lacks, is what
-# build-logic rewrites JSpecify's NullMarked with below Java 11.
+# The catalog carries only the plugins some subproject of the Forge-only 1.12.2 root applies, so it has unimined in
+# place of dev's loom and moddev; the tool libraries match dev's except JSpecify, which dev holds at the release
+# Minecraft ships from 1.21.11 on, and the JUnit BOM, on the 5 line because the tests run on Java 8; asm, which dev
+# lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11, and asm-commons what raises the ASM on
+# the root plugin classpath.
 gradle/libs.versions.toml
 
 # Deleted: the source-merge consumer plugin's only appliers are dev's fabric and neoforge subprojects, neither of which
-# the Forge-only 1.12.2 root includes, and the island merges common by direct path.
+# the Forge-only 1.12.2 root includes, and forge merges common by direct path.
 build-logic/src/main/kotlin/wdl.common-merge.gradle.kts
 
 # The deep-band era of the workflow: the Forge island's own build step, a Forge artifact upload, and per-loader upload
@@ -1508,12 +1497,12 @@ common/src/main/java/world/thearchive/wdl/adapter/ClientQueue.java
 # 1.12.2's client player is EntityPlayerSP, its open menu is openContainer, and the client is read through
 # Minecraft.getMinecraft().
 common/src/main/java/world/thearchive/wdl/adapter/ContentsMarker.java
-# 1.12.2's menu type is Container, whose id is the windowId field (AbstractContainerMenu and containerId at 1.13).
+# 1.12.2's menu type is Container, whose id is the windowId field (AbstractContainerMenu and containerId from 1.14.4).
 common/src/main/java/world/thearchive/wdl/adapter/ContentsSignal.java
-# 1.12.2's menu type is Container (AbstractContainerMenu at 1.13).
+# 1.12.2's menu type is Container (AbstractContainerMenu from 1.14.4).
 common/src/test/java/world/thearchive/wdl/adapter/ContentsSignalTest.java
 # 1.12.2's menu type is Container, whose abstract test is canInteractWith(EntityPlayer) and whose id is the public
-# windowId field (AbstractContainerMenu, stillValid and containerId at 1.13).
+# windowId field (AbstractContainerMenu, stillValid and containerId from 1.14.4).
 common/src/test/java/world/thearchive/wdl/testsupport/MenuFixtures.java
 
 # 1.12.2's TileEntityHopper.getCaptureItems builds its box inline, so the test asserts its one box by number, and the

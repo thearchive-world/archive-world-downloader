@@ -1,78 +1,56 @@
-import java.util.Properties
-import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
-import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.FieldVisitor
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.TypePath
-
-buildscript {
-    repositories {
-        mavenCentral()
-    }
-    dependencies {
-        classpath("org.ow2.asm:asm:9.11.1")
-        classpath("org.ow2.asm:asm-commons:9.11.1")
-    }
-}
+import wdl.buildlogic.registerVerifyProductionJar
 
 plugins {
-    java
-    id("xyz.wagyourtail.unimined") version "1.4.1"
-    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
+    alias(libs.plugins.unimined)
+    alias(libs.plugins.mod.publish.plugin)
+    id("com.diffplug.spotless")
+    id("wdl.java-conventions")
+    id("wdl.nullness-conventions")
 }
-
-val band = Properties().apply {
-    rootDir.resolve("../gradle.properties").inputStream().use { load(it) }
-}
-fun band(key: String): String = band.getProperty(key) ?: error("missing '$key' in ../gradle.properties")
-
-group = band("mod_group")
-// Match wdl.java-conventions: the MC version rides as SemVer build metadata.
-version = "${band("mod_version")}+${band("minecraft_version")}"
 
 base {
-    archivesName.set("${band("mod_archives_base")}-forge")
+    archivesName.set("${property("mod_archives_base")}-forge")
 }
 
-val islandTarget = band("java_version").toInt()
-val islandToolchain = band.getProperty("java_toolchain_version")?.toInt() ?: islandTarget
-
-java {
-    toolchain { languageVersion.set(JavaLanguageVersion.of(islandToolchain)) }
-}
-
-val islandCompiler = javaToolchains.compilerFor {
-    languageVersion.set(JavaLanguageVersion.of(band("java_build_version").takeWhile { it.isDigit() }.toInt()))
-    vendor.set(JvmVendorSpec.ADOPTIUM)
-}
-
-tasks.withType<JavaCompile>().configureEach {
-    javaCompiler.set(islandCompiler)
-    options.release.convention(islandTarget)
-    if (islandTarget == 8) options.compilerArgs.add("-Xlint:-options")
+// Spotless is applied per-subproject, not via build-logic: loaded from the included build, its Eclipse JDT formatter
+// fails intermittently under the configuration cache + build cache + parallel execution, while from the root
+// buildscript classpath it is stable.
+spotless {
+    java {
+        target("src/**/*.java")
+        eclipse("4.40").configFile(rootProject.file("config/spotless/eclipse-formatter.prefs"))
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
 }
 
 repositories {
-    mavenCentral()
     maven("https://maven.blamejared.com") { content { includeGroup("info.journeymap") } }
     maven("https://maven.minecraftforge.net/") { content { includeGroup("de.oceanlabs.mcp") } }
 }
 
+val minecraftVersion = providers.gradleProperty("minecraft_version").get()
+val mcpMappingsChannel = providers.gradleProperty("mcp_mappings_channel").get()
+val mcpMappingsVersion = providers.gradleProperty("mcp_mappings_version").get()
+val forgeVersion = providers.gradleProperty("forge_version").get()
+
 unimined.useGlobalCache = false
 unimined.minecraft {
-    version = band("minecraft_version")
+    version = minecraftVersion
     mappings {
         searge()
-        mcp(band("mcp_mappings_channel"), band("mcp_mappings_version"))
+        mcp(mcpMappingsChannel, mcpMappingsVersion)
     }
     minecraftForge {
-        loader(band("forge_version"))
+        loader(forgeVersion)
     }
     defaultRemapJar = true
 }
@@ -82,7 +60,7 @@ unimined.minecraft {
 val seargeOracle: Configuration = configurations.create("seargeOracle") { isTransitive = false }
 
 dependencies {
-    seargeOracle("de.oceanlabs.mcp:mcp_config:${band("minecraft_version")}@zip")
+    seargeOracle("de.oceanlabs.mcp:mcp_config:$minecraftVersion@zip")
 }
 
 // joined.tsrg maps obfuscated names to real names class-by-class: a class line ("<obf> <realClass>") introduces
@@ -128,108 +106,27 @@ sourceSets {
     create("reobftest")
 }
 
-val jspecify = "org.jspecify:jspecify:1.0.1"
-
 dependencies {
-    compileOnly(jspecify)
-
-    compileOnly("info.journeymap:journeymap-api-forge:${band("journeymap_api_v2_coordinate")}")
-}
-
-// The Target on NullMarked names ElementType.MODULE, a constant Java 8 lacks, so javac at release 8 and javadoc 8
-// each warn "unknown enum constant" whenever they read the class.
-abstract class StripNullMarkedModuleTarget : DefaultTask() {
-    @get:InputFiles
-    abstract val jspecifyJar: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun strip() {
-        val outDir = outputDir.get().asFile
-        outDir.mkdirs()
-        outDir.listFiles()?.forEach { it.delete() }
-        val jar = jspecifyJar.singleFile
-        val target = outDir.resolve(jar.nameWithoutExtension + "-stripped.jar")
-        ZipInputStream(jar.inputStream().buffered()).use { zin ->
-            ZipOutputStream(target.outputStream().buffered()).use { zout ->
-                var entry = zin.nextEntry
-                while (entry != null) {
-                    val bytes = zin.readBytes()
-                    val nullMarked = entry.name == "org/jspecify/annotations/NullMarked.class"
-                    val transformed = if (nullMarked) stripModuleTarget(bytes) else bytes
-                    zout.putNextEntry(ZipEntry(entry.name))
-                    zout.write(transformed)
-                    zout.closeEntry()
-                    entry = zin.nextEntry
-                }
-            }
-        }
-    }
-
-    private fun stripModuleTarget(bytes: ByteArray): ByteArray {
-        val writer = ClassWriter(0)
-        ClassReader(bytes).accept(object : ClassVisitor(Opcodes.ASM9, writer) {
-            override fun visitAnnotation(descriptor: String?, visible: Boolean): AnnotationVisitor? {
-                val annotation = super.visitAnnotation(descriptor, visible)
-                if (annotation == null || descriptor != "Ljava/lang/annotation/Target;") return annotation
-                return object : AnnotationVisitor(Opcodes.ASM9, annotation) {
-                    override fun visitArray(name: String?): AnnotationVisitor? {
-                        val array = super.visitArray(name) ?: return null
-                        return object : AnnotationVisitor(Opcodes.ASM9, array) {
-                            override fun visitEnum(name: String?, descriptor: String?, value: String?) {
-                                if (value != "MODULE") super.visitEnum(name, descriptor, value)
-                            }
-                        }
-                    }
-                }
-            }
-        }, 0)
-        return writer.toByteArray()
-    }
-}
-
-val strippedJspecifyDir = layout.buildDirectory.dir("stripped-jspecify")
-val stripNullMarkedModuleTarget = tasks.register<StripNullMarkedModuleTarget>("stripNullMarkedModuleTarget") {
-    jspecifyJar.from(configurations.detachedConfiguration(dependencies.create(jspecify)))
-    outputDir.set(strippedJspecifyDir)
-}
-val strippedJspecify = fileTree(strippedJspecifyDir) { include("*.jar") }.builtBy(stripNullMarkedModuleTarget)
-sourceSets.configureEach {
-    compileClasspath = compileClasspath.filter { !it.name.startsWith("jspecify-") } + strippedJspecify
+    compileOnly("info.journeymap:journeymap-api-forge:${property("journeymap_api_v2_coordinate")}")
 }
 
 // Scoped to compileJava only (never configureEach), so the isolated reobftest compile never picks up common's source
 // too.
 tasks.named<JavaCompile>("compileJava") {
-    source(rootDir.resolve("../common/src/main/java"))
+    source(rootDir.resolve("common/src/main/java"))
     // This compile source-merges the whole of common, and javac prints only the first hundred errors.
     options.compilerArgs.add("-Xmaxerrs")
     options.compilerArgs.add("100000")
 }
 
-// At the private member level, a {@link}, {@linkplain}, @see or @throws target the band lacks fails the island the way
-// it fails the root.
-tasks.withType<Javadoc>().configureEach {
-    (options as StandardJavadocDocletOptions).apply {
-        memberLevel = JavadocMemberLevel.PRIVATE
-        addBooleanOption("Xdoclint:reference", true)
-    }
-}
-
-if (band.getProperty("javadoc_gate").toBoolean()) {
-    tasks.named("check") { dependsOn(tasks.named("javadoc")) }
-}
-
 tasks.named<ProcessResources>("processResources") {
-    from(rootDir.resolve("../common/src/main/resources")) {
+    from(rootDir.resolve("common/src/main/resources")) {
         exclude("**/.gitkeep")
     }
     val tokens = mapOf(
         "version" to version.toString(),
-        "modrinth_id" to band("modrinth_id"),
-        "mod_id" to band("mod_id"),
+        "modrinth_id" to project.property("modrinth_id") as String,
+        "mod_id" to project.property("mod_id") as String,
     )
     inputs.properties(tokens)
     filesMatching("mcmod.info") { expand(tokens) }
@@ -259,7 +156,7 @@ abstract class ConvertLangToProperties : DefaultTask() {
 val convertLang = tasks.register<ConvertLangToProperties>("convertLang") {
     group = "build"
     description = "Converts the JSON lang catalog to 1.12.2 .lang (key=value) for the ship jar."
-    jsonDir.set(layout.projectDirectory.dir("../common/src/main/resources/assets/wdl/lang"))
+    jsonDir.set(rootProject.layout.projectDirectory.dir("common/src/main/resources/assets/wdl/lang"))
     outDir.set(layout.buildDirectory.dir("generated-lang/assets/wdl/lang"))
 }
 
@@ -271,29 +168,26 @@ val reobfFixtureJar = tasks.register<Jar>("reobfFixtureJar") {
     from(sourceSets["reobftest"].output)
 }
 
-// Classifying remapJar's output "searge" gives modJar a distinct file to read from. It also leaves build/libs, because
-// both workflows select this island's jars by globbing that directory and skipping the classifiers they know about: an
-// intermediate sitting beside modJar's output is published as if it were the mod.
+// Out of build/libs, where CI uploads every jar but the -dev and -sources ones: this intermediate would pass for the
+// mod.
 tasks.named<Jar>("remapJar") {
     archiveClassifier.set("searge")
     destinationDirectory.set(layout.buildDirectory.dir("intermediates"))
 }
 
-// The shipped Forge jar must be the reobf'd, searge-named artifact. The one resource this island packages differently
-// from processResources' own output is the lang directory: MC 1.12.2 loads .lang, so the source lang JSON is excluded
+// The shipped Forge jar must be the reobf'd, searge-named artifact. The one resource it packages differently from
+// processResources' own output is the lang directory: MC 1.12.2 loads .lang, so the source lang JSON is excluded
 // here and convertLang's converted .lang output takes its place. Ship the license inside the jar: GPL-3.0 section 4,
 // which LGPL-3.0 incorporates, asks that every recipient get a copy of the License with the Program, and a mod jar
 // travels on its own far from any listing page (modpacks, mirrors, a copied mods/ folder).
-val licenseTexts = listOf(rootDir.resolve("../LICENSE"), rootDir.resolve("../GPL-3.0.txt"))
+val licenseTexts = listOf(rootDir.resolve("LICENSE"), rootDir.resolve("GPL-3.0.txt"))
 
 val modJar = tasks.register<Jar>("modJar") {
     group = "build"
     description = "Assembles the shippable Forge mod jar: Unimined's native reobf'd (searge) classes + resources."
     dependsOn("remapJar")
     dependsOn(convertLang)
-    archiveBaseName.set("${band("mod_archives_base")}-forge")
-    isReproducibleFileOrder = true
-    isPreserveFileTimestamps = false
+    archiveBaseName.set("${project.property("mod_archives_base")}-forge")
     // Legacy FML does not auto-discover accesstransformer.cfg by its META-INF path (that is the ModLauncher-era
     // convention); it reads the AT file named by the shipped jar's own FMLAT manifest attribute.
     manifest {
@@ -558,22 +452,22 @@ val checkReobfNegative = tasks.register<CheckSeargeSurface>("checkReobfNegative"
     expectClean.set(false)
 }
 
-// The Forge runtime floor is written twice and no compiler sees both: forge_version_min in ../gradle.properties is
-// the band coordinate, and WdlForge's @Mod(dependencies = ...) is the string legacy FML actually enforces
+// The Forge runtime floor is written twice and no compiler sees both: forge_version_min in gradle.properties is the
+// band coordinate, and WdlForge's @Mod(dependencies = ...) is the string legacy FML actually enforces
 // (FMLModContainer.bindMetadata takes dependencies off the annotation descriptor unless mcmod.info opts into
 // useDependencyInformation, which this mod does not). An annotation value must be a compile-time constant, so the
 // literal cannot read the property and the duplication is structural. Without this gate a bumped property changes
 // nothing the loader sees, silently.
 //
 // A floor off an earlier band's Forge line agrees with forge_version_min yet enforces nothing, and one off a later line
-// loads for nobody, so the floor is also ordered against forge_version, the build this island provisions, and pinned to
-// its leading component. Forge's leading component tracks the Minecraft band, 14 here against 12 at 1.10.2 and 13 at
+// loads for nobody, so the floor is also ordered against forge_version, the build the jar compiles against, and pinned
+// to its leading component. Forge's leading component tracks the Minecraft band, 14 here against 12 at 1.10.2 and 13 at
 // 1.11.2, and nothing else in the build relates the two coordinates.
 val checkForgeFloor = tasks.register("checkForgeFloor") {
     group = "verification"
     description = "Fails if WdlForge's @Mod dependencies floor does not match forge_version_min, outruns forge_version, or names a mod id Forge does not register"
-    val forgeVersionMin = band("forge_version_min")
-    val forgeVersion = band("forge_version")
+    val forgeVersionMin = providers.gradleProperty("forge_version_min").get()
+    val forgeVersion = providers.gradleProperty("forge_version").get()
     val entrypointSource = layout.projectDirectory
         .file("src/main/java/world/thearchive/wdl/forge/WdlForge.java")
     inputs.property("forgeVersionMin", forgeVersionMin)
@@ -585,14 +479,14 @@ val checkForgeFloor = tasks.register("checkForgeFloor") {
                 part.toIntOrNull()
                     ?: throw GradleException(
                         "$key is \"$value\", which is not a dotted numeric Forge version, so the declared floor "
-                            + "cannot be ordered against the build this island provisions"
+                            + "cannot be ordered against the build the jar compiles against"
                     )
             }
         val minParts = numericParts("forge_version_min", forgeVersionMin)
         val provisionedParts = numericParts("forge_version", forgeVersion)
         if (minParts.first() != provisionedParts.first()) {
             throw GradleException(
-                "Forge line mismatch: forge_version_min is $forgeVersionMin but this island provisions Forge "
+                "Forge line mismatch: forge_version_min is $forgeVersionMin but the jar compiles against Forge "
                     + "$forgeVersion. Forge's leading component tracks the Minecraft band, so a floor off another "
                     + "band's line is one no build of this band's line satisfies, and every user gets "
                     + "MissingModsException."
@@ -603,9 +497,9 @@ val checkForgeFloor = tasks.register("checkForgeFloor") {
             .firstOrNull { it != 0 } ?: 0
         if (floorOrdering > 0) {
             throw GradleException(
-                "Forge floor above the provisioned build: forge_version_min is $forgeVersionMin but this island "
-                    + "provisions and ships against Forge $forgeVersion, so the jar demands a build newer than the "
-                    + "one it was compiled against, and every user gets MissingModsException."
+                "Forge floor above the provisioned build: forge_version_min is $forgeVersionMin but the jar "
+                    + "compiles against Forge $forgeVersion, so it demands a build newer than the one it was "
+                    + "compiled against, and every user gets MissingModsException."
             )
         }
         // Raw file text, not the parsed annotation: a required-after entry inside a comment counts, and a second
@@ -652,14 +546,11 @@ tasks.named("check") {
     dependsOn("checkReobf", checkShipJar, checkReobfNegative, checkForgeFloor)
 }
 
-// Coordinates come from band() (the island reads the root gradle.properties), not providers.gradleProperty, because
-// forge/gradle.properties carries none. There is no github block: the release workflow funnels every band's jars into
-// one shared GitHub release with gh.
+registerVerifyProductionJar("modJar")
+
+// There is no github block: the release workflow funnels every band's jars into one shared GitHub release with gh.
 publishMods {
-    // Resolve the shipped jar by path: every island build system emits build/libs/archive-wdl-forge-<version>.jar, and
-    // the release job builds the island before invoking publishMods, so one path form works on every band without a
-    // build-system-specific task handle.
-    file.set(layout.buildDirectory.file("libs/${band("mod_archives_base")}-forge-${project.version}.jar"))
+    file.set(modJar.flatMap { it.archiveFile })
     changelog.set(providers.environmentVariable("CHANGELOG").orElse(""))
     type.set(STABLE)
     version.set(project.version.toString())
@@ -670,15 +561,15 @@ publishMods {
     )
 
     modrinth {
-        projectId.set(band("modrinth_id"))
+        projectId.set(providers.gradleProperty("modrinth_id"))
         accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
-        minecraftVersions.add(band("minecraft_version"))
+        minecraftVersions.add(providers.gradleProperty("minecraft_version"))
     }
 
     curseforge {
-        projectId.set(band("curseforge_id"))
+        projectId.set(providers.gradleProperty("curseforge_id"))
         accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
-        minecraftVersions.add(band("minecraft_version"))
+        minecraftVersions.add(providers.gradleProperty("minecraft_version"))
         // Client-only mod: CurseForge requires at least one declared environment.
         client.set(true)
         server.set(false)

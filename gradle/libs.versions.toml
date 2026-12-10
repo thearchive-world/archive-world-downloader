@@ -1,9 +1,14 @@
 [versions]
+unimined = "1.4.1"
 spotless = "8.12.0"
 errorprone-plugin = "5.2.0"
+mod-publish-plugin = "2.2.1"
+asm = "9.11.1"
 
 [plugins]
+unimined = { id = "xyz.wagyourtail.unimined", version.ref = "unimined" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+mod-publish-plugin = { id = "me.modmuss50.mod-publish-plugin", version.ref = "mod-publish-plugin" }
 
 [libraries]
 errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-plugin" }
@@ -13,4 +18,5 @@ errorprone-core = { module = "com.google.errorprone:error_prone_core", version =
 nullaway        = { module = "com.uber.nullaway:nullaway",             version = "0.14.4" }
 junit-bom       = { module = "org.junit:junit-bom",                    version = "5.14.5" }
 
-asm             = { module = "org.ow2.asm:asm",                        version = "9.11.1" }
+asm             = { module = "org.ow2.asm:asm",                        version.ref = "asm" }
+asm-commons     = { module = "org.ow2.asm:asm-commons",                version.ref = "asm" }
