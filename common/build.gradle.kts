@@ -330,6 +330,9 @@ val checkBandDivergence = tasks.register("checkBandDivergence") {
     val mintParent = providers.gradleProperty("mint_parent").orNull?.trim().orEmpty()
     inputs.file(registryFile)
     inputs.property("mintParent", mintParent)
+    // Makes this task wait for a clean earlier in the command. Not an output, because Gradle could then skip the check
+    // as up to date after a change in git, which no input covers.
+    localState.register(temporaryDir)
     doLast {
         val lines = registryFile.readLines()
         val unreasoned = lines.mapIndexedNotNull { index, raw ->
