@@ -8,3 +8,10 @@ plugins {
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.mod.publish.plugin) apply false
 }
+
+// When a project's clean ends, Spotless closes the class loaders all its tasks share, which fails a formatter running
+// in another project (https://github.com/diffplug/spotless/issues/3067). Drop this block when Spotless has fixed that.
+val cleanTasks = subprojects.map { "${it.path}:clean" }
+subprojects {
+    tasks.withType<com.diffplug.gradle.spotless.SpotlessTask>().configureEach { mustRunAfter(cleanTasks) }
+}
