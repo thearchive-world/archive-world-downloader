@@ -1186,6 +1186,11 @@ build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 # PITest launcher block.
 build-logic/src/main/kotlin/wdl.java-conventions.gradle.kts
 
+# The lock that lets only one project's remapJar run at a time. On 1.16.5 common and fabric each load Fabric Loom and
+# forge loads Architectury Loom, and the copies can close library jars under each other. 1.17.1 loads one Loom, on the
+# root, and dev's Loom remaps nothing, so neither carries the file.
+build-logic/src/main/kotlin/wdl.remap-lock.gradle.kts
+
 # This root includes common, fabric and forge, where dev includes common, fabric and neoforge. Its pluginManagement
 # lists Architectury's and Forge's Mavens for the Architectury Loom forge applies, which dev does not, and neither
 # NeoForged's nor Parchment's, which dev lists, since no plugin this band applies resolves from them.

@@ -9,6 +9,7 @@ plugins {
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
+    id("wdl.remap-lock")
 }
 
 base {
