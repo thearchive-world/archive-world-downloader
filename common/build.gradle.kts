@@ -3,6 +3,7 @@ plugins {
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
+    id("wdl.remap-lock")
     id("info.solidsoft.pitest") version "1.19.0"
 }
 
