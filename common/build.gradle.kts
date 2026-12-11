@@ -9,7 +9,7 @@ plugins {
 
 // Spotless is applied here per-subproject rather than via the build-logic convention plugin: loaded from the included
 // build, its Eclipse JDT formatter fails intermittently (InvocationTargetException) under the configuration cache +
-// build cache + parallel execution, while from the root buildscript classpath it is stable.
+// build cache + parallel execution.
 spotless {
     java {
         target("src/**/*.java")
