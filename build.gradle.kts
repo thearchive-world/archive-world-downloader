@@ -2,10 +2,9 @@
 // same net.fabricmc.loom package, and a Fabric Loom declared here or in settings shadows it in forge, so common and
 // fabric each declare their own.
 plugins {
-    // Spotless is declared here (not in build-logic) and applied per-subproject: loaded from the
-    // build-logic included build, its Eclipse JDT formatter fails intermittently
-    // (InvocationTargetException) under the configuration cache + build cache + parallel execution,
-    // while from the root buildscript classpath it is stable.
+    // Spotless stays out of build-logic and is applied per-subproject: loaded from the build-logic included build, its
+    // Eclipse JDT formatter fails intermittently (InvocationTargetException) under the configuration cache + build
+    // cache + parallel execution.
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.mod.publish.plugin) apply false
 }
