@@ -47,8 +47,7 @@ loom {
 // boots and exits without running any test.
 
 // Spotless is applied per-subproject, not via build-logic: loaded from the included build, its Eclipse JDT formatter
-// fails intermittently under the configuration cache + build cache + parallel execution, while from the root
-// buildscript classpath it is stable.
+// fails intermittently under the configuration cache + build cache + parallel execution.
 spotless {
     java {
         target("src/**/*.java")
