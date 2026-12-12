@@ -39,10 +39,8 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          case "$VERSION" in
-            [0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "::error::version '$VERSION' is not an X.Y.Z core"; exit 1 ;;
-          esac
+          [[ $VERSION =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+            || { echo "::error::version '$VERSION' is not an X.Y.Z core"; exit 1; }
           if gh release view "$VERSION" >/dev/null 2>&1; then
             echo "release '$VERSION' already exists; nothing to open."
             exit 0
