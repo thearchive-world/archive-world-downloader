@@ -163,7 +163,7 @@ class PitestAllowlistEnrollmentTest {
     @Test
     void everyAllowlistEntryResolvesToProductionSource() {
         Set<String> dead = new TreeSet<>();
-        Matcher matcher = anyDepthTargetClassFqnPattern.matcher(readString(BUILD_SCRIPT));
+        Matcher matcher = anyDepthTargetClassFqnPattern.matcher(withoutCommentLines(readString(BUILD_SCRIPT)));
         while (matcher.find()) {
             String fqn = matcher.group(1);
             if (!Files.isRegularFile(Paths.get("src/main/java", fqn.replace('.', '/') + ".java"))) {
@@ -203,7 +203,7 @@ class PitestAllowlistEnrollmentTest {
     }
 
     private static Set<String> allowlistFromBuildScript() {
-        String script = readString(BUILD_SCRIPT);
+        String script = withoutCommentLines(readString(BUILD_SCRIPT));
         Matcher matcher = targetClassFqnPattern.matcher(script);
         Set<String> allowlist = new TreeSet<>();
         while (matcher.find()) {
@@ -255,6 +255,12 @@ class PitestAllowlistEnrollmentTest {
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read " + file.toAbsolutePath(), e);
         }
+    }
+
+    private static String withoutCommentLines(String script) {
+        return Stream.of(script.split("\n"))
+                .filter(line -> !line.trim().startsWith("//"))
+                .collect(Collectors.joining("\n"));
     }
 
     private static String bullets(Set<String> names) {
