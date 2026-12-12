@@ -127,4 +127,10 @@ tasks.register("printCompileJavaVersion") {
     }
 }
 
+// Captured into a val for configuration-cache compatibility (no Project access inside the task action).
+tasks.register("printVersion") {
+    val projectVersion = version.toString()
+    doLast { println("PROJECT_VERSION=$projectVersion") }
+}
+
 registerCheckLicenseHeader()
