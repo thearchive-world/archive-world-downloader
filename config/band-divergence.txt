@@ -1068,13 +1068,13 @@ common/src/test/java/world/thearchive/wdl/adapter/RecoveredEntityContentTest.jav
 # createDefault, so the source is constructed with its saves and backups paths and DataFixers.getDataFixer().
 common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.java
 
-# Below 1.21.9 the keybind category key is key.categories.wdl.downloader, vanilla's key.categories.* shape at 1.14.4,
-# so the external-consumer set names that key. The loader-root loop is skip-if-absent for a loader root rather than
-# dev's hard assertTrue, since 1.14.4 ships only some of the loader trees; common's own root stays required and
-# scanned. Two button tooltips 1.14.4 does not draw (Button having no OnTooltip constructor below 1.16) sit in
-# BAND_DROPPED_KEYS, their en_us strings kept so the catalog stays identical across bands. Java 8 form: no
-# List.of/Set.of/Map.of (Java 9), Path.of (Java 11) or Stream.toList (Java 16), so the collections are Guava
-# (ImmutableMap.builder past the five-pair ImmutableMap.of), the paths Paths.get.
+# Below 1.21.9 the keybind category key is key.categories.wdl.downloader, vanilla's key.categories.* shape at 1.14.4, so
+# the external-consumer set names that key. The loader-root loop is skip-if-absent for a loader root rather than dev's
+# hard assertTrue, since 1.14.4 ships only some of the loader trees; common's own root stays required and scanned. Two
+# button tooltips 1.14.4 does not draw (Button having no OnTooltip constructor below 1.16) and the two modmenu.*
+# entries, which 1.14.4's ModMenu (1.7.x) does not read, sit in BAND_DROPPED_KEYS, their en_us strings kept as on dev.
+# Java 8 form: no List.of/Set.of/Map.of (Java 9), Path.of (Java 11) or Stream.toList (Java 16), so the collections are
+# Guava (ImmutableMap.builder past the five-pair ImmutableMap.of), the paths Paths.get.
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
 # Below Java 11 the file rewrites JSpecify's NullMarked to name no MODULE target, the constant javac at release 8

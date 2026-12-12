@@ -66,15 +66,15 @@ class LangKeyCoverageTest {
             "wdl.settings.value.");
 
     // The controls heading.
-    private static final Set<String> EXTERNAL_CONSUMERS = ImmutableSet.of(
-            "key.categories.wdl.downloader",
-            "modmenu.descriptionTranslation.wdl",
-            "modmenu.summaryTranslation.wdl");
+    private static final Set<String> EXTERNAL_CONSUMERS = ImmutableSet.of("key.categories.wdl.downloader");
 
     private static final Set<String> NOT_TRANSLATION_KEYS = ImmutableSet.of("wdl.properties");
 
-    // Button hover-tooltips the higher bands show and this band does not draw.
+    // Button hover-tooltips the higher bands show and this band does not draw, and the ModMenu summary and
+    // description (this band's ModMenu reads neither).
     private static final Set<String> BAND_DROPPED_KEYS = ImmutableSet.of(
+            "modmenu.descriptionTranslation.wdl",
+            "modmenu.summaryTranslation.wdl",
             "wdl.screen.downloads.download.tooltip",
             "wdl.settings.defaults.tooltip");
 
