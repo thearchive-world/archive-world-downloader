@@ -117,13 +117,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if grep -E '^[[:space:]]*include\(' settings.gradle.kts | grep -q '"fabric"'; then
-            BUILT=$(./gradlew -q :fabric:printVersion | sed -n 's/^PROJECT_VERSION=//p')
-          else
-            # Forge-only band: no :fabric project. The built version is mod_version+minecraft_version, the version
-            # the build gives every project.
-            BUILT="$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '[:space:]')+$(sed -n 's/^minecraft_version=//p' gradle.properties | tr -d '[:space:]')"
-          fi
+          BUILT=$(./gradlew -q :common:printVersion | sed -n 's/^PROJECT_VERSION=//p')
           echo "pushed tag: ${REF_NAME}"
           echo "built version: ${BUILT}"
           if [ "${REF_NAME}" != "${BUILT}" ]; then
