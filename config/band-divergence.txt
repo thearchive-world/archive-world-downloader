@@ -1080,12 +1080,12 @@ common/src/test/java/world/thearchive/wdl/adapter/RecoveredEntityContentTest.jav
 common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.java
 
 # Below 1.21.9 the keybind category key is key.categories.wdl.downloader, vanilla's key.categories.* shape, so the
-# external-consumer set names that key. The loader-root loop is skip-if-absent for a loader root rather than dev's
-# hard assertTrue, since 1.13.2 ships neither root loader tree; common's own root stays required and scanned.
-# key.wdl.peek_hud is enrolled as an external consumer, since forge's WdlForge constructs it outside the
-# scanned roots. Keys the 1.13.2 screens never reach (two button tooltips, two screen titles, a text field's
-# narration message) sit in BAND_DROPPED_KEYS, their en_us strings kept so the catalog matches dev's.
-# The file also carries the Java 8 forms the test tree uses throughout (Guava immutable collections, Paths.get).
+# external-consumer set names that key. The loader-root loop is skip-if-absent for a loader root rather than dev's hard
+# assertTrue, since 1.13.2 ships neither root loader tree; common's own root stays required and scanned.
+# key.wdl.peek_hud is enrolled as an external consumer, since forge's WdlForge constructs it outside the scanned roots.
+# Keys the 1.13.2 screens never reach (two button tooltips, two screen titles, a text field's narration message) and the
+# two modmenu.* entries (no Fabric build on 1.13.2) sit in BAND_DROPPED_KEYS, their en_us strings kept as on dev. The
+# file also carries the Java 8 forms the test tree uses throughout (Guava immutable collections, Paths.get).
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
 # Below Java 11 the file rewrites JSpecify's NullMarked to name no MODULE target, the constant javac at release 8

@@ -68,16 +68,17 @@ class LangKeyCoverageTest {
     // key.wdl.peek_hud is constructed in forge's WdlForge, outside this test's PRODUCTION_ROOTS.
     private static final Set<String> EXTERNAL_CONSUMERS = ImmutableSet.of(
             "key.categories.wdl.downloader",
-            "key.wdl.peek_hud",
-            "modmenu.descriptionTranslation.wdl",
-            "modmenu.summaryTranslation.wdl");
+            "key.wdl.peek_hud");
 
     private static final Set<String> NOT_TRANSLATION_KEYS = ImmutableSet.of("wdl.properties");
 
     // Strings the higher bands show that this band does not: a button hover-tooltip these screens do not draw, a screen
-    // title (the screen base class predates the 1.14 title Component, so super(title) is dropped), and a text field's
-    // narration message (the text field widget takes no message).
+    // title (the screen base class predates the 1.14 title Component, so super(title) is dropped), a text field's
+    // narration message (the text field widget takes no message), and the ModMenu summary and description
+    // (no Fabric build).
     private static final Set<String> BAND_DROPPED_KEYS = ImmutableSet.of(
+            "modmenu.descriptionTranslation.wdl",
+            "modmenu.summaryTranslation.wdl",
             "wdl.screen.downloads.download.tooltip",
             "wdl.screen.downloads.name",
             "wdl.screen.downloads.title",
