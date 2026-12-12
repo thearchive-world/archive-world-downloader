@@ -1173,10 +1173,11 @@ common/src/main/java/world/thearchive/wdl/client/WdlCaptureDisableConfirmScreen.
 
 # The loader-root loop is skip-if-absent for a loader root rather than dev's hard assertTrue, since 1.11.2 ships neither
 # a fabric nor a neoforge tree; common's own root stays required and scanned. key.wdl.peek_hud is enrolled as an
-# external consumer, forge's WdlForge constructing it outside the scanned roots, and the keys the 1.11.2 screens never
-# reach (two button tooltips, two screen titles, a text field's message, and the downloads list narration, there being
-# no NarratorChatListener below 1.12) sit in BAND_DROPPED_KEYS with their en_us strings kept so the catalog matches
-# dev's. The file also carries the Java 8 forms the test tree uses throughout (Guava immutable collections, Paths.get).
+# external consumer, forge's WdlForge constructing it outside the scanned roots. The keys the 1.11.2 screens never reach
+# (two button tooltips, two screen titles, a text field's message, and the downloads list narration, there being no
+# NarratorChatListener below 1.12) and the two modmenu.* entries (no Fabric build on 1.11.2) sit in BAND_DROPPED_KEYS,
+# their en_us strings kept as on dev. The file also carries the Java 8 forms the test tree uses throughout (Guava
+# immutable collections, Paths.get).
 common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 
 # Added, absent from dev: the boot smoke test of the bootsmoke source set common/build.gradle.kts declares at 1.11.2. It
