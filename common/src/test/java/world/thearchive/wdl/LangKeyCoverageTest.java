@@ -68,16 +68,16 @@ class LangKeyCoverageTest {
     // key.wdl.peek_hud is constructed in forge's WdlForge, outside this test's PRODUCTION_ROOTS.
     private static final Set<String> EXTERNAL_CONSUMERS = ImmutableSet.of(
             "key.categories.wdl.downloader",
-            "key.wdl.peek_hud",
-            "modmenu.descriptionTranslation.wdl",
-            "modmenu.summaryTranslation.wdl");
+            "key.wdl.peek_hud");
 
     private static final Set<String> NOT_TRANSLATION_KEYS = ImmutableSet.of("wdl.properties");
 
     // Strings the higher bands show that this band does not: a button hover-tooltip these screens do not draw, a screen
-    // title (GuiScreen predates the 1.14 title Component, so super(title) is dropped), and a text field's narration
-    // message (GuiTextField takes no message).
+    // title (GuiScreen predates the 1.14 title Component, so super(title) is dropped), a text field's narration
+    // message (GuiTextField takes no message), and the ModMenu summary and description (no Fabric build).
     private static final Set<String> BAND_DROPPED_KEYS = ImmutableSet.of(
+            "modmenu.descriptionTranslation.wdl",
+            "modmenu.summaryTranslation.wdl",
             // No narrator exists below 1.12: neither NarratorChatListener nor ChatType is in this band's Minecraft, so
             // the downloads list is not narrated here and the key it would have spoken reaches nothing.
             "wdl.screen.downloads.narration",
