@@ -145,11 +145,3 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           JAVA_TOOL_OPTIONS: -Drenderpearl.vulkan.allowcpudevice=true
         run: xvfb-run -a ./gradlew :fabric:runClientGameTest --no-configuration-cache --stacktrace
-
-      - name: Upload gametest screenshots
-        if: ${{ failure() && steps.tier.outputs.enabled == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: capture-verification-screenshots
-          path: fabric/build/run/clientGameTest/screenshots
-          if-no-files-found: ignore
