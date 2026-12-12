@@ -63,12 +63,6 @@ tasks.named<ProcessResources>("processResources") {
 // Loom's remapJar is the producing task.
 registerVerifyProductionJar("remapJar")
 
-// Captured into a val for configuration-cache compatibility (no Project access inside the task action).
-tasks.register("printVersion") {
-    val projectVersion = version.toString()
-    doLast { println("PROJECT_VERSION=$projectVersion") }
-}
-
 // There is no github block, because the plugin cannot carry one GitHub release across the separate per-band runs.
 publishMods {
     file.set(tasks.remapJar.flatMap { it.archiveFile })
