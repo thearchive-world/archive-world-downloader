@@ -38,9 +38,7 @@
         <module name="PackageName">
             <property name="format" value="^[a-z]+(\.[a-z][a-z0-9_]*)*$"/>
         </module>
-        <module name="TypeName">
-            <property name="format" value="^(Mc[0-9]+(_[0-9]+)+[A-Z][a-zA-Z0-9]*|[A-Z][a-zA-Z0-9]*)$"/>
-        </module>
+        <module name="TypeName"/>
         <!-- A package-private type may legally disagree with its filename, which compiles and runs but breaks
              Gradle's test-name filter, which keys on the class name rather than the file. -->
         <module name="OuterTypeFilename"/>
@@ -69,16 +67,12 @@
              so SCREAMING_SNAKE_CASE is unaffected. -->
         <module name="AbbreviationAsWordInName">
             <property name="allowedAbbreviationLength" value="0"/>
-            <property name="tokens"
-                      value="CLASS_DEF,INTERFACE_DEF,ENUM_DEF,ANNOTATION_DEF,RECORD_DEF,
-                             METHOD_DEF,PARAMETER_DEF,VARIABLE_DEF,PATTERN_VARIABLE_DEF"/>
+            <property name="ignoreFinal" value="false"/>
         </module>
 
         <module name="LeftCurly"/>
         <module name="RightCurly"/>
-        <module name="NeedBraces">
-            <property name="allowSingleLineStatement" value="true"/>
-        </module>
+        <module name="NeedBraces"/>
 
         <module name="MissingOverride"/>
         <module name="EmptyCatchBlock">
