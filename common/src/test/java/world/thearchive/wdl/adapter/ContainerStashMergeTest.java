@@ -127,15 +127,29 @@ class ContainerStashMergeTest {
         Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
         stash.put(pos, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
 
-        int merged = ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(pos), stash).merged();
+        MergeTally tally = ContainerMerge.mergeChunkStash(sink, chunkTag, new ChunkPos(pos), stash);
 
-        assertEquals(0, merged, "no captured block entity at the stashed pos -> nothing merges");
+        assertEquals(0, tally.merged(), "no captured block entity at the stashed pos -> nothing merges");
+        assertEquals(0, tally.failed(), "and a position with no block entity left is not a lost container");
         assertFalse(stash.containsKey(pos),
                 "the entry is still drained: the chunk is leaving memory, so it cannot wait");
         assertTrue(
                 findByPos(chunkTag.getCompoundTag("Level").getTagList("TileEntities", 10), 2, 64, 1)
                         .getTagList("Items", 10).hasNoTags(),
                 "the unrelated chest is left alone");
+    }
+
+    @Test
+    void aChunkWithNoBlockEntityListMergesNothingAndDrainsTheStash() {
+        BlockPos pos = new BlockPos(1, 64, 1);
+        Map<BlockPos, NBTTagCompound> stash = new LinkedHashMap<>();
+        stash.put(pos, holderWith(0, new ItemStack(Items.DIAMOND, 1)));
+
+        MergeTally tally = ContainerMerge.mergeChunkStash(sink, new NBTTagCompound(), new ChunkPos(pos), stash);
+
+        assertEquals(0, tally.merged(), "a chunk without a block entity list has nothing to merge into");
+        assertEquals(0, tally.failed(), "and that is not a failure");
+        assertFalse(stash.containsKey(pos), "the entry is still drained as the chunk leaves memory");
     }
 
     @Test
