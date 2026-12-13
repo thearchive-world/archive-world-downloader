@@ -27,7 +27,6 @@ tasks.named<JavaCompile>("compileJava") {
 tasks.named<ProcessResources>("processResources") {
     dependsOn(commonResources)
     from(commonResources)
-    exclude("**/.gitkeep")
 }
 
 // GPL-3.0 section 4, which LGPL-3.0 incorporates, asks that every recipient be given a copy of the License along with
