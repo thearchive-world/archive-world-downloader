@@ -146,9 +146,7 @@ tasks.named<JavaCompile>("compileJava") {
 }
 
 tasks.named<ProcessResources>("processResources") {
-    from(rootDir.resolve("common/src/main/resources")) {
-        exclude("**/.gitkeep")
-    }
+    from(rootDir.resolve("common/src/main/resources"))
     val tokens = mapOf(
         "version" to version.toString(),
         "modrinth_id" to project.property("modrinth_id") as String,
