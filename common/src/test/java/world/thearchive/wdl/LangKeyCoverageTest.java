@@ -118,8 +118,8 @@ class LangKeyCoverageTest {
         }
         assertEquals(ImmutableSet.of(), missing,
                 "Production names a translation key en_us does not carry. Minecraft renders a\n"
-                        + "missing key as the raw key string, and a tooltip behind I18n.exists renders\n"
-                        + "nothing at all. Add the English string to en_us and mirror it across every\n"
+                        + "missing key as the raw key string, and a tooltip shown only when its key exists\n"
+                        + "never appears. Add the English string to en_us and mirror it across every\n"
                         + "locale, or, if the literal is a stem, enroll it: COMPLETED_STEMS with every\n"
                         + "suffix its call site appends, or DELEGATED_STEMS if SettingsLangTest derives\n"
                         + "the keys beneath it.");
