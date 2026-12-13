@@ -10,10 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -282,5 +286,25 @@ class MapManifestTest {
         MapManifest.empty().save(MapManifest.pathIn(saveFolder));
         assertTrue(MapManifest.schemeMismatch(saveFolder, false));
         assertFalse(MapManifest.schemeMismatch(saveFolder, true));
+    }
+
+    @Test
+    void saveFolderOnClosedFileSystemReadsAsNoMismatch(@TempDir Path directory) throws IOException {
+        URI zip = URI.create("jar:" + directory.resolve("save.zip").toUri());
+        Path saveFolder;
+        try (FileSystem zipFileSystem = FileSystems.newFileSystem(zip, Collections.singletonMap("create", "true"))) {
+            saveFolder = zipFileSystem.getPath("world");
+        }
+        assertFalse(MapManifest.schemeMismatch(saveFolder, true));
+        assertFalse(MapManifest.schemeMismatch(saveFolder, false));
+    }
+
+    @Test
+    void namespacedMapDataAloneMismatchesWhenTheSchemeDiffers(@TempDir Path directory) throws IOException {
+        Path saveFolder = directory.resolve("world");
+        Path maps = saveFolder.resolve("data").resolve("minecraft").resolve("maps");
+        Files.createDirectories(maps);
+        Files.createFile(maps.resolve("0.dat"));
+        assertTrue(MapManifest.schemeMismatch(saveFolder, true));
     }
 }
