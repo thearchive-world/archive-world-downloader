@@ -111,7 +111,7 @@ final class ContainerMerge {
             return false;
         }
         NBTTagList blockEntities = (NBTTagList) chunkTag.getCompound("Level").get("TileEntities");
-        for (int i = 0; i < blockEntities.size(); i++) {
+        for (int i = 0; i != blockEntities.size(); i++) {
             NBTTagCompound blockEntityTag = blockEntities.get(i) instanceof NBTTagCompound
                     ? (NBTTagCompound) blockEntities.get(i)
                     : null;
