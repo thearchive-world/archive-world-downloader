@@ -1095,8 +1095,8 @@ build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
 # This root includes common and forge, since 1.13.2 is Forge-only, where dev includes common, fabric and neoforge. Its
 # pluginManagement lists Forge's and Unimined's Mavens for the Unimined both apply, which dev does not, and excludes
-# log4j from the plugin portal; it lists neither Fabric's, NeoForged's nor Parchment's, which dev lists, since no plugin
-# this band applies resolves from them.
+# log4j from the plugin portal; it lists neither Fabric's nor NeoForged's, which dev lists, since no plugin 1.13.2
+# applies resolves from them.
 /settings.gradle.kts
 
 # The apply-false plugin block declares unimined, which common and forge apply, beside spotless and mod-publish-plugin,
