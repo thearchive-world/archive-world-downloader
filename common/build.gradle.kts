@@ -449,10 +449,6 @@ tasks.named("check") {
 repositories {
     maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://maven.blamejared.com") { content { includeGroup("info.journeymap") } }
-    maven("https://maven.legacyfabric.net/")
-    maven("https://maven.wagyourtail.xyz/releases")
-    maven("https://repo.spongepowered.org/maven")
-    mavenCentral()
 }
 
 dependencies {
