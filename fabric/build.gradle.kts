@@ -35,8 +35,7 @@ loom {
     runs {
         configureEach {
             if (name == "clientGameTest") {
-                @Suppress("DEPRECATION")
-                programArgs("--uuid", "5f3c2e1a-9b7d-4c6e-8a2f-1d4b6c8e0a3f")
+                programArguments.addAll("--uuid", "5f3c2e1a-9b7d-4c6e-8a2f-1d4b6c8e0a3f")
             }
         }
     }
