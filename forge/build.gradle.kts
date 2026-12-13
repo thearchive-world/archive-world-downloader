@@ -77,6 +77,7 @@ mcpAccessTransformer.writeText(
 
 val reobftest: SourceSet = sourceSets.create("reobftest")
 
+// ci.yml wipes .gradle/unimined before its retry; by default Unimined caches in the Gradle user home instead.
 unimined.useGlobalCache = false
 unimined.minecraft {
     version = minecraftVersion

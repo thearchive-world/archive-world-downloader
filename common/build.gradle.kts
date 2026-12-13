@@ -18,8 +18,9 @@ spotless {
     }
 }
 
-// Mojang has published no official mappings below Minecraft 1.14.4, so this band compiles on MCP names.
+// ci.yml wipes .gradle/unimined before its retry; by default Unimined caches in the Gradle user home instead.
 unimined.useGlobalCache = false
+// Mojang has published no official mappings below Minecraft 1.14.4, so this band compiles on MCP names.
 unimined.minecraft {
     version = providers.gradleProperty("minecraft_version").get()
     mappings {
