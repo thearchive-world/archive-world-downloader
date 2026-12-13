@@ -1,6 +1,6 @@
 # Band-divergence allowlist.
 #
-# checkBandDivergence diffs the working tree against the branch this band was minted from (mint_parent in
+# checkBandDivergence diffs the working tree against this band's parent in the mint chain (mint_parent in
 # gradle.properties) and against dev, over every tracked path except gradle.properties, this file and the
 # per-band plug (common/src/main/java/world/thearchive/wdl/adapter/impl/). A path that differs from both must
 # match a pattern below; a pattern that matches no path differing from dev is stale; core/ main sources may not
