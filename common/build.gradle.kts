@@ -403,22 +403,13 @@ tasks.named("check") {
 }
 
 repositories {
-    maven("https://maven.parchmentmc.org") { content { includeGroup("org.parchmentmc.data") } }
     maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
     maven("https://jm.gserv.me/repository/maven-snapshots/") { content { includeGroup("info.journeymap") } }
 }
 
-val parchmentMinecraft = providers.gradleProperty("parchment_minecraft_version")
-val parchmentMappings = providers.gradleProperty("parchment_mappings_version")
-
 dependencies {
     minecraft("com.mojang:minecraft:${property("minecraft_version")}")
-    mappings(loom.layered {
-        officialMojangMappings()
-        if (parchmentMinecraft.isPresent && parchmentMappings.isPresent) {
-            parchment("org.parchmentmc.data:parchment-${parchmentMinecraft.get()}:${parchmentMappings.get()}@zip")
-        }
-    })
+    mappings(loom.officialMojangMappings())
     compileOnly("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
     testCompileOnly("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
 
