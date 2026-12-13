@@ -159,16 +159,15 @@ pitest {
     // classes (all of ours end in Test; no production class does).
     targetTests.set(listOf("world.thearchive.wdl.*Test"))
 
-    // All five method names are unique across the targetClasses, so the name globs hit only the intended methods. Never
-    // widen this to swallow a real survivor; strengthen the covering test instead. floorSliceSize: the empty-hot-set
-    // guard (hotCount <= 0) is equivalent under ConditionalsBoundary because the ceil-division fall-through already
-    // yields 0 at hotCount == 0. mergeOne: the block-entity scan bound (i < size) is equivalent under
-    // ConditionalsBoundary. schemeMismatch: the fail-soft catch's return-false mutant has no coverage. addDiscInto:
-    // flipping either centerX + dx or centerZ + dz to a subtraction under MathMutator is equivalent, because dx and dz
-    // each range over the symmetric interval from negative radius to radius and the inclusion test dx * dx + dz * dz <=
-    // radiusSquared is unchanged by negating either offset, so the double loop assembles the identical final chunk set
-    // either way. hashCode: nothing hashes an item key, so a changed ItemKeys.Key hash changes no result.
-    excludedMethods.set(listOf("floorSliceSize", "mergeOne", "schemeMismatch", "addDiscInto", "hashCode"))
+    // All three method names are unique across the targetClasses, so the name globs hit only the intended methods.
+    // Never widen this to swallow a real survivor; strengthen the covering test instead. floorSliceSize: the
+    // empty-hot-set guard (hotCount <= 0) is equivalent under ConditionalsBoundary because the ceil-division
+    // fall-through already yields 0 at hotCount == 0. addDiscInto: flipping either centerX + dx or centerZ + dz to a
+    // subtraction under MathMutator is equivalent, because dx and dz each range over the symmetric interval from
+    // negative radius to radius and the inclusion test dx * dx + dz * dz <= radiusSquared is unchanged by negating
+    // either offset, so the double loop assembles the identical final chunk set either way. hashCode: nothing hashes
+    // an item key, so a changed ItemKeys.Key hash changes no result.
+    excludedMethods.set(listOf("floorSliceSize", "addDiscInto", "hashCode"))
 
     outputFormats.set(listOf("HTML", "XML"))
     timestampedReports = false
