@@ -52,9 +52,7 @@ tasks.named<JavaCompile>("compileJava") {
 }
 
 tasks.named<ProcessResources>("processResources") {
-    from(rootDir.resolve("common/src/main/resources")) {
-        exclude("**/.gitkeep")
-    }
+    from(rootDir.resolve("common/src/main/resources"))
     val tokens = mapOf(
         "version" to version.toString(),
         "minecraft_version" to project.property("minecraft_version") as String,
