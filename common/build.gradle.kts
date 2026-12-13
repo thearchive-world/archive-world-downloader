@@ -353,8 +353,8 @@ val checkBandDivergence = tasks.register("checkBandDivergence") {
         }
         if (mintParent.isEmpty()) {
             logger.lifecycle(
-                "checkBandDivergence: no mint_parent declared, so only the reason rule ran (a band names the branch " +
-                    "it was minted from in gradle.properties; dev names none)"
+                "checkBandDivergence: no mint_parent declared, so only the reason rule ran (a band names " +
+                    "its parent in the mint chain in gradle.properties; dev names none)"
             )
             return@doLast
         }
