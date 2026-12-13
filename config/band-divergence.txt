@@ -1083,8 +1083,8 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 
 # This root includes common, fabric and forge, where dev includes common, fabric and neoforge. Its pluginManagement
-# lists Architectury's and Forge's Mavens for the Architectury Loom forge applies, which dev does not, and neither
-# NeoForged's nor Parchment's, which dev lists, since no plugin this band applies resolves from them.
+# lists Architectury's and Forge's Mavens for the Architectury Loom forge applies, which dev does not, and omits
+# NeoForged's, which dev lists, since no plugin 1.14.4 applies resolves from it.
 settings.gradle.kts
 
 # The apply-false plugin block declares spotless and mod-publish-plugin from the catalog and no Fabric Loom, where dev
