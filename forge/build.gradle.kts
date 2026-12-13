@@ -47,6 +47,7 @@ val mcpMappingsChannel = providers.gradleProperty("mcp_mappings_channel").get()
 val mcpMappingsVersion = providers.gradleProperty("mcp_mappings_version").get()
 val forgeVersion = providers.gradleProperty("forge_version").get()
 
+// ci.yml wipes .gradle/unimined before its retry; by default Unimined caches in the Gradle user home instead.
 unimined.useGlobalCache = false
 unimined.minecraft {
     version = minecraftVersion
