@@ -6,6 +6,7 @@ package world.thearchive.wdl.core.export;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -32,7 +33,8 @@ final class FolderZipper {
         Path directory = target.getParent();
         Path temporaryFile = Files.createTempFile(directory, SaveWalk.TEMPORARY_PREFIX, SaveWalk.TEMPORARY_SUFFIX);
         try {
-            long walked = writeZip(sourceFolder, temporaryFile, onBytesZipped);
+            long walked = writeZip(sourceFolder, new BufferedOutputStream(Files.newOutputStream(temporaryFile)),
+                    onBytesZipped);
             move(temporaryFile, target);
             return walked;
         } catch (IOException | RuntimeException e) {
@@ -41,12 +43,11 @@ final class FolderZipper {
         }
     }
 
-    private static long writeZip(Path sourceFolder, Path temporaryFile, LongConsumer onBytesZipped) throws IOException {
+    static long writeZip(Path sourceFolder, OutputStream out, LongConsumer onBytesZipped) throws IOException {
         Path folderName = sourceFolder.getFileName();
         final String top = folderName == null ? "" : folderName.toString();
         final long[] total = { 0 };
-        try (ZipOutputStream zip = new ZipOutputStream(
-                new BufferedOutputStream(Files.newOutputStream(temporaryFile)))) {
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
             Files.walkFileTree(sourceFolder, new SimpleFileVisitor<Path>() {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
