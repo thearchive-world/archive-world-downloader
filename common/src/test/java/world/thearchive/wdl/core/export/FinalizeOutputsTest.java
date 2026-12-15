@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.EnumSet;
 import java.util.Set;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import world.thearchive.wdl.core.DownloadMode;
 import world.thearchive.wdl.core.SaveProgress;
+import world.thearchive.wdl.core.SaveStage;
 import world.thearchive.wdl.testsupport.JulCapture;
 
 class FinalizeOutputsTest {
@@ -71,6 +73,35 @@ class FinalizeOutputsTest {
 
         assertEquals(1.0f, progress.fraction(), 0.0f,
                 "the compressing bar reaches full: the size denominator excludes the staging file the zip also skips");
+    }
+
+    @Test
+    void theCompressingStageStartsBeforeAnyFileIsZipped(@TempDir Path saves) throws IOException {
+        Path emptyFolder = Files.createDirectories(saves.resolve("world"));
+        SaveProgress progress = new SaveProgress();
+        progress.chunks(5, 5);
+
+        FinalizeOutputs.exportZip(emptyFolder, true, progress);
+
+        assertEquals(SaveStage.COMPRESSING, progress.stage());
+        assertEquals(0.0f, progress.fraction(), 0.0f);
+    }
+
+    @Test
+    void aRelativeSaveFolderExportsBesideTheFolder(@TempDir Path temp) throws IOException {
+        Path workingDirectory = Paths.get("").toAbsolutePath();
+        Assumptions.assumeTrue(workingDirectory.getRoot().equals(temp.getRoot()),
+                "the working directory and the temp folder have different roots, so no relative path joins them");
+        Path saves = temp;
+        // Nested deeper than the working directory, because a relative path that repeats its own prefix would
+        // otherwise climb to the root and resolve to this same folder.
+        while (saves.getNameCount() <= workingDirectory.getNameCount()) {
+            saves = saves.resolve("saves");
+        }
+        Path relativeFolder = workingDirectory.relativize(saveFolder(Files.createDirectories(saves)));
+
+        assertEquals("world.zip", FinalizeOutputs.exportZip(relativeFolder, true, new SaveProgress()));
+        assertTrue(Files.exists(saves.resolve("world.zip")), "the export lands beside the folder");
     }
 
     @Test
