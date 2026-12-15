@@ -163,6 +163,10 @@ common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 # Deleted: the plug's chunk-codec test dev carries exists from 1.18.2 up and is absent at 1.14.4 and 1.13.2 alike.
 common/src/test/java/world/thearchive/wdl/adapter/impl/ChunkCodecImplTest.java
 
+# 1.13.2 has no adapter/impl/ChunkHeightmaps, which 1.14.4 carries, so the enrollment test's not-yet-enrolled set
+# leaves it out.
+common/src/test/java/world/thearchive/wdl/PitestAllowlistEnrollmentTest.java
+
 # Below 1.20.5 there is no SimpleRegionStorage and below 1.15 no IOWorker, so the round trip opens the mod's own
 # WdlRegionStorage through WorldPaths. Below 1.17 there is no separate entities/ region: entities live inside the
 # region chunk, so the round trip seeds a host region chunk, folds the entity carrier into its Level.Entities through
