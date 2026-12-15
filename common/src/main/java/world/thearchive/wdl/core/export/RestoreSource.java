@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -94,8 +95,9 @@ public final class RestoreSource {
 
     public static boolean stillIdentical(RestoreSource pinned) {
         try {
-            return Files.isRegularFile(pinned.zip) && Files.size(pinned.zip) == pinned.size
-                    && Files.getLastModifiedTime(pinned.zip).equals(pinned.mtime);
+            BasicFileAttributes attributes = Files.readAttributes(pinned.zip, BasicFileAttributes.class);
+            return attributes.isRegularFile() && attributes.size() == pinned.size
+                    && attributes.lastModifiedTime().equals(pinned.mtime);
         } catch (IOException e) {
             return false;
         }
@@ -106,14 +108,13 @@ public final class RestoreSource {
                 + "(?:(?:" + ZipName.PRE_RESUME_SUFFIX + "|" + ZipName.SINGLEPLAYER_SUFFIX
                 + ")?(?:_\\((?:[2-9]|[1-9][0-9]+)\\))?)\\.zip");
         List<Path> result = new ArrayList<Path>();
-        if (!Files.isDirectory(savesDirectory)) {
-            return result;
-        }
-        try (DirectoryStream<Path> entries = Files.newDirectoryStream(savesDirectory)) {
-            for (Path entry : entries) {
-                Path name = entry.getFileName();
-                if (name != null && family.matcher(name.toString()).matches() && Files.isRegularFile(entry)) {
-                    result.add(entry);
+        if (Files.isDirectory(savesDirectory)) {
+            try (DirectoryStream<Path> entries = Files.newDirectoryStream(savesDirectory)) {
+                for (Path entry : entries) {
+                    Path name = entry.getFileName();
+                    if (name != null && family.matcher(name.toString()).matches() && Files.isRegularFile(entry)) {
+                        result.add(entry);
+                    }
                 }
             }
         }
@@ -136,8 +137,10 @@ public final class RestoreSource {
 
     static @Nullable RestoreSource judge(ZipFile zipFile, Path zip, String folderName, int maxEntries)
             throws IOException {
+        String exclusion = "excluded " + zip.getFileName() + ": ";
         if (zipFile.size() > maxEntries) {
-            return excluded(zip, "entry count");
+            LOGGER.fine(exclusion + "entry count");
+            return null;
         }
         Set<String> normalizedNames = new HashSet<String>();
         List<String> entryNames = new ArrayList<String>();
@@ -150,18 +153,21 @@ public final class RestoreSource {
             ZipEntry entry = entries.nextElement();
             String name = entry.getName();
             int rootEnd = name.indexOf('/');
-            if (rootEnd < 0 || !folderName.equals(name.substring(0, rootEnd))) {
-                return excluded(zip, "root identity");
+            if (rootEnd == -1 || !folderName.equals(name.substring(0, rootEnd))) {
+                LOGGER.fine(exclusion + "root identity");
+                return null;
             }
             // Extract would refuse a crafted World/..\evil that a slash-only split accepts.
             for (String segment : name.replace('\\', '/').split("/")) {
                 if (segment.equals("..")) {
-                    return excluded(zip, "path containment");
+                    LOGGER.fine(exclusion + "path containment");
+                    return null;
                 }
             }
             String withoutTrailingSlash = name.endsWith("/") ? name.substring(0, name.length() - 1) : name;
             if (!normalizedNames.add(withoutTrailingSlash.toLowerCase(Locale.ROOT))) {
-                return excluded(zip, "duplicate entry name");
+                LOGGER.fine(exclusion + "duplicate entry name");
+                return null;
             }
             entryNames.add(name);
             if (!entry.isDirectory()) {
@@ -180,25 +186,30 @@ public final class RestoreSource {
         for (String fileName : fileNames) {
             String lower = fileName.toLowerCase(Locale.ROOT);
             // Directory entries are harmless prefixes and stay out of the set.
-            for (int cut = lower.indexOf('/'); cut >= 0; cut = lower.indexOf('/', cut + 1)) {
+            for (int cut = lower.indexOf('/'); cut != -1; cut = lower.indexOf('/', cut + 1)) {
                 if (normalizedFileNames.contains(lower.substring(0, cut))) {
-                    return excluded(zip, "file prefix collision");
+                    LOGGER.fine(exclusion + "file prefix collision");
+                    return null;
                 }
             }
         }
         if (!levelDatPresent) {
-            return excluded(zip, "save shape");
+            LOGGER.fine(exclusion + "save shape");
+            return null;
         }
         for (String name : entryNames) {
             if (SinglePlayerTaint.entryPathIsServerArtifact(name.substring(folderName.length() + 1))) {
-                return excluded(zip, "server artifact content");
+                LOGGER.fine(exclusion + "server artifact content");
+                return null;
             }
         }
         if (recordEntry == null) {
-            return excluded(zip, "record missing");
+            LOGGER.fine(exclusion + "record missing");
+            return null;
         }
         if (recordEntry.getSize() > MAX_RECORD_BYTES || recordEntry.getCompressedSize() > MAX_RECORD_BYTES) {
-            return excluded(zip, "record size cap");
+            LOGGER.fine(exclusion + "record size cap");
+            return null;
         }
         Optional<Instant> finishedAt;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
@@ -206,21 +217,17 @@ public final class RestoreSource {
             finishedAt = StrictReportReader.latestFinishedAt(reader);
         }
         if (!finishedAt.isPresent()) {
-            return excluded(zip, "record finishedAt");
+            LOGGER.fine(exclusion + "record finishedAt");
+            return null;
         }
         return new RestoreSource(zip, Files.size(zip), Files.getLastModifiedTime(zip), finishedAt.get());
-    }
-
-    private static @Nullable RestoreSource excluded(Path zip, String rule) {
-        LOGGER.fine("excluded " + zip.getFileName() + ": " + rule);
-        return null;
     }
 
     /**
      * Counts uncompressed bytes delivered and fails the read past {@code MAX_RECORD_BYTES}, whatever sizes the central
      * directory claims, so a lying size never lets a decompression bomb through.
      */
-    private static final class CappedInputStream extends FilterInputStream {
+    static final class CappedInputStream extends FilterInputStream {
         private long delivered;
 
         CappedInputStream(InputStream in) {
@@ -239,7 +246,7 @@ public final class RestoreSource {
         @Override
         public int read(byte[] buffer, int offset, int length) throws IOException {
             int readCount = in.read(buffer, offset, length);
-            if (readCount > 0) {
+            if (readCount >= 1) {
                 count(readCount);
             }
             return readCount;
