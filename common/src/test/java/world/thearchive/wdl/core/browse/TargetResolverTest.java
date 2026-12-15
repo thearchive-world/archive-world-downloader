@@ -156,6 +156,14 @@ class TargetResolverTest {
     }
 
     @Test
+    void aResumeByAnotherSpellingOfTheFolderTargetsTheFolderByItsOwnName(@TempDir Path saves) throws IOException {
+        Files.createDirectories(saves.resolve("World"));
+        DownloadTarget target = TargetResolver.resolveResume("./World", saves);
+        assertEquals("World", target.folderName());
+        assertEquals("World", target.worldName());
+    }
+
+    @Test
     void theLoadedWorldIsRecognizedByFilesystemIdentityNotPathString(@TempDir Path saves) throws IOException {
         Path world = Files.createDirectories(saves.resolve("loaded"));
         Path other = Files.createDirectories(saves.resolve("other"));
@@ -164,6 +172,13 @@ class TargetResolverTest {
         assertTrue(TargetResolver.isSameWorld(sameFileDifferentString, world),
                 "a different path string for the same directory is still the same world");
         assertFalse(TargetResolver.isSameWorld(other, world));
+    }
+
+    @Test
+    void aMissingCandidateIsNotTheLoadedWorld(@TempDir Path saves) throws IOException {
+        Path world = Files.createDirectories(saves.resolve("loaded"));
+        assertFalse(TargetResolver.isSameWorld(saves.resolve("missing"), world),
+                "a candidate that cannot be read falls back to comparing paths, which differ");
     }
 
     @Test
