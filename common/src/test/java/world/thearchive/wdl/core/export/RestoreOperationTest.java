@@ -370,6 +370,15 @@ class RestoreOperationTest {
     }
 
     @Test
+    void anAbortAfterTheExtractLeavesTheWorldInPlace() throws IOException {
+        taintedWorldWithCleanExport("World");
+        RestoreOperation operation = opWithMoveHook("World",
+                atPhase(RestoreOperation.Phase.AFTER_EXTRACT, () -> currentOp.abort()));
+        assertEquals(RestoreOperation.Outcome.ABORTED, operation.run().outcome());
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+    }
+
+    @Test
     void quitPathNeverTakesTheTerminalDispositionOrTheCleanups() throws IOException {
         taintedWorldWithCleanExport("World");
         RestoreOperation operation = opWithMoveHook("World", abortAfterInstallMove());
@@ -615,8 +624,8 @@ class RestoreOperationTest {
         RestoreOperation operation = opWithMoveHook("World",
                 phase -> seen.add(phase + " " + currentOp.inSwapWindow()));
         assertEquals(RestoreOperation.Outcome.RESTORED, operation.run().outcome());
-        assertEquals(Arrays.asList("EXTRACT_START false", "BEFORE_ASIDE_MOVE true", "BETWEEN_MOVES true",
-                "AFTER_INSTALL_MOVE false"), seen);
+        assertEquals(Arrays.asList("EXTRACT_START false", "AFTER_EXTRACT false", "BEFORE_ASIDE_MOVE true",
+                "BETWEEN_MOVES true", "AFTER_INSTALL_MOVE false"), seen);
         assertFalse(operation.inSwapWindow());
     }
 
@@ -666,7 +675,7 @@ class RestoreOperationTest {
         Path attempt = saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-1");
         Assumptions.assumeTrue(Files.getFileAttributeView(saves, PosixFileAttributeView.class) != null,
                 "POSIX permissions are unavailable on this filesystem");
-        boolean[] listable = { true };
+        boolean[] listable = { false };
         // Enterable but not listable: the world kept aside inside it can be deleted, the attempt itself cannot.
         RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.AFTER_INSTALL_MOVE, () -> {
             Files.setPosixFilePermissions(attempt,
