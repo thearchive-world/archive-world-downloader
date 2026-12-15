@@ -15,13 +15,13 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -74,6 +74,9 @@ public final class RestoreOperation {
     // The never-published sentinel: a volatile still holding this refuses rather than guessing that no world is loaded.
     private static final Path UNPUBLISHED = Paths.get(".wdl-unpublished-loaded-world");
 
+    static ChannelOpener channelOpener = FileChannel::open;
+    static RetrySleep retrySleep = Thread::sleep;
+
     private final Path savesDirectory;
     private final String folderName;
     private final RestoreSource pinnedSource;
@@ -91,6 +94,14 @@ public final class RestoreOperation {
 
     interface PhaseHook {
         void at(Phase phase);
+    }
+
+    interface ChannelOpener {
+        FileChannel open(Path file, OpenOption... options) throws IOException;
+    }
+
+    interface RetrySleep {
+        void sleep(long millis) throws InterruptedException;
     }
 
     enum Phase {
@@ -227,7 +238,7 @@ public final class RestoreOperation {
         FileChannel attemptLock = null;
         FileLock attemptHeld = null;
         try {
-            attemptLock = FileChannel.open(attempt.resolve(ATTEMPT_LOCK),
+            attemptLock = channelOpener.open(attempt.resolve(ATTEMPT_LOCK),
                     StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             // Held and released in the finally, never discarded: JDK 8's lock table holds a FileLock only weakly
             // (JDK-8166253, fixed in 11), so a dropped one is collected and a same-JVM sweep on POSIX reads it as free.
@@ -467,7 +478,7 @@ public final class RestoreOperation {
 
     private static boolean sleepBetweenAttempts() {
         try {
-            Thread.sleep(RETRY_DELAY_MS);
+            retrySleep.sleep(RETRY_DELAY_MS);
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -495,7 +506,7 @@ public final class RestoreOperation {
         }
         FileChannel channel = null;
         try {
-            channel = FileChannel.open(lockFile, StandardOpenOption.WRITE);
+            channel = channelOpener.open(lockFile, StandardOpenOption.WRITE);
             FileLock lock = channel.tryLock();
             if (lock == null) {
                 channel.close();
@@ -507,17 +518,14 @@ public final class RestoreOperation {
         } catch (NoSuchFileException e) {
             closeQuietly(channel);
             return false;
-        } catch (OverlappingFileLockException e) {
-            // POSIX: park the channel forever (closing ANY channel on the file would drop the holder's lock at the OS
-            // level).
-            if (WINDOWS) {
-                closeQuietly(channel);
-            } else if (channel != null) {
+        } catch (OverlappingFileLockException | IOException e) {
+            if (e instanceof OverlappingFileLockException && !WINDOWS && channel != null) {
+                // A same-JVM holder on POSIX: park the channel forever (closing ANY channel on the file would drop the
+                // holder's lock at the OS level).
                 parkProbeChannel(key, channel, lockFile);
+            } else {
+                closeQuietly(channel);
             }
-            return true;
-        } catch (IOException e) {
-            closeQuietly(channel);
             return true;
         }
     }
@@ -596,17 +604,20 @@ public final class RestoreOperation {
         if (!Files.isDirectory(temporaryRoot)) {
             return false;
         }
+        boolean referenced = false;
         try (DirectoryStream<Path> attempts = Files.newDirectoryStream(temporaryRoot)) {
             for (Path attempt : attempts) {
                 if (stagesName(attempt.resolve(ASIDE), folderName)
                         || stagesName(attempt.resolve(INSTALL), folderName)) {
-                    return true;
+                    referenced = true;
+                    break;
                 }
             }
         } catch (IOException e) {
             LOGGER.log(Level.WARNING, "restore-attempt scan failed; treating as no reference", e);
+            referenced = false;
         }
-        return false;
+        return referenced;
     }
 
     private static boolean stagesName(Path staging, String folderName) throws IOException {
@@ -614,15 +625,17 @@ public final class RestoreOperation {
             return false;
         }
         String wanted = folderName.toLowerCase(Locale.ROOT);
+        boolean staged = false;
         try (DirectoryStream<Path> children = Files.newDirectoryStream(staging)) {
             for (Path child : children) {
                 Path childName = child.getFileName();
                 if (childName != null && childName.toString().toLowerCase(Locale.ROOT).equals(wanted)) {
-                    return true;
+                    staged = true;
+                    break;
                 }
             }
         }
-        return false;
+        return staged;
     }
 
     static Outcome extractFailureOutcome(long usableBytes) {
@@ -820,7 +833,7 @@ public final class RestoreOperation {
             FileChannel lockChannel = null;
             try {
                 try {
-                    lockChannel = FileChannel.open(attempt.resolve(ATTEMPT_LOCK), StandardOpenOption.WRITE);
+                    lockChannel = channelOpener.open(attempt.resolve(ATTEMPT_LOCK), StandardOpenOption.WRITE);
                 } catch (NoSuchFileException e) {
                     sweepLocklessAttempt(attempt, attemptNamePath.toString(), now, states, changed);
                     return;
@@ -998,7 +1011,7 @@ public final class RestoreOperation {
                     return true;
                 }
                 String folderName = attemptFolderName(attempt);
-                boolean folderMissing = folderName == null || !Files.exists(savesDirectory.resolve(folderName));
+                boolean folderMissing = isFolderMissing(savesDirectory, folderName);
                 boolean withinBound = state.dispatches < MAX_DISPATCHES || folderMissing;
                 if (state.kind == Kind.PROBE_SHAPED) {
                     Path aside = folderName == null ? null : attempt.resolve(ASIDE).resolve(folderName);
@@ -1017,6 +1030,7 @@ public final class RestoreOperation {
             if (!Files.isDirectory(savesDirectory)) {
                 return false;
             }
+            boolean dispatch = false;
             try (DirectoryStream<Path> entries = Files.newDirectoryStream(savesDirectory)) {
                 for (Path entry : entries) {
                     Path namePath = entry.getFileName();
@@ -1035,12 +1049,14 @@ public final class RestoreOperation {
                             && state.dispatches >= MAX_DISPATCHES) {
                         continue;
                     }
-                    return true;
+                    dispatch = true;
+                    break;
                 }
             } catch (IOException e) {
                 LOGGER.log(Level.WARNING, "sweep export-part dispatch scan failed", e);
+                dispatch = false;
             }
-            return false;
+            return dispatch;
         }
 
         private static AttemptState deferState(Kind kind, @Nullable Memo prior, String stateKey,
@@ -1062,11 +1078,13 @@ public final class RestoreOperation {
         }
 
         private static String attemptIdentity(Path attempt) {
+            Path identity;
             try {
-                return attempt.toRealPath().toString();
+                identity = attempt.toRealPath();
             } catch (IOException e) {
-                return attempt.toAbsolutePath().normalize().toString();
+                identity = attempt.toAbsolutePath().normalize();
             }
+            return identity.toString();
         }
 
         private static Signature computeSignature(Path savesDirectory) {
@@ -1081,36 +1099,38 @@ public final class RestoreOperation {
                     }
                     String attemptName = attemptNamePath.toString();
                     attemptLayout.put(attemptName, attemptFingerprint(attempt));
-                    String folderName = attemptFolderName(attempt);
-                    boolean present = folderName != null && Files.exists(savesDirectory.resolve(folderName));
-                    folderBits.put(attemptName, Boolean.valueOf(present));
+                    folderBits.put(attemptName,
+                            Boolean.valueOf(isFolderMissing(savesDirectory, attemptFolderName(attempt))));
                 }
             }
             return new Signature(attemptLayout.toString(), listPartNames(savesDirectory), folderBits);
         }
 
+        private static boolean isFolderMissing(Path savesDirectory, @Nullable String folderName) {
+            return folderName == null || !Files.exists(savesDirectory.resolve(folderName));
+        }
+
         private static String attemptFingerprint(Path attempt) {
             StringBuilder fingerprint = new StringBuilder();
             fingerprint.append(lastModifiedMillis(attempt, 0L)).append(':');
-            fingerprint.append(Files.isDirectory(attempt.resolve(ASIDE)) ? 'a' : '-');
-            fingerprint.append(Files.isDirectory(attempt.resolve(INSTALL)) ? 'i' : '-');
-            fingerprint.append(Files.exists(attempt.resolve(ATTEMPT_LOCK)) ? 'l' : '-');
+            fingerprint.append(Files.isDirectory(attempt.resolve(ASIDE)));
+            fingerprint.append(Files.isDirectory(attempt.resolve(INSTALL)));
+            fingerprint.append(Files.exists(attempt.resolve(ATTEMPT_LOCK)));
             return fingerprint.toString();
         }
 
         private static List<Path> listAttempts(Path temporaryRoot) {
             List<Path> result = new ArrayList<Path>();
-            if (!Files.isDirectory(temporaryRoot)) {
-                return result;
-            }
-            try (DirectoryStream<Path> attempts = Files.newDirectoryStream(temporaryRoot)) {
-                for (Path attempt : attempts) {
-                    if (Files.isDirectory(attempt)) {
-                        result.add(attempt);
+            if (Files.isDirectory(temporaryRoot)) {
+                try (DirectoryStream<Path> attempts = Files.newDirectoryStream(temporaryRoot)) {
+                    for (Path attempt : attempts) {
+                        if (Files.isDirectory(attempt)) {
+                            result.add(attempt);
+                        }
                     }
+                } catch (IOException e) {
+                    LOGGER.log(Level.WARNING, "sweep attempt listing failed", e);
                 }
-            } catch (IOException e) {
-                LOGGER.log(Level.WARNING, "sweep attempt listing failed", e);
             }
             return result;
         }
@@ -1154,18 +1174,17 @@ public final class RestoreOperation {
 
         private static Set<String> listPartNames(Path savesDirectory) {
             Set<String> names = new HashSet<String>();
-            if (!Files.isDirectory(savesDirectory)) {
-                return names;
-            }
-            try (DirectoryStream<Path> entries = Files.newDirectoryStream(savesDirectory)) {
-                for (Path entry : entries) {
-                    Path name = entry.getFileName();
-                    if (name != null && isPartName(name.toString()) && Files.isRegularFile(entry)) {
-                        names.add(name.toString());
+            if (Files.isDirectory(savesDirectory)) {
+                try (DirectoryStream<Path> entries = Files.newDirectoryStream(savesDirectory)) {
+                    for (Path entry : entries) {
+                        Path name = entry.getFileName();
+                        if (name != null && isPartName(name.toString()) && Files.isRegularFile(entry)) {
+                            names.add(name.toString());
+                        }
                     }
+                } catch (IOException e) {
+                    LOGGER.log(Level.WARNING, "sweep export-part name scan failed", e);
                 }
-            } catch (IOException e) {
-                LOGGER.log(Level.WARNING, "sweep export-part name scan failed", e);
             }
             return names;
         }
@@ -1174,6 +1193,7 @@ public final class RestoreOperation {
             if (!Files.isDirectory(savesDirectory)) {
                 return false;
             }
+            boolean stale = false;
             try (DirectoryStream<Path> entries = Files.newDirectoryStream(savesDirectory)) {
                 for (Path entry : entries) {
                     Path name = entry.getFileName();
@@ -1181,13 +1201,15 @@ public final class RestoreOperation {
                         continue;
                     }
                     if (now - lastModifiedMillis(entry, now) >= HOUR_MS) {
-                        return true;
+                        stale = true;
+                        break;
                     }
                 }
             } catch (IOException e) {
                 LOGGER.log(Level.WARNING, "sweep export-part age scan failed", e);
+                stale = false;
             }
-            return false;
+            return stale;
         }
 
         private static boolean isPartName(String name) {
@@ -1195,12 +1217,13 @@ public final class RestoreOperation {
         }
 
         private static long lastModifiedMillis(Path file, long fallbackNow) {
+            long millis;
             try {
-                FileTime mtime = Files.getLastModifiedTime(file);
-                return mtime.toMillis();
+                millis = Files.getLastModifiedTime(file).toMillis();
             } catch (IOException e) {
-                return fallbackNow;
+                millis = fallbackNow;
             }
+            return millis;
         }
 
         private static boolean sweepMoveBack(Path source, Path target) throws IOException {
@@ -1259,13 +1282,10 @@ public final class RestoreOperation {
 
             @Override
             public boolean equals(@Nullable Object other) {
-                if (this == other) {
-                    return true;
-                }
-                if (!(other instanceof Signature)) {
-                    return false;
-                }
-                Signature that = (Signature) other;
+                return other instanceof Signature && sameFields((Signature) other);
+            }
+
+            private boolean sameFields(Signature that) {
                 return attemptLayout.equals(that.attemptLayout) && partNames.equals(that.partNames)
                         && folderBits.equals(that.folderBits);
             }

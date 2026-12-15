@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.google.common.collect.ImmutableList;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.channels.ClosedChannelException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
@@ -26,9 +27,15 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -37,15 +44,28 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
 import world.thearchive.wdl.testsupport.JulCapture;
+import world.thearchive.wdl.testsupport.ScriptedLockChannel;
+import world.thearchive.wdl.testsupport.ScriptedLockChannel.TryLockAnswer;
 
 class RestoreOperationTest {
+    private static final RestoreOperation.ChannelOpener REAL_OPENER = RestoreOperation.channelOpener;
+    private static final RestoreOperation.RetrySleep REAL_SLEEP = RestoreOperation.retrySleep;
+
     @TempDir
     Path saves;
 
     private RestoreOperation currentOp;
 
+    private final List<ScriptedLockChannel> scripted = new ArrayList<>();
+
     @RegisterExtension
     final JulCapture warnings = JulCapture.of(RestoreOperation.class);
+
+    @AfterEach
+    void restoreTheHooks() {
+        RestoreOperation.channelOpener = REAL_OPENER;
+        RestoreOperation.retrySleep = REAL_SLEEP;
+    }
 
     @Test
     void probeAbsentLockIsUnlockedAndNeverCreates(@TempDir Path work) throws IOException {
@@ -117,6 +137,7 @@ class RestoreOperationTest {
         RestoreOperation.parkProbeChannel(key, loser, lock);
         assertSame(winner, RestoreOperation.parkedChannelForTest(key));
         assertTrue(RestoreOperation.graveyardContainsForTest(loser));
+        assertFalse(RestoreOperation.graveyardContainsForTest(winner));
         assertTrue(loser.isOpen());
         warnings.drain("parked a probe channel on " + lock);
         warnings.drain("graveyarded a probe channel on " + lock);
@@ -246,7 +267,11 @@ class RestoreOperationTest {
         taintedWorldWithCleanExport("World");
         Path occupied = saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-1");
         write(occupied.resolve("marker"), 5);
-        assertEquals(RestoreOperation.Outcome.RESTORED, runOp("World", RestoreSource.find(saves, "World").get()));
+        boolean[] stagedAtTheNextName = { false };
+        RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.EXTRACT_START,
+                () -> stagedAtTheNextName[0] = Files.isDirectory(occupied.resolveSibling("World-2"))));
+        assertEquals(RestoreOperation.Outcome.RESTORED, operation.run().outcome());
+        assertTrue(stagedAtTheNextName[0]);
         assertArrayEquals(new byte[] { 5 }, Files.readAllBytes(occupied.resolve("marker")));
         assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-2")));
         assertEquals(9, Files.readAllBytes(saves.resolve("World/level.dat"))[0]);
@@ -510,6 +535,364 @@ class RestoreOperationTest {
         assertTrue(sweep[0].movedBack().isEmpty());
     }
 
+    @Test
+    void probeFreeLockFileIsUnlocked(@TempDir Path work) throws IOException {
+        assertFalse(RestoreOperation.probeLocked(folderWithLockFile(work)));
+    }
+
+    @Test
+    void probeUnwritableLockFileCountsAsLocked(@TempDir Path work) throws IOException {
+        Path folder = folderWithLockFile(work);
+        Path lock = folder.resolve("session.lock");
+        Assumptions.assumeTrue(Files.getFileAttributeView(lock, PosixFileAttributeView.class) != null,
+                "POSIX permissions are unavailable on this filesystem");
+        Files.setPosixFilePermissions(lock, EnumSet.of(PosixFilePermission.OWNER_READ));
+        Assumptions.assumeTrue(!Files.isWritable(lock), "this process can write the file regardless of permissions");
+        assertTrue(RestoreOperation.probeLocked(folder));
+    }
+
+    @Test
+    void probeThroughTheParkedChannelSeesAnotherProgramsLock(@TempDir Path work) throws IOException {
+        Path folder = folderWithLockFile(work);
+        Path lock = folder.resolve("session.lock");
+        ScriptedLockChannel parked = new ScriptedLockChannel(FileChannel.open(lock, StandardOpenOption.WRITE), lock,
+                TryLockAnswer.HELD_ELSEWHERE);
+        RestoreOperation.parkProbeChannel(RestoreOperation.parkKey(lock), parked, lock);
+        assertTrue(RestoreOperation.probeLocked(folder));
+        warnings.drain("parked a probe channel on " + lock);
+    }
+
+    @Test
+    void probeThroughTheClosedParkedChannelCountsAsLocked(@TempDir Path work) throws IOException {
+        Path folder = folderWithLockFile(work);
+        Path lock = folder.resolve("session.lock");
+        FileChannel parked = FileChannel.open(lock, StandardOpenOption.WRITE);
+        RestoreOperation.parkProbeChannel(RestoreOperation.parkKey(lock), parked, lock);
+        parked.close();
+        assertTrue(RestoreOperation.probeLocked(folder));
+        warnings.drain("parked a probe channel on " + lock);
+        assertInstanceOf(ClosedChannelException.class,
+                warnings.drain("re-probe through the parked channel on " + lock).getThrown());
+    }
+
+    @Test
+    void probeCountsAnotherProgramsLockAsLockedAndClosesItsChannel(@TempDir Path work) throws IOException {
+        Path folder = folderWithLockFile(work);
+        scriptChannelsNamed("session.lock", TryLockAnswer.HELD_ELSEWHERE);
+        assertTrue(RestoreOperation.probeLocked(folder));
+        assertFalse(onlyScripted().isOpen());
+    }
+
+    @Test
+    void probeReleasesTheFreeLockAndClosesItsChannel(@TempDir Path work) throws IOException {
+        Path folder = folderWithLockFile(work);
+        scriptChannelsNamed("session.lock", TryLockAnswer.REAL);
+        assertFalse(RestoreOperation.probeLocked(folder));
+        assertEquals(1, onlyScripted().lockReleases());
+        assertFalse(onlyScripted().isOpen());
+    }
+
+    @Test
+    void probeClosesItsChannelWhenTheLockCallThrowsNoSuchFile(@TempDir Path work) throws IOException {
+        Path folder = folderWithLockFile(work);
+        scriptChannelsNamed("session.lock", TryLockAnswer.FILE_MISSING);
+        assertFalse(RestoreOperation.probeLocked(folder));
+        assertFalse(onlyScripted().isOpen());
+    }
+
+    @Test
+    void probeClosesItsChannelWhenTheLockCallFails(@TempDir Path work) throws IOException {
+        Path folder = folderWithLockFile(work);
+        scriptChannelsNamed("session.lock", TryLockAnswer.FAILS);
+        assertTrue(RestoreOperation.probeLocked(folder));
+        assertFalse(onlyScripted().isOpen());
+    }
+
+    @Test
+    void inSwapWindowHoldsFromBeforeTheAsideMoveThroughTheInstallMove() throws IOException {
+        taintedWorldWithCleanExport("World");
+        List<String> seen = new ArrayList<>();
+        RestoreOperation operation = opWithMoveHook("World",
+                phase -> seen.add(phase + " " + currentOp.inSwapWindow()));
+        assertEquals(RestoreOperation.Outcome.RESTORED, operation.run().outcome());
+        assertEquals(Arrays.asList("EXTRACT_START false", "BEFORE_ASIDE_MOVE true", "BETWEEN_MOVES true",
+                "AFTER_INSTALL_MOVE false"), seen);
+        assertFalse(operation.inSwapWindow());
+    }
+
+    @Test
+    void aSourceChangedBeforeTheRunTakesNoSnapshot() throws IOException {
+        taintedWorldWithCleanExport("World");
+        RestoreSource source = RestoreSource.find(saves, "World").get();
+        Files.write(saves.resolve("World.zip"), new byte[] { 1, 2, 3 });
+        assertEquals(RestoreOperation.Outcome.SOURCE_CHANGED, runOp("World", source));
+        assertFalse(Files.exists(saves.resolve("World-singleplayer.zip")));
+        assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT)));
+    }
+
+    @Test
+    void aSourceChangedDuringTheExtractRefusesAndCleansUp() throws IOException {
+        taintedWorldWithCleanExport("World");
+        RestoreOperation operation = opWithMoveHook("World", changeTheSourceAtTheExtract());
+        assertEquals(RestoreOperation.Outcome.SOURCE_CHANGED, operation.run().outcome());
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+        assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT)));
+    }
+
+    @Test
+    void anotherPublishedWorldDoesNotBlockTheRestore() throws IOException {
+        taintedWorldWithCleanExport("World");
+        Files.createDirectories(saves.resolve("Other"));
+        RestoreOperation operation = RestoreOperation.create(saves, "World",
+                RestoreSource.find(saves, "World").get(), true);
+        operation.publishLoadedWorld(saves.resolve("Other"));
+        assertEquals(RestoreOperation.Outcome.RESTORED, operation.run().outcome());
+    }
+
+    @Test
+    void aFolderGoneAtTheExtractWithAnotherWorldPublishedRefusesWorldInUse() throws IOException {
+        taintedWorldWithCleanExport("World");
+        Files.createDirectories(saves.resolve("Other"));
+        RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.EXTRACT_START,
+                () -> deleteRecursively(saves.resolve("World"))));
+        operation.publishLoadedWorld(saves.resolve("Other"));
+        assertEquals(RestoreOperation.Outcome.WORLD_IN_USE, operation.run().outcome());
+        assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT)));
+    }
+
+    @Test
+    void aFailedAttemptCleanupStillDeletesTheWorldKeptAside() throws IOException {
+        taintedWorldWithCleanExport("World");
+        Path attempt = saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-1");
+        Assumptions.assumeTrue(Files.getFileAttributeView(saves, PosixFileAttributeView.class) != null,
+                "POSIX permissions are unavailable on this filesystem");
+        boolean[] listable = { true };
+        // Enterable but not listable: the world kept aside inside it can be deleted, the attempt itself cannot.
+        RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.AFTER_INSTALL_MOVE, () -> {
+            Files.setPosixFilePermissions(attempt,
+                    EnumSet.of(PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+            listable[0] = Files.isReadable(attempt);
+        }));
+        RestoreOperation.Result result;
+        try {
+            result = operation.run();
+        } finally {
+            Files.setPosixFilePermissions(attempt, EnumSet.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        }
+        Assumptions.assumeTrue(!listable[0], "this process can list the directory regardless of permissions");
+        assertEquals(RestoreOperation.Outcome.RESTORED_WITH_REMNANTS, result.outcome());
+        assertEquals(9, Files.readAllBytes(saves.resolve("World/level.dat"))[0]);
+        assertFalse(Files.exists(attempt.resolve("aside").resolve("World")));
+        warnings.drain("attempt directory cleanup for World failed");
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void anExtractFailureWithUnmeasurableSpaceIsNotDiskFull() throws IOException {
+        taintedWorldWithCleanExport("World");
+        Path temporaryRoot = saves.resolve(RestoreOperation.TEMPORARY_ROOT);
+        RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.EXTRACT_START, () -> {
+            deleteRecursively(temporaryRoot);
+            throw new IOException("forced extract failure");
+        }));
+        assertEquals(RestoreOperation.Outcome.EXTRACT_REFUSED, operation.run().outcome());
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+        assertEquals("forced extract failure",
+                warnings.drain("extract of World.zip refused").getThrown().getCause().getMessage());
+        warnings.drain("attempt directory cleanup failed");
+    }
+
+    @Test
+    void anEarlyEndReleasesTheAttemptLockAndClosesItsChannel() throws IOException {
+        taintedWorldWithCleanExport("World");
+        scriptChannelsNamed("attempt.lock", TryLockAnswer.REAL);
+        RestoreOperation operation = opWithMoveHook("World", abortDuringExtract());
+        assertEquals(RestoreOperation.Outcome.ABORTED, operation.run().outcome());
+        assertEquals(1, onlyScripted().lockReleases());
+        assertFalse(onlyScripted().isOpen());
+    }
+
+    @Test
+    void theAttemptLockClosesBeforeTheFinishedAttemptIsDeleted() throws IOException {
+        taintedWorldWithCleanExport("World");
+        scriptChannelsNamed("attempt.lock", TryLockAnswer.REAL);
+        assertEquals(RestoreOperation.Outcome.RESTORED, runOp("World", RestoreSource.find(saves, "World").get()));
+        assertFalse(onlyScripted().isOpen());
+        assertTrue(onlyScripted().filePresentAtClose());
+    }
+
+    @Test
+    void theAttemptLockClosesBeforeTheRefusedAttemptIsDeleted() throws IOException {
+        taintedWorldWithCleanExport("World");
+        scriptChannelsNamed("attempt.lock", TryLockAnswer.REAL);
+        RestoreOperation operation = opWithMoveHook("World", changeTheSourceAtTheExtract());
+        assertEquals(RestoreOperation.Outcome.SOURCE_CHANGED, operation.run().outcome());
+        assertFalse(onlyScripted().isOpen());
+        assertTrue(onlyScripted().filePresentAtClose());
+    }
+
+    @Test
+    void aMoveThatKeepsFailingIsTriedFiveTimesWithTheDelayBetween() throws IOException {
+        taintedWorldWithCleanExport("World");
+        List<Long> waits = new ArrayList<>();
+        RestoreOperation.retrySleep = waits::add;
+        RestoreOperation operation = opWithMoveHook("World", removeTheAsideStaging());
+        assertEquals(RestoreOperation.Outcome.SWAP_FAILED, operation.run().outcome());
+        assertEquals(Arrays.asList(200L, 200L, 200L, 200L), waits);
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+        assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT)));
+        assertInstanceOf(NoSuchFileException.class, warnings.drain("keep-aside move for World failed").getThrown());
+    }
+
+    @Test
+    void anInterruptedRetryWaitStopsRetryingAndKeepsTheInterrupt() throws IOException {
+        taintedWorldWithCleanExport("World");
+        int[] waits = { 0 };
+        RestoreOperation.retrySleep = millis -> {
+            waits[0]++;
+            throw new InterruptedException("forced");
+        };
+        RestoreOperation.Result result = opWithMoveHook("World", removeTheAsideStaging()).run();
+        boolean interrupted = Thread.interrupted();
+        assertEquals(RestoreOperation.Outcome.SWAP_FAILED, result.outcome());
+        assertEquals(1, waits[0]);
+        assertTrue(interrupted);
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+        assertInstanceOf(NoSuchFileException.class, warnings.drain("keep-aside move for World failed").getThrown());
+    }
+
+    @Test
+    void anAbortDuringThePreconditionsTakesNoSnapshot() throws IOException {
+        taintedWorldWithCleanExport("World");
+        write(saves.resolve("World/session.lock"), 0x2A);
+        RestoreOperation operation = opWithMoveHook("World", phase -> {});
+        abortOnOpening("session.lock", () -> true);
+        assertEquals(RestoreOperation.Outcome.ABORTED, operation.run().outcome());
+        assertFalse(Files.exists(saves.resolve("World-singleplayer.zip")));
+        assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT)));
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+    }
+
+    @Test
+    void anAbortDuringTheSnapshotStopsBeforeTheAttempt() throws IOException {
+        taintedWorldWithCleanExport("World");
+        currentOp = RestoreOperation.createForTest(saves, "World", RestoreSource.find(saves, "World").get(),
+                (folder, zipTarget) -> currentOp.abort(), phase -> {});
+        assertEquals(RestoreOperation.Outcome.ABORTED, currentOp.run().outcome());
+        assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT)));
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+    }
+
+    @Test
+    void anAbortWhileTheAttemptIsSetUpStopsBeforeTheExtract() throws IOException {
+        taintedWorldWithCleanExport("World");
+        List<RestoreOperation.Phase> seen = new ArrayList<>();
+        RestoreOperation operation = opWithMoveHook("World", seen::add);
+        abortOnOpening("attempt.lock", () -> true);
+        assertEquals(RestoreOperation.Outcome.ABORTED, operation.run().outcome());
+        assertTrue(seen.isEmpty());
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void aSessionThatTraveledWithTheFolderIsMovedBackAndRefused() throws IOException {
+        taintedWorldWithCleanExport("World");
+        Path asideLock = saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-1").resolve("aside")
+                .resolve("World").resolve("session.lock");
+        List<FileLock> held = new ArrayList<>();
+        RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.BEFORE_ASIDE_MOVE,
+                () -> held.add(holdSessionLock(saves.resolve("World")))));
+        RestoreOperation.Result result;
+        try {
+            result = operation.run();
+        } finally {
+            releaseAll(held);
+        }
+        assertEquals(RestoreOperation.Outcome.WORLD_IN_USE, result.outcome());
+        assertTrue(Files.exists(saves.resolve("World/playerdata/u.dat")));
+        assertFalse(Files.exists(saves.resolve(RestoreOperation.TEMPORARY_ROOT)));
+        warnings.drain("parked a probe channel on " + asideLock);
+    }
+
+    @Test
+    void aSessionOpenOnTheWorldKeptAsideLeavesItInPlace() throws IOException {
+        taintedWorldWithCleanExport("World");
+        Path aside = saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-1").resolve("aside")
+                .resolve("World");
+        List<FileLock> held = new ArrayList<>();
+        RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.AFTER_INSTALL_MOVE,
+                () -> held.add(holdSessionLock(aside))));
+        RestoreOperation.Result result;
+        try {
+            result = operation.run();
+        } finally {
+            releaseAll(held);
+        }
+        assertEquals(RestoreOperation.Outcome.RESTORED_WITH_REMNANTS, result.outcome());
+        assertEquals(9, Files.readAllBytes(saves.resolve("World/level.dat"))[0]);
+        assertTrue(Files.exists(aside.resolve("playerdata/u.dat")));
+        drainParkOf(aside.resolve("session.lock"));
+    }
+
+    @Test
+    void aFailedDeleteOfTheWorldKeptAsideStillReportsTheRestore() throws IOException {
+        taintedWorldWithCleanExport("World");
+        Path asideRegion = saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-1").resolve("aside")
+                .resolve("World").resolve("region");
+        Assumptions.assumeTrue(Files.getFileAttributeView(saves, PosixFileAttributeView.class) != null,
+                "POSIX permissions are unavailable on this filesystem");
+        boolean[] listable = { false };
+        RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.AFTER_INSTALL_MOVE, () -> {
+            Files.setPosixFilePermissions(asideRegion,
+                    EnumSet.of(PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+            listable[0] = Files.isReadable(asideRegion);
+        }));
+        RestoreOperation.Result result;
+        try {
+            result = operation.run();
+        } finally {
+            if (Files.exists(asideRegion)) {
+                Files.setPosixFilePermissions(asideRegion, EnumSet.of(PosixFilePermission.OWNER_READ,
+                        PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+            }
+        }
+        Assumptions.assumeTrue(!listable[0], "this process can list the directory regardless of permissions");
+        assertEquals(RestoreOperation.Outcome.RESTORED_WITH_REMNANTS, result.outcome());
+        assertEquals(9, Files.readAllBytes(saves.resolve("World/level.dat"))[0]);
+        assertTrue(Files.isDirectory(asideRegion));
+        warnings.drain("kept-aside delete for World failed");
+    }
+
+    @Test
+    void anAbortDuringTheDeleteOfTheWorldKeptAsideLeavesTheAttempt() throws IOException {
+        taintedWorldWithCleanExport("World");
+        write(saves.resolve("World/session.lock"), 0x2A);
+        Path attempt = saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-1");
+        boolean[] installed = { false };
+        RestoreOperation operation = opWithMoveHook("World", atPhase(RestoreOperation.Phase.AFTER_INSTALL_MOVE,
+                () -> installed[0] = true));
+        abortOnOpening("session.lock", () -> installed[0]);
+        assertEquals(RestoreOperation.Outcome.RESTORED_WITH_REMNANTS, operation.run().outcome());
+        assertEquals(9, Files.readAllBytes(saves.resolve("World/level.dat"))[0]);
+        assertFalse(Files.exists(attempt.resolve("aside").resolve("World")));
+        assertTrue(Files.isDirectory(attempt));
+    }
+
+    @Test
+    void anUnexpectedFailureAfterTheInstallMoveReportsTheRestoreWithRemnants() throws IOException {
+        taintedWorldWithCleanExport("World");
+        RestoreOperation operation = opWithMoveHook("World", phase -> {
+            if (phase == RestoreOperation.Phase.AFTER_INSTALL_MOVE) {
+                throw new IllegalStateException("forced");
+            }
+        });
+        assertEquals(RestoreOperation.Outcome.RESTORED_WITH_REMNANTS, operation.run().outcome());
+        assertEquals(9, Files.readAllBytes(saves.resolve("World/level.dat"))[0]);
+        assertEquals("forced", warnings.drain("restore of World failed unexpectedly").getThrown().getMessage());
+    }
+
     private RestoreOperation.Outcome runOp(String name, RestoreSource source) {
         RestoreOperation operation = RestoreOperation.create(saves, name, source, true);
         operation.publishLoadedWorld(null);
@@ -525,6 +908,51 @@ class RestoreOperationTest {
     private void drainParkOf(Path lock) {
         boolean parked = RestoreOperation.parkedChannelForTest(RestoreOperation.parkKey(lock)) != null;
         assertEquals(parked ? 1 : 0, warnings.drainAll("parked a probe channel on " + lock).size());
+    }
+
+    private static Path folderWithLockFile(Path work) throws IOException {
+        Path folder = Files.createDirectories(work.resolve("World"));
+        Files.write(folder.resolve("session.lock"), new byte[] { 0x2A });
+        return folder;
+    }
+
+    private void scriptChannelsNamed(String fileName, TryLockAnswer answer) {
+        RestoreOperation.channelOpener = (file, options) -> {
+            FileChannel channel = FileChannel.open(file, options);
+            Path name = file.getFileName();
+            if (name == null || !name.toString().equals(fileName)) {
+                return channel;
+            }
+            ScriptedLockChannel script = new ScriptedLockChannel(channel, file, answer);
+            scripted.add(script);
+            return script;
+        };
+    }
+
+    private void abortOnOpening(String fileName, BooleanSupplier armed) {
+        RestoreOperation.channelOpener = (file, options) -> {
+            Path name = file.getFileName();
+            if (armed.getAsBoolean() && name != null && name.toString().equals(fileName)) {
+                currentOp.abort();
+            }
+            return FileChannel.open(file, options);
+        };
+    }
+
+    private static FileLock holdSessionLock(Path folder) throws IOException {
+        Path lock = Files.write(folder.resolve("session.lock"), new byte[] { 0x2A });
+        return FileChannel.open(lock, StandardOpenOption.WRITE).lock();
+    }
+
+    private static void releaseAll(List<FileLock> held) throws IOException {
+        for (FileLock lock : held) {
+            lock.acquiredBy().close();
+        }
+    }
+
+    private ScriptedLockChannel onlyScripted() {
+        assertEquals(1, scripted.size());
+        return scripted.get(0);
     }
 
     private static RestoreOperation.SnapshotStep failingSnapshot() {
@@ -547,6 +975,29 @@ class RestoreOperationTest {
                 }
             }
         };
+    }
+
+    private RestoreOperation.PhaseHook atPhase(RestoreOperation.Phase target, IoAction action) {
+        return phase -> {
+            if (phase == target) {
+                try {
+                    action.run();
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        };
+    }
+
+    private RestoreOperation.PhaseHook changeTheSourceAtTheExtract() {
+        return atPhase(RestoreOperation.Phase.EXTRACT_START,
+                () -> Files.write(saves.resolve("World.zip"), new byte[] { 1, 2, 3 }));
+    }
+
+    private RestoreOperation.PhaseHook removeTheAsideStaging() {
+        // With its staging directory gone, the keep-aside move fails the same way on every try.
+        return atPhase(RestoreOperation.Phase.BEFORE_ASIDE_MOVE, () -> Files.delete(
+                saves.resolve(RestoreOperation.TEMPORARY_ROOT).resolve("World-1").resolve("aside")));
     }
 
     private RestoreOperation.PhaseHook failInstallMoveOnce() {
