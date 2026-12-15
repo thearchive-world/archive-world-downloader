@@ -7,10 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -23,6 +27,8 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import world.thearchive.wdl.testsupport.LyingZips;
 
 class RestoreSourceTest {
     @TempDir
@@ -52,7 +58,11 @@ class RestoreSourceTest {
     }
 
     private static byte[] atCapRecord(String finishedAt) {
-        byte[] content = new byte[(int) RestoreSource.MAX_RECORD_BYTES];
+        return paddedRecord((int) RestoreSource.MAX_RECORD_BYTES, finishedAt);
+    }
+
+    private static byte[] paddedRecord(int length, String finishedAt) {
+        byte[] content = new byte[length];
         Arrays.fill(content, (byte) 'a');
         byte[] recordLine = record(finishedAt);
         System.arraycopy(recordLine, 0, content, content.length - recordLine.length, recordLine.length);
@@ -273,6 +283,7 @@ class RestoreSourceTest {
         Path candidate = cleanZip("World.zip", "World", "2026-03-01T10:00:00Z");
         try (ZipFile zipFile = new ZipFile(candidate.toFile())) {
             assertNull(RestoreSource.judge(zipFile, candidate, "World", 1)); // two entries over a cap of one
+            assertNotNull(RestoreSource.judge(zipFile, candidate, "World", 2));
             assertNotNull(RestoreSource.judge(zipFile, candidate, "World", RestoreSource.MAX_ENTRIES));
         }
         assertTrue(RestoreSource.find(saves, "World").isPresent());
@@ -327,5 +338,75 @@ class RestoreSourceTest {
         zip("World.zip", "World/level.dat", LEVEL, "World/x", LEVEL, "World/x-old", LEVEL,
                 "World/x/y", LEVEL, "World/wdl/download.jsonl", record("2026-03-01T10:00:00Z"));
         assertFalse(RestoreSource.find(saves, "World").isPresent());
+    }
+
+    @Test
+    void theSourceKeepsTheZipByteCount() throws IOException {
+        Path candidate = cleanZip("World.zip", "World", "2026-03-01T10:00:00Z");
+        assertEquals(Files.size(candidate), RestoreSource.find(saves, "World").get().size());
+    }
+
+    @Test
+    void aFullTieKeepsTheCandidateListedFirst() throws IOException {
+        Path export = cleanZip("World.zip", "World", "2026-03-01T10:00:00Z");
+        Path backup = cleanZip("World-pre-resume.zip", "World", "2026-03-01T10:00:00Z");
+        FileTime sameTime = FileTime.from(Instant.parse("2026-03-02T10:00:00Z"));
+        Files.setLastModifiedTime(export, sameTime);
+        Files.setLastModifiedTime(backup, sameTime);
+        Path listedFirst;
+        try (DirectoryStream<Path> listing = Files.newDirectoryStream(saves)) {
+            listedFirst = listing.iterator().next();
+        }
+        assertEquals(listedFirst, RestoreSource.find(saves, "World").get().zip());
+    }
+
+    @Test
+    void stillIdenticalRejectsVanishedZip() throws IOException {
+        cleanZip("World.zip", "World", "2026-03-01T10:00:00Z");
+        RestoreSource pinned = RestoreSource.find(saves, "World").get();
+        Files.delete(pinned.zip());
+        assertFalse(RestoreSource.stillIdentical(pinned));
+    }
+
+    @Test
+    void fileAndDirectoryEntriesOfOneNameExclude() throws IOException {
+        zip("World.zip", "World/level.dat", LEVEL, "World/x", LEVEL, "World/x/", new byte[0],
+                "World/wdl/download.jsonl", record("2026-03-01T10:00:00Z"));
+        assertFalse(RestoreSource.find(saves, "World").isPresent());
+    }
+
+    @Test
+    void aRecordThatUnderstatesItsSizeIsCutAtTheStreamCap() throws IOException {
+        String recordName = "World/wdl/download.jsonl";
+        int maxBytes = (int) RestoreSource.MAX_RECORD_BYTES;
+        Path atCap = zip("World.zip", "World/level.dat", LEVEL, recordName,
+                paddedRecord(maxBytes, "2026-03-01T10:00:00Z"));
+        LyingZips.claimUncompressedSize(atCap, recordName, 1024);
+        assertTrue(RestoreSource.find(saves, "World").isPresent(), "the understated size alone excludes nothing");
+        Files.delete(atCap);
+        Path overCap = zip("World.zip", "World/level.dat", LEVEL, recordName,
+                paddedRecord(maxBytes + 1, "2026-03-01T10:00:00Z"));
+        LyingZips.claimUncompressedSize(overCap, recordName, 1024);
+        assertFalse(RestoreSource.find(saves, "World").isPresent());
+    }
+
+    @Test
+    void theCappedRecordStreamCountsSingleByteReads() throws IOException {
+        byte[] content = new byte[(int) RestoreSource.MAX_RECORD_BYTES + 1];
+        content[0] = 7;
+        InputStream capped = new RestoreSource.CappedInputStream(new ByteArrayInputStream(content));
+        assertEquals(7, capped.read());
+        for (int delivered = 1; delivered < RestoreSource.MAX_RECORD_BYTES; delivered++) {
+            capped.read();
+        }
+        assertThrows(IOException.class, capped::read);
+    }
+
+    @Test
+    void theCappedRecordStreamFailsTheReadThatCrossesTheCap() throws IOException {
+        byte[] content = new byte[(int) RestoreSource.MAX_RECORD_BYTES + 1];
+        InputStream capped = new RestoreSource.CappedInputStream(new ByteArrayInputStream(content));
+        assertEquals(content.length - 1, capped.read(content, 0, content.length - 1));
+        assertThrows(IOException.class, () -> capped.read(content, 0, 1));
     }
 }

@@ -75,7 +75,7 @@ final class FolderUnzipper {
             ZipEntry entry = entries.nextElement();
             String name = entry.getName();
             int rootEnd = name.indexOf('/');
-            if (rootEnd < 0 || !folderName.equals(name.substring(0, rootEnd))) {
+            if (rootEnd == -1 || !folderName.equals(name.substring(0, rootEnd))) {
                 throw new IOException("entry outside the folder root: " + name);
             }
             // A POSIX extract keeps a crafted World/..\evil as a literal name that the startsWith check accepts.
@@ -108,7 +108,7 @@ final class FolderUnzipper {
         for (String fileName : fileNames) {
             String lower = fileName.toLowerCase(Locale.ROOT);
             // Directory entries are harmless prefixes and stay out of the set.
-            for (int cut = lower.indexOf('/'); cut >= 0; cut = lower.indexOf('/', cut + 1)) {
+            for (int cut = lower.indexOf('/'); cut != -1; cut = lower.indexOf('/', cut + 1)) {
                 if (normalizedFileNames.contains(lower.substring(0, cut))) {
                     throw new IOException("file prefix collision: " + fileName);
                 }
@@ -131,7 +131,7 @@ final class FolderUnzipper {
      * Counts uncompressed bytes delivered and fails the read past the cap, whatever size the central directory claims,
      * so a lying size never lets a decompression bomb through the copy.
      */
-    private static final class CappedInputStream extends FilterInputStream {
+    static final class CappedInputStream extends FilterInputStream {
         private final long maxBytes;
         private long delivered;
 
@@ -152,7 +152,7 @@ final class FolderUnzipper {
         @Override
         public int read(byte[] buffer, int offset, int length) throws IOException {
             int readCount = in.read(buffer, offset, length);
-            if (readCount > 0) {
+            if (readCount >= 1) {
                 count(readCount);
             }
             return readCount;
