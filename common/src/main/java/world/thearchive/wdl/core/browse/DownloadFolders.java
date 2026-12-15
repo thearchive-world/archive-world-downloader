@@ -44,14 +44,13 @@ public final class DownloadFolders {
      */
     public static List<String> listManaged(Path savesDirectory) throws IOException {
         List<String> names = new ArrayList<>();
-        if (!Files.isDirectory(savesDirectory)) {
-            return names;
-        }
-        try (DirectoryStream<Path> folders = Files.newDirectoryStream(savesDirectory)) {
-            for (Path folder : folders) {
-                Path name = folder.getFileName();
-                if (name != null && isWdlManaged(folder)) {
-                    names.add(name.toString());
+        if (Files.isDirectory(savesDirectory)) {
+            try (DirectoryStream<Path> folders = Files.newDirectoryStream(savesDirectory)) {
+                for (Path folder : folders) {
+                    Path name = folder.getFileName();
+                    if (name != null && isWdlManaged(folder)) {
+                        names.add(name.toString());
+                    }
                 }
             }
         }
