@@ -96,21 +96,25 @@ public final class SinglePlayerTaint {
             candidates.addAll(datapackPoi);
         }
         for (String relative : candidates) {
-            Presence presence = directories.presence(saveFolder.resolve(relative));
-            if (presence == Presence.HAS_ENTRY) {
-                return TaintState.TAINTED;
-            }
-            if (presence == Presence.UNREADABLE) {
-                unreadable = true;
+            switch (directories.presence(saveFolder.resolve(relative))) {
+                case HAS_ENTRY:
+                    return TaintState.TAINTED;
+                case UNREADABLE:
+                    unreadable = true;
+                    break;
+                case NO_ENTRY:
+                    break;
             }
         }
         for (String relative : SERVER_STATE_FILES) {
-            Presence presence = files.presence(saveFolder.resolve(relative));
-            if (presence == Presence.HAS_ENTRY) {
-                return TaintState.TAINTED;
-            }
-            if (presence == Presence.UNREADABLE) {
-                unreadable = true;
+            switch (files.presence(saveFolder.resolve(relative))) {
+                case HAS_ENTRY:
+                    return TaintState.TAINTED;
+                case UNREADABLE:
+                    unreadable = true;
+                    break;
+                case NO_ENTRY:
+                    break;
             }
         }
         return unreadable ? TaintState.UNKNOWN : TaintState.CLEAN;
