@@ -91,12 +91,29 @@ pitest {
         "world.thearchive.wdl.core.HopperCarts",
         "world.thearchive.wdl.core.StayPut",
         "world.thearchive.wdl.core.RidingGraph",
-        // Subpackage enrollments (core.report, adapter.impl): the PitestAllowlistEnrollmentTest registry
-        // guard reaches only top-level core/ and adapter/ classes, so these are enrolled by hand; its
-        // source-file check still fails the build if an entry here stops resolving to a production class.
+        "world.thearchive.wdl.core.browse.DatedSuffix",
+        "world.thearchive.wdl.core.browse.DownloadCatalog",
+        "world.thearchive.wdl.core.browse.DownloadFolders",
+        "world.thearchive.wdl.core.browse.ResumeVersion",
+        "world.thearchive.wdl.core.browse.SinglePlayerTaint",
+        "world.thearchive.wdl.core.browse.TargetResolver",
+        "world.thearchive.wdl.core.export.FinalizeOutputs",
+        "world.thearchive.wdl.core.export.FolderUnzipper",
+        "world.thearchive.wdl.core.export.FolderZipper",
+        "world.thearchive.wdl.core.export.RestoreOperation",
+        "world.thearchive.wdl.core.export.RestoreSource",
+        "world.thearchive.wdl.core.export.SaveWalk",
+        "world.thearchive.wdl.core.export.SessionLock",
+        "world.thearchive.wdl.core.export.ZipName",
         "world.thearchive.wdl.core.report.DownloadReportFormatter",
         "world.thearchive.wdl.core.report.SaveChunks",
         "world.thearchive.wdl.core.report.Json",
+        "world.thearchive.wdl.core.report.DownloadCountsBuilder",
+        "world.thearchive.wdl.core.report.DownloadReportLog",
+        "world.thearchive.wdl.core.report.DownloadReportStore",
+        "world.thearchive.wdl.core.report.ReportText",
+        "world.thearchive.wdl.core.report.StrictReportReader",
+        "world.thearchive.wdl.core.report.WorldIconWriter",
         "world.thearchive.wdl.adapter.CapturedBlockField",
         "world.thearchive.wdl.adapter.ChunkFlushPlan",
         "world.thearchive.wdl.adapter.ChunkMerge",
@@ -131,14 +148,17 @@ pitest {
     // classes (all of ours end in Test; no production class does).
     targetTests.set(listOf("world.thearchive.wdl.*Test"))
 
-    // All three method names are unique across the targetClasses, so the name globs hit only the intended methods.
-    // Never widen this to swallow a real survivor; strengthen the covering test instead. floorSliceSize: the
-    // empty-hot-set guard (hotCount <= 0) is equivalent under ConditionalsBoundary because the ceil-division
-    // fall-through already yields 0 at hotCount == 0. addDiscInto: flipping either centerX + dx or centerZ + dz to a
-    // subtraction under MathMutator is equivalent, because dx and dz each range over the symmetric interval from
-    // negative radius to radius and the inclusion test dx * dx + dz * dz <= radiusSquared is unchanged by negating
-    // either offset, so the double loop assembles the identical final chunk set either way. hashCode: nothing hashes
-    // an item key, so a changed ItemKeys.Key hash changes no result.
+    // A name glob hits that name in every enrolled class, so each name's reason must hold for every enrolled class
+    // that declares it, and PitestAllowlistEnrollmentTest fails when any other enrolled class declares one. Never
+    // widen this to swallow a real survivor; strengthen the covering test instead. floorSliceSize, declared only by
+    // RecapturePolicy: the empty-hot-set guard (hotCount <= 0) is equivalent under ConditionalsBoundary because the
+    // ceil-division fall-through already yields 0 at hotCount == 0. addDiscInto, declared only by CoveredChunkIndex:
+    // flipping either centerX + dx or centerZ + dz to a subtraction under MathMutator is equivalent, because dx and dz
+    // each range over the symmetric interval from negative radius to radius and the inclusion test
+    // dx * dx + dz * dz <= radiusSquared is unchanged by negating either offset, so the double loop assembles the
+    // identical final chunk set either way. hashCode, declared by ItemKeys.Key and by RestoreOperation's private
+    // Signature: nothing hashes either (a Signature is only compared with equals), so a changed hash changes no
+    // result.
     excludedMethods.set(listOf("floorSliceSize", "addDiscInto", "hashCode"))
 
     outputFormats.set(listOf("HTML", "XML"))
