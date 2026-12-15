@@ -292,6 +292,10 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/LevelDataWriterWarmTest.j
 # Deleted with the warm test: it exercises VanillaWorldgenRegistries, which the 1.15.2 plug does not carry.
 common/src/test/java/world/thearchive/wdl/adapter/impl/VanillaWorldgenRegistriesTest.java
 
+# 1.15.2 has no adapter/impl/VanillaWorldgenRegistries, which 1.16.5 added, so the enrollment test's not-yet-enrolled
+# set leaves it out.
+common/src/test/java/world/thearchive/wdl/PitestAllowlistEnrollmentTest.java
+
 # The headless entity double overrides hurt(DamageSource, float), the pre-1.21.2 damage entry point (the
 # ServerLevel-taking hurtServer is 1.21.2 and above). Below 1.20.5 Entity.defineSynchedData is no-arg (the
 # SynchedEntityData.Builder parameter is 1.20.5 and above), so the double overrides that form too. Below 1.16
