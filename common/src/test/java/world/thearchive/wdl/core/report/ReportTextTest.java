@@ -16,6 +16,7 @@ class ReportTextTest {
         assertEquals("red text", ReportText.stripFormatCodes(SECTION + "cred text"));
         assertEquals("bold", ReportText.stripFormatCodes(SECTION + "lbold"));
         assertEquals("reset", ReportText.stripFormatCodes(SECTION + "rreset"));
+        assertEquals("black", ReportText.stripFormatCodes(SECTION + "0black"));
     }
 
     @Test

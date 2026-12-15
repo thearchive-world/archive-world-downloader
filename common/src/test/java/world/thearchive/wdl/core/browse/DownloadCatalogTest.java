@@ -14,9 +14,12 @@ import static world.thearchive.wdl.testsupport.PngFixtures.png;
 import com.google.common.collect.ImmutableList;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -54,15 +57,25 @@ class DownloadCatalogTest {
 
     @Test
     void sortsMostRecentlyPlayedFirst(@TempDir Path saves) throws IOException {
-        writeComplete(saves.resolve("older-2026-06-20"), "a", "Older", Instant.parse("2026-06-20T10:00:00Z"),
+        Files.createDirectories(saves.resolve("first"));
+        Files.createDirectories(saves.resolve("second"));
+        // The older download goes in the folder the directory listing yields first, so only the sort can put the
+        // newer one ahead of it.
+        List<Path> listingOrder = new ArrayList<>();
+        try (DirectoryStream<Path> folders = Files.newDirectoryStream(saves)) {
+            for (Path folder : folders) {
+                listingOrder.add(folder);
+            }
+        }
+        writeComplete(listingOrder.get(0), "a", "Older", Instant.parse("2026-06-20T10:00:00Z"),
                 new DownloadCounts(1, 1, 0));
-        writeComplete(saves.resolve("newer-2026-06-22"), "b", "Newer", Instant.parse("2026-06-22T10:00:00Z"),
+        writeComplete(listingOrder.get(1), "b", "Newer", Instant.parse("2026-06-22T10:00:00Z"),
                 new DownloadCounts(1, 1, 0));
 
         List<DownloadEntry> entries = DownloadCatalog.list(saves, null);
 
-        assertEquals("newer-2026-06-22", entries.get(0).folderName());
-        assertEquals("older-2026-06-20", entries.get(1).folderName());
+        assertEquals("Newer", entries.get(0).displayName());
+        assertEquals("Older", entries.get(1).displayName());
     }
 
     @Test
@@ -189,6 +202,31 @@ class DownloadCatalogTest {
         writeComplete(folder, "a", "Old", Instant.parse("2026-06-22T08:00:00Z"), new DownloadCounts(10, 10, 0));
 
         assertEquals("New", DownloadCatalog.list(saves, null).get(0).displayName());
+    }
+
+    @Test
+    void anEqualFinishTimeKeepsTheEarlierCompletedLine(@TempDir Path saves) throws IOException {
+        Path folder = saves.resolve("tied-2026-06-22");
+        Instant finished = Instant.parse("2026-06-22T09:00:00Z");
+        writeComplete(folder, "a", "First", finished, new DownloadCounts(10, 10, 0));
+        writeComplete(folder, "b", "Second", finished, new DownloadCounts(99, 99, 0));
+
+        assertEquals("First", DownloadCatalog.list(saves, null).get(0).displayName(),
+                "only a strictly later finish replaces the row's completed line");
+    }
+
+    @Test
+    void anIconOfExactlyTheMaximumSizeIsRead(@TempDir Path saves) throws IOException {
+        Path folder = saves.resolve("fullicon-2026-06-22");
+        writeComplete(folder, "a", "FullIcon", STARTED.plusSeconds(4), new DownloadCounts(1, 1, 0));
+        WorldIconWriter.write(folder, Arrays.copyOf(png(64, 64), WorldIcon.MAX_BYTES));
+
+        assertNotNull(DownloadCatalog.list(saves, null).get(0).iconBytes(), "the size limit is inclusive");
+    }
+
+    @Test
+    void aMissingSavesDirectoryListsNothing(@TempDir Path saves) throws IOException {
+        assertTrue(DownloadCatalog.list(saves.resolve("no-such-dir"), null).isEmpty());
     }
 
     @Test
