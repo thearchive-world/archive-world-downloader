@@ -70,6 +70,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerCaptureTest.java
 # 26.2's brewing stand persists BrewTime as a short and Fuel as a byte, and the holder fixture and its assertions
 # use those two; 26.3 widened both to int and added total_brew_time and total_fuel, asserted the same way.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
+# 26.2 has no adapter/impl/VanillaBlockTags, which 26.3 added, so the enrollment test's not-yet-enrolled set
+# leaves it out.
+common/src/test/java/world/thearchive/wdl/PitestAllowlistEnrollmentTest.java
 
 # 26.2 rebinds a key through InputConstants.Type.KEYSYM; 26.3 replaced GLFW with SDL, so the type is KEYBOARD.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/RestoreFlowTest.java
