@@ -789,8 +789,9 @@ common/src/main/java/world/thearchive/wdl/adapter/BookshelfSlots.java
 common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 
 # The acknowledged-exclude set names WdlRegionStorage, the region-store shim added on 1.10.2 through 1.14.4. Below 1.17
-# the Java floor is 8: no Path.of, Files.readString or String.strip (Java 11) and no Set.of (Java 9), so the paths are
-# Paths.get, the read is readAllBytes, the trim is trim and the set is Guava ImmutableSet.of.
+# the Java floor is 8: no Path.of or Files.readString (Java 11) and no Set.of, Map.of or List.of (Java 9), so the paths
+# are Paths.get, the read is readAllBytes and the class sets, the excluded-name map and the source-folder list are
+# Guava ImmutableSet, ImmutableMap and ImmutableList.
 common/src/test/java/world/thearchive/wdl/PitestAllowlistEnrollmentTest.java
 
 # Deleted: the chiseled-bookshelf slot-mask helper it tests (BookshelfSlots) is dropped because ChiseledBookShelfBlock
