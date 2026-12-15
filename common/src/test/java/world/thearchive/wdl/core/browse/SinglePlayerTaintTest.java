@@ -248,6 +248,29 @@ class SinglePlayerTaintTest {
         }
     }
 
+    @Test
+    void anUnlistableFolderOfTheGameWrittenFileMeansUnknown() throws IOException {
+        Path save = Files.createTempDirectory(temporaryDirectory, "save");
+        Path folder = Files.createDirectories(save.resolve("data/minecraft"));
+        Set<PosixFilePermission> original;
+        try {
+            original = Files.getPosixFilePermissions(folder);
+        } catch (UnsupportedOperationException e) {
+            Assumptions.abort("POSIX permissions are unavailable on this filesystem");
+            return;
+        }
+        Files.setPosixFilePermissions(folder,
+                EnumSet.of(PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        try {
+            Assumptions.assumeTrue(!isListable(folder),
+                    "the folder is still listable (running as root?); cannot force the file probe to fail");
+            assertEquals(SinglePlayerTaint.TaintState.UNKNOWN, SinglePlayerTaint.classify(save),
+                    "a folder that cannot be listed hides whether the game-written file is there");
+        } finally {
+            Files.setPosixFilePermissions(folder, original);
+        }
+    }
+
     private static boolean isListable(Path directory) {
         try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory)) {
             return true;

@@ -6,6 +6,7 @@ package world.thearchive.wdl.core.report;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
@@ -19,12 +20,17 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
+import world.thearchive.wdl.testsupport.JulCapture;
 import world.thearchive.wdl.testsupport.ReportFixtures;
 
 class DownloadReportLogTest {
     private static final Instant FINISHED = Instant.parse("2026-06-22T07:14:05Z");
+
+    @RegisterExtension
+    final JulCapture warnings = JulCapture.of(DownloadReportLog.class);
 
     private static DownloadIdentity identity(String id) {
         return ReportFixtures.identity(id, "survival.thearchive.world", "Updated to 26.1.2", "My World");
@@ -152,6 +158,38 @@ class DownloadReportLogTest {
     }
 
     @Test
+    void aMalformedRecordBeforeTheLastLineIsSkippedWithWarning(@TempDir Path directory) throws IOException {
+        Path jsonl = directory.resolve("download.jsonl");
+        Files.write(jsonl, "{\"v\":1,\"id\":\"b\"\n".getBytes(StandardCharsets.UTF_8));
+        DownloadReportLog.append(jsonl, DownloadReportLog.completedLine(identity("a"), environment(),
+                settings(), FINISHED, new DownloadCounts(1, 1, 0),
+                new SaveChunks(1, Collections.<DimensionChunks>emptyList()), Collections.<String, Integer>emptyMap()));
+
+        List<DownloadSession> downloads = DownloadReportLog.readDownloads(jsonl, null);
+
+        assertEquals(1, downloads.size(), "the malformed line is skipped, the good record after it stands");
+        warnings.drain("skipping a malformed download-report record at line 1");
+    }
+
+    @Test
+    void eitherEnvironmentKeyAloneStillReadsAnEnvironment(@TempDir Path directory) throws IOException {
+        Path jsonl = directory.resolve("download.jsonl");
+        Files.write(jsonl, ("{\"v\":1,\"id\":\"d\",\"dimensionName\":\"overworld\"}\n"
+                + "{\"v\":1,\"id\":\"m\",\"minecraftVersion\":\"26.4\"}\n"
+                + "{\"v\":1,\"id\":\"n\"}\n").getBytes(StandardCharsets.UTF_8));
+
+        List<DownloadSession> downloads = DownloadReportLog.readDownloads(jsonl, null);
+
+        ReportEnvironment dimensionOnly = downloads.get(0).environment();
+        assertNotNull(dimensionOnly, "a record carrying only the dimension name has an environment");
+        assertEquals("overworld", dimensionOnly.dimensionName());
+        ReportEnvironment versionOnly = downloads.get(1).environment();
+        assertNotNull(versionOnly, "a record carrying only the Minecraft version has an environment");
+        assertEquals("26.4", versionOnly.minecraftVersion());
+        assertNull(downloads.get(2).environment(), "a record carrying neither has none");
+    }
+
+    @Test
     void aRecordWithoutDownloadNameReadsBackEmpty(@TempDir Path directory) throws IOException {
         Path jsonl = directory.resolve("download.jsonl");
         Files.write(jsonl, ("{\"v\":1,\"id\":\"x\",\"startedAt\":\"2026-06-22T07:14:01Z\","
@@ -161,6 +199,19 @@ class DownloadReportLogTest {
         List<DownloadSession> downloads = DownloadReportLog.readDownloads(jsonl, null);
         assertEquals("", downloads.get(0).identity().downloadName(),
                 "a record predating the field reads back an empty name, and the screen folder-derives");
+    }
+
+    @Test
+    void aStartedAtThatIsNoStringReadsBackAsTheEpoch(@TempDir Path directory) throws IOException {
+        Path jsonl = directory.resolve("download.jsonl");
+        Files.write(jsonl, ("{\"v\":1,\"id\":\"a\"}\n" + "{\"v\":1,\"id\":\"n\",\"startedAt\":12}\n")
+                .getBytes(StandardCharsets.UTF_8));
+
+        List<DownloadSession> downloads = DownloadReportLog.readDownloads(jsonl, null);
+        assertEquals(Instant.EPOCH, downloads.get(0).identity().startedAt(),
+                "a record without a start timestamp reads back the epoch");
+        assertEquals(Instant.EPOCH, downloads.get(1).identity().startedAt(),
+                "a start timestamp written as a number reads back the epoch");
     }
 
     @Test
