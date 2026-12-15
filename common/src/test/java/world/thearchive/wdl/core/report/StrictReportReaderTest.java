@@ -43,6 +43,12 @@ class StrictReportReaderTest {
     }
 
     @Test
+    void aLineStartingWithTheKeyIsRead() throws IOException {
+        assertEquals(Optional.of(Instant.parse("2026-03-01T10:00:00Z")),
+                read("\"finishedAt\":\"2026-03-01T10:00:00Z\"\n"));
+    }
+
+    @Test
     void malformedLinesDoNotHideLaterGoodLines() throws IOException {
         Optional<Instant> latest = read("garbage\n{\"finishedAt\":\"2026-03-01T10:00:00Z\"}\n");
         assertEquals(Optional.of(Instant.parse("2026-03-01T10:00:00Z")), latest);

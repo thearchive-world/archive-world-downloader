@@ -11,12 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static world.thearchive.wdl.testsupport.SaveFolders.worldFolder;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +26,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -132,6 +135,31 @@ class FolderZipperTest {
         assertFalse(entries.containsKey("world/wdl-export-abc123.part"),
                 "the export's own staging artifact is never archived, whether stale or in flight");
         assertEquals(3, walked, "its bytes are excluded from the walked total too");
+    }
+
+    @Test
+    void progressIsReportedOnlyForEntriesWrittenInFull(@TempDir Path saves) throws IOException {
+        Path folder = worldFolder(saves, new byte[] { 1, 2, 3, 4, 5 }, new byte[120]);
+        ByteArrayOutputStream written = new ByteArrayOutputStream();
+        List<Integer> completeAtEachReport = new ArrayList<>();
+
+        FolderZipper.writeZip(folder, written,
+                bytesZipped -> completeAtEachReport.add(entriesReadableInFull(written.toByteArray())));
+
+        assertEquals(Arrays.asList(1, 2), completeAtEachReport);
+    }
+
+    private static int entriesReadableInFull(byte[] zipSoFar) {
+        int complete = 0;
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zipSoFar))) {
+            while (in.getNextEntry() != null) {
+                readAll(in);
+                complete++;
+            }
+            return complete;
+        } catch (IOException e) {
+            return complete;
+        }
     }
 
     private static Map<String, byte[]> readEntries(Path zip) throws IOException {

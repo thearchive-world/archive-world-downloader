@@ -7,14 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -96,6 +100,25 @@ class DownloadReportStoreTest {
                 wdl(directory, "download.pending"));
         assertEquals(1, downloads.size());
         assertTrue(downloads.get(0).isComplete());
+    }
+
+    @Test
+    void completeRefreshesTheRenderingToTheCompletedDownload(@TempDir Path directory) throws IOException {
+        DownloadReportStore store = new DownloadReportStore();
+        store.begin(directory, identity(), environment(), settings());
+        store.refreshHumanRendering(directory);
+        String inProgress = new String(Files.readAllBytes(wdl(directory, "download.md")), StandardCharsets.UTF_8);
+
+        store.complete(directory, identity(), environment(), settings(), FINISHED, new DownloadCounts(421, 367, 0),
+                () -> new SaveChunks(0, Collections.<DimensionChunks>emptyList()),
+                Collections.<String, Integer>emptyMap());
+
+        String completed = DownloadReportFormatter.render(DownloadReportLog.readDownloads(
+                wdl(directory, "download.jsonl"), wdl(directory, "download.pending")), false, ZoneId.systemDefault(),
+                Locale.getDefault());
+        assertNotEquals(inProgress, completed, "the completed rendering differs from the in-progress one");
+        assertEquals(completed, new String(Files.readAllBytes(wdl(directory, "download.md")), StandardCharsets.UTF_8),
+                "download.md is rewritten to the completed download");
     }
 
     @Test
