@@ -29,4 +29,10 @@ class SaveWalkTest {
         assertFalse(SaveWalk.isExcluded(ROOT, ROOT.resolve("data.part")));
         assertFalse(SaveWalk.isExcluded(ROOT, ROOT.resolve("download.pending")));
     }
+
+    @Test
+    void aFileSystemRootIsNotExcluded() {
+        Path absoluteRoot = ROOT.toAbsolutePath();
+        assertFalse(SaveWalk.isExcluded(absoluteRoot, absoluteRoot.getRoot()));
+    }
 }
