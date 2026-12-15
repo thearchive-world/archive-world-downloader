@@ -28,17 +28,16 @@ public final class DownloadCatalog {
     /** The wdl-managed downloads under {@code savesDirectory}, most-recently-played first. */
     public static List<DownloadEntry> list(Path savesDirectory, @Nullable Path loadedWorld) throws IOException {
         List<DownloadEntry> entries = new ArrayList<>();
-        if (!Files.isDirectory(savesDirectory)) {
-            return entries;
-        }
-        try (DirectoryStream<Path> folders = Files.newDirectoryStream(savesDirectory)) {
-            for (Path folder : folders) {
-                if (DownloadFolders.isWdlManaged(folder)) {
-                    // Isolate per folder: one unreadable download must not hide every other from the list.
-                    try {
-                        entries.add(toEntry(folder, loadedWorld));
-                    } catch (IOException | RuntimeException e) {
-                        LOGGER.log(Level.WARNING, "skipping an unreadable download folder: " + folder, e);
+        if (Files.isDirectory(savesDirectory)) {
+            try (DirectoryStream<Path> folders = Files.newDirectoryStream(savesDirectory)) {
+                for (Path folder : folders) {
+                    if (DownloadFolders.isWdlManaged(folder)) {
+                        // Isolate per folder: one unreadable download must not hide every other from the list.
+                        try {
+                            entries.add(toEntry(folder, loadedWorld));
+                        } catch (IOException | RuntimeException e) {
+                            LOGGER.log(Level.WARNING, "skipping an unreadable download folder: " + folder, e);
+                        }
                     }
                 }
             }
