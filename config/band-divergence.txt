@@ -1168,8 +1168,9 @@ common/src/test/java/world/thearchive/wdl/CoreLogHandlerTest.java
 # with Collectors.toList.
 common/src/test/java/world/thearchive/wdl/LangFidelityTest.java
 
-# Java 8 form: no Set.of (Java 9), Path.of, Files.readString or String.strip (Java 11), so the excludes set is a Guava
-# ImmutableSet, paths are built with Paths.get, files read through readAllBytes and lines trimmed with trim.
+# Java 8 form: no Set.of, Map.of or List.of (Java 9), Path.of or Files.readString (Java 11), so the class sets, the
+# excluded-name map and the source-folder list are Guava ImmutableSet, ImmutableMap and ImmutableList, paths are built
+# with Paths.get and files read through readAllBytes.
 common/src/test/java/world/thearchive/wdl/PitestAllowlistEnrollmentTest.java
 
 # Java 8 form: no List.of (Java 9) or Path.of (Java 11), so the expected chat-key lists are Guava ImmutableList.of and
