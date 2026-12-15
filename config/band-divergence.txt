@@ -1150,10 +1150,14 @@ common/src/test/java/world/thearchive/wdl/core/browse/DownloadCatalogTest.java
 common/src/test/java/world/thearchive/wdl/core/browse/DownloadFoldersTest.java
 
 # Below 1.17 the Java floor is 8, where there is no Path.of factory (Java 11), so the save path is built with Paths.get.
+# PIT 1.17.4, which 1.10.2 to 1.12.2 run, mutates returns to null that PIT 1.30.2 does not, so the file also carries a
+# test whose unlistable data folder reaches the file probe's unreadable return.
 common/src/test/java/world/thearchive/wdl/core/browse/SinglePlayerTaintTest.java
 
 # Below 1.17 the Java floor is 8, which has no List.of collection factory (Java 9), so the expected surviving-paths
-# lists are Guava ImmutableList.of.
+# lists are Guava ImmutableList.of. PIT 1.17.4, which 1.10.2 to 1.12.2 run, mutates returns to null that PIT 1.30.2
+# does not, so the file also carries tests that reach run's crash catch, the abort checks in replace and
+# replaceThroughAttempt, and the returns after the install move.
 common/src/test/java/world/thearchive/wdl/core/export/RestoreOperationTest.java
 
 # Below 1.17 the Java floor is 8, which has no List.of collection factory (Java 9), so the expected moved-back,
@@ -1166,7 +1170,8 @@ common/src/test/java/world/thearchive/wdl/core/report/DownloadReportFormatterTes
 
 # Below 1.17 the Java floor is 8: no List.of (Java 9) nor Files.readString or writeString (Java 11), so the SaveChunks
 # lists are Guava ImmutableList.of and the corrupt-timestamp round trip reads and writes via readAllBytes and write with
-# StandardCharsets.UTF_8.
+# StandardCharsets.UTF_8. PIT 1.17.4, which 1.10.2 to 1.12.2 run, mutates returns to null that PIT 1.30.2 does not,
+# so the file also carries a test that reads back a startedAt that is no string.
 common/src/test/java/world/thearchive/wdl/core/report/DownloadReportLogTest.java
 
 # Below 1.17 the Java floor is 8, which has no no-argument Optional.orElseThrow (Java 10) nor List.of (Java 9), so
