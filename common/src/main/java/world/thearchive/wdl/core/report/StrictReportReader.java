@@ -25,7 +25,7 @@ public final class StrictReportReader {
             }
             int valueStart = start + KEY.length();
             int valueEnd = line.indexOf('"', valueStart);
-            if (valueEnd < 0) {
+            if (valueEnd == -1) {
                 continue;
             }
             try {
