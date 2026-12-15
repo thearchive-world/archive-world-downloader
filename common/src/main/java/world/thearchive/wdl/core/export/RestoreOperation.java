@@ -105,7 +105,7 @@ public final class RestoreOperation {
     }
 
     enum Phase {
-        EXTRACT_START, BEFORE_ASIDE_MOVE, BETWEEN_MOVES, AFTER_INSTALL_MOVE
+        EXTRACT_START, AFTER_EXTRACT, BEFORE_ASIDE_MOVE, BETWEEN_MOVES, AFTER_INSTALL_MOVE
     }
 
     public enum Outcome {
@@ -275,6 +275,7 @@ public final class RestoreOperation {
             return new Result(outcome);
         }
 
+        phaseHook.at(Phase.AFTER_EXTRACT);
         if (aborted) {
             return new Result(Outcome.ABORTED);
         }
