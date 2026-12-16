@@ -1150,8 +1150,8 @@ common/src/test/java/world/thearchive/wdl/core/WdlConfigTest.java
 # entry lookup uses Optional.get and the empty SaveChunks lists are Guava ImmutableList.of.
 common/src/test/java/world/thearchive/wdl/core/browse/DownloadCatalogTest.java
 
-# Below 1.17 the Java floor is 8, which has no List.of collection factory (Java 9), so the expected managed-folder list
-# is a Guava ImmutableList.of.
+# Below 1.17 the Java floor is 8, which has no List.of collection factory (Java 9), so the managed-folder lists are
+# Guava ImmutableList.of.
 common/src/test/java/world/thearchive/wdl/core/browse/DownloadFoldersTest.java
 
 # Below 1.17 the Java floor is 8, where there is no Path.of factory (Java 11), so the save path is built with Paths.get.
