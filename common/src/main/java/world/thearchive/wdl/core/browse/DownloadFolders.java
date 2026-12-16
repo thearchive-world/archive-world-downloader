@@ -46,12 +46,18 @@ public final class DownloadFolders {
         List<String> names = new ArrayList<>();
         if (Files.isDirectory(savesDirectory)) {
             try (DirectoryStream<Path> folders = Files.newDirectoryStream(savesDirectory)) {
-                for (Path folder : folders) {
-                    Path name = folder.getFileName();
-                    if (name != null && isWdlManaged(folder)) {
-                        names.add(name.toString());
-                    }
-                }
+                names = managedNames(folders);
+            }
+        }
+        return names;
+    }
+
+    static List<String> managedNames(Iterable<Path> folders) {
+        List<String> names = new ArrayList<>();
+        for (Path folder : folders) {
+            Path name = folder.getFileName();
+            if (name != null && isWdlManaged(folder)) {
+                names.add(name.toString());
             }
         }
         Collections.sort(names);
