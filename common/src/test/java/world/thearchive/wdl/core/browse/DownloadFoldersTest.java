@@ -105,6 +105,16 @@ class DownloadFoldersTest {
         assertTrue(DownloadFolders.listManaged(saves.resolve("no-such-dir")).isEmpty());
     }
 
+    @Test
+    void managedNamesSortsWhateverOrderTheListingGives(@TempDir Path saves) throws IOException {
+        Path complete = saves.resolve("complete-2026-06-22");
+        Path crashed = saves.resolve("crashed-2026-06-22");
+        markManaged(complete);
+        markRecoverable(crashed);
+        assertEquals(ImmutableList.of("complete-2026-06-22", "crashed-2026-06-22"),
+                DownloadFolders.managedNames(ImmutableList.of(crashed, complete)));
+    }
+
     private static void markManaged(Path folder) throws IOException {
         Path machine = DownloadReportStore.machineFile(folder);
         Files.createDirectories(machine.getParent());
