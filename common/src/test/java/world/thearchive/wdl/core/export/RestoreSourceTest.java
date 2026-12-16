@@ -163,11 +163,18 @@ class RestoreSourceTest {
 
     @Test
     void recordedFinishOrdersAndMtimeOnlyBreaksTies() throws IOException {
-        Path older = cleanZip("World.zip", "World", "2026-01-01T10:00:00Z");
-        cleanZip("World-pre-resume.zip", "World", "2026-03-01T10:00:00Z");
-        // Freshen the OLD copy's mtime (the re-copied-from-cloud shape): recorded finish must still win.
-        Files.setLastModifiedTime(older, FileTime.from(Instant.now()));
-        assertEquals("World-pre-resume.zip", RestoreSource.find(saves, "World").get().zip().getFileName().toString());
+        // Swapping which name holds the old copy puts it on each side of the listing order.
+        assertNewerFinishWinsOverNewerMtime("World.zip", "World-pre-resume.zip");
+        assertNewerFinishWinsOverNewerMtime("World-pre-resume.zip", "World.zip");
+    }
+
+    /** The old copy carries the newer mtime (the re-copied-from-cloud shape): recorded finish must still win. */
+    private void assertNewerFinishWinsOverNewerMtime(String oldCopy, String newCopy) throws IOException {
+        Path older = cleanZip(oldCopy, "World", "2026-01-01T10:00:00Z");
+        Path newer = cleanZip(newCopy, "World", "2026-03-01T10:00:00Z");
+        Files.setLastModifiedTime(older, FileTime.from(Instant.parse("2026-03-02T10:00:00Z")));
+        Files.setLastModifiedTime(newer, FileTime.from(Instant.parse("2026-03-01T10:00:00Z")));
+        assertEquals(newCopy, RestoreSource.find(saves, "World").get().zip().getFileName().toString());
     }
 
     @Test
