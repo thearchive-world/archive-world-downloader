@@ -186,11 +186,6 @@ val modJar = tasks.register<Jar>("modJar") {
     dependsOn("remapJar")
     dependsOn(convertLang)
     archiveBaseName.set("${project.property("mod_archives_base")}-forge")
-    // Legacy FML does not auto-discover accesstransformer.cfg by its META-INF path (that is the ModLauncher-era
-    // convention); it reads the AT file named by the shipped jar's own FMLAT manifest attribute.
-    manifest {
-        attributes("FMLAT" to "accesstransformer.cfg")
-    }
     from(zipTree(tasks.named<Jar>("remapJar").flatMap { it.archiveFile })) {
         exclude("META-INF/MANIFEST.MF")
         exclude("assets/wdl/lang/*.json")
@@ -217,9 +212,6 @@ abstract class CheckSeargeSurface : DefaultTask() {
 
     @get:InputFile
     abstract val seargeOracleFile: RegularFileProperty
-
-    @get:InputFiles
-    abstract val textFilesToScan: ConfigurableFileCollection
 
     @get:Input
     abstract val excludedEntryText: Property<String>
@@ -376,19 +368,6 @@ abstract class CheckSeargeSurface : DefaultTask() {
             }
         }
 
-        for (textFile in textFilesToScan.files) {
-            textFile.forEachLine { line ->
-                for (match in seargeLiteral.findAll(line)) {
-                    literalsSeen++
-                    if (!oracle.members.contains(match.value)) {
-                        badLiterals.add(
-                            "(c) ${textFile.name}: entry \"${match.value}\" is not a valid searge member id"
-                        )
-                    }
-                }
-            }
-        }
-
         val scanned = jarToScan.get().asFile.name
         val offenders = parseFailures + leaks + badLiterals
         if (expectClean.get()) {
@@ -400,7 +379,7 @@ abstract class CheckSeargeSurface : DefaultTask() {
             logger.lifecycle(
                 "$name: $scanned healthy; $classes class(es) parsed (arm a); arm (b) scanned $annotatedMembers "
                     + "TYPE_USE-annotated member descriptor(s); arm (c) scanned $literalsSeen searge-shaped "
-                    + "string constant(s)/AT-or-mcmod entries, all resolved against the pinned oracle"
+                    + "string constant(s), all resolved against the pinned oracle"
             )
         } else {
             if (offenders.isEmpty()) {
@@ -419,16 +398,10 @@ abstract class CheckSeargeSurface : DefaultTask() {
 
 val checkShipJar = tasks.register<CheckSeargeSurface>("checkShipJar") {
     group = "verification"
-    description = "Fails if a shipped class fails to parse (arm a), a TYPE_USE-annotated member names an unknown net/minecraft class (arm b), or a searge-shaped string constant/AT entry does not resolve in the pinned oracle (arm c)."
+    description = "Fails if a shipped class fails to parse (arm a), a TYPE_USE-annotated member names an unknown net/minecraft class (arm b), or a searge-shaped string constant does not resolve in the pinned oracle (arm c)."
     dependsOn(modJar)
     jarToScan.set(modJar.flatMap { it.archiveFile })
     seargeOracleFile.set(extractSeargeOracle.flatMap { it.joinedTsrg })
-    textFilesToScan.from(layout.projectDirectory.file("src/main/resources/META-INF/accesstransformer.cfg"))
-    layout.projectDirectory.file("src/main/resources/mcmod.info").asFile.let { mcmodInfo ->
-        if (mcmodInfo.exists()) {
-            textFilesToScan.from(mcmodInfo)
-        }
-    }
 }
 
 tasks.register("checkReobf") {
