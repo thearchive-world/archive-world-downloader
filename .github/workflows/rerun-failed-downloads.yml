@@ -45,7 +45,7 @@ jobs:
             sleep 20
           done
           [ -s failed.log ] || { echo "::error::no log for run $RUN_ID: not rerun"; exit 1; }
-          if ! grep -aE -m1 "Could not (GET|HEAD) 'https?://|loom\.util\.download\.DownloadException" failed.log; then
+          if ! grep -aE -m1 "Could not (GET|HEAD) 'https?://|Could not parse POM https?://|Downloading from https?://[^ ]+ failed|loom\.util\.download\.DownloadException" failed.log; then
             echo "no download error in the failed job's log: not rerun"; exit 0
           fi
           # Rerunning an older commit's run would cancel the newer commit's run in the same concurrency group. Checked
