@@ -26,20 +26,11 @@ spotless {
     }
 }
 
-val parchmentMinecraft = providers.gradleProperty("parchment_minecraft_version")
-val parchmentMappings = providers.gradleProperty("parchment_mappings_version")
-
 neoForge {
     // ModDevGradle recompiles Minecraft unless the CI variable is "true"; this gives local builds CI's pipeline.
     enable {
         version = property("neoforge_version") as String
         isDisableRecompilation = true
-    }
-    if (parchmentMinecraft.isPresent && parchmentMappings.isPresent) {
-        parchment {
-            minecraftVersion = parchmentMinecraft.get()
-            mappingsVersion  = parchmentMappings.get()
-        }
     }
 
     mods {
