@@ -744,10 +744,10 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 # Below 1.20.2 there is no configuration phase, so the tee never observes a start-configuration packet and the
 # backend-transfer signal (signalTransfer, consumeTransferSignal) stays wired but is never raised. At 1.12.2 the packet
 # types are classic MCP: the connection is NetworkManager, the relative-move packet is SPacketEntity, whose int deltas
-# the loader tee narrows to the contract's short, the ridden-vehicle open request is CPacketEntityAction, the client's
-# settings packet that restarts the stay-put wait is CPacketClientSettings, the entity-event packet is
-# SPacketEntityStatus with its event number read through getOpCode, the removal packet is SPacketDestroyEntities, and
-# the data packet whose item count the tee notes is SPacketEntityMetadata.
+# the tee narrows to the capture's short, the ridden-vehicle open request is CPacketEntityAction, the client's settings
+# packet that restarts the stay-put wait is CPacketClientSettings, the entity-event packet is SPacketEntityStatus with
+# its event number read through getOpCode, the removal packet is SPacketDestroyEntities, and the data packet whose item
+# count the tee notes is SPacketEntityMetadata.
 # Below 1.13 an item's damage is part of its identity, so the item key holds the stack's raw damage: the tee declares
 # rawDamage for the loader tee to read off ItemStack's package-private itemDamage and passes it to the capture's
 # onServerCount.
@@ -769,13 +769,12 @@ common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.j
 forge/src/main/resources/mcmod.info
 
 # Absent from dev: the Forge tee reads the connection's pipeline through 1.12.2's public NetworkManager.channel()
-# (1.13.2's tee reads the widened channel field), reads the SPacketEntity entity id reflectively by its MCP name with
-# the searge field_149074_a as the fallback (the field is protected, and nothing widens it), and narrows the packet's
-# int move deltas (public getX, getY and getZ) to the shared ConnectionTee contract's short, exact since the deltas are
-# read as a sign-extended short off the wire. It reads SPacketEntityStatus's entity id, EntityLivingBase.HEALTH,
-# EntityItem.ITEM, Entity.CUSTOM_NAME and EntityEnderman.CARRIED_BLOCK the same way, with the searge field_149164_a,
-# field_184632_c, field_184533_c, field_184242_az and field_184718_bv, where 1.13.2's tee reads all five as widened
-# fields; 1.12.2 has no fish, so its tee reads no from-bucket key.
+# (1.13.2's tee reads the widened channel field) and reads the SPacketEntity entity id reflectively by its MCP name with
+# the searge field_149074_a as the fallback (the field is protected, and nothing widens it). It reads
+# SPacketEntityStatus's entity id, EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and
+# EntityEnderman.CARRIED_BLOCK the same way, with the searge field_149164_a, field_184632_c, field_184533_c,
+# field_184242_az and field_184718_bv, where 1.13.2's tee reads all five as widened fields; 1.12.2 has no fish, so its
+# tee reads no from-bucket key.
 # It reads ItemStack's package-private itemDamage the same way, with the searge field_77991_e, for the raw damage the
 # item key holds.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
