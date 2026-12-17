@@ -152,7 +152,6 @@ tasks.named<ProcessResources>("processResources") {
     val tokens = mapOf(
         "version" to version.toString(),
         "modrinth_id" to project.property("modrinth_id") as String,
-        "mod_id" to project.property("mod_id") as String,
     )
     inputs.properties(tokens)
     filesMatching("mcmod.info") { expand(tokens) }
