@@ -3,7 +3,6 @@ plugins {
     id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
-    id("wdl.remap-lock")
     id("info.solidsoft.pitest") version "1.19.0"
 }
 
@@ -152,6 +151,9 @@ pitest {
 
     threads.set(providers.gradleProperty("pitestThreads").map { it.toInt() }.orElse(4))
 }
+
+// Nothing reads common's jar: the loaders compile its sources into their own jars.
+tasks.remapJar { enabled = false }
 
 val commonJava = configurations.create("commonJava") {
     isCanBeConsumed = true
