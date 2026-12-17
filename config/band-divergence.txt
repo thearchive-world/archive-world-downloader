@@ -712,8 +712,8 @@ forge/src/main/resources/pack.mcmeta
 # fires on a known-dirty input. Absent from dev, which ships no Forge.
 forge/src/reobftest/**
 
-# Deleted: the whole Fabric tree (the loader entry points, the platform bridge, the loader metadata and the
-# gametest suite) that dev and 1.14.4 carry. 1.13.2 is Forge-only below the Mojmap floor and its root build
+# Deleted: the whole Fabric tree that dev and 1.14.4 carry: the loader entry points, the platform bridge, the loader
+# metadata and, on dev alone, the gametest suite. 1.13.2 is Forge-only below the Mojmap floor and its root build
 # includes no fabric subproject.
 fabric/
 
