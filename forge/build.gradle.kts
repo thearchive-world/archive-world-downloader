@@ -125,6 +125,7 @@ tasks.named<ProcessResources>("processResources") {
         "version" to version.toString(),
         "modrinth_id" to project.property("modrinth_id") as String,
     )
+    // Gradle does not track the values expand() fills in, so without this line a changed token leaves stale resources.
     inputs.properties(tokens)
     filesMatching("mcmod.info") { expand(tokens) }
     filesMatching("wdl-publishing.properties") { expand(tokens) }
