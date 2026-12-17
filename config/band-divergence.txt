@@ -428,9 +428,9 @@ common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.
 # journeymap.api.v2 ClientEventRegistry and IClientAPI 1.16.5's and dev's driver bind.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDriver.java
 
-# The polygon builder targets journeymap.client.api.model, which in the 1.5 API has no MapPolygonWithHoles, so it emits
-# one convex MapPolygon per coverage rectangle rather than the holed hulls; the 1.14.4-1.5 jar declares MapPolygon's
-# List constructor over the MCP-mapped BlockPos, so that constructor is reached reflectively.
+# The polygon builder targets journeymap.client.api.model and emits one convex MapPolygon per coverage rectangle rather
+# than the holed hulls, since JourneyMap 5.7.0 neither subtracts a hole nor fills a concave polygon; the 1.14.4-1.5 jar
+# declares MapPolygon's List constructor over the MCP-mapped BlockPos, so that constructor is reached reflectively.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygons.java
 
 # The shared coverage-polygon tracer is public, the visibility it carries on 1.16.5 (where the re-homed
