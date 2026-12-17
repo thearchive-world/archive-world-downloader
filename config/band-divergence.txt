@@ -587,9 +587,8 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 # applies resolves from NeoForged's Maven, so pluginManagement does not list it, where dev does.
 /settings.gradle.kts
 
-# The apply-false plugin block declares the catalog-pinned loom, spotless and mod-publish-plugin that 1.20.1's
-# subprojects apply, plus ForgeGradle 7 and Renamer at the versions forge applies, and no moddev, since 1.20.1 ships no
-# NeoForge (dev declares moddev for its neoforge subproject and ships no Forge).
+# The apply-false plugin block declares the catalog-pinned ForgeGradle 7 and Renamer that 1.20.1's subprojects apply,
+# and no moddev, since 1.20.1 ships no NeoForge (dev declares moddev for its neoforge subproject and ships no Forge).
 /build.gradle.kts
 
 # 1.20.1 is obfuscated, so common applies fabric-loom with layered Mojang plus Parchment mappings, as its Fabric build
@@ -611,9 +610,9 @@ fabric/build.gradle.kts
 # loader-suffixless 1.9 snapshot file and the 2.0 -forge flavor, adding maven.blamejared.com beside jm.gserv.me.
 forge/build.gradle.kts
 
-# The catalog carries loom, spotless and mod-publish-plugin and no moddev entry, since 1.20.1 ships no NeoForge
-# (dev's carries moddev for its neoforge subproject); the tool libraries match dev's except JSpecify, which dev holds
-# at the release Minecraft ships from 1.21.11 on.
+# The catalog carries ForgeGradle 7 and Renamer and no moddev entry, since 1.20.1 ships no NeoForge (dev's carries
+# moddev for its neoforge subproject); the tool libraries match dev's except JSpecify, which dev holds at the release
+# Minecraft ships from 1.21.11 on.
 gradle/libs.versions.toml
 
 # Below 1.20.2 a proxy's backend switch does not end the download (no configuration phase signals it), so the rider
