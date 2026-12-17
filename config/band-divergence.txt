@@ -682,8 +682,9 @@ forge/src/main/resources/META-INF/mods.toml
 # (NetworkManager, SPacketEntity, SPacketEntityStatus, EntityLivingBase, EntityItem, Entity, EntityEnderman,
 # AbstractFish, ContainerHorseInventory), widening the NetworkManager channel, the move and entity-event packets' entity
 # ids, the data ids of the living entity's health, the item entity's item, the custom name, the enderman's carried block
-# and the fish's from-bucket flag, and ContainerHorseInventory.horse; the move deltas are int fields with public
-# getX/getY/getZ (1.14.4 widens its shorts).
+# and the fish's from-bucket flag, and ContainerHorseInventory.horse, with a comment over each group of widenings saying
+# what reads it, where 1.14.4's file carries only its header comment; its header says a Mojmap name would match nothing
+# at runtime, where 1.14.4's says on a player's Forge.
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
 # The Forge connection tee names eight members the Forge access transformer widens (NetworkManager.channel, the
