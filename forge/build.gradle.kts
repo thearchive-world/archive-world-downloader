@@ -34,9 +34,6 @@ repositories {
 
 loom {
     silentMojangMappingsLicense()
-    forge {
-        accessTransformer(file("src/main/resources/META-INF/accesstransformer.cfg"))
-    }
 }
 
 dependencies {
