@@ -790,11 +790,11 @@ common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.j
 # token expanded by forge's processResources, where 1.13.2 ships META-INF/mods.toml and dev no Forge at all.
 forge/src/main/resources/mcmod.info
 
-# Absent from dev: the Forge tee reads the connection's pipeline through NetworkManager.channel(), a public getter
-# below 1.13 (1.13.2's tee reads the widened channel field), reads the SPacketEntity entity id reflectively by its MCP
-# name with the searge field_149074_a as the fallback (the access transformer being a runtime-only FMLAT with no
-# compile-time widening), and narrows the packet's int move deltas (public getX, getY and getZ) to the shared
-# ConnectionTee contract's short, exact since the deltas are read as a sign-extended short off the wire.
+# Absent from dev: the Forge tee reads the connection's pipeline through NetworkManager.channel(), a public getter below
+# 1.13 (1.13.2's tee reads the widened channel field), reads the SPacketEntity entity id reflectively by its MCP name
+# with the searge field_149074_a as the fallback (the field is protected, and nothing widens it), and narrows the
+# packet's int move deltas (public getX, getY and getZ) to the shared ConnectionTee contract's short, exact since the
+# deltas are read as a sign-extended short off the wire.
 # It reads SPacketEntityStatus's entity id, EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and
 # EntityEnderman.CARRIED_BLOCK the same way, with the searge field_149164_a, field_184632_c, field_184533_c,
 # field_184242_az and field_184718_bv, where 1.13.2's tee reads all five as widened fields; 1.10.2 has no fish, so its
@@ -805,9 +805,10 @@ forge/src/main/resources/mcmod.info
 # item key holds.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
-# Absent from dev: the Forge mount-menu read names the non-public ContainerHorseInventory field the access transformer
-# widens (field_111242_f), the one member MountMenuReader needs that the menu exposes no getter for; below 1.11 its
-# MCP dev name is theHorse rather than horse, and the reflective read resolves the dev name ahead of the searge one.
+# Absent from dev: the Forge mount-menu reader reads the private ContainerHorseInventory field reflectively, by its MCP
+# name with the searge field_111242_f as the fallback, the one member MountMenuReader needs that the menu exposes no
+# getter for; below 1.11 its MCP dev name is theHorse rather than horse, and the reflective read resolves the dev name
+# ahead of the searge one.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeMountMenuReader.java
 
 # Added, absent from dev: the mods-list config-screen hook below the Forge 25 ExtensionPoint floor. Legacy FML
