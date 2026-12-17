@@ -76,7 +76,6 @@ tasks.named<ProcessResources>("processResources") {
         "minecraft_version" to project.property("minecraft_version") as String,
         "forge_version_min" to project.property("forge_version_min") as String,
         "modrinth_id" to project.property("modrinth_id") as String,
-        "mod_id" to project.property("mod_id") as String,
     )
     inputs.properties(tokens)
     filesMatching("META-INF/mods.toml") { expand(tokens) }
