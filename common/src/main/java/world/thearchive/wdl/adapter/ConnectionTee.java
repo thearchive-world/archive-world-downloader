@@ -73,12 +73,6 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
 
     protected abstract int entityId(ClientboundMoveEntityPacket move);
 
-    protected abstract short moveDeltaX(ClientboundMoveEntityPacket move);
-
-    protected abstract short moveDeltaY(ClientboundMoveEntityPacket move);
-
-    protected abstract short moveDeltaZ(ClientboundMoveEntityPacket move);
-
     protected abstract int entityId(ClientboundEntityEventPacket event);
 
     protected abstract int healthDataId();
@@ -232,7 +226,7 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         if (packet instanceof ClientboundMoveEntityPacket) {
             ClientboundMoveEntityPacket move = (ClientboundMoveEntityPacket) packet;
             // A relative move's entity id has no public getter, so the capture cannot read it.
-            capture.onMove(entityId(move), moveDeltaX(move), moveDeltaY(move), moveDeltaZ(move), move);
+            capture.onMove(entityId(move), move.getXa(), move.getYa(), move.getZa(), move);
         } else if (packet instanceof ClientboundEntityEventPacket) {
             ClientboundEntityEventPacket event = (ClientboundEntityEventPacket) packet;
             capture.onEntityEvent(entityId(event), event.getEventId());

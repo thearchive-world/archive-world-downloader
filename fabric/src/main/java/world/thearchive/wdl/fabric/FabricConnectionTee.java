@@ -41,21 +41,6 @@ final class FabricConnectionTee extends ConnectionTee {
     }
 
     @Override
-    protected short moveDeltaX(ClientboundMoveEntityPacket move) {
-        return move.xa;
-    }
-
-    @Override
-    protected short moveDeltaY(ClientboundMoveEntityPacket move) {
-        return move.ya;
-    }
-
-    @Override
-    protected short moveDeltaZ(ClientboundMoveEntityPacket move) {
-        return move.za;
-    }
-
-    @Override
     protected int entityId(ClientboundEntityEventPacket event) {
         return event.entityId;
     }

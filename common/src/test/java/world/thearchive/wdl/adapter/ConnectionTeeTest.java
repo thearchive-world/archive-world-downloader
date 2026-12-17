@@ -822,21 +822,6 @@ class ConnectionTeeTest {
         }
 
         @Override
-        protected short moveDeltaX(ClientboundMoveEntityPacket move) {
-            throw new UnsupportedOperationException("no move packet is sent to the test tee");
-        }
-
-        @Override
-        protected short moveDeltaY(ClientboundMoveEntityPacket move) {
-            throw new UnsupportedOperationException("no move packet is sent to the test tee");
-        }
-
-        @Override
-        protected short moveDeltaZ(ClientboundMoveEntityPacket move) {
-            throw new UnsupportedOperationException("no move packet is sent to the test tee");
-        }
-
-        @Override
         protected int entityId(ClientboundEntityEventPacket event) {
             try {
                 Field entityId = ClientboundEntityEventPacket.class.getDeclaredField("entityId");
