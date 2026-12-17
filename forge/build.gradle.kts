@@ -4,7 +4,7 @@ import wdl.buildlogic.registerVerifyProductionJar
 // the frozen mcp_config SRG package layout (net.minecraft.network.play.server) and its official channel overlays only
 // member names, so the mod's Mojang-official source (net.minecraft.network.protocol.game) resolves to nothing.
 plugins {
-    id("dev.architectury.loom") version "1.17.495"
+    alias(libs.plugins.architectury.loom)
     alias(libs.plugins.mod.publish.plugin)
     id("com.diffplug.spotless")
     id("wdl.java-conventions")

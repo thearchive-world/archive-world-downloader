@@ -3,11 +3,13 @@ loom = "1.19.7"
 spotless = "8.12.0"
 errorprone-plugin = "5.2.0"
 mod-publish-plugin = "2.2.1"
+architectury-loom = "1.17.495"
 
 [plugins]
 loom = { id = "fabric-loom", version.ref = "loom" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 mod-publish-plugin = { id = "me.modmuss50.mod-publish-plugin", version.ref = "mod-publish-plugin" }
+architectury-loom = { id = "dev.architectury.loom", version.ref = "architectury-loom" }
 
 [libraries]
 errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-plugin" }
