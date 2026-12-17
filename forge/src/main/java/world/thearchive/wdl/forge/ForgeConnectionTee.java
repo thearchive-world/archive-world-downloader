@@ -40,23 +40,6 @@ final class ForgeConnectionTee extends ConnectionTee {
         return move.entityId;
     }
 
-    // An inbound relative-move packet reads each delta with PacketBuffer.readShort (a sign-extended short), so the int
-    // always holds a value in short range and the narrowing is exact.
-    @Override
-    protected short moveDeltaX(SPacketEntity move) {
-        return (short) move.getX();
-    }
-
-    @Override
-    protected short moveDeltaY(SPacketEntity move) {
-        return (short) move.getY();
-    }
-
-    @Override
-    protected short moveDeltaZ(SPacketEntity move) {
-        return (short) move.getZ();
-    }
-
     @Override
     protected int entityId(SPacketEntityStatus event) {
         return event.entityId;

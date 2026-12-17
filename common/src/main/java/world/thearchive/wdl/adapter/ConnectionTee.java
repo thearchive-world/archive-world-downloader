@@ -73,12 +73,6 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
 
     protected abstract int entityId(SPacketEntity move);
 
-    protected abstract short moveDeltaX(SPacketEntity move);
-
-    protected abstract short moveDeltaY(SPacketEntity move);
-
-    protected abstract short moveDeltaZ(SPacketEntity move);
-
     protected abstract int entityId(SPacketEntityStatus event);
 
     protected abstract int healthDataId();
@@ -231,8 +225,10 @@ public abstract class ConnectionTee extends ChannelDuplexHandler {
         capture.noteAdjacency(packet);
         if (packet instanceof SPacketEntity) {
             SPacketEntity move = (SPacketEntity) packet;
-            // A relative move's entity id has no public getter, so the capture cannot read it.
-            capture.onMove(entityId(move), moveDeltaX(move), moveDeltaY(move), moveDeltaZ(move), move);
+            // A relative move's entity id has no public getter, so the capture cannot read it. Narrowing the int
+            // getters is exact: a decoded packet reads each delta with PacketBuffer.readShort, and the integrated
+            // server, whose packets arrive undecoded, builds one only for a delta in short range.
+            capture.onMove(entityId(move), (short) move.getX(), (short) move.getY(), (short) move.getZ(), move);
         } else if (packet instanceof SPacketEntityStatus) {
             SPacketEntityStatus event = (SPacketEntityStatus) packet;
             capture.onEntityEvent(entityId(event), event.getOpCode());

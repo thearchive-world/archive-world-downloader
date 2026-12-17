@@ -664,7 +664,12 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 
 # Below 1.20.2 there is no configuration phase, so the connection tee does not observe
 # ClientboundStartConfigurationPacket; the backend-transfer stop machinery (signalTransfer / consumeTransferSignal)
-# stays for the controller wiring but is never raised below 1.20.2.
+# stays for the controller wiring but is never raised below 1.20.2. It is 1.14.4's file on the MCP names 1.13.2 compiles
+# against: it names NetworkManager, SPacketEntity, SPacketEntityStatus (its event read through getOpCode),
+# SPacketDestroyEntities, SPacketEntityMetadata, SPacketWindowItems (its id read through getWindowId),
+# CPacketEntityAction and CPacketClientSettings, imports Packet from net.minecraft.network, and narrows the move
+# packet's public int getX, getY and getZ to the capture's short deltas, where 1.14.4's packet has short getXa, getYa
+# and getZa.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # Below 1.20.2 there is no AdvancementRequirements, so the fixture drives the two-argument
@@ -687,11 +692,9 @@ forge/src/main/resources/META-INF/mods.toml
 # at runtime, where 1.14.4's says on a player's Forge.
 forge/src/main/resources/META-INF/accesstransformer.cfg
 
-# The Forge connection tee names eight members the Forge access transformer widens (NetworkManager.channel, the
-# SPacketEntity and SPacketEntityStatus entity ids, EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME,
-# EntityEnderman.CARRIED_BLOCK and AbstractFish.FROM_BUCKET, all non-public at 1.13.2) and narrows the packet's int
-# move-deltas to the shared ConnectionTee contract's short: at 1.13.2 the deltas are int with public getters and are
-# read as a sign-extended short off the wire, so the narrowing is exact. Absent from dev.
+# 1.14.4's file on the MCP names 1.13.2 compiles against: it names NetworkManager, SPacketEntity, SPacketEntityStatus,
+# EntityLivingBase.HEALTH, EntityItem.ITEM, Entity.CUSTOM_NAME and EntityEnderman.CARRIED_BLOCK, and imports
+# AbstractFish from net.minecraft.entity.passive. Absent from dev.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConnectionTee.java
 
 # The Forge mount-menu read names the non-public ContainerHorseInventory.horse the Forge access transformer widens, the
