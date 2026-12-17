@@ -85,6 +85,7 @@ tasks.named<ProcessResources>("processResources") {
         "neoforge_version_min" to project.property("neoforge_version_min").toString(),
         "modrinth_id" to project.property("modrinth_id").toString(),
     )
+    // Gradle does not track the values expand() fills in, so without this line a changed token leaves stale resources.
     inputs.properties(tokens)
     filesMatching("META-INF/mods.toml") { expand(tokens) }
     filesMatching("wdl-publishing.properties") { expand(tokens) }
