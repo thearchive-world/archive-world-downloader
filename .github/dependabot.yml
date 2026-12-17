@@ -34,9 +34,6 @@ updates:
       # Fabric loader + API: the API version embeds +<mc>.
       - dependency-name: "net.fabricmc:*"
       - dependency-name: "net.fabricmc.fabric-api:*"
-      # Parchment mappings: the artifact name embeds the MC version and the version is a dated mappings stamp,
-      # neither of which Dependabot can bump coherently.
-      - dependency-name: "org.parchmentmc.data:*"
       # On dev, minecraft-dependencies declares org.jspecify:jspecify:{strictly <version>}, which overrides the catalog
       # entry. That entry is a floor, not the resolved version, so a bump PR here can only fail resolution.
       - dependency-name: "org.jspecify:jspecify"
