@@ -812,7 +812,8 @@ forge/src/reobftest/**
 # minecraftForge loader and reobfuscating with Unimined's remapJar, as 1.13.2's does. Against 1.13.2's, which writes
 # Unimined an MCP-named access transformer and scans the reobfuscated jar in checkReobf, it converts the lang catalog to
 # .lang, packs the license texts into the jar, leaves checkReobf an alias of checkShipJar, which reads the mcp_config
-# joined.tsrg oracle, and gates forge_version_min in checkForgeFloor.
+# joined.tsrg oracle, gates forge_version_min in checkForgeFloor, and holds WdlForge's acceptedMinecraftVersions to
+# minecraft_version in checkAcceptedMinecraftVersions, since 1.13.2's mods.toml writes the range from the property.
 forge/build.gradle.kts
 
 # Deleted: the whole Fabric tree (the loader entry points, the platform bridge, the loader metadata and the gametest

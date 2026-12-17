@@ -540,8 +540,39 @@ val checkForgeFloor = tasks.register("checkForgeFloor") {
     }
 }
 
+// The band's Minecraft version is written twice and no compiler sees both: minecraft_version in gradle.properties is
+// the coordinate the whole toolchain provisions against, and WdlForge's @Mod(acceptedMinecraftVersions = ...) is the
+// range legacy FML enforces (mcmod.info has no field for it in this FML release). An annotation value must be a
+// compile-time constant, so the literal cannot read the property. A mod re-pinned to a new band while this literal
+// names the old one passes every other gate, then stops a real client from starting with it installed.
+val checkAcceptedMinecraftVersions = tasks.register("checkAcceptedMinecraftVersions") {
+    group = "verification"
+    description = "Fails if WdlForge's @Mod acceptedMinecraftVersions does not name minecraft_version"
+    val minecraftVersion = providers.gradleProperty("minecraft_version").get()
+    val entrypointSource = layout.projectDirectory
+        .file("src/main/java/world/thearchive/wdl/forge/WdlForge.java")
+    inputs.property("minecraftVersion", minecraftVersion)
+    inputs.file(entrypointSource)
+    doLast {
+        val declared = Regex("acceptedMinecraftVersions\\s*=\\s*\"([^\"]+)\"")
+            .find(entrypointSource.asFile.readText())?.groupValues?.get(1)
+            ?: throw GradleException(
+                "WdlForge declares no acceptedMinecraftVersions in its @Mod annotation; legacy FML then accepts "
+                    + "whichever Minecraft version is running, including ones whose save shape this plug cannot write"
+            )
+        val expected = "[$minecraftVersion]"
+        if (declared != expected) {
+            throw GradleException(
+                "Accepted-version mismatch: minecraft_version is $minecraftVersion so the annotation must read "
+                    + "$expected but WdlForge declares $declared; a range without the running version stops the game "
+                    + "from starting with the mod installed"
+            )
+        }
+    }
+}
+
 tasks.named("check") {
-    dependsOn("checkReobf", checkShipJar, checkReobfNegative, checkForgeFloor)
+    dependsOn("checkReobf", checkShipJar, checkReobfNegative, checkForgeFloor, checkAcceptedMinecraftVersions)
 }
 
 registerVerifyProductionJar("modJar")
