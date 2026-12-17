@@ -1112,15 +1112,15 @@ build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 /build.gradle.kts
 
 # Mojang published no official mappings for 1.13.2, so common builds on Unimined with MCP names over vanilla Minecraft,
-# where 1.14.4 and dev build on Fabric Loom with Mojang's: no remap jar, the test source set fed main's compile
-# classpath, no commonJava, and SectionKey in the PIT allowlist.
+# where 1.14.4 and dev build on Fabric Loom with Mojang's: the test source set fed main's compile classpath, no
+# commonJava, and SectionKey in the PIT allowlist.
 common/build.gradle.kts
 
 # The catalog carries only the plugins some subproject of the Forge-only 1.13.2 root applies, so it has unimined in
-# place of dev's loom and moddev; the tool libraries match dev's except JSpecify, which dev holds at the release
-# Minecraft ships from 1.21.11 on, and the JUnit BOM, on the 5 line because the tests run on Java 8; asm, which dev
-# lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11, and asm-commons what forge's checkReobf
-# reads the reobfuscated jar with.
+# place of 1.14.4's loom and Architectury Loom and dev's loom and moddev; the tool libraries match dev's except
+# JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on, and the JUnit BOM, on the 5 line because the
+# tests run on Java 8; asm, which dev lacks, is what build-logic rewrites JSpecify's NullMarked with below Java 11, and
+# asm-commons what forge's checkReobf reads the reobfuscated jar with.
 gradle/libs.versions.toml
 
 # Deleted: the source-merge consumer plugin's only appliers were the fabric and neoforge subprojects, neither of
