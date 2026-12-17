@@ -286,8 +286,10 @@ common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.
 # (the pre-1.16 dimension identity) and the tick keys its rebuild on the level's DimensionType.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDriver.java
 
-# The 1.5 API this band pins has no MapPolygonWithHoles, so the overlay takes the coverage rectangles rather than the
-# tracer's holed hulls, and MapPolygon(List) is built reflectively, as 1.14.4 builds it.
+# The overlay takes the coverage rectangles rather than the tracer's holed hulls, where dev passes the hulls as 2.0 API
+# MapPolygonWithHoles. Against 1.14.4, MapPolygon(List) is built with its constructor rather than reflectively, the API
+# jar naming BlockPos in the MCP names this band compiles against, and the Javadoc leaves out 1.14.4's JourneyMap 5.7.0,
+# since no JourneyMap build exists for Minecraft 1.13.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygons.java
 
 # The shared coverage-polygon tracer is public rather than dev's package-private, and its empty list is a Guava

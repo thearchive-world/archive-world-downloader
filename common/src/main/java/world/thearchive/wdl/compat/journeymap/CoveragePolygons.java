@@ -30,8 +30,8 @@ final class CoveragePolygons {
 
     /**
      * This band feeds JourneyMap the rectangles rather than the merged holed hulls {@link CoveragePolygonTracer}
-     * produces, because JourneyMap 5.7.0, the 1.14.4 and 1.15.2 build, neither subtracts a hole nor fills a concave
-     * polygon: it floods the tone over the gaps and streaks the tessellation to a corner.
+     * produces: a rectangle is convex and has no hole, so it fills whether or not a JourneyMap build fills a concave
+     * polygon or subtracts a hole.
      */
     static List<MapPolygon> polygons(int[] rectangles) {
         List<MapPolygon> result = new ArrayList<>(rectangles.length / 4);
@@ -55,10 +55,6 @@ final class CoveragePolygons {
         for (int i = 0; i < ring.length; i += 2) {
             points.add(new BlockPos(ring[i], OVERLAY_Y, ring[i + 1]));
         }
-        try {
-            return MapPolygon.class.getConstructor(List.class).newInstance(points);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("the JourneyMap MapPolygon(List) constructor is unavailable", e);
-        }
+        return new MapPolygon(points);
     }
 }
