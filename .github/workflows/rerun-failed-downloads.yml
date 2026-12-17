@@ -48,10 +48,14 @@ jobs:
           if ! grep -aE -m1 "Could not (GET|HEAD) 'https?://|Could not parse POM https?://|Downloading from https?://[^ ]+ failed|loom\.util\.download\.DownloadException" failed.log; then
             echo "no download error in the failed job's log: not rerun"; exit 0
           fi
-          # Rerunning an older commit's run would cancel the newer commit's run in the same concurrency group. Checked
-          # last, so that a push has the least time to slip in between.
+          # Rerunning an older commit's run would cancel the newer commit's run in the same concurrency group. The tip
+          # check and the attempt check come last, so that a push or a rerun by hand has the least time to slip in between.
           tip="$(gh api "repos/$GH_REPO/git/ref/heads/$HEAD_BRANCH" --jq .object.sha)"
           if [ "$tip" != "$HEAD_SHA" ]; then
             echo "$HEAD_BRANCH has moved to $tip: not rerun"; exit 0
+          fi
+          now="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)"
+          if [ "$now" != "$ATTEMPT" ]; then
+            echo "run $RUN_ID is already on attempt $now: not rerun"; exit 0
           fi
           gh run rerun "$RUN_ID" --failed
