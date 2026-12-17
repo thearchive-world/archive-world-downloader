@@ -153,6 +153,9 @@ pitest {
     threads.set(providers.gradleProperty("pitestThreads").map { it.toInt() }.orElse(4))
 }
 
+// Nothing reads common's jar: the loaders compile its sources into their own jars.
+tasks.remapJar { enabled = false }
+
 val commonJava = configurations.create("commonJava") {
     isCanBeConsumed = true
     isCanBeResolved = false
