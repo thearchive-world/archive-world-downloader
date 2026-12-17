@@ -121,10 +121,11 @@ If a change touches `core/`, keep it Minecraft-free and Java-8-clean, or move th
 part up a layer.
 
 The mod avoids Mixins. The small amount of extra access it needs comes from a read-only access
-widener (`fabric/src/main/resources/wdl.accesswidener`) on Fabric and an access transformer
-(`META-INF/accesstransformer.cfg` under that loader module's resources) on NeoForge and on Forge,
-not from bytecode patching. Adding a Mixin has a high bar: prefer widening access or an existing
-seam, and raise the case in an issue first.
+widener (`fabric/src/main/resources/wdl.accesswidener`) on Fabric, an access transformer
+(`META-INF/accesstransformer.cfg` under that loader module's resources) on NeoForge and on Forge
+from Minecraft 1.13.2, and reflection on the older Forge versions, not from bytecode patching. Adding
+a Mixin has a high bar: prefer widening access or an existing seam, and raise the case in an issue
+first.
 
 ## Code style
 
