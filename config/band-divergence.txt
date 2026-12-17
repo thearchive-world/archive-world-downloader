@@ -767,9 +767,8 @@ common/src/test/java/world/thearchive/wdl/LangKeyCoverageTest.java
 # applies resolves from NeoForged's Maven, so pluginManagement does not list it, where dev does.
 settings.gradle.kts
 
-# The apply-false plugin block declares the catalog-pinned loom, spotless and mod-publish-plugin that 1.17.1's
-# subprojects apply, plus ForgeGradle 7 and Renamer at the versions forge applies, where dev declares the set for
-# common, fabric and neoforge.
+# The apply-false plugin block declares the catalog-pinned loom, spotless, mod-publish-plugin, ForgeGradle 7 and Renamer
+# that 1.17.1's subprojects apply, where dev declares the set for common, fabric and neoforge.
 /build.gradle.kts
 
 # 1.17.1 is obfuscated, so the Fabric build applies fabric-loom with layered Mojang plus Parchment mappings, the mod*
