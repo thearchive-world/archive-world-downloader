@@ -36,7 +36,7 @@ final class NeoForgeConnectionTee extends ConnectionTee {
 
     @Override
     protected Channel channel(Connection connection) {
-        return connection.channel;
+        return connection.channel();
     }
 
     @Override
