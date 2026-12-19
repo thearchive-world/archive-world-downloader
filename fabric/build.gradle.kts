@@ -45,8 +45,6 @@ loom {
 // tier's gametest source set (createSourceSet puts it in a separate mod that the production run never loads), so it
 // boots and exits without running any test.
 
-// Spotless is applied per-subproject, not via build-logic: loaded from the included build, its Eclipse JDT formatter
-// fails intermittently under the configuration cache + build cache + parallel execution.
 spotless {
     java {
         target("src/**/*.java")
