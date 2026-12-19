@@ -1,5 +1,7 @@
 import net.neoforged.nfrtgradle.CreateMinecraftArtifacts
 import net.neoforged.nfrtgradle.NeoFormRuntimeTask
+import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
 
 plugins {
@@ -83,6 +85,13 @@ tasks.named<ProcessResources>("processResources") {
 }
 
 registerVerifyProductionJar("jar")
+registerDeriveLoaderFloor(
+    LoaderEra.NEOFORGE,
+    "neoforge_version_min",
+    listOf("net/neoforged/"),
+    tasks.named<Jar>("jar").flatMap { it.archiveFile },
+    tasks.named<CreateMinecraftArtifacts>("createMinecraftArtifacts").flatMap { it.gameJarArtifact },
+)
 
 repositories {
     maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
