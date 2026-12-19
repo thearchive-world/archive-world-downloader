@@ -9,7 +9,10 @@ import org.objectweb.asm.Opcodes
 import org.objectweb.asm.TypePath
 import org.objectweb.asm.commons.ClassRemapper
 import org.objectweb.asm.commons.Remapper
+import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
+import xyz.wagyourtail.unimined.mapping.Namespace
 
 plugins {
     alias(libs.plugins.unimined)
@@ -868,6 +871,13 @@ tasks.named("check") {
 }
 
 registerVerifyProductionJar("modJar")
+registerDeriveLoaderFloor(
+    LoaderEra.LEGACY_FORGE,
+    "forge_version_min",
+    listOf("net/minecraftforge/"),
+    modJar.flatMap { it.archiveFile },
+    layout.file(provider { unimined.minecrafts.getValue(sourceSets["main"]).getMinecraft(Namespace("searge")).toFile() }),
+)
 
 // There is no github block: the release workflow funnels every band's jars into one shared GitHub release with gh.
 publishMods {
