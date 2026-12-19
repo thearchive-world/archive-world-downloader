@@ -868,6 +868,11 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatCuratedGameRulesTest.j
 # registries rather than the *_LOCATION keys, and the caves variant routes to the overworld by its overworld effects.
 common/src/test/java/world/thearchive/wdl/adapter/VanillaDimensionsTest.java
 
+# Below 1.17 the display test registers through ExtensionPoint.DISPLAYTEST as a Pair of the version supplier and the
+# remote-version test, with the constant from FMLNetworkConstants (fml.network at Forge 36), rather than the
+# IExtensionPoint.DisplayTest record added at 1.17.
+forge/src/main/java/world/thearchive/wdl/forge/WdlForge.java
+
 # Below 1.19 the Forge client-registration APIs differ: the config screen is an ExtensionPoint.CONFIGGUIFACTORY
 # BiFunction at Forge 36, not the ConfigGuiHandler.ConfigGuiFactory record added at 1.17 nor the ConfigScreenHandler
 # added at 1.19; keys register through ClientRegistry.registerKeyBinding (fml.client.registry at Forge 36) during
@@ -875,7 +880,7 @@ common/src/test/java/world/thearchive/wdl/adapter/VanillaDimensionsTest.java
 # RenderGameOverlayEvent.Post on the game bus, since OverlayRegistry is a 1.17 addition and RegisterGuiOverlaysEvent a
 # 1.19 one; the login event is ClientPlayerNetworkEvent.LoggedInEvent (getNetworkManager) rather than LoggingIn; and
 # PlayerInteractEvent exposes getPlayer/getWorld.
-forge/src/main/java/world/thearchive/wdl/forge/WdlForge.java
+forge/src/main/java/world/thearchive/wdl/forge/WdlForgeClient.java
 
 # Below 1.19 keys register through ClientRegistry.registerKeyBinding (fml.client.registry at Forge 36) during
 # FMLClientSetupEvent rather than the RegisterKeyMappingsEvent added at 1.19, the screen-init event is
