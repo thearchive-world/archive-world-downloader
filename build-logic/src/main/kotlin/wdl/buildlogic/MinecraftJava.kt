@@ -1,0 +1,30 @@
+package wdl.buildlogic
+
+// Each version's javaVersion.majorVersion, from the version file Mojang's version_manifest_v2.json lists for it.
+val MINECRAFT_JAVA: Map<String, Int> = mapOf(
+    "1.10.2" to 8,
+    "1.11.2" to 8,
+    "1.12.2" to 8,
+    "1.13.2" to 8,
+    "1.14.4" to 8,
+    "1.15.2" to 8,
+    "1.16.5" to 8,
+    "1.17.1" to 16,
+    "1.18.2" to 17,
+    "1.19.4" to 17,
+    "1.20.1" to 17,
+    "1.20.2" to 17,
+    "1.20.4" to 17,
+    "1.20.6" to 21,
+    "1.21.1" to 21,
+    "1.21.3" to 21,
+    "1.21.4" to 21,
+    "1.21.5" to 21,
+    "1.21.8" to 21,
+    "1.21.10" to 21,
+    "1.21.11" to 21,
+    "26.1.2" to 25,
+    "26.2" to 25,
+    "26.3" to 25,
+    "26.4" to 25,
+)
