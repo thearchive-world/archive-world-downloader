@@ -765,6 +765,15 @@ abstract class CheckFastutilBundle : DefaultTask() {
     @get:InputFiles
     abstract val shippedJar: ConfigurableFileCollection
 
+    @get:Input
+    abstract val shippedVersion: Property<String>
+
+    @get:Input
+    abstract val bundleVersion: Property<String>
+
+    @get:Input
+    abstract val minecraftLibraryVersion: Property<String>
+
     @TaskAction
     fun check() {
         val bundleRoot = bundledClasses.get().asFile
@@ -791,13 +800,13 @@ abstract class CheckFastutilBundle : DefaultTask() {
         ZipFile(shippedJar.singleFile).use { shipped ->
             val shippedNames = shipped.entries().toList().map { it.name }.toSet()
 
-            // (2) Nothing shadows a class the game already loads. The bundle is unrelocated, so a duplicate would
+            // Nothing shadows a class the game already loads. The bundle is unrelocated, so a duplicate would
             // leave which copy wins to classloader source order.
             inJar.filter { shippedNames.contains(it) }.forEach {
                 failures.add("$scanned duplicates a class ${shippedJar.singleFile.name} already carries: $it")
             }
 
-            // (3) Every fastutil type the shipped source imports resolves at runtime, from one side or the other.
+            // Every fastutil type the shipped source imports resolves at runtime, from one side or the other.
             // Independent of how the bundle was computed: this reads the artifact and the game's own library.
             val available = inJar + shippedNames
             for (imported in FastutilClosure.importedTypes(sourceTrees.asFileTree.files)) {
@@ -808,6 +817,19 @@ abstract class CheckFastutilBundle : DefaultTask() {
                     )
                 }
             }
+        }
+
+        // The arms above take the game's fastutil from fastutil_shipped_version alone, so naming the untrimmed
+        // release there empties the computed bundle and passes every one of them.
+        val shipped = shippedVersion.get()
+        val library = minecraftLibraryVersion.get()
+        if (shipped != library) {
+            failures.add("fastutil_shipped_version is $shipped but Minecraft's library set carries fastutil $library")
+        }
+        val bundle = bundleVersion.get()
+        val release = shipped.removeSuffix("_mojang")
+        if (bundle != release) {
+            failures.add("fastutil_bundle_version is $bundle but fastutil_shipped_version's release is $release")
         }
 
         if (failures.isNotEmpty()) {
@@ -828,6 +850,16 @@ val checkFastutilBundle = tasks.register<CheckFastutilBundle>("checkFastutilBund
     bundledClasses.set(bundleFastutil.flatMap { it.outputDir })
     sourceTrees.from(rootDir.resolve("common/src/main/java"), layout.projectDirectory.dir("src/main/java"))
     shippedJar.from(fastutilShipped)
+    shippedVersion.set(providers.gradleProperty("fastutil_shipped_version"))
+    bundleVersion.set(providers.gradleProperty("fastutil_bundle_version"))
+    minecraftLibraryVersion.set(
+        configurations.named("minecraftLibraries").flatMap { it.incoming.resolutionResult.rootComponent }.map { root ->
+            root.dependencies.filterIsInstance<ResolvedDependencyResult>()
+                .mapNotNull { it.selected.id as? ModuleComponentIdentifier }
+                .single { it.group == "it.unimi.dsi" && it.module == "fastutil" }
+                .version
+        }
+    )
 }
 
 tasks.named("check") {
