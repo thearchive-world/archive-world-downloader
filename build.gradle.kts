@@ -11,9 +11,6 @@ buildscript {
 
 plugins {
     alias(libs.plugins.unimined) apply false
-    // Spotless stays out of build-logic and is applied per-subproject: loaded from the build-logic included build, its
-    // Eclipse JDT formatter fails intermittently (InvocationTargetException) under the configuration cache + build
-    // cache + parallel execution.
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.mod.publish.plugin) apply false
 }
