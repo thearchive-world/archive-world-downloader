@@ -34,7 +34,6 @@ spotless {
 }
 
 repositories {
-    maven("https://jm.gserv.me/repository/maven-snapshots/") { content { includeGroup("info.journeymap") } }
     // Forge's Maven serves the MCP names as a bare zip with no POM.
     maven("https://maven.minecraftforge.net/") {
         metadataSources {
@@ -142,8 +141,6 @@ dependencies {
     compileOnly("net.minecraftforge:eventbus:0.9.3")
     compileOnly("net.minecraftforge:forgespi:0.13.0")
     compileOnly("org.apache.maven:maven-artifact:3.6.0")
-
-    compileOnly("info.journeymap:journeymap-api:${property("journeymap_api_coordinate")}-SNAPSHOT")
 }
 
 tasks.named<JavaCompile>("compileJava") {

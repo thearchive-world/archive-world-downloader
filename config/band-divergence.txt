@@ -277,24 +277,26 @@ common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 # GuiScreen.render paints only its buttons and labels.
 common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
 
-# The JourneyMap API pin is the journeymap.client.api generation (journeymap_api_coordinate 1.14.4-1.5), not the
-# journeymap.api.v2 dev binds, so the entry point implements journeymap.client.api.IClientPlugin under the
-# journeymap.client.api.ClientPlugin annotation JourneyMap's annotation scan discovers on Forge.
-common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.java
+# Deleted: no JourneyMap build exists for Minecraft 1.13, so the JourneyMap binding could never load.
+common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygonTracer.java
 
-# Binds the journeymap.client.api generation: a PolygonOverlay takes the int dimension id DimensionType.getId returns
-# (the pre-1.16 dimension identity) and the tick keys its rebuild on the level's DimensionType.
-common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDriver.java
-
-# The overlay takes the coverage rectangles rather than the tracer's holed hulls, where dev passes the hulls as 2.0 API
-# MapPolygonWithHoles. Against 1.14.4, MapPolygon(List) is built with its constructor rather than reflectively, the API
-# jar naming BlockPos in the MCP names this band compiles against, and the Javadoc leaves out 1.14.4's JourneyMap 5.7.0,
-# since no JourneyMap build exists for Minecraft 1.13.
+# Deleted: no JourneyMap build exists for Minecraft 1.13, so the JourneyMap binding could never load.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygons.java
 
-# The shared coverage-polygon tracer is public rather than dev's package-private, and its empty list is a Guava
-# ImmutableList.of for the Java 8 floor (no List.of below Java 9).
-common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygonTracer.java
+# Deleted: no JourneyMap build exists for Minecraft 1.13, so the JourneyMap binding could never load.
+common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDriver.java
+
+# Deleted: no JourneyMap build exists for Minecraft 1.13, so the JourneyMap binding could never load.
+common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.java
+
+# Deleted: no JourneyMap build exists for Minecraft 1.13, so the JourneyMap binding could never load.
+common/src/main/java/world/thearchive/wdl/compat/journeymap/package-info.java
+
+# Deleted: no JourneyMap build exists for Minecraft 1.13, so the JourneyMap binding could never load.
+common/src/test/java/world/thearchive/wdl/compat/journeymap/CoveragePolygonTracerTest.java
+
+# Deleted: no JourneyMap build exists for Minecraft 1.13, so the JourneyMap binding could never load.
+common/src/test/java/world/thearchive/wdl/compat/journeymap/package-info.java
 
 # Below 1.16 a dimension is a DimensionType rather than a ResourceKey, so the rebind is driven with DimensionType.NETHER
 # and DimensionType.OVERWORLD; below 1.16 there is no RegistryAccess, so the test bootstraps through
