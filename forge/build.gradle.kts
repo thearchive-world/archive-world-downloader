@@ -1,3 +1,7 @@
+import net.fabricmc.loom.LoomGradleExtension
+import net.fabricmc.loom.api.mappings.layered.MappingsNamespace
+import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
 
 // The non-Fabric jar for this deep band. ForgeGradle 6 cannot build it at 1.16.5: below the 1.17 Great Rename it serves
@@ -71,6 +75,13 @@ tasks.named<Jar>("jar") {
 }
 
 registerVerifyProductionJar("remapJar")
+registerDeriveLoaderFloor(
+    LoaderEra.FORGE,
+    "forge_version_min",
+    listOf("net/minecraftforge/", "cpw/mods/"),
+    tasks.remapJar.flatMap { it.archiveFile },
+    layout.file(provider { LoomGradleExtension.get(project).getMinecraftJars(MappingsNamespace.SRG).single().toFile() }),
+)
 
 // There is no github block: the release workflow funnels every band's jars into one shared GitHub release with gh.
 publishMods {
