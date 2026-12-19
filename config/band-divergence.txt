@@ -276,9 +276,9 @@ common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 common/src/main/java/world/thearchive/wdl/client/WdlSaveWaitScreen.java
 
 # Added: 1.12.2 binds the journeymap.api.v2 generation dev binds (journeymap_api_v2_coordinate 1.12.2-2.0.0, the API
-# JourneyMap 6.x for 1.12.2 carries) in a v2 subpackage, where 1.13.2 binds the 1.x journeymap.client.api generation in
-# the base package. The entry point is dev's, implementing IClientPlugin under the JourneyMapPlugin annotation, with its
-# constructor note stopping at the no-arg requirement, this band shipping no Fabric build.
+# JourneyMap 6.x for 1.12.2 carries) in a v2 subpackage. The entry point is dev's, implementing IClientPlugin under the
+# JourneyMapPlugin annotation, with its constructor note stopping at the no-arg requirement, 1.12.2 shipping no
+# Fabric build.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/v2/WdlJourneyMapPlugin.java
 
 # Added: dev's journeymap.api.v2 overlay driver in the v2 subpackage, reading the dimension as the classic DimensionType
@@ -293,23 +293,19 @@ common/src/main/java/world/thearchive/wdl/compat/journeymap/v2/CoveragePolygons.
 # Added: the v2 subpackage's NullMarked marker.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/v2/package-info.java
 
-# Deleted: the base-package JourneyMap binding, dev's journeymap.api.v2 one and 1.13.2's 1.x journeymap.client.api one
-# alike, sits under compat/journeymap/v2 at 1.12.2.
+# Deleted: the base-package JourneyMap binding, dev's journeymap.api.v2 one, sits under compat/journeymap/v2 at 1.12.2.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.java
 
-# Deleted: the base-package JourneyMap binding, dev's journeymap.api.v2 one and 1.13.2's 1.x journeymap.client.api one
-# alike, sits under compat/journeymap/v2 at 1.12.2.
+# Deleted: the base-package JourneyMap binding, dev's journeymap.api.v2 one, sits under compat/journeymap/v2 at 1.12.2.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDriver.java
 
-# Deleted: the base-package JourneyMap binding, dev's journeymap.api.v2 one and 1.13.2's 1.x journeymap.client.api one
-# alike, sits under compat/journeymap/v2 at 1.12.2.
+# Deleted: the base-package JourneyMap binding, dev's journeymap.api.v2 one, sits under compat/journeymap/v2 at 1.12.2.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygons.java
 
 # The shared coverage-polygon tracer is public with public HoledRing accessors, where dev's is package-private, so the
 # v2 subpackage can reach it, and its empty list is a Guava ImmutableList.of for the Java 8 floor (no List.of below Java
 # 9). Its trace and HoledRing keep their one-line Javadoc contracts, which the v2 subpackage reads and dev's
-# package-private copy does not carry. Its class Javadoc keeps the hole-grouping warning, which 1.13.2's, never called
-# from main there, does not.
+# package-private copy does not carry.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygonTracer.java
 
 # At 1.12.2 the dimension is the classic net.minecraft.world.DimensionType enum, so the rebind is driven with its
