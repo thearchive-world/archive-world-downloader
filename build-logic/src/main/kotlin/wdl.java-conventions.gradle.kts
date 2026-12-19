@@ -1,8 +1,6 @@
 import org.gradle.api.plugins.quality.Checkstyle
 import wdl.buildlogic.registerCheckLicenseHeader
 
-// Spotless is applied per-subproject, not here: loaded from an included build its Eclipse JDT formatter fails
-// intermittently under the configuration cache + build cache + parallel execution.
 plugins {
     java
     checkstyle
