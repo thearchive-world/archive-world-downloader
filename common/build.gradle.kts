@@ -6,9 +6,6 @@ plugins {
     id("info.solidsoft.pitest") version "1.19.0"
 }
 
-// Spotless is applied here per-subproject rather than via the build-logic convention plugin: loaded from the included
-// build, its Eclipse JDT formatter fails intermittently (InvocationTargetException) under the configuration cache +
-// build cache + parallel execution.
 spotless {
     java {
         target("src/**/*.java")
