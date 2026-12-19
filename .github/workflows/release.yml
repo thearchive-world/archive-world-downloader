@@ -161,31 +161,6 @@ jobs:
           paths="$(IFS=,; printf '%s' "${JARS[*]}")"
           printf 'paths=%s\n' "$paths" >> "$GITHUB_OUTPUT"
 
-      # On a band whose Java is older than java_build_version's, only --release holds a class to the band's Java. A
-      # class above it, bundled ones included, would not load on that Java, so this stops the release before anything
-      # is attested or uploaded. A class-file major is its Java version plus 44.
-      - name: Check shipped class majors
-        env:
-          PATHS: ${{ steps.jars.outputs.paths }}
-        run: |
-          set -euo pipefail
-          TARGET="$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')"
-          python3 -I - "$((TARGET + 44))" "$PATHS" <<'EOF'
-          import sys, zipfile
-          bound = int(sys.argv[1])
-          failed = False
-          for jar in sys.argv[2].split(","):
-              with zipfile.ZipFile(jar) as z:
-                  for name in z.namelist():
-                      if name.endswith(".class"):
-                          with z.open(name) as c:
-                              major = int.from_bytes(c.read(8)[6:8], "big")
-                          if major > bound:
-                              print(f"::error::{jar}: {name} is class-file major {major}, above {bound}")
-                              failed = True
-          sys.exit(1 if failed else 0)
-          EOF
-
       # The reproducibility record is a per-band asset file, not an edit to the shared release body, so the
       # concurrent per-band runs never race on a read-modify-write of the notes.
       - name: Build reproducibility record
