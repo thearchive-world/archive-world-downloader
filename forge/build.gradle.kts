@@ -409,12 +409,18 @@ tasks.register<CheckReobf>("checkReobfNegative") {
     expectClean.set(false)
 }
 
+// Ship the license inside the jar: GPL-3.0 section 4, which LGPL-3.0 incorporates, asks that every recipient get a copy
+// of the License with the Program, and a mod jar travels on its own far from any listing page (modpacks, mirrors, a
+// copied mods/ folder).
+val licenseTexts = listOf(rootDir.resolve("LICENSE"), rootDir.resolve("GPL-3.0.txt"))
+
 val modJar = tasks.register<Jar>("modJar") {
     group = "build"
     description = "Assembles the shippable Forge mod jar: reobf'd SRG classes + resources + accesstransformer.cfg."
     archiveBaseName.set("${project.property("mod_archives_base")}-forge")
     from(zipTree(remapJar.flatMap { it.archiveFile })) { include("**/*.class") }
     from(tasks.named("processResources"))
+    from(licenseTexts) { into("META-INF") }
 }
 
 // The default jar carries a dev classifier so it never collides with modJar's ship name.
