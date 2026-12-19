@@ -15,6 +15,6 @@ mod-publish-plugin = { id = "me.modmuss50.mod-publish-plugin", version.ref = "mo
 errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-plugin" }
 
 jspecify        = { module = "org.jspecify:jspecify",                  version = "1.0.0" }
-errorprone-core = { module = "com.google.errorprone:error_prone_core", version = "2.53.0" }
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version = "2.54.0" }
 nullaway        = { module = "com.uber.nullaway:nullaway",             version = "0.14.4" }
 junit-bom       = { module = "org.junit:junit-bom",                    version = "6.1.3" }
