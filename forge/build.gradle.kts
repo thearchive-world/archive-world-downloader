@@ -1,4 +1,7 @@
 import net.minecraftforge.renamer.gradle.RenameJar
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
 
 plugins {
@@ -93,6 +96,27 @@ renamer.classes(tasks.named<Jar>("jar")) {
 }
 
 registerVerifyProductionJar(tasks.named<RenameJar>("renameJar").flatMap { it.output })
+// This build takes Minecraft from ForgeGradle in Mojang's names, so the derivation reads it renamed as renameJar
+// renames the shipped jar.
+val renameMinecraftJar = tasks.register<RenameJar>("renameMinecraftJar", renamer)
+renameMinecraftJar {
+    input.fileProvider(
+        configurations.compileClasspath.flatMap { it.incoming.artifacts.resolvedArtifacts }.map { artifacts ->
+            artifacts.single {
+                (it.id.componentIdentifier as? ModuleComponentIdentifier)?.moduleIdentifier?.toString() ==
+                    "net.minecraftforge:forge"
+            }.file
+        },
+    )
+    map.from(minecraft.dependency.toSrgFile)
+}
+registerDeriveLoaderFloor(
+    LoaderEra.FORGE,
+    "forge_version_min",
+    listOf("net/minecraftforge/", "cpw/mods/"),
+    tasks.named<RenameJar>("renameJar").flatMap { it.output },
+    renameMinecraftJar.flatMap { it.output },
+)
 
 // There is no github block: the release workflow funnels every band's jars into one shared GitHub release with gh.
 publishMods {
