@@ -481,12 +481,19 @@ val checkForgeFloor = tasks.register("checkForgeFloor") {
             }
         val minParts = numericParts("forge_version_min", forgeVersionMin)
         val provisionedParts = numericParts("forge_version", forgeVersion)
-        if (minParts.first() != provisionedParts.first()) {
+        if (minParts.first() > provisionedParts.first()) {
             throw GradleException(
                 "Forge line mismatch: forge_version_min is $forgeVersionMin but the jar compiles against Forge "
-                    + "$forgeVersion. Forge's leading component tracks the Minecraft band, so a floor off another "
+                    + "$forgeVersion. Forge's leading component tracks the Minecraft band, so a floor on a later "
                     + "band's line is one no build of this band's line satisfies, and every user gets "
                     + "MissingModsException."
+            )
+        }
+        if (minParts.first() < provisionedParts.first()) {
+            throw GradleException(
+                "Forge line mismatch: forge_version_min is $forgeVersionMin but the jar compiles against Forge "
+                    + "$forgeVersion. Forge's leading component tracks the Minecraft band, so a floor on an earlier "
+                    + "band's line is met by every build of this band's line and enforces nothing."
             )
         }
         val floorOrdering = (0 until maxOf(minParts.size, provisionedParts.size))
