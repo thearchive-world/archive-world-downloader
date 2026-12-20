@@ -1,0 +1,72 @@
+# :forge on Minecraft 1.11.2; re-derive with ./gradlew :forge:deriveLoaderFloor
+floor 13.20.0.2311
+before 13.20.0.2310
+need 13.20.0.2311 ChunkMerge, EntityMerge, NbtMerge and other adapter classes call NBTTagList.iterator(), which Forge patches into Minecraft with the Iterable supertype from this build.
+need 13.20.0.2262 ForgeConfigGuiFactory overrides IModGuiFactory.hasConfigGui() and createConfigGui(), which the loader calls from this build.
+need 13.20.0.2200 InteractionCapture calls ItemBlockSpecial.getBlock(), a method Forge patches into Minecraft from this build.
+need 13.20.0.2200 ForgeConnectionTee calls NetworkManager.channel(), a method Forge patches into Minecraft from this build.
+need 13.20.0.2200 AbstractPlatformBridge reads GuiButton's width field and NbtMerge casts to NBTPrimitive, both of which Forge's access transformer makes public from this build.
+need 13.20.0.2200 ClientCommandHandler.instance.registerCommand resolves to the public registerCommand of Minecraft's CommandHandler, which ClientCommandHandler extends from this build.
+need 13.20.0.2200 ForgeConfigGuiFactory also implements IModGuiFactory's initialize(), mainConfigGuiClass(), runtimeGuiCategories() and getHandlerFor(), which the interface declares from this build.
+need 13.20.0.2200 FML builds WdlForge and ForgeConfigGuiFactory through their public no-argument constructors, as this build does by reflection.
+need 13.20.0.2200 WdlForge's @Mod sets modid, useMetadata, guiFactory, clientSideOnly, dependencies and acceptedMinecraftVersions, which FML reads from this build, clientSideOnly keeping the mod off a dedicated server.
+need 13.20.0.2200 The @Mod dependencies literal names Forge by the mod id forge, which ForgeModContainer registers from this build.
+need 13.20.0.2200 ForgePlatformBridge's @SubscribeEvent sets priority and receiveCanceled, which the annotation declares from this build.
+need 13.20.0.2200 mcmod.info uses the keys modid, name, description, version, authorList, url and logoFile, which FML's ModMetadata reads from this build.
+ref C net/minecraftforge/client/ClientCommandHandler
+ref C net/minecraftforge/client/event/GuiOpenEvent
+ref C net/minecraftforge/client/event/GuiScreenEvent$ActionPerformedEvent$Pre
+ref C net/minecraftforge/client/event/GuiScreenEvent$InitGuiEvent$Post
+ref C net/minecraftforge/client/event/RenderGameOverlayEvent$ElementType
+ref C net/minecraftforge/client/event/RenderGameOverlayEvent$Post
+ref C net/minecraftforge/client/event/RenderWorldLastEvent
+ref C net/minecraftforge/common/MinecraftForge
+ref C net/minecraftforge/event/entity/player/PlayerInteractEvent$EntityInteract
+ref C net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock
+ref C net/minecraftforge/event/world/WorldEvent$Unload
+ref C net/minecraftforge/fml/client/IModGuiFactory
+ref C net/minecraftforge/fml/client/IModGuiFactory$RuntimeOptionCategoryElement
+ref C net/minecraftforge/fml/client/IModGuiFactory$RuntimeOptionGuiHandler
+ref C net/minecraftforge/fml/client/config/GuiUtils
+ref C net/minecraftforge/fml/client/registry/ClientRegistry
+ref C net/minecraftforge/fml/common/Loader
+ref C net/minecraftforge/fml/common/Mod
+ref C net/minecraftforge/fml/common/ModContainer
+ref C net/minecraftforge/fml/common/eventhandler/EventBus
+ref C net/minecraftforge/fml/common/eventhandler/EventPriority
+ref C net/minecraftforge/fml/common/eventhandler/SubscribeEvent
+ref C net/minecraftforge/fml/common/gameevent/TickEvent$ClientTickEvent
+ref C net/minecraftforge/fml/common/gameevent/TickEvent$Phase
+ref C net/minecraftforge/fml/relauncher/ReflectionHelper
+ref F net/minecraftforge/client/ClientCommandHandler instance Lnet/minecraftforge/client/ClientCommandHandler;
+ref F net/minecraftforge/client/event/RenderGameOverlayEvent$ElementType ALL Lnet/minecraftforge/client/event/RenderGameOverlayEvent$ElementType;
+ref F net/minecraftforge/common/MinecraftForge EVENT_BUS Lnet/minecraftforge/fml/common/eventhandler/EventBus;
+ref F net/minecraftforge/fml/common/eventhandler/EventPriority LOWEST Lnet/minecraftforge/fml/common/eventhandler/EventPriority;
+ref F net/minecraftforge/fml/common/gameevent/TickEvent$ClientTickEvent phase Lnet/minecraftforge/fml/common/gameevent/TickEvent$Phase;
+ref F net/minecraftforge/fml/common/gameevent/TickEvent$Phase END Lnet/minecraftforge/fml/common/gameevent/TickEvent$Phase;
+ref M net/minecraftforge/client/ClientCommandHandler func_71560_a (Lnet/minecraft/command/ICommand;)Lnet/minecraft/command/ICommand;
+ref M net/minecraftforge/client/event/GuiOpenEvent getGui ()Lnet/minecraft/client/gui/GuiScreen;
+ref M net/minecraftforge/client/event/GuiOpenEvent setGui (Lnet/minecraft/client/gui/GuiScreen;)V
+ref M net/minecraftforge/client/event/GuiScreenEvent$ActionPerformedEvent$Pre getButton ()Lnet/minecraft/client/gui/GuiButton;
+ref M net/minecraftforge/client/event/GuiScreenEvent$InitGuiEvent$Post getButtonList ()Ljava/util/List;
+ref M net/minecraftforge/client/event/GuiScreenEvent$InitGuiEvent$Post getGui ()Lnet/minecraft/client/gui/GuiScreen;
+ref M net/minecraftforge/client/event/RenderGameOverlayEvent$Post getPartialTicks ()F
+ref M net/minecraftforge/client/event/RenderGameOverlayEvent$Post getType ()Lnet/minecraftforge/client/event/RenderGameOverlayEvent$ElementType;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$EntityInteract getEntityPlayer ()Lnet/minecraft/entity/player/EntityPlayer;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$EntityInteract getTarget ()Lnet/minecraft/entity/Entity;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$EntityInteract getWorld ()Lnet/minecraft/world/World;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getEntityPlayer ()Lnet/minecraft/entity/player/EntityPlayer;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getFace ()Lnet/minecraft/util/EnumFacing;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getHand ()Lnet/minecraft/util/EnumHand;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getHitVec ()Lnet/minecraft/util/math/Vec3d;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getPos ()Lnet/minecraft/util/math/BlockPos;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getWorld ()Lnet/minecraft/world/World;
+ref M net/minecraftforge/event/world/WorldEvent$Unload getWorld ()Lnet/minecraft/world/World;
+ref M net/minecraftforge/fml/client/config/GuiUtils drawHoveringText (Ljava/util/List;IIIIILnet/minecraft/client/gui/FontRenderer;)V
+ref M net/minecraftforge/fml/client/registry/ClientRegistry registerKeyBinding (Lnet/minecraft/client/settings/KeyBinding;)V
+ref M net/minecraftforge/fml/common/Loader getIndexedModList ()Ljava/util/Map;
+ref M net/minecraftforge/fml/common/Loader instance ()Lnet/minecraftforge/fml/common/Loader;
+ref M net/minecraftforge/fml/common/Loader isModLoaded (Ljava/lang/String;)Z
+ref M net/minecraftforge/fml/common/ModContainer getVersion ()Ljava/lang/String;
+ref M net/minecraftforge/fml/common/eventhandler/EventBus register (Ljava/lang/Object;)V
+ref M net/minecraftforge/fml/relauncher/ReflectionHelper findField (Ljava/lang/Class;[Ljava/lang/String;)Ljava/lang/reflect/Field;

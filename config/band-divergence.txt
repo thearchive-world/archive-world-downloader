@@ -1386,3 +1386,6 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionRemovalTest.
 # 1.11.2's serializer for EntityItem.ITEM is DataSerializers.OPTIONAL_ITEM_STACK (1.12.2's is ITEM_STACK), so the
 # key test's values are built under it.
 common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
+
+# Minecraft 1.11.2's Forge floor record, derived from this version's shipped jar.
+forge/loader-floor.txt

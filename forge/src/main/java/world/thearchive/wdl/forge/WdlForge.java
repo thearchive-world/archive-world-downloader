@@ -34,7 +34,7 @@ import world.thearchive.wdl.client.WdlToastOverlay;
         // A dedicated server skips this mod before constructing it, so the constructor may build client types.
         clientSideOnly = true,
         // The floor repeats forge_version_min, which an annotation cannot read; checkForgeFloor compares the two.
-        dependencies = "required-after:forge@[13.20.0.2262,);", acceptedMinecraftVersions = "[1.11.2]")
+        dependencies = "required-after:forge@[13.20.0.2311,);", acceptedMinecraftVersions = "[1.11.2]")
 public final class WdlForge {
     private boolean teeConnected;
 
