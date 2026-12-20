@@ -1,6 +1,7 @@
 import net.fabricmc.loom.LoomGradleExtension
 import net.fabricmc.loom.api.mappings.layered.MappingsNamespace
 import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerCheckLoaderFloor
 import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
 
@@ -75,13 +76,16 @@ tasks.named<Jar>("jar") {
 }
 
 registerVerifyProductionJar("remapJar")
+val loaderPackages = listOf("net/minecraftforge/", "cpw/mods/")
+val shippedJar = tasks.remapJar.flatMap { it.archiveFile }
 registerDeriveLoaderFloor(
     LoaderEra.FORGE,
     "forge_version_min",
-    listOf("net/minecraftforge/", "cpw/mods/"),
-    tasks.remapJar.flatMap { it.archiveFile },
+    loaderPackages,
+    shippedJar,
     layout.file(provider { LoomGradleExtension.get(project).getMinecraftJars(MappingsNamespace.SRG).single().toFile() }),
 )
+registerCheckLoaderFloor("forge_version_min", loaderPackages, shippedJar)
 
 // There is no github block: the release workflow funnels every band's jars into one shared GitHub release with gh.
 publishMods {
