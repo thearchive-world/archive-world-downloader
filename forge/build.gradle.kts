@@ -90,7 +90,6 @@ unimined.minecraft {
         loader(forgeVersion.removePrefix("$minecraftVersion-"))
         accessTransformer = mcpAccessTransformer
     }
-    defaultRemapJar = true
 }
 unimined.minecraft(reobftest) {
     version = minecraftVersion
@@ -242,11 +241,6 @@ abstract class CheckReobf : DefaultTask() {
 
         fun isMinecraft(name: String) = name.startsWith("net/minecraft/")
 
-        val objectMethods = setOf(
-            "equals", "hashCode", "toString", "clone", "getClass",
-            "notify", "notifyAll", "wait", "finalize",
-        )
-
         val mcSuper = HashMap<String, String>()
         val mcInterfaces = HashMap<String, List<String>>()
         val mcMethods = HashMap<String, MutableSet<String>>()
@@ -341,8 +335,7 @@ abstract class CheckReobf : DefaultTask() {
             val owner = member[0]
             val name = member[1]
             val descriptor = member[2]
-            if (!isMinecraft(owner) || name == "<init>" || name == "<clinit>"
-                || objectMethods.contains(name) || validSrgMembers.contains(name)) {
+            if (!isMinecraft(owner) || name == "<init>" || name == "<clinit>" || validSrgMembers.contains(name)) {
                 continue
             }
             if (!seenMembers.add("$owner.$name$descriptor")) {
