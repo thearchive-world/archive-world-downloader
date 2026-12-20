@@ -788,3 +788,8 @@ common/src/test/java/world/thearchive/wdl/testsupport/MenuFixtures.java
 # 1.18.2 has no SynchedEntityData.DataValue (1.19.4's record), so the tests build and read a SynchedEntityData.DataItem
 # over an EntityDataAccessor.
 common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
+
+# Minecraft 1.18.2's Forge floor record, derived from this version's shipped jar.
+forge/loader-floor.txt
+# Minecraft 1.18.2's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
