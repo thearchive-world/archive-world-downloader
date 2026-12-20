@@ -74,6 +74,51 @@ fun Project.registerDeriveLoaderFloor(
     }
 }
 
+fun Project.registerCheckLoaderFloor(
+    floorProperty: String,
+    packages: List<String>,
+    shippedJar: Provider<RegularFile>,
+    fabricApiJar: FileCollection? = null,
+) {
+    val projectPath = path
+    val record = layout.projectDirectory.file("loader-floor.txt").asFile
+    val floorValue = providers.gradleProperty(floorProperty)
+    val checkLoaderFloor = tasks.register("checkLoaderFloor") {
+        group = "verification"
+        description = "Fails if $floorProperty or the shipped jar's loader references no longer match " +
+            "loader-floor.txt."
+        inputs.files(shippedJar, record)
+        inputs.property(floorProperty, floorValue)
+        fabricApiJar?.let { inputs.files(it) }
+        doLast {
+            fun fail(reason: String): Nothing =
+                throw GradleException("$reason; re-run ./gradlew $projectPath:deriveLoaderFloor")
+            if (!record.isFile) fail("no record at $record")
+            val lines = record.readLines()
+            fun field(key: String) = lines.filter { it.startsWith("$key ") }.map { it.removePrefix("$key ") }
+            val value = floorValue.get()
+            val floor = field("floor").singleOrNull()
+            if (value != floor) fail("$floorProperty is $value but the record's floor is $floor")
+            val refs = scanShippedJar(shippedJar.get().asFile, packages).refs.keys.map { it.toString() }.toSet()
+            val unlisted = refs - field("ref").toSet()
+            if (unlisted.isNotEmpty()) {
+                fail("the jar references ${unlisted.sorted().joinToString(", ")}, which the record does not list")
+            }
+            val lacks = field("lacks")
+            if (lacks.isNotEmpty() && lacks.none { it in refs }) {
+                fail("the record's floor rests on references the jar no longer makes")
+            }
+            if (fabricApiJar != null) {
+                val api = fabricApi(fabricApiJar.files)
+                if (LoaderBuild(value, value) < LoaderBuild(api.bound, api.bound)) {
+                    fail("$floorProperty is $value, below Fabric API ${api.version}'s fabricloader need ${api.bound}")
+                }
+            }
+        }
+    }
+    tasks.named("check") { dependsOn(checkLoaderFloor) }
+}
+
 private fun pinnedProperty(era: LoaderEra): String = when (era) {
     LoaderEra.LEGACY_FORGE, LoaderEra.FORGE -> "forge_version"
     LoaderEra.NEOFORGE -> "neoforge_version"
@@ -128,7 +173,7 @@ abstract class DeriveLoaderFloor : DefaultTask() {
         val recordFile = record.get().asFile
         val scan = scanShippedJar(shippedJar.get().asFile, packages)
         val needs = readNeeds(recordFile).filterNot { it.reason.startsWith(FABRIC_API_NEED) }.toMutableList()
-        if (era == LoaderEra.FABRIC) needs += fabricApiNeed(fabricApiJar.files)
+        if (era == LoaderEra.FABRIC) needs += fabricApi(fabricApiJar.files).need
 
         val fetcher = Fetcher(cacheDirectory.get().asFile)
         val sources = SourceCache()
@@ -461,7 +506,11 @@ private fun readNeeds(record: File): List<Need> {
     }
 }
 
-private fun fabricApiNeed(files: Set<File>): Need {
+private class FabricApi(val version: Any?, val depends: String, val bound: String) {
+    val need get() = Need(bound, "$FABRIC_API_NEED$version depends on fabricloader $depends")
+}
+
+private fun fabricApi(files: Set<File>): FabricApi {
     val found = files.filter { it.isFile && it.name.endsWith(".jar") }.mapNotNull { file ->
         ZipFile(file).use { zip ->
             val entry = zip.getEntry("fabric.mod.json") ?: return@use null
@@ -476,8 +525,10 @@ private fun fabricApiNeed(files: Set<File>): Need {
         )
     val depends = (json["depends"] as Map<*, *>?)?.get("fabricloader")
     val bound = (depends as? String)?.let { AT_LEAST.matchEntire(it.trim()) }?.groupValues?.get(1)
-        ?: throw GradleException("fabric-api's depends.fabricloader is $depends, not a single >= bound")
-    return Need(bound, "$FABRIC_API_NEED${json["version"]} depends on fabricloader $depends")
+    if (depends !is String || bound == null) {
+        throw GradleException("fabric-api's depends.fabricloader is $depends, not a single >= bound")
+    }
+    return FabricApi(json["version"], depends, bound)
 }
 
 private fun parseJson(zip: ZipFile, entry: ZipEntry): Map<*, *> =
