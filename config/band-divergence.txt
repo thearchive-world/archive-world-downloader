@@ -563,3 +563,8 @@ forge/build.gradle.kts
 # moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool libraries match dev's except
 # JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on.
 gradle/libs.versions.toml
+
+# Minecraft 1.19.4's Forge floor record, derived from this version's shipped jar.
+forge/loader-floor.txt
+# Minecraft 1.19.4's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
