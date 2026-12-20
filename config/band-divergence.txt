@@ -624,3 +624,8 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityPacketAccumulatorTest.ja
 # switch as the way a held rider can belong to another world, where the bands from 1.21.1 name a Flashback replay
 # of one and 1.20.2 to 1.20.6 carry no comment.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
+
+# Minecraft 1.20.1's Forge floor record, derived from this version's shipped jar.
+forge/loader-floor.txt
+# Minecraft 1.20.1's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
