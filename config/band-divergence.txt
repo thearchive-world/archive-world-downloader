@@ -769,10 +769,11 @@ forge/src/main/java/world/thearchive/wdl/forge/ForgeConfigGuiFactory.java
 # ResourcePackRepository accepts, where 1.13.2 pins 4.
 forge/src/main/resources/pack.mcmeta
 
-# Absent from dev: the Forge reobf fixtures. checkShipJar looks up the shipped jar's searge-shaped string literals, so
-# the fixtures carry such literals, which checkReobfNegative resolves against the pinned mcp srg joined.srg oracle
-# (mcp_config's joined.tsrg at 1.12.2 and 1.13.2). 1.13.2's checkReobf looks for members left un-reobfuscated, so its
-# fixtures name Minecraft members by MCP name.
+# Absent from dev: the Forge reobf fixtures. checkReobfNegative runs checkShipJar's searge scan over them and must find
+# exactly their known offenders, a .class entry that does not parse, members whose annotated types name net/minecraft
+# classes absent from the pinned mcp srg joined.srg oracle (mcp_config's joined.tsrg at 1.12.2) and searge-shaped
+# literals that name no member, and leave their real searge id alone. 1.13.2's checkReobf looks for members left
+# un-reobfuscated, so its fixtures name Minecraft members by MCP name.
 forge/src/reobftest/**
 
 # Absent from dev: the Forge build, provisioning Forge 13.20 through Unimined's minecraftForge loader, reobfuscating

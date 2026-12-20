@@ -3,8 +3,7 @@
 
 package world.thearchive.wdl.reobftest;
 
-// This literal names net/minecraft/entity/Entity's "world" field (MCP name) under its searge id, a name that resolves
-// in the pinned joined.srg oracle.
+// Its literal is a real searge id the pinned oracle holds, so the scan must leave it unflagged.
 public final class ReobfFixture {
     private ReobfFixture() {}
 
