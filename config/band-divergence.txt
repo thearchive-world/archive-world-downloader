@@ -854,3 +854,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlAutoDownloadEar
 # a change of the render distance changes no other option, so the options leg restores the render distance alone;
 # 1.21.11 added GraphicsPreset, which that change sets to custom.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlStayPutRemovalTest.java
+
+# Minecraft 1.21.4's NeoForge floor record, derived from this version's shipped jar.
+neoforge/loader-floor.txt
+# Minecraft 1.21.4's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
