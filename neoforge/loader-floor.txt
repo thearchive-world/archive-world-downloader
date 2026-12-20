@@ -1,0 +1,67 @@
+# :neoforge on Minecraft 1.20.4; re-derive with ./gradlew :neoforge:deriveLoaderFloor
+floor 20.4.45-beta
+before 20.4.44-beta
+need 20.4.0-beta The jar calls Minecraft by Mojang's names, which the loader runs Minecraft with in every published build of this line.
+need 20.4.0-beta The jar ships its metadata as META-INF/mods.toml, the file name the loader reads in every published build of this line.
+need 20.4.40-beta META-INF/mods.toml declares both dependencies with type = "required" and no mandatory key, which the loader reads from this build, while older builds reject the file for the missing mandatory field.
+need 20.4.0-beta WdlNeoForge carries @Mod("wdl") with only the value element, which the loader reads in every published build of this line.
+need 20.4.0-beta The loader builds WdlNeoForge by reflection through its one public constructor, WdlNeoForge(IEventBus, ModContainer), filling both parameters in every published build of this line.
+need 20.4.0-beta The overlay lambda implements IGuiOverlay.render(ExtendedGui, GuiGraphics, float, int, int), with ExtendedGui extending Minecraft's Gui, as the loader declares both in every published build of this line.
+need 20.4.0-beta The jar calls Connection.channel(), a method the loader patches into Minecraft's Connection in every published build of this line.
+need 20.4.0-beta The jar ships META-INF/accesstransformer.cfg, holding public field entries, at the default path the loader reads and applies in every published build of this line.
+need 20.4.0-beta The jar ships META-INF/services/world.thearchive.wdl.adapter.VersionAdapter and finds its adapter with ServiceLoader, which works because the loader declares a mod jar's service providers on its module in every published build of this line.
+need 20.4.45-beta The jar ships no pack.mcmeta, which the loader accepts for a mod's resources from this build, while older builds skip the jar's language files and sprite and warn that its resources are broken.
+ref C net/neoforged/bus/api/IEventBus
+ref C net/neoforged/fml/ModContainer
+ref C net/neoforged/fml/ModList
+ref C net/neoforged/fml/common/Mod
+ref C net/neoforged/fml/loading/FMLPaths
+ref C net/neoforged/neoforge/client/ConfigScreenHandler$ConfigScreenFactory
+ref C net/neoforged/neoforge/client/event/ClientPlayerNetworkEvent$LoggingIn
+ref C net/neoforged/neoforge/client/event/ClientPlayerNetworkEvent$LoggingOut
+ref C net/neoforged/neoforge/client/event/RegisterClientCommandsEvent
+ref C net/neoforged/neoforge/client/event/RegisterGuiOverlaysEvent
+ref C net/neoforged/neoforge/client/event/RegisterKeyMappingsEvent
+ref C net/neoforged/neoforge/client/event/RenderLevelStageEvent
+ref C net/neoforged/neoforge/client/event/RenderLevelStageEvent$Stage
+ref C net/neoforged/neoforge/client/event/ScreenEvent$Init
+ref C net/neoforged/neoforge/client/event/ScreenEvent$Init$Post
+ref C net/neoforged/neoforge/client/gui/overlay/ExtendedGui
+ref C net/neoforged/neoforge/client/gui/overlay/IGuiOverlay
+ref C net/neoforged/neoforge/common/NeoForge
+ref C net/neoforged/neoforge/event/TickEvent$ClientTickEvent
+ref C net/neoforged/neoforge/event/TickEvent$Phase
+ref C net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$EntityInteract
+ref C net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$RightClickBlock
+ref C net/neoforged/neoforgespi/language/IModInfo
+ref F net/neoforged/fml/loading/FMLPaths CONFIGDIR Lnet/neoforged/fml/loading/FMLPaths;
+ref F net/neoforged/neoforge/client/event/RenderLevelStageEvent$Stage AFTER_TRANSLUCENT_BLOCKS Lnet/neoforged/neoforge/client/event/RenderLevelStageEvent$Stage;
+ref F net/neoforged/neoforge/common/NeoForge EVENT_BUS Lnet/neoforged/bus/api/IEventBus;
+ref F net/neoforged/neoforge/event/TickEvent$ClientTickEvent phase Lnet/neoforged/neoforge/event/TickEvent$Phase;
+ref F net/neoforged/neoforge/event/TickEvent$Phase END Lnet/neoforged/neoforge/event/TickEvent$Phase;
+ref M net/neoforged/bus/api/IEventBus addListener (Ljava/lang/Class;Ljava/util/function/Consumer;)V
+ref M net/neoforged/bus/api/IEventBus addListener (Ljava/util/function/Consumer;)V
+ref M net/neoforged/fml/ModContainer getModInfo ()Lnet/neoforged/neoforgespi/language/IModInfo;
+ref M net/neoforged/fml/ModContainer registerExtensionPoint (Ljava/lang/Class;Ljava/util/function/Supplier;)V
+ref M net/neoforged/fml/ModList get ()Lnet/neoforged/fml/ModList;
+ref M net/neoforged/fml/ModList getModContainerById (Ljava/lang/String;)Ljava/util/Optional;
+ref M net/neoforged/fml/ModList isLoaded (Ljava/lang/String;)Z
+ref M net/neoforged/fml/loading/FMLPaths get ()Ljava/nio/file/Path;
+ref M net/neoforged/neoforge/client/ConfigScreenHandler$ConfigScreenFactory <init> (Ljava/util/function/BiFunction;)V
+ref M net/neoforged/neoforge/client/event/ClientPlayerNetworkEvent$LoggingIn getConnection ()Lnet/minecraft/network/Connection;
+ref M net/neoforged/neoforge/client/event/RegisterClientCommandsEvent getDispatcher ()Lcom/mojang/brigadier/CommandDispatcher;
+ref M net/neoforged/neoforge/client/event/RegisterGuiOverlaysEvent registerAboveAll (Lnet/minecraft/resources/ResourceLocation;Lnet/neoforged/neoforge/client/gui/overlay/IGuiOverlay;)V
+ref M net/neoforged/neoforge/client/event/RegisterKeyMappingsEvent register (Lnet/minecraft/client/KeyMapping;)V
+ref M net/neoforged/neoforge/client/event/RenderLevelStageEvent getFrustum ()Lnet/minecraft/client/renderer/culling/Frustum;
+ref M net/neoforged/neoforge/client/event/RenderLevelStageEvent getPoseStack ()Lcom/mojang/blaze3d/vertex/PoseStack;
+ref M net/neoforged/neoforge/client/event/RenderLevelStageEvent getStage ()Lnet/neoforged/neoforge/client/event/RenderLevelStageEvent$Stage;
+ref M net/neoforged/neoforge/client/event/ScreenEvent$Init addListener (Lnet/minecraft/client/gui/components/events/GuiEventListener;)V
+ref M net/neoforged/neoforge/client/event/ScreenEvent$Init$Post getScreen ()Lnet/minecraft/client/gui/screens/Screen;
+ref M net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$EntityInteract getEntity ()Lnet/minecraft/world/entity/player/Player;
+ref M net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$EntityInteract getLevel ()Lnet/minecraft/world/level/Level;
+ref M net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$EntityInteract getTarget ()Lnet/minecraft/world/entity/Entity;
+ref M net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$RightClickBlock getEntity ()Lnet/minecraft/world/entity/player/Player;
+ref M net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$RightClickBlock getHand ()Lnet/minecraft/world/InteractionHand;
+ref M net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$RightClickBlock getHitVec ()Lnet/minecraft/world/phys/BlockHitResult;
+ref M net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$RightClickBlock getLevel ()Lnet/minecraft/world/level/Level;
+ref M net/neoforged/neoforgespi/language/IModInfo getVersion ()Lorg/apache/maven/artifact/versioning/ArtifactVersion;
