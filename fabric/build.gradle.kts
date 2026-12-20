@@ -1,6 +1,7 @@
 import net.fabricmc.loom.LoomGradleExtension
 import net.fabricmc.loom.api.mappings.layered.MappingsNamespace
 import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerCheckLoaderFloor
 import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
 
@@ -64,14 +65,18 @@ tasks.named<ProcessResources>("processResources") {
 
 // Loom's remapJar is the producing task.
 registerVerifyProductionJar("remapJar")
+val loaderPackages = listOf("net/fabricmc/loader/", "net/fabricmc/api/")
+val shippedJar = tasks.remapJar.flatMap { it.archiveFile }
+val compileClasspath = configurations.getByName("compileClasspath")
 registerDeriveLoaderFloor(
     LoaderEra.FABRIC,
     "fabric_loader_version_min",
-    listOf("net/fabricmc/loader/", "net/fabricmc/api/"),
-    tasks.remapJar.flatMap { it.archiveFile },
+    loaderPackages,
+    shippedJar,
     layout.file(provider { LoomGradleExtension.get(project).getMinecraftJars(MappingsNamespace.INTERMEDIARY).single().toFile() }),
-    configurations.getByName("compileClasspath"),
+    compileClasspath,
 )
+registerCheckLoaderFloor("fabric_loader_version_min", loaderPackages, shippedJar, compileClasspath)
 
 // There is no github block, because the plugin cannot carry one GitHub release across the separate per-band runs.
 publishMods {
