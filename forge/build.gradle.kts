@@ -61,6 +61,11 @@ unimined.minecraft {
 // de.oceanlabs.mcp:mcp_config for this band's exact Minecraft version.
 val seargeOracle: Configuration = configurations.create("seargeOracle") { isTransitive = false }
 
+// This band's joined.tsrg parses to exactly these counts under a correct TSRG reader: 3344 class lines, and 20379
+// distinct searge member ids (10695 field_* and 9684 func_*).
+val seargeOracleClasses = 3344
+val seargeOracleMembers = 20379
+
 dependencies {
     seargeOracle("de.oceanlabs.mcp:mcp_config:$minecraftVersion@zip")
 }
@@ -215,6 +220,17 @@ abstract class CheckSeargeSurface : DefaultTask() {
     @get:InputFile
     abstract val seargeOracleFile: RegularFileProperty
 
+    // The pinned counts tie the parse to this band's file and to a correct reader, which the scan's verdicts do not: a
+    // reader that keeps too much flags nothing more, one that keeps too little shows only where it drops a name a
+    // scanned jar carries, as offenders that blame the jar or the fixtures rather than the reader, and another
+    // version's file gives the fixtures the same verdicts, since it lacks their bogus names too and holds their real
+    // id. They are checked in the parse so that every consumer of the oracle validates it.
+    @get:Input
+    abstract val expectedOracleClasses: Property<Int>
+
+    @get:Input
+    abstract val expectedOracleMembers: Property<Int>
+
     @get:Input
     abstract val expectedOffenders: SetProperty<String>
 
@@ -245,6 +261,18 @@ abstract class CheckSeargeSurface : DefaultTask() {
                     classes.add(parts[1])
                 }
             }
+        }
+        val expectedClasses = expectedOracleClasses.get()
+        val expectedMembers = expectedOracleMembers.get()
+        if (classes.size != expectedClasses || members.size != expectedMembers) {
+            throw GradleException(
+                "$name: the searge oracle parsed to ${classes.size} class(es) and ${members.size} member id(s), "
+                    + "but ${tsrg.name} for this band pins $expectedClasses and $expectedMembers. Another version's "
+                    + "file misses them in either direction; with this band's file, too few means the reader is not "
+                    + "reading this file's TSRG layout or columns (an SRG v1 reader, or a member line's obfuscated "
+                    + "name read as its searge id); too many means it takes lines other than two-token class lines "
+                    + "as classes or keeps names that are not searge ids."
+            )
         }
         return SeargeOracle(classes, members)
     }
@@ -396,6 +424,8 @@ val checkShipJar = tasks.register<CheckSeargeSurface>("checkShipJar") {
     dependsOn(modJar)
     jarToScan.set(modJar.flatMap { it.archiveFile })
     seargeOracleFile.set(extractSeargeOracle.flatMap { it.joinedTsrg })
+    expectedOracleClasses.set(seargeOracleClasses)
+    expectedOracleMembers.set(seargeOracleMembers)
 }
 
 // The scan of the fixtures must find exactly the expected offenders, at least one per arm, so an arm that goes silent,
@@ -406,6 +436,8 @@ val checkReobfNegative = tasks.register<CheckSeargeSurface>("checkReobfNegative"
     dependsOn(reobfFixtureJar)
     jarToScan.set(reobfFixtureJar.flatMap { it.archiveFile })
     seargeOracleFile.set(extractSeargeOracle.flatMap { it.joinedTsrg })
+    expectedOracleClasses.set(seargeOracleClasses)
+    expectedOracleMembers.set(seargeOracleMembers)
     expectedOffenders.set(
         setOf(
             "(a) world/thearchive/wdl/reobftest/NotAClass.class",
