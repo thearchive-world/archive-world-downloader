@@ -1,6 +1,7 @@
 import net.neoforged.nfrtgradle.CreateMinecraftArtifacts
 import net.neoforged.nfrtgradle.NeoFormRuntimeTask
 import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerCheckLoaderFloor
 import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
 
@@ -76,13 +77,16 @@ tasks.named<ProcessResources>("processResources") {
 }
 
 registerVerifyProductionJar("jar")
+val loaderPackages = listOf("net/neoforged/")
+val shippedJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
 registerDeriveLoaderFloor(
     LoaderEra.NEOFORGE,
     "neoforge_version_min",
-    listOf("net/neoforged/"),
-    tasks.named<Jar>("jar").flatMap { it.archiveFile },
+    loaderPackages,
+    shippedJar,
     tasks.named<CreateMinecraftArtifacts>("createMinecraftArtifacts").flatMap { it.gameJarArtifact },
 )
+registerCheckLoaderFloor("neoforge_version_min", loaderPackages, shippedJar)
 
 repositories {
     maven("https://api.modrinth.com/maven") { content { includeGroup("maven.modrinth") } }
