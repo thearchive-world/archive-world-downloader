@@ -1,6 +1,7 @@
 import net.minecraftforge.renamer.gradle.RenameJar
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerCheckLoaderFloor
 import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
 
@@ -104,13 +105,16 @@ renameMinecraftJar {
     )
     map.from(minecraft.dependency.toSrgFile)
 }
+val loaderPackages = listOf("net/minecraftforge/", "cpw/mods/")
+val shippedJar = tasks.named<RenameJar>("renameJar").flatMap { it.output }
 registerDeriveLoaderFloor(
     LoaderEra.FORGE,
     "forge_version_min",
-    listOf("net/minecraftforge/", "cpw/mods/"),
-    tasks.named<RenameJar>("renameJar").flatMap { it.output },
+    loaderPackages,
+    shippedJar,
     renameMinecraftJar.flatMap { it.output },
 )
+registerCheckLoaderFloor("forge_version_min", loaderPackages, shippedJar)
 
 // There is no github block: the release workflow funnels every band's jars into one shared GitHub release with gh.
 publishMods {
