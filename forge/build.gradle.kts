@@ -3,6 +3,7 @@ import java.util.zip.ZipInputStream
 import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.FieldVisitor
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
@@ -235,7 +236,7 @@ abstract class FastutilClosure : DefaultTask() {
 
         // A source import is dotted all the way down, so a nested type reads the same as a top-level one. Resolve
         // it by trying the plain form first and then folding trailing dots into '$' until an entry matches.
-        fun resolveImport(imported: String, present: Set<String>): String? {
+        private fun resolveImport(imported: String, present: Set<String>): String? {
             var candidate = imported.replace('.', '/')
             while (true) {
                 if (present.contains("$candidate.class")) {
@@ -249,7 +250,7 @@ abstract class FastutilClosure : DefaultTask() {
             }
         }
 
-        fun importedTypes(files: Iterable<File>): Set<String> {
+        private fun importedTypes(files: Iterable<File>): Set<String> {
             val imports = sortedSetOf<String>()
             for (file in files) {
                 if (file.isFile && file.name.endsWith(".java")) {
@@ -259,15 +260,16 @@ abstract class FastutilClosure : DefaultTask() {
             return imports
         }
 
-        fun referencedTypes(bytes: ByteArray): Set<String> {
+        private fun referencedTypes(bytes: ByteArray): Set<String> {
             val referenced = HashSet<String>()
-            val collector = object : Remapper() {
+            val collector = object : Remapper(Opcodes.ASM9) {
                 override fun map(internalName: String): String {
                     referenced.add(internalName)
                     return internalName
                 }
             }
-            ClassReader(bytes).accept(ClassRemapper(object : ClassVisitor(Opcodes.ASM9) {}, collector), 0)
+            // ClassRemapper visits method bodies only when its delegate returns method visitors.
+            ClassReader(bytes).accept(ClassRemapper(ClassWriter(0), collector), 0)
             return referenced
         }
     }
@@ -311,10 +313,9 @@ abstract class FastutilClosure : DefaultTask() {
                         if (!reference.startsWith(PACKAGE_PREFIX)) {
                             continue
                         }
-                        for (candidate in entriesFor(reference)) {
-                            if (!shippedNames.contains(candidate) && !bundled.contains(candidate)) {
-                                queue.add(candidate)
-                            }
+                        val candidate = "$reference.class"
+                        if (candidate in fullNames && candidate !in shippedNames && candidate !in bundled) {
+                            queue.add(candidate)
                         }
                     }
                 }
@@ -763,10 +764,6 @@ abstract class CheckFastutilBundle : DefaultTask() {
     abstract val bundledClasses: DirectoryProperty
 
     @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val sourceTrees: ConfigurableFileCollection
-
-    @get:InputFiles
     abstract val shippedJar: ConfigurableFileCollection
 
     @get:Input
@@ -786,11 +783,17 @@ abstract class CheckFastutilBundle : DefaultTask() {
             .map { it.relativeTo(bundleRoot).invariantSeparatorsPath }
             .toSortedSet()
         val inJar = sortedSetOf<String>()
+        val firstNamedBy = sortedMapOf<String, String>()
         ZipInputStream(jarToScan.get().asFile.inputStream().buffered()).use { zin ->
             var entry = zin.nextEntry
             while (entry != null) {
-                if (entry.name.startsWith(FastutilClosure.PACKAGE_PREFIX) && entry.name.endsWith(".class")) {
-                    inJar.add(entry.name)
+                if (entry.name.endsWith(".class")) {
+                    if (entry.name.startsWith(FastutilClosure.PACKAGE_PREFIX)) {
+                        inJar.add(entry.name)
+                    }
+                    for (reference in fastutilTypesNamedBy(zin.readBytes())) {
+                        firstNamedBy.putIfAbsent(reference, entry.name)
+                    }
                 }
                 entry = zin.nextEntry
             }
@@ -810,14 +813,13 @@ abstract class CheckFastutilBundle : DefaultTask() {
                 failures.add("$scanned duplicates a class ${shippedJar.singleFile.name} already carries: $it")
             }
 
-            // Every fastutil type the shipped source imports resolves at runtime, from one side or the other.
-            // Independent of how the bundle was computed: this reads the artifact and the game's own library.
-            val available = inJar + shippedNames
-            for (imported in FastutilClosure.importedTypes(sourceTrees.asFileTree.files)) {
-                if (FastutilClosure.resolveImport(imported, available) == null) {
+            for ((reference, entryName) in firstNamedBy) {
+                val needed = "$reference.class"
+                if (needed !in inJar && needed !in shippedNames) {
                     failures.add(
-                        "the shipped source imports $imported but it is in neither $scanned nor "
-                            + "${shippedJar.singleFile.name}, so it throws NoClassDefFoundError on first use"
+                        "$reference is named by $entryName but is in neither $scanned nor "
+                            + "${shippedJar.singleFile.name}, so the code naming it throws NoClassDefFoundError when "
+                            + "it runs"
                     )
                 }
             }
@@ -841,8 +843,24 @@ abstract class CheckFastutilBundle : DefaultTask() {
         }
         logger.lifecycle(
             "$name: $scanned carries ${inJar.size} bundled fastutil class(es), none of them duplicating "
-                + "${shippedJar.singleFile.name}, and every fastutil type the shipped source imports resolves"
+                + "${shippedJar.singleFile.name}, and every fastutil type a class in it names resolves"
         )
+    }
+
+    // A reader of its own on purpose: calling FastutilClosure.referencedTypes here would let one regression blind both
+    // the bundle and this check.
+    private fun fastutilTypesNamedBy(bytes: ByteArray): Set<String> {
+        val named = HashSet<String>()
+        val recorder = object : Remapper(Opcodes.ASM9) {
+            override fun map(internalName: String): String {
+                if (internalName.startsWith(FastutilClosure.PACKAGE_PREFIX)) {
+                    named.add(internalName)
+                }
+                return internalName
+            }
+        }
+        ClassReader(bytes).accept(ClassRemapper(ClassWriter(0), recorder), 0)
+        return named
     }
 }
 
@@ -852,7 +870,6 @@ val checkFastutilBundle = tasks.register<CheckFastutilBundle>("checkFastutilBund
     dependsOn(modJar)
     jarToScan.set(modJar.flatMap { it.archiveFile })
     bundledClasses.set(bundleFastutil.flatMap { it.outputDir })
-    sourceTrees.from(rootDir.resolve("common/src/main/java"), layout.projectDirectory.dir("src/main/java"))
     shippedJar.from(fastutilShipped)
     shippedVersion.set(providers.gradleProperty("fastutil_shipped_version"))
     bundleVersion.set(providers.gradleProperty("fastutil_bundle_version"))
