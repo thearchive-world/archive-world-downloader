@@ -393,9 +393,6 @@ abstract class CheckSeargeSurface : DefaultTask() {
     @get:InputFile
     abstract val seargeOracleFile: RegularFileProperty
 
-    @get:Input
-    abstract val excludedEntryText: Property<String>
-
     // A wrong SRG v1 reader is the one failure in this area that no arm of the scan can report: an under-permissive
     // reader (the TSRG parser left in place, say) yields an empty oracle, which makes arm (b) and arm (c) flag
     // everything and reads as ordinary seam fallout. checkReobfNegative cannot distinguish that case, since it demands
@@ -412,7 +409,6 @@ abstract class CheckSeargeSurface : DefaultTask() {
     abstract val expectClean: Property<Boolean>
 
     init {
-        excludedEntryText.convention("")
         expectClean.convention(true)
     }
 
@@ -458,7 +454,6 @@ abstract class CheckSeargeSurface : DefaultTask() {
         val oracle = parseSeargeOracle(seargeOracleFile.get().asFile)
         val mcName = Regex("net/minecraft/[A-Za-z0-9_/\$]+")
         val seargeLiteral = Regex("(?:field|func)_[0-9]+_[A-Za-z0-9_$]+")
-        val exclude = excludedEntryText.get()
 
         val parseFailures = ArrayList<String>()
         val leaks = ArrayList<String>()
@@ -470,7 +465,7 @@ abstract class CheckSeargeSurface : DefaultTask() {
         ZipInputStream(jarToScan.get().asFile.inputStream().buffered()).use { zin ->
             var entry = zin.nextEntry
             while (entry != null) {
-                if (entry.name.endsWith(".class") && (exclude.isEmpty() || !entry.name.contains(exclude))) {
+                if (entry.name.endsWith(".class")) {
                     val bytes = zin.readBytes()
                     val annotated = ArrayList<Pair<String, String?>>()
                     val literals = ArrayList<String>()
@@ -606,12 +601,6 @@ val checkShipJar = tasks.register<CheckSeargeSurface>("checkShipJar") {
     seargeOracleFile.set(extractSeargeOracle.flatMap { it.joinedSrg })
     expectedOracleClasses.set(seargeOracleClasses)
     expectedOracleMembers.set(seargeOracleMembers)
-}
-
-tasks.register("checkReobf") {
-    group = "verification"
-    description = "Alias onto checkShipJar's arm (b) positive reference scan; a wrong Minecraft reference cannot compile under Unimined."
-    dependsOn(checkShipJar)
 }
 
 // Inverted meta-test (expectClean = false): scans the reobftest fixture unfiltered, where the bogus searge literal is a
@@ -867,8 +856,7 @@ val checkFastutilBundle = tasks.register<CheckFastutilBundle>("checkFastutilBund
 }
 
 tasks.named("check") {
-    dependsOn("checkReobf", checkShipJar, checkReobfNegative, checkForgeFloor, checkAcceptedMinecraftVersions,
-        checkFastutilBundle)
+    dependsOn(checkShipJar, checkReobfNegative, checkForgeFloor, checkAcceptedMinecraftVersions, checkFastutilBundle)
 }
 
 registerVerifyProductionJar("modJar")
