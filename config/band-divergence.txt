@@ -1267,3 +1267,8 @@ common/src/test/java/world/thearchive/wdl/adapter/HopperMarkerTest.java
 # 1.16.5's ItemStack has no isSameItemSameTags, so the test checks the item and the tag with ItemStack.isSame and
 # ItemStack.tagMatches.
 common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
+
+# Minecraft 1.16.5's Forge floor record, derived from this version's shipped jar.
+forge/loader-floor.txt
+# Minecraft 1.16.5's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
