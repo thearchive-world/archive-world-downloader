@@ -1,0 +1,78 @@
+# :forge on Minecraft 1.17.1; re-derive with ./gradlew :forge:deriveLoaderFloor
+floor 37.0.0
+before none
+need 37.0.0 The jar ships its metadata as META-INF/mods.toml, declaring modLoader javafml with loaderVersion [37,), the license key and its forge and minecraft dependencies by modId, mandatory, versionRange, ordering and side, which the loader reads in every published build of this line.
+need 37.0.0 The jar ships META-INF/accesstransformer.cfg, holding public field entries by SRG name, at the default path the loader reads and applies in every published build of this line.
+need 37.0.0 The jar names Minecraft classes and members by the SRG names of MCPConfig 1.17.1-20210706.113038, which every published build of this line installs.
+need 37.0.0 WdlForge carries @Mod("wdl") with only the value element and one public no-argument constructor, which the loader reads and calls by reflection in every published build of this line.
+need 37.0.0 The jar registers event listeners as lambdas through IEventBus.addListener(Consumer), whose event type the loader resolves by reflection in every published build of this line.
+need 37.0.0 The jar ships META-INF/services/world.thearchive.wdl.adapter.VersionAdapter and finds its adapter through it, which the loader lets a mod jar do in every published build of this line.
+need 37.0.0 WdlForge's display test advertises the ignore value IGNORESERVERONLY, which javac inlines as a string, the value the loader recognises in every published build of this line.
+need 37.0.0 WdlForgeClient registers a lambda as IIngameOverlay through OverlayRegistry.registerOverlayTop, so the loader must declare IIngameOverlay.render(ForgeIngameGui, PoseStack, float, int, int), which it does in every published build of this line.
+need 37.0.0 The jar names ForgeIngameGui only as the overlay lambda's parameter type and calls no member on it, and ForgeIngameGui extends Minecraft's Gui in every published build of this line.
+ref C net/minecraftforge/api/distmarker/Dist
+ref C net/minecraftforge/client/event/ClientPlayerNetworkEvent$LoggedInEvent
+ref C net/minecraftforge/client/event/ClientPlayerNetworkEvent$LoggedOutEvent
+ref C net/minecraftforge/client/event/GuiOpenEvent
+ref C net/minecraftforge/client/event/GuiScreenEvent$InitGuiEvent
+ref C net/minecraftforge/client/event/GuiScreenEvent$InitGuiEvent$Post
+ref C net/minecraftforge/client/event/RenderWorldLastEvent
+ref C net/minecraftforge/client/gui/ForgeIngameGui
+ref C net/minecraftforge/client/gui/IIngameOverlay
+ref C net/minecraftforge/client/gui/OverlayRegistry
+ref C net/minecraftforge/common/MinecraftForge
+ref C net/minecraftforge/event/TickEvent$ClientTickEvent
+ref C net/minecraftforge/event/TickEvent$Phase
+ref C net/minecraftforge/event/entity/player/PlayerInteractEvent$EntityInteract
+ref C net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock
+ref C net/minecraftforge/eventbus/api/EventPriority
+ref C net/minecraftforge/eventbus/api/IEventBus
+ref C net/minecraftforge/fml/IExtensionPoint$DisplayTest
+ref C net/minecraftforge/fml/ModContainer
+ref C net/minecraftforge/fml/ModList
+ref C net/minecraftforge/fml/ModLoadingContext
+ref C net/minecraftforge/fml/common/Mod
+ref C net/minecraftforge/fml/event/lifecycle/FMLClientSetupEvent
+ref C net/minecraftforge/fml/javafmlmod/FMLJavaModLoadingContext
+ref C net/minecraftforge/fml/loading/FMLEnvironment
+ref C net/minecraftforge/fml/loading/FMLPaths
+ref C net/minecraftforge/fmlclient/ConfigGuiHandler$ConfigGuiFactory
+ref C net/minecraftforge/fmlclient/registry/ClientRegistry
+ref C net/minecraftforge/forgespi/language/IModInfo
+ref F net/minecraftforge/api/distmarker/Dist CLIENT Lnet/minecraftforge/api/distmarker/Dist;
+ref F net/minecraftforge/common/MinecraftForge EVENT_BUS Lnet/minecraftforge/eventbus/api/IEventBus;
+ref F net/minecraftforge/event/TickEvent$ClientTickEvent phase Lnet/minecraftforge/event/TickEvent$Phase;
+ref F net/minecraftforge/event/TickEvent$Phase END Lnet/minecraftforge/event/TickEvent$Phase;
+ref F net/minecraftforge/eventbus/api/EventPriority LOWEST Lnet/minecraftforge/eventbus/api/EventPriority;
+ref F net/minecraftforge/fml/loading/FMLEnvironment dist Lnet/minecraftforge/api/distmarker/Dist;
+ref F net/minecraftforge/fml/loading/FMLPaths CONFIGDIR Lnet/minecraftforge/fml/loading/FMLPaths;
+ref M net/minecraftforge/client/event/ClientPlayerNetworkEvent$LoggedInEvent getNetworkManager ()Lnet/minecraft/network/Connection;
+ref M net/minecraftforge/client/event/GuiOpenEvent getGui ()Lnet/minecraft/client/gui/screens/Screen;
+ref M net/minecraftforge/client/event/GuiOpenEvent setGui (Lnet/minecraft/client/gui/screens/Screen;)V
+ref M net/minecraftforge/client/event/GuiScreenEvent$InitGuiEvent addWidget (Lnet/minecraft/client/gui/components/events/GuiEventListener;)V
+ref M net/minecraftforge/client/event/GuiScreenEvent$InitGuiEvent$Post getGui ()Lnet/minecraft/client/gui/screens/Screen;
+ref M net/minecraftforge/client/event/RenderWorldLastEvent getMatrixStack ()Lcom/mojang/blaze3d/vertex/PoseStack;
+ref M net/minecraftforge/client/gui/OverlayRegistry registerOverlayTop (Ljava/lang/String;Lnet/minecraftforge/client/gui/IIngameOverlay;)Lnet/minecraftforge/client/gui/IIngameOverlay;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$EntityInteract getPlayer ()Lnet/minecraft/world/entity/player/Player;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$EntityInteract getTarget ()Lnet/minecraft/world/entity/Entity;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$EntityInteract getWorld ()Lnet/minecraft/world/level/Level;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getHand ()Lnet/minecraft/world/InteractionHand;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getHitVec ()Lnet/minecraft/world/phys/BlockHitResult;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getPlayer ()Lnet/minecraft/world/entity/player/Player;
+ref M net/minecraftforge/event/entity/player/PlayerInteractEvent$RightClickBlock getWorld ()Lnet/minecraft/world/level/Level;
+ref M net/minecraftforge/eventbus/api/IEventBus addListener (Ljava/util/function/Consumer;)V
+ref M net/minecraftforge/eventbus/api/IEventBus addListener (Lnet/minecraftforge/eventbus/api/EventPriority;ZLjava/lang/Class;Ljava/util/function/Consumer;)V
+ref M net/minecraftforge/fml/IExtensionPoint$DisplayTest <init> (Ljava/util/function/Supplier;Ljava/util/function/BiPredicate;)V
+ref M net/minecraftforge/fml/ModContainer getModInfo ()Lnet/minecraftforge/forgespi/language/IModInfo;
+ref M net/minecraftforge/fml/ModList get ()Lnet/minecraftforge/fml/ModList;
+ref M net/minecraftforge/fml/ModList getModContainerById (Ljava/lang/String;)Ljava/util/Optional;
+ref M net/minecraftforge/fml/ModList isLoaded (Ljava/lang/String;)Z
+ref M net/minecraftforge/fml/ModLoadingContext get ()Lnet/minecraftforge/fml/ModLoadingContext;
+ref M net/minecraftforge/fml/ModLoadingContext registerExtensionPoint (Ljava/lang/Class;Ljava/util/function/Supplier;)V
+ref M net/minecraftforge/fml/event/lifecycle/FMLClientSetupEvent enqueueWork (Ljava/lang/Runnable;)Ljava/util/concurrent/CompletableFuture;
+ref M net/minecraftforge/fml/javafmlmod/FMLJavaModLoadingContext get ()Lnet/minecraftforge/fml/javafmlmod/FMLJavaModLoadingContext;
+ref M net/minecraftforge/fml/javafmlmod/FMLJavaModLoadingContext getModEventBus ()Lnet/minecraftforge/eventbus/api/IEventBus;
+ref M net/minecraftforge/fml/loading/FMLPaths get ()Ljava/nio/file/Path;
+ref M net/minecraftforge/fmlclient/ConfigGuiHandler$ConfigGuiFactory <init> (Ljava/util/function/BiFunction;)V
+ref M net/minecraftforge/fmlclient/registry/ClientRegistry registerKeyBinding (Lnet/minecraft/client/KeyMapping;)V
+ref M net/minecraftforge/forgespi/language/IModInfo getVersion ()Lorg/apache/maven/artifact/versioning/ArtifactVersion;
