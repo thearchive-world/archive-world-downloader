@@ -33,7 +33,7 @@ import world.thearchive.wdl.client.WdlKeyBinds;
         // A dedicated server skips this mod before constructing it, so the constructor may build client types.
         clientSideOnly = true,
         // The floor repeats forge_version_min, which an annotation cannot read; checkForgeFloor compares the two.
-        dependencies = "required-after:forge@[14.23.5.2768,);", acceptedMinecraftVersions = "[1.12.2]")
+        dependencies = "required-after:forge@[14.23.5.2779,);", acceptedMinecraftVersions = "[1.12.2]")
 public final class WdlForge {
     private boolean teeConnected;
 
