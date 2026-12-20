@@ -92,3 +92,8 @@ fabric/build.gradle.kts
 # XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; it has published none for
 # 26.4, so 26.4 pins the 26.3 artifact as a compile-only stand-in.
 neoforge/build.gradle.kts
+
+# Minecraft 26.3's NeoForge floor record, derived from this version's shipped jar.
+neoforge/loader-floor.txt
+# Minecraft 26.3's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
