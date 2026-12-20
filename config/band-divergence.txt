@@ -268,3 +268,8 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlStayPutRemovalT
 # Minecraft ships JSpecify from 1.21.11 on, so 1.21.11 and dev hold the catalog's jspecify at the release it ships;
 # 1.21.10's Minecraft ships none, so the catalog moves jspecify to its newest release.
 gradle/libs.versions.toml
+
+# Minecraft 1.21.10's NeoForge floor record, derived from this version's shipped jar.
+neoforge/loader-floor.txt
+# Minecraft 1.21.10's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
