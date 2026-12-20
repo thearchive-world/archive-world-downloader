@@ -760,7 +760,7 @@ forge/src/main/java/world/thearchive/wdl/forge/ForgeMountMenuReader.java
 
 # Added, absent from dev: the mods-list config-screen hook below the Forge 25 ExtensionPoint floor. Legacy FML
 # instantiates the IModGuiFactory the @Mod guiFactory attribute names and enables the mods-list config button only for a
-# factory whose hasConfigGui answers true, where 1.13.2 registers ExtensionPoint.CONFIGGUIFACTORY from WdlForge itself;
+# factory whose hasConfigGui answers true, where 1.13.2 registers ExtensionPoint.CONFIGGUIFACTORY from WdlForgeClient;
 # Forge 13.20's IModGuiFactory still declares the mainConfigGuiClass and getHandlerFor that Forge 14.23 drops, answered
 # with null as FML's own DefaultGuiFactory does.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeConfigGuiFactory.java
