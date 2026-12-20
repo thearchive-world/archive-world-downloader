@@ -216,13 +216,9 @@ abstract class CheckSeargeSurface : DefaultTask() {
     abstract val seargeOracleFile: RegularFileProperty
 
     @get:Input
-    abstract val excludedEntryText: Property<String>
-
-    @get:Input
     abstract val expectClean: Property<Boolean>
 
     init {
-        excludedEntryText.convention("")
         expectClean.convention(true)
     }
 
@@ -258,7 +254,6 @@ abstract class CheckSeargeSurface : DefaultTask() {
         val oracle = parseSeargeOracle(seargeOracleFile.get().asFile)
         val mcName = Regex("net/minecraft/[A-Za-z0-9_/\$]+")
         val seargeLiteral = Regex("(?:field|func)_[0-9]+_[A-Za-z0-9_$]+")
-        val exclude = excludedEntryText.get()
 
         val parseFailures = ArrayList<String>()
         val leaks = ArrayList<String>()
@@ -270,7 +265,7 @@ abstract class CheckSeargeSurface : DefaultTask() {
         ZipInputStream(jarToScan.get().asFile.inputStream().buffered()).use { zin ->
             var entry = zin.nextEntry
             while (entry != null) {
-                if (entry.name.endsWith(".class") && (exclude.isEmpty() || !entry.name.contains(exclude))) {
+                if (entry.name.endsWith(".class")) {
                     val bytes = zin.readBytes()
                     val annotated = ArrayList<Pair<String, String?>>()
                     val literals = ArrayList<String>()
@@ -404,12 +399,6 @@ val checkShipJar = tasks.register<CheckSeargeSurface>("checkShipJar") {
     dependsOn(modJar)
     jarToScan.set(modJar.flatMap { it.archiveFile })
     seargeOracleFile.set(extractSeargeOracle.flatMap { it.joinedTsrg })
-}
-
-tasks.register("checkReobf") {
-    group = "verification"
-    description = "Alias onto checkShipJar's arm (b) positive reference scan; a wrong Minecraft reference cannot compile under Unimined."
-    dependsOn(checkShipJar)
 }
 
 // Inverted meta-test (expectClean = false): scans the reobftest fixture unfiltered, where the bogus searge literal is a
@@ -547,7 +536,7 @@ val checkAcceptedMinecraftVersions = tasks.register("checkAcceptedMinecraftVersi
 }
 
 tasks.named("check") {
-    dependsOn("checkReobf", checkShipJar, checkReobfNegative, checkForgeFloor, checkAcceptedMinecraftVersions)
+    dependsOn(checkShipJar, checkReobfNegative, checkForgeFloor, checkAcceptedMinecraftVersions)
 }
 
 registerVerifyProductionJar("modJar")
