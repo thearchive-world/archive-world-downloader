@@ -440,9 +440,11 @@ abstract class CheckSeargeSurface : DefaultTask() {
         if (classes.size != expectedClasses || members.size != expectedMembers) {
             throw GradleException(
                 "$name: the searge oracle parsed to ${classes.size} class(es) and ${members.size} member id(s), "
-                    + "but ${srg.name} for this band pins $expectedClasses and $expectedMembers. Too few means "
-                    + "the reader is not reading SRG v1 at all; too many means it is harvesting the obfuscated "
-                    + "column or the trailing descriptor, which would let a wrong searge literal ship green."
+                    + "but ${srg.name} for this band pins $expectedClasses and $expectedMembers. Another version's "
+                    + "file misses them in either direction; with this band's file, too few means the reader is not "
+                    + "reading this file's SRG v1 records or columns (a TSRG reader, or the obfuscated column or the "
+                    + "trailing descriptor read as the searge one); too many means it keys records on their token "
+                    + "count or keeps names that are not searge ids."
             )
         }
         return SeargeOracle(classes, members)
