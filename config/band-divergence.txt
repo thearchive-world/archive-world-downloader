@@ -105,3 +105,8 @@ neoforge/src/main/resources/META-INF/accesstransformer.cfg
 # Deleted on 26.2: vanilla has no blocks_motion_in_heightmap tags before 26.3, so the heightmap predicates are
 # Heightmap.Types.isOpaque() in code and there is no tag loader to test.
 common/src/test/java/world/thearchive/wdl/adapter/impl/VanillaBlockTagsTest.java
+
+# Minecraft 26.2's NeoForge floor record, derived from this version's shipped jar.
+neoforge/loader-floor.txt
+# Minecraft 26.2's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
