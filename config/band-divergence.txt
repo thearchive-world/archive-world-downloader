@@ -1135,3 +1135,8 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/DespawningMobsTest.java
 # 1.14.4's ItemEntity has no areMergable (its merge test is the private merge(ItemEntity)), so the test asks the game's
 # own merge by reflection on two headless item entities.
 common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
+
+# Minecraft 1.14.4's Forge floor record, derived from this version's shipped jar.
+forge/loader-floor.txt
+# Minecraft 1.14.4's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt

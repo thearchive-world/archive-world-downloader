@@ -1,0 +1,21 @@
+# :fabric on Minecraft 1.14.4; re-derive with ./gradlew :fabric:deriveLoaderFloor
+floor 0.12.0
+before 0.11.7
+need 0.4.0 fabric.mod.json is schemaVersion 1 with client and modmenu entrypoints, environment client and depends ranges written with >=, ~ and *, which Loader parses from this build
+need 0.4.0 WdlFabricClient implements ClientModInitializer.onInitializeClient() and every entrypoint class has a public no-argument constructor, which Loader calls for the client entrypoint and its default language adapter uses from this build
+need 0.4.0 wdl.mixins.json, listed under mixins, sets compatibilityLevel JAVA_8 and injectors.defaultRequire with no refmap or minVersion, and its mixins use @Inject at HEAD and TAIL and @Accessor, all of which the Mixin that Loader bundles reads from this build
+need 0.11.0 fabric.mod.json depends on java, which Loader provides as a built-in mod from this build
+need 0.12.0 fabric.mod.json names wdl.accesswidener, whose header declares format v2, which the access widener reader Loader bundles accepts from this build, earlier builds reading only v1
+need 0.6.1 fabric-api 0.28.5+1.14 depends on fabricloader >=0.6.1
+ref C net/fabricmc/api/ClientModInitializer
+ref C net/fabricmc/loader/api/FabricLoader
+ref C net/fabricmc/loader/api/ModContainer
+ref C net/fabricmc/loader/api/Version
+ref C net/fabricmc/loader/api/metadata/ModMetadata
+ref M net/fabricmc/loader/api/FabricLoader getConfigDir ()Ljava/nio/file/Path;
+ref M net/fabricmc/loader/api/FabricLoader getInstance ()Lnet/fabricmc/loader/api/FabricLoader;
+ref M net/fabricmc/loader/api/FabricLoader getModContainer (Ljava/lang/String;)Ljava/util/Optional;
+ref M net/fabricmc/loader/api/FabricLoader isModLoaded (Ljava/lang/String;)Z
+ref M net/fabricmc/loader/api/ModContainer getMetadata ()Lnet/fabricmc/loader/api/metadata/ModMetadata;
+ref M net/fabricmc/loader/api/Version getFriendlyString ()Ljava/lang/String;
+ref M net/fabricmc/loader/api/metadata/ModMetadata getVersion ()Lnet/fabricmc/loader/api/Version;
