@@ -162,7 +162,7 @@ val convertLang = tasks.register<ConvertLangToProperties>("convertLang") {
 
 val reobfFixtureJar = tasks.register<Jar>("reobfFixtureJar") {
     group = "build"
-    description = "Packages the reobftest fixture's class output for checkShipJar and checkReobfNegative to scan."
+    description = "Packages the reobftest fixtures: offenders each arm of the searge scan must flag, and a real searge id it must leave unflagged."
     archiveBaseName.set("reobftest-fixture")
     destinationDirectory.set(layout.buildDirectory.dir("reobf"))
     from(sourceSets["reobftest"].output)
@@ -216,10 +216,10 @@ abstract class CheckSeargeSurface : DefaultTask() {
     abstract val seargeOracleFile: RegularFileProperty
 
     @get:Input
-    abstract val expectClean: Property<Boolean>
+    abstract val expectedOffenders: SetProperty<String>
 
     init {
-        expectClean.convention(true)
+        expectedOffenders.convention(emptySet())
     }
 
     // A member of this task class rather than a script-level function: a script-level helper closes over the implicit
@@ -255,9 +255,9 @@ abstract class CheckSeargeSurface : DefaultTask() {
         val mcName = Regex("net/minecraft/[A-Za-z0-9_/\$]+")
         val seargeLiteral = Regex("(?:field|func)_[0-9]+_[A-Za-z0-9_$]+")
 
-        val parseFailures = ArrayList<String>()
-        val leaks = ArrayList<String>()
-        val badLiterals = ArrayList<String>()
+        val parseFailures = LinkedHashMap<String, String>()
+        val leaks = LinkedHashMap<String, String>()
+        val badLiterals = LinkedHashMap<String, String>()
         var classes = 0
         var annotatedMembers = 0
         var literalsSeen = 0
@@ -333,7 +333,7 @@ abstract class CheckSeargeSurface : DefaultTask() {
                             0,
                         )
                     } catch (t: Throwable) {
-                        parseFailures.add("(a) ${entry.name} failed to parse: ${t.message}")
+                        parseFailures["(a) ${entry.name}"] = "(a) ${entry.name} failed to parse: ${t.message}"
                         parsed = false
                     }
                     if (parsed) {
@@ -343,10 +343,9 @@ abstract class CheckSeargeSurface : DefaultTask() {
                             for (text in listOfNotNull(descriptor, signature)) {
                                 for (match in mcName.findAll(text)) {
                                     if (!oracle.classes.contains(match.value)) {
-                                        leaks.add(
-                                            "(b) ${entry.name}: TYPE_USE-annotated member carries unknown "
-                                                + "net/minecraft name ${match.value}"
-                                        )
+                                        leaks["(b) ${entry.name} ${match.value}"] =
+                                            "(b) ${entry.name}: TYPE_USE-annotated member carries unknown " +
+                                                "net/minecraft name ${match.value}"
                                     }
                                 }
                             }
@@ -354,9 +353,8 @@ abstract class CheckSeargeSurface : DefaultTask() {
                         for (literal in literals) {
                             literalsSeen++
                             if (!oracle.members.contains(literal)) {
-                                badLiterals.add(
+                                badLiterals["(c) ${entry.name} $literal"] =
                                     "(c) ${entry.name}: string literal \"$literal\" is not a valid searge member id"
-                                )
                             }
                         }
                     }
@@ -365,29 +363,28 @@ abstract class CheckSeargeSurface : DefaultTask() {
             }
         }
 
+        val found = parseFailures + leaks + badLiterals
+
         val scanned = jarToScan.get().asFile.name
-        val offenders = parseFailures + leaks + badLiterals
-        if (expectClean.get()) {
-            if (offenders.isNotEmpty()) {
-                throw GradleException(
-                    "$name: ${offenders.size} offender(s) in $scanned:\n" + offenders.joinToString("\n")
-                )
-            }
+        val expected = expectedOffenders.get()
+        val differences = expected.filter { it !in found }.map { "expected but not found: $it" } +
+            found.filterKeys { it !in expected }.values.map { "found but not expected: $it" }
+        if (differences.isNotEmpty()) {
+            throw GradleException(
+                "$name: ${differences.size} difference(s) from the expected offenders in $scanned:\n"
+                    + differences.joinToString("\n")
+            )
+        }
+        if (expected.isEmpty()) {
             logger.lifecycle(
                 "$name: $scanned healthy; $classes class(es) parsed (arm a); arm (b) scanned $annotatedMembers "
                     + "TYPE_USE-annotated member descriptor(s); arm (c) scanned $literalsSeen searge-shaped "
                     + "string constant(s), all resolved against the pinned oracle"
             )
         } else {
-            if (offenders.isEmpty()) {
-                throw GradleException(
-                    "$name: expected the gate to fire on $scanned but found no offenders; a gate never seen "
-                        + "to fire is not trusted"
-                )
-            }
             logger.lifecycle(
-                "$name: gate fired as required on $scanned; ${offenders.size} offender(s):\n"
-                    + offenders.joinToString("\n")
+                "$name: $scanned yields exactly the ${expected.size} expected offender(s):\n"
+                    + found.values.joinToString("\n")
             )
         }
     }
@@ -401,17 +398,23 @@ val checkShipJar = tasks.register<CheckSeargeSurface>("checkShipJar") {
     seargeOracleFile.set(extractSeargeOracle.flatMap { it.joinedTsrg })
 }
 
-// Inverted meta-test (expectClean = false): scans the reobftest fixture unfiltered, where the bogus searge literal is a
-// permanent, known offender, and passes when the scan finds it (proof arm (c) fires); it fails if the scan comes back
-// clean, meaning the detector itself regressed. Belongs in check for exactly that reason: it is green whenever the gate
-// works and red only on a real regression, the same as any other check.
+// The scan of the fixtures must find exactly the expected offenders, at least one per arm, so an arm that goes silent,
+// fires on other input or has its test inverted fails this task.
 val checkReobfNegative = tasks.register<CheckSeargeSurface>("checkReobfNegative") {
     group = "verification"
-    description = "Proves the arm (c) scan fires: passes when it flags the fixture's bogus searge literal, fails if the detector misses it."
+    description = "Proves the three arms of the searge scan fire: fails unless the scan of the fixture jar finds exactly its expected arm (a), (b) and (c) offenders."
     dependsOn(reobfFixtureJar)
     jarToScan.set(reobfFixtureJar.flatMap { it.archiveFile })
     seargeOracleFile.set(extractSeargeOracle.flatMap { it.joinedTsrg })
-    expectClean.set(false)
+    expectedOffenders.set(
+        setOf(
+            "(a) world/thearchive/wdl/reobftest/NotAClass.class",
+            "(b) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class net/minecraft/wdlfixture/AbsentFieldType",
+            "(b) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class net/minecraft/wdlfixture/AbsentReturnType",
+            "(c) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class field_00000000_zz",
+            "(c) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class func_00000000_zz",
+        )
+    )
 }
 
 // The Forge runtime floor is written twice and no compiler sees both: forge_version_min in gradle.properties is the
