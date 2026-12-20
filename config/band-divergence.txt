@@ -1544,3 +1544,6 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
 # through the Optional, and counts an absent value, a stack of zero and a stack of an item the client does not know as
 # emptied, and neither an int nor an enderman's carried block (an Optional too).
 common/src/test/java/world/thearchive/wdl/adapter/impl/ItemKeysTest.java
+
+# Minecraft 1.10.2's Forge floor record, derived from this version's shipped jar.
+forge/loader-floor.txt
