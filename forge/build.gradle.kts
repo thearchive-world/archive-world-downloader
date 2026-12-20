@@ -11,6 +11,7 @@ import org.objectweb.asm.TypePath
 import org.objectweb.asm.commons.ClassRemapper
 import org.objectweb.asm.commons.Remapper
 import wdl.buildlogic.LoaderEra
+import wdl.buildlogic.registerCheckLoaderFloor
 import wdl.buildlogic.registerDeriveLoaderFloor
 import wdl.buildlogic.registerVerifyProductionJar
 import xyz.wagyourtail.unimined.mapping.Namespace
@@ -568,13 +569,16 @@ tasks.named("check") {
 }
 
 registerVerifyProductionJar("modJar")
+val loaderPackages = listOf("net/minecraftforge/", "cpw/mods/")
+val shippedJar = modJar.flatMap { it.archiveFile }
 registerDeriveLoaderFloor(
     LoaderEra.FORGE,
     "forge_version_min",
-    listOf("net/minecraftforge/", "cpw/mods/"),
-    modJar.flatMap { it.archiveFile },
+    loaderPackages,
+    shippedJar,
     layout.file(provider { unimined.minecrafts.getValue(sourceSets["main"]).getMinecraft(Namespace("searge")).toFile() }),
 )
+registerCheckLoaderFloor("forge_version_min", loaderPackages, shippedJar)
 
 // There is no github block: the release workflow funnels every band's jars into one shared GitHub release with gh.
 publishMods {
