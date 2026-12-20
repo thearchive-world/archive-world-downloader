@@ -7,8 +7,9 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 
-// Negative reobf fixture. Its compiled bytecode carries MCP member names in the constant pool (putString, putInt, down
-// and the field RayTraceResult.type), where a reobfuscated class carries searge ids.
+// Negative reobf fixture. Its compiled bytecode carries MCP member names in the constant pool (putString, putInt, down,
+// getX and the field RayTraceResult.type), where a reobfuscated class carries searge ids. getX is declared on Vec3i,
+// BlockPos's superclass, so the scan finds it only by walking the superclasses.
 public final class ReobfNegativeFixture {
     private ReobfNegativeFixture() {}
 
@@ -22,5 +23,9 @@ public final class ReobfNegativeFixture {
 
     public static Object leakField(RayTraceResult hit) {
         return hit.type;
+    }
+
+    public static int inheritedMember(BlockPos pos) {
+        return pos.getX();
     }
 }

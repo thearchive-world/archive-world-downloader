@@ -187,7 +187,11 @@ abstract class CheckReobf : DefaultTask() {
     abstract val minecraftClasspath: ConfigurableFileCollection
 
     @get:Input
-    abstract val expectClean: Property<Boolean>
+    abstract val expectedOffenders: SetProperty<String>
+
+    init {
+        expectedOffenders.convention(emptySet())
+    }
 
     @TaskAction
     fun check() {
@@ -324,10 +328,10 @@ abstract class CheckReobf : DefaultTask() {
             return false
         }
 
-        val offenders = ArrayList<String>()
+        val found = LinkedHashMap<String, String>()
         for (ref in classRefs.toSortedSet()) {
             if (isMinecraft(ref) && !validSrgClasses.contains(ref)) {
-                offenders.add("(a) unknown net/minecraft class name (not a valid 1.13.2 SRG class): $ref")
+                found["(a) $ref"] = "(a) unknown net/minecraft class name (not a valid 1.13.2 SRG class): $ref"
             }
         }
         val seenMembers = HashSet<String>()
@@ -338,7 +342,8 @@ abstract class CheckReobf : DefaultTask() {
             if (!isMinecraft(owner) || name == "<init>" || name == "<clinit>" || validSrgMembers.contains(name)) {
                 continue
             }
-            if (!seenMembers.add("$owner.$name$descriptor")) {
+            val memberId = "$owner.$name$descriptor"
+            if (!seenMembers.add(memberId)) {
                 continue
             }
             // A method descriptor starts with '(' (memberRefs mixes methods and fields); a field carries a plain type
@@ -347,31 +352,29 @@ abstract class CheckReobf : DefaultTask() {
             if (!mcDeclaresMember(owner, name, descriptor, isMethod)) {
                 continue
             }
-            offenders.add("(b) member did not reobfuscate to a searge id: $owner.$name$descriptor")
+            found["(b) $memberId"] = "(b) member did not reobfuscate to a searge id: $memberId"
         }
 
         val scanned = jarToScan.get().asFile.name
-        if (expectClean.get()) {
-            if (offenders.isNotEmpty()) {
-                throw GradleException(
-                    "checkReobf: ${offenders.size} offender(s) in $scanned:\n" + offenders.joinToString("\n")
-                )
-            }
+        val expected = expectedOffenders.get()
+        val differences = expected.filter { it !in found }.map { "expected but not found: $it" } +
+            found.filterKeys { it !in expected }.values.map { "found but not expected: $it" }
+        if (differences.isNotEmpty()) {
+            throw GradleException(
+                "$name: ${differences.size} difference(s) from the expected offenders in $scanned:\n"
+                    + differences.joinToString("\n")
+            )
+        }
+        if (expected.isEmpty()) {
             val mcRefs = classRefs.count { isMinecraft(it) }
             logger.lifecycle(
-                "checkReobf: $scanned clean; $mcRefs net/minecraft class refs all valid 1.13.2 SRG, "
+                "$name: $scanned clean; $mcRefs net/minecraft class refs all valid 1.13.2 SRG, "
                     + "every net/minecraft member reobfuscated to a searge id"
             )
         } else {
-            if (offenders.isEmpty()) {
-                throw GradleException(
-                    "checkReobfNegative: expected the gate to FIRE on $scanned but found no offenders; "
-                        + "a gate never seen to fire is not trusted"
-                )
-            }
             logger.lifecycle(
-                "checkReobfNegative: gate fired as required on $scanned; ${offenders.size} offender(s), e.g.\n"
-                    + offenders.take(8).joinToString("\n")
+                "$name: $scanned yields exactly the ${expected.size} expected offender(s):\n"
+                    + found.values.joinToString("\n")
             )
         }
     }
@@ -379,7 +382,7 @@ abstract class CheckReobf : DefaultTask() {
 
 val reobfFixtureJar = tasks.register<Jar>("reobfFixtureJar") {
     group = "build"
-    description = "Packages the reobftest fixture's MCP-named class output for checkReobfNegative to scan."
+    description = "Packages the reobftest fixtures: classes that call vanilla Minecraft by MCP names, and a net/minecraft package absent from joined.tsrg."
     archiveBaseName.set("reobftest-fixture")
     destinationDirectory.set(layout.buildDirectory.dir("reobf"))
     from(reobftest.output)
@@ -391,16 +394,24 @@ tasks.register<CheckReobf>("checkReobf") {
     jarToScan.set(remapJar.flatMap { it.archiveFile })
     srgClassSource.set(extractSeargeOracle.flatMap { it.joinedTsrg })
     minecraftClasspath.from(vanillaMinecraft)
-    expectClean.set(true)
 }
 
 tasks.register<CheckReobf>("checkReobfNegative") {
     group = "verification"
-    description = "Proves checkReobf fires: scans the un-reobfuscated (MCP-named) fixture jar; the build fails if the gate does NOT flag it."
+    description = "Proves both arms of checkReobf fire: fails unless the scan of the MCP-named fixture jar finds exactly its expected arm (a) and arm (b) offenders."
     jarToScan.set(reobfFixtureJar.flatMap { it.archiveFile })
     srgClassSource.set(extractSeargeOracle.flatMap { it.joinedTsrg })
     minecraftClasspath.from(vanillaMinecraft)
-    expectClean.set(false)
+    expectedOffenders.set(
+        setOf(
+            "(a) net/minecraft/wdlfixture/package-info",
+            "(b) net/minecraft/nbt/NBTTagCompound.putInt(Ljava/lang/String;I)V",
+            "(b) net/minecraft/nbt/NBTTagCompound.putString(Ljava/lang/String;Ljava/lang/String;)V",
+            "(b) net/minecraft/util/math/BlockPos.down()Lnet/minecraft/util/math/BlockPos;",
+            "(b) net/minecraft/util/math/BlockPos.getX()I",
+            "(b) net/minecraft/util/math/RayTraceResult.typeLnet/minecraft/util/math/RayTraceResult\$Type;",
+        )
+    )
 }
 
 // Ship the license inside the jar: GPL-3.0 section 4, which LGPL-3.0 incorporates, asks that every recipient get a copy
