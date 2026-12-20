@@ -275,3 +275,8 @@ common/src/test/java/world/thearchive/wdl/PitestAllowlistEnrollmentTest.java
 # hopper minecart that spawns or is seeded rolling waits for its first full position before it is entered in the cart
 # index; from 1.21 the packet carries that base.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketAccumulator.java
+
+# Minecraft 1.20.6's NeoForge floor record, derived from this version's shipped jar.
+neoforge/loader-floor.txt
+# Minecraft 1.20.6's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
