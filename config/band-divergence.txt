@@ -514,3 +514,8 @@ common/src/test/java/world/thearchive/wdl/adapter/ShoulderWatchTest.java
 # Deleted. Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download
 # needs no shoulder watch.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkShoulderParrotTest.java
+
+# Minecraft 1.21.8's NeoForge floor record, derived from this version's shipped jar.
+neoforge/loader-floor.txt
+# Minecraft 1.21.8's Fabric Loader floor record, derived from this version's shipped jar.
+fabric/loader-floor.txt
