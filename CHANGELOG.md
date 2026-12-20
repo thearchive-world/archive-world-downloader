@@ -6,6 +6,23 @@ The release pipeline ships the section whose heading matches the release version
 `<version>` is the mod_version core) as the notes on Modrinth, CurseForge, and the GitHub release. Write each
 version's notes here before tagging; a release with no matching section fails rather than shipping empty notes.
 
+## 1.5.0
+
+### Changed
+
+- Minecraft 1.20.6 with Fabric: the mod now runs on Fabric Loader 0.15.6 or newer.
+- Minecraft 1.20.4 with NeoForge: the mod now needs NeoForge 20.4.45-beta or newer.
+- Minecraft 1.18.2 with Forge: the mod now needs Forge 40.1.67 or newer.
+- Minecraft 1.14.4 with Forge: the mod now needs Forge 28.0.81 or newer. On an older Forge you get an update message instead of a crash.
+- Minecraft 1.13.2 with Forge: the mod now needs Forge 25.0.107 or newer.
+- Minecraft 1.12.2 with Forge: the mod now needs Forge 14.23.5.2779 or newer.
+- Minecraft 1.11.2 with Forge: the mod now needs Forge 13.20.0.2311 or newer.
+- Minecraft 1.10.2 with Forge: the mod now needs Forge 12.18.2.2179 or newer.
+
+### Fixed
+
+- Minecraft 1.13.2 to 1.20.2 with Forge: the server list no longer marks servers without the mod as incompatible.
+
 ## 1.4.0
 
 ### Added
