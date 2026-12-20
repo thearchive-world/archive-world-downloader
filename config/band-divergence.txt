@@ -1305,3 +1305,6 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/NamedMobPersistenceTest.j
 
 # 1.14.4's file on the MCP names 1.13.2 compiles against: it names InventoryPlayer, ItemStack, Items and NBTTagCompound.
 common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerSinkImplTest.java
+
+# Minecraft 1.13.2's Forge floor record, derived from this version's shipped jar.
+forge/loader-floor.txt
