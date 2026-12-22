@@ -210,8 +210,8 @@ tasks.named("assemble") {
     dependsOn(modJar)
 }
 
-// The @Nullable's own descriptor is org.jspecify.*, never net/minecraft, so the load-bearing name is the annotated
-// member's descriptor.
+// The @Nullable's own descriptor is org.jspecify.*, never net/minecraft, so the load-bearing name is in the annotated
+// member's descriptor or generic signature.
 abstract class CheckSeargeSurface : DefaultTask() {
     @get:InputFile
     abstract val jarToScan: RegularFileProperty
@@ -442,6 +442,8 @@ val checkReobfNegative = tasks.register<CheckSeargeSurface>("checkReobfNegative"
             "(a) world/thearchive/wdl/reobftest/NotAClass.class",
             "(b) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class net/minecraft/wdlfixture/AbsentFieldType",
             "(b) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class net/minecraft/wdlfixture/AbsentReturnType",
+            "(b) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class "
+                + "net/minecraft/wdlfixture/AbsentSignatureType",
             "(c) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class field_00000000_zz",
             "(c) world/thearchive/wdl/reobftest/ReobfNegativeFixture.class func_00000000_zz",
         )

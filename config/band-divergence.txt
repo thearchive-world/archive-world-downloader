@@ -859,15 +859,15 @@ forge/src/reobftest/**
 
 # Absent from dev, which ships no Forge: the Forge build, at 1.12.2 provisioning Forge 14.23 through Unimined's
 # minecraftForge loader and reobfuscating with Unimined's remapJar, as 1.13.2's does. Against 1.13.2's, which writes
-# Unimined an MCP-named access transformer and scans the reobfuscated jar in checkReobf, it has neither; it converts
-# the lang catalog to .lang, gates forge_version_min in checkForgeFloor, and holds WdlForge's
-# acceptedMinecraftVersions to minecraft_version in checkAcceptedMinecraftVersions, since 1.13.2's mods.toml writes
-# the range from the property. Its checkShipJar also holds the searge-shaped string literals to the pinned mcp_config,
-# whose class and member counts the script pins, as the Forge classes read Minecraft fields reflectively by searge
-# name. It expands the version into mcmod.info rather than META-INF/mods.toml, derives the loader floor as
-# LEGACY_FORGE, compiles against the JourneyMap API, which has no build for Minecraft 1.13, and names none of the
-# eventbus, forgespi and maven-artifact dependencies 1.13.2's does. It also raises javac's error limit (-Xmaxerrs),
-# which 1.13.2's does not.
+# Unimined an MCP-named access transformer and scans the reobfuscated jar in checkReobf, it has neither; it converts the
+# lang catalog to .lang, gates forge_version_min in checkForgeFloor, and holds WdlForge's acceptedMinecraftVersions to
+# minecraft_version in checkAcceptedMinecraftVersions, since 1.13.2's mods.toml writes the range from the property. Its
+# checkShipJar, a task 1.13.2's does not have, fails on a class that does not parse, and holds the types of
+# TYPE_USE-annotated members and the searge-shaped string literals to the pinned mcp_config, the literals because the
+# Forge classes read Minecraft fields reflectively by searge name. It expands the version into mcmod.info rather than
+# META-INF/mods.toml, derives the loader floor as LEGACY_FORGE, compiles against the JourneyMap API, which has no build
+# for Minecraft 1.13, and names none of the eventbus, forgespi and maven-artifact dependencies 1.13.2's does. It also
+# raises javac's error limit (-Xmaxerrs), which 1.13.2's does not.
 forge/build.gradle.kts
 
 # Deleted: the whole Fabric tree (the loader entry points, the platform bridge, the loader metadata and the gametest
