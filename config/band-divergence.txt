@@ -167,7 +167,7 @@ common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 
 # Below the 1.21 update Util.OS has no openPath(Path), so the open-folder affordances call openFile(File). Below 1.20.5
 # ObjectSelectionList.Entry has no mouseClicked override, so a clicked row returns false and the list's
-# setFocused-driven selection never fires (1.20.5 and above override it to return true), so the download row overrides
+# setFocused-driven selection never fires (1.20.5 adds an override that returns true), so the download row overrides
 # mouseClicked to select itself; and below 1.20.5 getScrollbarPosition is a fixed width/2 + 124 that ignores x0 and the
 # row width, so the list follows 1.20.5 and above and derives it from the row right edge, restoring hover and clicks on
 # the right of a row. Below 1.20.3 AbstractSelectionList takes a six-argument (top, bottom, itemHeight) constructor and
@@ -184,9 +184,9 @@ common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 # check.
 common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 
-# Pre-1.21 JourneyMap (the journeymap_api_coordinate pin 1.20.2-1.9) bundles the older 1.9 API generation
-# (journeymap.client.api), so this plugin binds the @ClientPlugin annotation and the IClientPlugin.onEvent push model
-# rather than the journeymap.api.v2 forms.
+# The JourneyMap API that 1.20.2 builds against (the journeymap_api_coordinate pin 1.20.2-1.9) is the older 1.9
+# generation (journeymap.client.api), so this plugin binds the @ClientPlugin annotation and the IClientPlugin.onEvent
+# push model rather than the journeymap.api.v2 forms.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.java
 
 # The overlay driver binds the 1.9 JourneyMap API: it subscribes the mapping events through IClientAPI.subscribe and
@@ -213,9 +213,11 @@ common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelity.java
 
 # Below the 1.21 update a captured jukebox carries the pre-JukeboxSongPlayer playing flag (IsPlaying) rather than the
 # ticks_since_song_started sidecar, so these merge fixtures and assertions use that key. Below 1.20.5 a beehive block
-# entity's occupants key is still Bees (capitalized), the pre-lowercasing form, and vanilla's
-# JukeboxBlockEntity.saveAdditional always writes RecordStartTick/TickCount, so the jukebox fixture carries those too;
-# the beehive fixture goes through the unchecked malformedChunkTagWith instead of the fidelity-checked chunkTagWith.
+# entity's occupants key is still Bees (capitalized), the pre-lowercasing form. The jukebox fixture also sets
+# RecordStartTick and TickCount, which the jukebox's saved shape already carries at 1.20.2 and 1.20.6 alike, and the
+# beehive fixtures go through the unchecked malformedChunkTagWith instead of the fidelity-checked chunkTagWith; no
+# Minecraft difference is known to call for either. Below 1.20.3 there is no crafter, so the open-time state tests use
+# the brewing stand's BrewTime and Fuel, and the crafter's own rewrite test and content assertion are dropped.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkMergeTest.java
 
 # Below the 1.21 update a captured jukebox is marked playing via IsPlaying rather than the ticks_since_song_started
@@ -246,9 +248,10 @@ common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 # through WorldPaths rather than constructing one directly.
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.java
 
-# Below 1.20.5 there is no SimpleRegionStorage, so the prior-write and read-back open the vanilla IOWorker
-# through WorldPaths rather than constructing one directly. Below 1.20.5 there are no item components either, so
-# the placed shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER.
+# Below 1.20.5 there is no SimpleRegionStorage, so the prior-write and read-back open the vanilla IOWorker through
+# WorldPaths rather than constructing one directly. Below 1.20.5 there are no item components either, so the placed
+# shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER. Below 1.20.3
+# there is no crafter, so the three tests that open one are dropped.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla
@@ -294,7 +297,8 @@ common/src/test/java/world/thearchive/wdl/adapter/PriorPlayerReadRoundTripTest.j
 
 # Below 1.20.5 RegistryAccess has no createSerializationContext, so the ops are built via
 # RegistryOps.create(NbtOps.INSTANCE, registries); its DataResult.getOrThrow also takes (boolean, Consumer<String>),
-# not the no-argument form. Below 1.20.3 NbtIo.readCompressed takes a File with no NbtAccounter argument.
+# not the no-argument form. Below 1.20.3 NbtIo's compressed read and write take a File, not a Path, and readCompressed
+# takes no NbtAccounter.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatRoundTripTest.java
 
 # The pinned java_version 17 rejects an unconditional instanceof pattern (holder.get("Xp") instanceof Tag, the
@@ -333,7 +337,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ContainerMergeRoundTripTest.ja
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerRecaptureSynergyTest.java
 
-# Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
+# Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument. Below 1.20.3 there is no crafter, so the two
+# state-key tests merge into a brewing stand, and the one whose holder carries no state keys checks that the stand's
+# own BrewTime and Fuel stay, rather than a crafter's disabled_slots and triggered.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
 
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
@@ -390,15 +396,17 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantStashMergeTest.java
 # vanilla's own readAdditionalSaveData rather than counting what came back. Its two cases are the two chest widths a
 # captured mount can carry: getInventorySize is a flat 17 for a chested donkey or mule rather than anything read off
 # getInventoryColumns, while Llama overrides it with 2 + 3 * getInventoryColumns and answers getInventoryColumns with
-# its own strength, so the llama case runs all five strengths vanilla's own setter clamps to. No band at or above 1.20.5
-# carries the file: the write there numbers the chest from 0 (Slot = i - 1 counting up from 1 through 1.21.4, and from
-# 1.21.5 a chest-only inventory written from 0), which makes the 0-based holder dev captures the correct one there.
+# its own strength, so the llama case runs all five strengths vanilla's own setter clamps to. 1.20.4's cases also read
+# that width back off AbstractHorse.getSlot and name the list type Tag.TAG_COMPOUND; 1.20.2's do neither, writing the
+# type as 10, though getSlot and the constant are the same there. No band at or above 1.20.5 carries the file: the
+# write there numbers the chest from 0 (Slot = i - 1 counting up from 1 through 1.21.4, and from 1.21.5 a chest-only
+# inventory written from 0), which makes the 0-based holder dev captures the correct one there.
 common/src/test/java/world/thearchive/wdl/adapter/MountChestSlotsTest.java
 
-# Below 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form, and
-# vanilla's JukeboxBlockEntity.saveAdditional always writes RecordStartTick/TickCount alongside a present
-# RecordItem, so the fixtures carry those too and the beehive fixture goes through the unchecked
-# malformedChunkTagWith instead of the fidelity-checked chunkTagWith.
+# Below 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form. The
+# jukebox fixture also sets IsPlaying, RecordStartTick and TickCount, which the jukebox's saved shape already carries
+# at 1.20.2 and 1.20.6 alike, and the jukebox and beehive test goes through the unchecked malformedChunkTagWith
+# instead of the fidelity-checked chunkTagWith; no Minecraft difference is known to call for either.
 common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 
 # Below 1.20.5 a block entity's custom name is written as the raw CustomName JSON key rather than the
@@ -406,8 +414,10 @@ common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 # MinOccupationTicks} entries under Bees rather than an Occupant.LIST_CODEC encode.
 common/src/test/java/world/thearchive/wdl/testsupport/BlockEntityFixtures.java
 
-# Below 1.20.5 an item's count is the raw Count byte (not a components-map int), so a hand-built entry without it
-# is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing.
+# Below 1.20.5 an item's count is the raw Count byte, and an entry without it reads as an empty stack, so a hand-built
+# one is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing;
+# from 1.20.5 the count is an int that defaults to 1. Below 1.20.5 BlockEntity.loadStatic takes no registries
+# argument. Below 1.20.3 there is no crafter, so the missing-state-key test removes a brewing stand's BrewTime.
 common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelityTest.java
 
 # Below 1.20.5 there are no item components: a filled map's id is the raw int tag."map", and a shulker's/bundle's
@@ -535,9 +545,10 @@ settings.gradle.kts
 # subprojects and ship no Forge).
 /build.gradle.kts
 
-# The catalog carries ForgeGradle 7 and Renamer and no moddev entry, since 1.20.2 ships no NeoForge (1.20.4's, the mint
-# parent's, and dev's carry moddev for their neoforge subprojects); the tool libraries match dev's except JSpecify,
-# which dev holds at the release Minecraft ships from 1.21.11 on.
+# The catalog carries ForgeGradle 7 and Renamer and no moddev entry, since 1.20.2 ships no NeoForge (1.20.4's, the
+# mint parent's, and dev's carry moddev for their neoforge subprojects); the tool libraries match dev's except
+# JSpecify. Minecraft 1.20.2 ships no JSpecify and the catalog holds 1.0.1, where dev holds 1.0.0, the release
+# Minecraft 1.21.11 ships.
 gradle/libs.versions.toml
 
 # The journeymap_api_coordinate pin 1.20.2-1.9 is the 1.9 JourneyMap API generation, published on jm.gserv.me rather
