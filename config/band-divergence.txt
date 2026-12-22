@@ -411,7 +411,9 @@ common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 # matrices and the frustum on the END_EXTRACTION context, which the registrar stashes.
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricOutlineRegistrar.java
 
-# Beehive-occupant entity-data revert: the occupant carries CustomData, not the 1.21.9 TypedEntityData.
+# Beehive-occupant entity-data revert: the occupant carries CustomData, not the 1.21.9 TypedEntityData. Below 1.21.6
+# there is no TagValueInput, so container Items are read via ContainerHelper.loadAllItems(CompoundTag, list, provider)
+# and a single item via ItemStack.CODEC.parse over NbtOps.
 common/src/test/java/world/thearchive/wdl/adapter/ItemLocationScrubTest.java
 
 # World-spawn revert: level.dat spawn is the flat SpawnX/SpawnY/SpawnZ + SpawnAngle, not the 1.21.9
@@ -463,9 +465,10 @@ common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 # mob.readLeashData(CompoundTag) and ContainerHelper.saveAllItems, not TagValueInput/ItemStackWithSlot.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkLeashDegradationTest.java
 
-# Item-write cut revert: the test Entity overrides addAdditionalSaveData/readAdditionalSaveData on CompoundTag, not the
-# 1.21.6 ValueOutput/ValueInput, and the folded loot is read back via ContainerHelper.loadAllItems (CompoundTag, list,
-# provider), not the TagValueInput form.
+# Item-write cut revert: the test Entity overrides addAdditionalSaveData/readAdditionalSaveData on CompoundTag, not
+# the 1.21.6 ValueOutput/ValueInput, and the folded loot is read back via ContainerHelper.loadAllItems (CompoundTag,
+# list, provider), not the TagValueInput form. Below 1.21.6 LivingEntity's save reads registryAccess() off the entity,
+# whose level is null here, so the ridden mob overrides it.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkRootVehicleTest.java
 
 # Item-read cut revert: decodes container Items via ContainerHelper.loadAllItems(CompoundTag, list, provider), not the
@@ -522,7 +525,10 @@ common/src/test/java/world/thearchive/wdl/adapter/LecternStashMergeTest.java
 common/src/test/java/world/thearchive/wdl/testsupport/BlockEntityFixtures.java
 
 # Item-read cut revert: reads the saved equipment and carried-item NBT via CompoundTag.read(key, codec, RegistryOps),
-# not the 1.21.6 TagValueInput/ValueInput.read form.
+# not the 1.21.6 TagValueInput/ValueInput.read form. Below 1.21.6 CompoundTag.store throws on a stack its codec
+# rejects, where 1.21.6's TagValueOutput reports the error and saves the rest, so the class comment does not say that
+# an unrepaired stack still yields NBT. The comment at 1.21.5 also says why the two fixtures cannot be saved, which
+# holds at 1.21.8 too and is only left out there.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkItemDegradationTest.java
 
 # Item-read cut revert: reads captured Inventory entries as raw CompoundTag via ItemStack.parse, not the 1.21.6
@@ -545,9 +551,9 @@ common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.
 common/src/test/java/world/thearchive/wdl/testsupport/HeadlessLevel.java
 
 # Below 1.21.6 an entity loads from a CompoundTag rather than a TagValueInput, so the fox takes its trust list through
-# Entity.load(CompoundTag). Below 1.21.10 EntityReference has no of(UUID), and below 1.21.9 there is no
-# three-argument startRiding and addPassenger fires a mount game event that HeadlessLevel rejects, so the test builds
-# the owner reference with its constructor, rides with startRiding(boat, true) and gives the boat a no-op gameEvent.
+# Entity.load(CompoundTag). Below 1.21.9 EntityReference has no of(UUID), there is no three-argument startRiding, and
+# addPassenger fires a mount game event that HeadlessLevel rejects, so the test builds the owner reference with its
+# constructor, rides with startRiding(boat, true) and gives the boat a no-op gameEvent.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
 
 # Minecraft 1.21.5's NeoForge floor record, derived from this version's shipped jar.
