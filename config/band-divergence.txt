@@ -1540,7 +1540,7 @@ build-logic/src/main/kotlin/wdl.nullness-conventions.gradle.kts
 common/build.gradle.kts
 
 # Absent from dev: the Forge build, provisioning Forge 12.18 through Unimined's minecraftForge loader, reobfuscating
-# natively (defaultRemapJar) against the mcp srg zip's joined.srg oracle (2980 classes and 18354 members at 1.10.2,
+# with Unimined's remapJar against the mcp srg zip's joined.srg oracle (2980 classes and 18354 members at 1.10.2,
 # mcp_config's joined.tsrg at 1.12.2 and 1.13.2), and bundling the fastutil 7.0.12 classes the trimmed cut Minecraft
 # 1.10.2 ships lacks, gated by checkFastutilBundle. Below 1.11 the shipped lang files carry an uppercase region
 # (en_US.lang, lowercased at 1.11), so convertLang uppercases the region and checkShippedLangNames pins the 33 names the
