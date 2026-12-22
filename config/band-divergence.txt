@@ -107,11 +107,11 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 common/src/test/java/world/thearchive/wdl/testsupport/SyntheticChunks.java
 
 # Below 1.21.2 the Mob constructor reads level.getProfilerSupplier(), so a mob cannot be built against a null level;
-# this headless Level supplies the overworld dimension type, the vanilla registries, and an inactive profiler, which
-# dev's own construction does not need. Below 1.20.5 LevelAccessor.gameEvent takes a raw GameEvent rather than a
-# Holder<GameEvent>, Level.getMapData/setMapData are keyed by a String rather than a MapId, getFreeMapId returns an
-# int rather than a MapId, and Level has no potionBrewing accessor to override. Below 1.20.3 Level has no
-# tickRateManager() accessor to override either.
+# this headless Level supplies the overworld dimension type, the vanilla registries, and an inactive profiler, where
+# dev's passes the registries with a null dimension type and its Level constructor takes no profiler. Below 1.20.5
+# LevelAccessor.gameEvent takes a raw GameEvent rather than a Holder<GameEvent>, Level.getMapData/setMapData are keyed
+# by a String rather than a MapId, getFreeMapId returns an int rather than a MapId, and Level has no potionBrewing
+# accessor to override. Below 1.20.3 Level has no tickRateManager() accessor to override either.
 common/src/test/java/world/thearchive/wdl/testsupport/HeadlessLevel.java
 
 # Builds the section's biome registry via registryOrThrow, the pre-1.21.2 form (lookupOrThrow returns a
@@ -161,7 +161,8 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkRootVehicleTest
 common/src/test/java/world/thearchive/wdl/adapter/impl/NaturalEquipmentTest.java
 
 # Below the 1.21 update the HUD render callback carries a float partial-tick rather than a DeltaTracker, so the
-# shared overlay's render entry point takes a float.
+# shared overlay's render entry point takes a float. Below 1.20 there is no GuiGraphics, so it takes and draws through
+# a PoseStack.
 common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 
 # Below 1.20 there is no FaviconTexture (added by the 1.20 GUI overhaul), so the client draw seam's blitFavicon names
@@ -171,7 +172,7 @@ common/src/main/java/world/thearchive/wdl/adapter/RenderSurface.java
 
 # Below the 1.21 update Util.OS has no openPath(Path), so the open-folder affordances call openFile(File). Below 1.20.5
 # ObjectSelectionList.Entry has no mouseClicked override, so a clicked row returns false and the list's
-# setFocused-driven selection never fires (1.20.5 and above override it to return true), so the download row overrides
+# setFocused-driven selection never fires (1.20.5 adds an override that returns true), so the download row overrides
 # mouseClicked to select itself; and below 1.20.5 getScrollbarPosition is a fixed width/2 + 124 that ignores x0 and the
 # row width, so the list follows 1.20.5 and above and derives it from the row right edge, restoring hover and clicks on
 # the right of a row. Below 1.20.3 AbstractSelectionList takes a six-argument (top, bottom, itemHeight) constructor and
@@ -181,7 +182,10 @@ common/src/main/java/world/thearchive/wdl/adapter/RenderSurface.java
 # LayoutSettings.defaults().padding(4, 4, 4, 4); EditBox.moveCursorToEnd takes no argument; and AbstractSelectionList
 # fills tiled dirt above and below itself, sized as if its width and height were the screen's, so the in-world download
 # list calls setRenderTopAndBottom(false), a method the 1.20.2 list rewrite removed. Below 1.20 the screen renders
-# through a PoseStack rather than a GuiGraphics and a world icon is a DynamicTexture rather than a FaviconTexture.
+# through a PoseStack rather than a GuiGraphics, and tooltips are drawn by Screen, so a row's draw surface is given the
+# screen; a world icon is a DynamicTexture the row registers under its own ResourceLocation rather than a
+# FaviconTexture. At 1.19.4 AbstractWidget.renderWidget is public, where 1.20.1's is protected, so the widgets override
+# it as public.
 common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 
 # The same getScrollbarPosition divergence reaches the settings list: the below-1.20.5 fixed width/2 + 124 assumes the
@@ -226,9 +230,10 @@ common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelity.java
 
 # Below the 1.21 update a captured jukebox carries the pre-JukeboxSongPlayer playing flag (IsPlaying) rather than the
 # ticks_since_song_started sidecar, so these merge fixtures and assertions use that key. Below 1.20.5 a beehive block
-# entity's occupants key is still Bees (capitalized), the pre-lowercasing form, and vanilla's
-# JukeboxBlockEntity.saveAdditional always writes RecordStartTick/TickCount, so the jukebox fixture carries those too;
-# the beehive fixture goes through the unchecked malformedChunkTagWith instead of the fidelity-checked chunkTagWith.
+# entity's occupants key is still Bees (capitalized), the pre-lowercasing form. The jukebox fixture also sets
+# RecordStartTick and TickCount, which the jukebox's saved shape already carries at 1.19.4 and 1.20.6 alike, and the
+# beehive fixtures go through the unchecked malformedChunkTagWith instead of the fidelity-checked chunkTagWith; no
+# Minecraft difference is known to call for either.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkMergeTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo, so the region storage this writer
@@ -412,14 +417,15 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantStashMergeTest.java
 # 1.21.5 a chest-only inventory written from 0), which makes the 0-based holder dev captures the correct one there.
 common/src/test/java/world/thearchive/wdl/adapter/MountChestSlotsTest.java
 
-# Below 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form, and
-# vanilla's JukeboxBlockEntity.saveAdditional always writes RecordStartTick/TickCount alongside a present
-# RecordItem, so the fixtures carry those too and the beehive fixture goes through the unchecked
-# malformedChunkTagWith instead of the fidelity-checked chunkTagWith.
+# Below 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form. The
+# jukebox fixture also sets IsPlaying, RecordStartTick and TickCount, which the jukebox's saved shape already carries
+# at 1.19.4 and 1.20.6 alike, and the jukebox and beehive test goes through the unchecked malformedChunkTagWith
+# instead of the fidelity-checked chunkTagWith; no Minecraft difference is known to call for either.
 common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 
-# Below 1.20.5 an item's count is the raw Count byte (not a components-map int), so a hand-built entry without it
-# is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing.
+# Below 1.20.5 an item's count is the raw Count byte, and an entry without it reads as an empty stack, so a hand-built
+# one is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing;
+# from 1.20.5 the count is an int that defaults to 1.
 common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelityTest.java
 
 # Below 1.20.5 there are no item components: a filled map's id is the raw int tag."map", and a shulker's/bundle's
@@ -559,9 +565,10 @@ fabric/build.gradle.kts
 # generation.
 forge/build.gradle.kts
 
-# The catalog carries only the plugins 1.19.4's build applies, so it has no moddev entry (dev's carries loom,
-# moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool libraries match dev's except
-# JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on.
+# The catalog carries only the plugins 1.19.4's build applies, ForgeGradle 7 and Renamer among them, so it has no
+# moddev entry (dev's carries loom, moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool
+# libraries match dev's except JSpecify. Minecraft 1.19.4 ships no JSpecify and the catalog holds 1.0.1, where dev
+# holds 1.0.0, the release Minecraft 1.21.11 ships.
 gradle/libs.versions.toml
 
 # Minecraft 1.19.4's Forge floor record, derived from this version's shipped jar.
