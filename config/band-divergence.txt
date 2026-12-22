@@ -525,9 +525,10 @@ common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.jav
 # Below 1.21.11 ResourceLocation stands where 1.21.11 has Identifier. Below 1.21.5 CompoundTag.getList takes a type id
 # and getCompound, getInt, getString and ListTag.getCompound return the value itself (Optional at 1.21.5, with the
 # getListOrEmpty, getCompoundOrEmpty, getIntOr and getStringOr defaults). Below 1.21.6 ContainerHelper.loadAllItems
-# takes the CompoundTag and the registry provider rather than a TagValueInput. Below 1.21.5 CompoundTag has no read with
-# a Codec, so the UUIDs are parsed through NbtOps directly. Below 1.21.9 the client receives a shoulder parrot's whole
-# tag in the player's synced data, so the shoulder stand-in cases do not exist.
+# takes the CompoundTag and the registry provider rather than a TagValueInput. Below 1.21.5 CompoundTag has no read
+# with a Codec, so the UUIDs are parsed through NbtOps directly. Below 1.21.5 the player save writes no equipment
+# compound, so the message on the kept equipment key does not tie it to the inventory. Below 1.21.9 the client
+# receives a shoulder parrot's whole tag in the player's synced data, so the shoulder stand-in cases do not exist.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
 # Below 1.21.5 CompoundTag.getString returns the value itself (Optional at 1.21.5, with the getStringOr default). Below
 # 1.21.5 CompoundTag has no store and read with a Codec, so codec values go through NbtOps directly. Below 26.1
@@ -608,8 +609,9 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/GameRuleFixture.ja
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlChestedAnimalCaptureTest.java
 # Below 1.21.5 CompoundTag.getBoolean, getString and getList (with a type id) return the value itself, a saved UUID is
 # read through hasUUID, getUUID and NbtUtils.loadUUID rather than UUIDUtil.CODEC, and CustomName is a serialized JSON
-# text component rather than 1.21.5's component codec, so the name is decoded like the sibling tests do. Below 1.21.9
-# GameProfile reads as getId, so the account id is read with it.
+# text component rather than 1.21.5's component codec, so the name is decoded like the sibling tests do.
+# ListTag.compoundStream arrives at 1.21.5, so the passengers are streamed as Tags and cast. Below 1.21.9 GameProfile
+# reads as getId, so the account id is read with it.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlOrderedToSitCaptureTest.java
 # Below 1.21.11 ResourceKey exposes its id as location(); 1.21.11 renamed it identifier().
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlCoverageOverlayBoostedPairingTest.java
@@ -707,10 +709,12 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/PlayerIdRewriteTest.java
 # back through getUUID; below 1.21.5 Wolf sits in the flat animal package, moved to animal.wolf at 1.21.5.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
 
-# Below 1.21.5 there is no EntityReference, so the pet takes its owner through setOwnerUUID, a UUID is read and written
-# through putUUID, getUUID and NbtUtils, and list reads take a tag type; below 1.21.9 there is no three-argument
-# startRiding; below 1.21.11 Fox and Boat sit in the flat animal and vehicle packages, and below 1.21.5 Wolf sits in the
-# flat animal package, moved to animal.wolf at 1.21.5.
+# Below 1.21.5 there is no EntityReference, so the pet takes its owner through setOwnerUUID, a UUID is read through
+# getUUID and written and read in a list through NbtUtils, and list reads take a tag type; below 1.21.9 there is no
+# three-argument startRiding; below 1.21.11 Fox and Boat sit in the flat animal and vehicle packages, and below 1.21.5
+# Wolf sits in the flat animal package, moved to animal.wolf at 1.21.5. The boat has no no-op gameEvent, because
+# 1.21.4's HeadlessLevel ignores the mount game event where 1.21.5's throws, a difference between the two test stubs
+# and not in Minecraft.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
 
 # Below 1.21.9 the client receives a shoulder parrot's whole tag in the player's synced data, so the download needs no
