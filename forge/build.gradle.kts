@@ -54,7 +54,6 @@ unimined.minecraft {
     minecraftForge {
         loader(forgeVersion)
     }
-    defaultRemapJar = true
 }
 
 // This configuration pins the same underlying artifact Unimined's searge() mapping itself resolves,
