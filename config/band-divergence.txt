@@ -51,7 +51,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkSnapshotSource.java
 # Reads the captured section through the mod's own ChunkSnapshotSource.SectionData rather than the vanilla
 # SerializableChunkData.SectionData that exists only at 1.21.2 and above. Below the 1.21 update there is no
 # jukebox_playable item component (a playable disc is a RecordItem instance), and a captured jukebox carries the
-# pre-JukeboxSongPlayer playing state (IsPlaying, RecordStartTick, TickCount).
+# pre-JukeboxSongPlayer playing state (IsPlaying, RecordStartTick, TickCount). 1.20.6's container sink has no
+# ItemStackSanitizer, so a book the disk codec rejects throws out of the encode, where 1.21.1's is repaired, or comes
+# back empty when the repair fails; the bookshelf insert carries no comment on an empty encode.
 common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 
 # Below the 1.21 update a captured jukebox's play state is the IsPlaying note-particle flag rather than the
@@ -93,9 +95,9 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 # 1.20.6's adapter/impl has no ItemStackSanitizer, so serialize encodes each offer's sell item directly, without
 # repairing a disk-codec-invalid component before the write.
 common/src/main/java/world/thearchive/wdl/adapter/MerchantOfferCapture.java
-# Below 1.21.1 a client merchant with a trade table generates a trade list when asked (getOffers has no client
+# Below 1.21 a client merchant with a trade table generates a trade list when asked (getOffers has no client
 # check, and the entity write asks), so the class Javadoc names that invention and the carry-forward it defeats;
-# 1.21.1 refuses both on the client.
+# from 1.21 getOffers throws on the client and the entity write skips the offers there.
 common/src/main/java/world/thearchive/wdl/adapter/MerchantOfferScrub.java
 # Below 1.21 a vehicle unseats its passengers when it changes dimension, so a dimension rebind, like a respawn,
 # leaves the player unseated, and the tracker's reset names no re-latch of the open-inventory request.
@@ -265,8 +267,8 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantOfferCaptureTest.java
 # index; from 1.21 the packet carries that base.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketAccumulatorTest.java
 
-# 1.20.6 has no adapter/impl/ItemStackSanitizer, which 1.21.1 added, so the enrollment test's not-yet-enrolled
-# set leaves it out.
+# 1.20.6 has no adapter/impl/ItemStackSanitizer, which the versions from 1.21.1 up have, so the enrollment test's
+# not-yet-enrolled set leaves it out.
 common/src/test/java/world/thearchive/wdl/PitestAllowlistEnrollmentTest.java
 
 # From 1.20.2 a proxy's backend switch ends the download, and the Flashback repository carries no line below
