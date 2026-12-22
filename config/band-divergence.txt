@@ -47,10 +47,11 @@ common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 
 # 1.21.11's ChunkPos is a class: built with new ChunkPos(BlockPos) or new ChunkPos(long), keyed with toLong and read
 # through the x and z fields; 26.1 made it a record (containing, unpack, pack, x() and z()). And the game-rule
-# resolution accessor is gameRules on 1.21.11's LevelData record, gameRuleResolution on 26.x's. And through 1.21.11 the
-# map id counter is data/idcounts.dat and a map data/map_<id>.dat; 26.1 moved them to data/minecraft/maps/last_id.dat
-# and data/minecraft/maps/<id>.dat. And through 1.21.11 the player record is in level.dat; 26.1 moved it to
-# players/data/<uuid>.dat, so 26.x builds the salvaged mount record with the player's UUID. And through 1.21.11 the
+# resolution accessor is gameRules on 1.21.11's LevelData record, gameRuleResolution on 26.x's. And through 1.21.11
+# the map id counter is data/idcounts.dat and a map data/map_<id>.dat; 26.1 moved them to
+# data/minecraft/maps/last_id.dat and data/minecraft/maps/<id>.dat. And through 1.21.11 the player record is in
+# level.dat; 26.1 moved it to players/data/<uuid>.dat, so 26.x builds the salvaged mount record with the player's
+# UUID, where 1.21.11 passes the data version, which 26.x's PlayerTag stamps itself. And through 1.21.11 the
 # overworld's storage folder is the level directory; 26.1 put every dimension under dimensions/minecraft/<name>, so
 # 26.x carries a note against rooting the save at the overworld's folder.
 common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
@@ -79,8 +80,9 @@ common/src/main/java/world/thearchive/wdl/adapter/LevelDataWriter.java
 
 # Through 1.21.11 the player record is level.dat's Player slot, which vanilla loads with or without a UUID, so the
 # salvaged mount record stamps none; 26.1 files the record under players/data/<uuid>.dat, so 26.x's stamps the
-# player's UUID. Below 26.1.2 the helper takes its data version from the caller, the one shape every band from 1.10.2
-# shares (the oldest pass a literal), where 26.x's stamps the current version itself.
+# player's UUID. Below 26.1.2 the helper takes its data version from the caller, the one shape shared by every version
+# that has it (1.10.2 to 1.12.2, which pass a literal, and 1.16.5 to 1.21.11), where 26.x's stamps the current version
+# itself.
 common/src/main/java/world/thearchive/wdl/adapter/PlayerTag.java
 # 1.21.11 keys the map index SavedData idcounts (data/idcounts.dat); 26.1 renamed it maps/last_id, resolved under the
 # namespaced data/minecraft/.
@@ -213,7 +215,9 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatRoundTripTest.java
 # saveDataTag(RegistryAccess, WorldData, CompoundTag); 26.1 moved the player to players/data/<uuid>.dat with a
 # singleplayer_uuid stamp in level.dat, the difficulty into difficulty_settings, and saveDataTag to (WorldData, UUID).
 # So only 26.x saves the salvaged mount record under the UUID that file is named by. Through 1.21.11 the save removes
-# the player's UUID and the test asserts it; 26.x keeps it.
+# the player's UUID and the test asserts it; 26.x keeps it. And through 1.21.11 a finish with no captured player
+# leaves an existing level.dat alone, since that file holds the only player record; 26.x writes it again and carries
+# the singleplayer_uuid stamp over, so the test for that finish differs.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 # Through 1.21.11 the salvaged mount record stamps no UUID and takes its data version from the caller (see
 # PlayerTag), so its case passes one in and checks it back in a single test, where 26.x's two read the current
@@ -245,8 +249,9 @@ common/src/test/java/world/thearchive/wdl/testsupport/HeadlessLevel.java
 common/src/test/java/world/thearchive/wdl/testsupport/TestRegistries.java
 
 # 1.21.11's fabric-api client gametest API waits for chunks through TestServerConnection.getClientWorld, a
-# TestClientWorldContext the fixture hands out as clientWorld; fabric-api 0.156.0 for 26.2 put waitForChunksDownload on
-# the connection itself and types the dedicated one TestDedicatedServerConnection.
+# TestClientWorldContext the fixture hands out as clientWorld; 26.1.2's fabric-api names them getClientLevel and
+# TestClientLevelContext, and fabric-api 0.156.0 for 26.2 put waitForChunksDownload on the connection itself and types
+# the dedicated one TestDedicatedServerConnection.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/MultiplayerFixture.java
 # 1.21.11 waits for chunks through the fixture's clientWorld, fabric-api's TestClientWorldContext; fabric-api 0.156.0
 # for 26.2 put the wait on the connection and the fixture exposes it directly. And through 1.21.11 the map id counter is
@@ -407,16 +412,19 @@ fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlWorldOutputConf
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/ToastReadback.java
 # 1.21.11 reads the camera through GameRenderer.getMainCamera; 26.2 renamed the accessor mainCamera.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/CaptureDriver.java
-# 1.21.11 draws the rim on fabric-api's WorldRenderEvents.BEFORE_DEBUG_RENDER from the context's consumers and reads the
-# camera through GameRenderer.getMainCamera; fabric-api for 26.1 renamed the events LevelRenderEvents, and 26.2 removed
-# MultiBufferSource (the rim is submitted on COLLECT_SUBMITS) and renamed the accessor mainCamera.
+# 1.21.11 draws the rim on fabric-api's WorldRenderEvents.BEFORE_DEBUG_RENDER from the context's consumers and reads
+# the camera through GameRenderer.getMainCamera; fabric-api for 26.1 renamed the events LevelRenderEvents, and 26.2
+# removed MultiBufferSource (the rim is submitted on COLLECT_SUBMITS) and renamed the accessor mainCamera. The test
+# also builds a Frustum for the render context, as the mod passes one at 1.21.11; fabric-api for 26.1 dropped the
+# frustum from its context, so 26.1.2 passes null.
 fabric/src/gametest/java/world/thearchive/wdl/fabric/gametest/WdlOutlineRenderSmokeTest.java
 
 # 1.21.11 is obfuscated, so its Fabric build applies fabric-loom with layered Mojang plus Parchment mappings, declares
-# the mod dependencies through the mod* configurations and ships remapJar; 26.1 ships unobfuscated, so the 26.x build
-# applies the no-remap net.fabricmc.fabric-loom, plain configurations and the plain jar. 1.21.11's Fabric API runs the
-# client game test network synchronizer unless a property turns it off, which this script sets; 26.1.2's leaves it off
-# by default.
+# the mod dependencies through the mod* configurations and ships remapJar, and its loader-floor derivation reads
+# Loom's intermediary Minecraft jar beside that remapped jar; 26.1 ships unobfuscated, so the 26.x build applies the
+# no-remap net.fabricmc.fabric-loom, plain configurations and the plain jar, and derives from the named Minecraft jar.
+# 1.21.11's Fabric API runs the client game test network synchronizer unless a property turns it off, which this
+# script sets; 26.1.2's leaves it off by default.
 fabric/build.gradle.kts
 # 1.21.11 is obfuscated, so its common build applies fabric-loom with layered Mojang plus Parchment mappings, as its
 # Fabric build does, and adds Parchment's repository; 26.1 ships unobfuscated, so the 26.x build applies the no-remap
