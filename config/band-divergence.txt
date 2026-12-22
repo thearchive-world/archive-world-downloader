@@ -418,7 +418,9 @@ fabric/src/main/java/world/thearchive/wdl/fabric/FabricOutlineRegistrar.java
 common/src/test/java/world/thearchive/wdl/adapter/ItemLocationScrubTest.java
 
 # World-spawn revert: level.dat spawn is the flat SpawnX/SpawnY/SpawnZ + SpawnAngle, not the 1.21.9
-# LevelData.RespawnData compound, so the spawn assertions read the ints (no dimension).
+# LevelData.RespawnData compound, so the spawn assertions read the ints (no dimension). SpawnAngle is a plain float
+# without the [-180,180] bound the RespawnData codec puts on the yaw, so the test that the persisted spawn yaw is
+# wrapped is absent.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatPlayerRoundTripTest.java
 
 # World-spawn revert: the round-trip asserts the flat SpawnX key, not the 1.21.9 spawn (RespawnData) compound.
