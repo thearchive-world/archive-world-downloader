@@ -53,6 +53,11 @@ val forgeVersion = providers.gradleProperty("forge_version").get()
 val mcpNames: Configuration = configurations.create("mcpNames") { isTransitive = false }
 val seargeOracle: Configuration = configurations.create("seargeOracle") { isTransitive = false }
 
+// This band's joined.tsrg parses to exactly these counts under a correct TSRG reader: 4027 class lines, and 40635
+// member entries (14542 field lines and 26093 method lines).
+val seargeOracleClasses = 4027
+val seargeOracleMembers = 40635
+
 dependencies {
     mcpNames("de.oceanlabs.mcp:mcp_$mcpMappingsChannel:$mcpMappingsVersion@zip")
     seargeOracle("de.oceanlabs.mcp:mcp_config:$minecraftVersion@zip")
@@ -186,6 +191,15 @@ abstract class CheckReobf : DefaultTask() {
     @get:InputFiles
     abstract val minecraftClasspath: ConfigurableFileCollection
 
+    // A reader that keeps too much can make the scans pass over more members with both results unchanged, and one that
+    // drops a line shows only where a scanned reference needs it. The counts hold the parse to this band's file, and
+    // they are checked in the parse so that both tasks that read the oracle check them.
+    @get:Input
+    abstract val expectedOracleClasses: Property<Int>
+
+    @get:Input
+    abstract val expectedOracleMembers: Property<Int>
+
     @get:Input
     abstract val expectedOffenders: SetProperty<String>
 
@@ -195,7 +209,8 @@ abstract class CheckReobf : DefaultTask() {
 
     @TaskAction
     fun check() {
-        val oracleLines = srgClassSource.get().asFile.readLines()
+        val oracle = srgClassSource.get().asFile
+        val oracleLines = oracle.readLines()
         val srgClassNames = oracleLines.filter { !it.startsWith("\t") }
             .associate { line -> line.split(" ").let { (obfuscated, srg) -> obfuscated to srg } }
         val validSrgClasses = srgClassNames.values.toHashSet()
@@ -220,6 +235,20 @@ abstract class CheckReobf : DefaultTask() {
                 }
                 srgMethods.getOrPut(srgClass) { HashSet() }.add("$name\t$descriptor")
             }
+        }
+        val classes = validSrgClasses.size
+        val entries = srgFields.values.sumOf { it.size } + srgMethods.values.sumOf { it.size }
+        val expectedClasses = expectedOracleClasses.get()
+        val expectedMembers = expectedOracleMembers.get()
+        if (classes != expectedClasses || entries != expectedMembers) {
+            throw GradleException(
+                "$name: the searge oracle parsed to $classes class(es) and $entries member entries, but "
+                    + "${oracle.name} for this band pins $expectedClasses and $expectedMembers. Another version's file "
+                    + "misses them in either direction; with this band's file, too few means the reader drops class "
+                    + "lines or member lines, or keeps member entries by name alone where it must keep them per class "
+                    + "and, for a method, per descriptor; too many means it takes lines other than class lines as "
+                    + "classes or keeps more than one entry for a member line."
+            )
         }
 
         val classRefs = LinkedHashSet<String>()
@@ -423,6 +452,8 @@ tasks.register<CheckReobf>("checkReobfNegative") {
     jarToScan.set(reobfFixtureJar.flatMap { it.archiveFile })
     srgClassSource.set(extractSeargeOracle.flatMap { it.joinedTsrg })
     minecraftClasspath.from(vanillaMinecraft)
+    expectedOracleClasses.set(seargeOracleClasses)
+    expectedOracleMembers.set(seargeOracleMembers)
     expectedOffenders.set(
         setOf(
             "(a) net/minecraft/wdlfixture/AbsentDescriptorType",
@@ -470,6 +501,8 @@ tasks.register<CheckReobf>("checkReobf") {
     jarToScan.set(modJar.flatMap { it.archiveFile })
     srgClassSource.set(extractSeargeOracle.flatMap { it.joinedTsrg })
     minecraftClasspath.from(vanillaMinecraft)
+    expectedOracleClasses.set(seargeOracleClasses)
+    expectedOracleMembers.set(seargeOracleMembers)
 }
 
 tasks.named("check") {
