@@ -102,12 +102,14 @@ tasks.withType<Test>().configureEach {
 
 // Javadoc is the one tool in this build that resolves a {@link}, {@linkplain}, @see or @throws target: Checkstyle
 // reads one file at a time and resolves none, so a reference to a symbol the band lacks otherwise ships green.
+// The html and syntax groups are the build's one check for an unclosed or unknown HTML tag and an unknown Javadoc tag,
+// and they read main sources alone: Checkstyle reports none of the three in any source set.
 // PRIVATE member level because doclint checks only what javadoc documents, and at the default -protected every private
 // member and package-private type goes unchecked.
 tasks.withType<Javadoc>().configureEach {
     (options as StandardJavadocDocletOptions).apply {
         memberLevel = JavadocMemberLevel.PRIVATE
-        addBooleanOption("Xdoclint:reference", true)
+        addBooleanOption("Xdoclint:reference,html,syntax", true)
     }
 }
 
