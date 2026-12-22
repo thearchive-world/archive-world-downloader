@@ -53,9 +53,9 @@ ran on a Java 17 or 21 whose exact build no file records.
 ```
 
 This compiles `common` and whichever loader modules the branch ships, runs the checks (Checkstyle,
-Spotless, NullAway, doclint reference checks, the license-header check, and the `core` invariants),
-and produces those loaders' jars under `<loader>/build/libs`. On a branch with Forge, the jar in
-`forge/build/libs` without a `-dev` or `-sources` suffix is the one that ships.
+Spotless, NullAway, doclint reference, HTML and syntax checks, the license-header check, and the
+`core` invariants), and produces those loaders' jars under `<loader>/build/libs`. On a branch with
+Forge, the jar in `forge/build/libs` without a `-dev` or `-sources` suffix is the one that ships.
 
 ## Running a development client
 
@@ -130,9 +130,11 @@ first.
 ## Code style
 
 Style is enforced mechanically. `./gradlew build` runs Checkstyle (layout and imports), Spotless
-(formatting), NullAway (nullness), doclint reference checks (every `{@link}`, `@see`, `@throws` and
-`@param` name in a Javadoc comment resolves on the branch), and a license-header check, so a
-nonconforming change cannot land. The config in the
+(formatting), NullAway (nullness), doclint reference, HTML and syntax checks (in main sources, every
+`{@link}`, `@see`, `@throws` and `@param` name in a Javadoc comment resolves on the branch, no HTML
+or Javadoc tag in one is unknown or left open where it must be closed, and a literal `&`, or a `<`
+that does not read as a tag, is escaped or inside `{@code}` or `{@literal}`), and a license-header
+check, so a nonconforming change cannot land. The config in the
 repository is the source of truth: `.editorconfig` at the root, `config/checkstyle/`, and
 `config/spotless/`. If a formatting check fails, `./gradlew spotlessApply` reformats the code.
 
