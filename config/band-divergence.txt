@@ -113,8 +113,8 @@ common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 
 # Below 1.21.2 ChunkSerializer.read needs a ServerLevel the headless test lacks, so the round-trip proves
 # self-consistency by decoding each section's block-state and biome container directly. Below 1.20.5 ChunkStatus is in
-# net.minecraft.world.level.chunk. 1.20.4 builds on Java 17, where the nullness checker does not run, so the heightmap
-# test carries two light-only rows that catch a removed empty-section check; 1.20.6 leaves that check to the compiler.
+# net.minecraft.world.level.chunk. The heightmap test carries two light-only rows, sections with no block copy, that
+# 1.20.6's lacks; the nullness checker runs on both, so no version difference calls for them.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # The snapshot fixture carries the mod's own ChunkSnapshotSource.SectionData rather than the vanilla
@@ -143,14 +143,17 @@ common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 # The headless entity double overrides hurt(DamageSource, float), the pre-1.21.2 damage entry point (the
 # ServerLevel-taking hurtServer is 1.21.2 and above). Below 1.20.5 Entity.defineSynchedData is no-arg, so the double
 # overrides that form too; there is no SimpleRegionStorage, so the writer and the read-back open the vanilla IOWorker
-# through WorldPaths; and there is no ItemCost, so a merchant offer's buy cost is a plain ItemStack.
+# through WorldPaths; there is no ItemCost, so a merchant offer's buy cost is a plain ItemStack; and
+# DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
 # Below 1.20.5 there is no SimpleRegionStorage, so the test reads chunks back through the vanilla IOWorker that
 # WorldPaths opens, and a filled map carries its number in the item's tag.map rather than a map_id component.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionHolderCounterTest.java
 
 # The headless mob double overrides hurt(DamageSource, float) (hurtServer with a ServerLevel is 1.21.2 and above) and
-# is built against the HeadlessLevel, since below 1.21.2 the Mob constructor needs a non-null level.
+# is built against the HeadlessLevel, since below 1.21.2 the Mob constructor needs a non-null level. Below 1.20.5
+# Entity.defineSynchedData is no-arg, so the double overrides that form, and ContainerHelper.loadAllItems takes no
+# registries argument.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkRootVehicleTest.java
 
 # The geared mob double is built against the HeadlessLevel, since below 1.21.2 the Mob constructor reads
@@ -162,8 +165,11 @@ common/src/test/java/world/thearchive/wdl/adapter/impl/NaturalEquipmentTest.java
 # explicit tag, and applySaddleItem takes no registries argument.
 common/src/test/java/world/thearchive/wdl/adapter/impl/SaddleCaptureTest.java
 
-# Added. Here the client holds the real armor stack, so a horse's ArmorItem is copied byte for byte, while a llama's
-# DecorItem is a plain carpet built from its synced dye color alone.
+# Added. Below 1.20.5 vanilla saves a horse's armor as ArmorItem and a llama's carpet as DecorItem from slot 1 of the
+# mount's own inventory, which the client does not ordinarily fill, so the mod writes both keys itself and this test
+# pins them. At 1.20.4 the client holds the real armor stack, so a horse's ArmorItem is copied byte for byte, while a
+# llama's DecorItem is a plain carpet built from its synced dye color alone. From 1.20.5 both are the mob's body armor
+# item, which the client receives and vanilla saves.
 common/src/test/java/world/thearchive/wdl/adapter/impl/MountArmorCaptureTest.java
 
 # Below the 1.21 update the HUD render callback carries a float partial-tick rather than a DeltaTracker, so the
@@ -172,10 +178,10 @@ common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 
 # Below the 1.21 update Util.OS has no openPath(Path), so the open-folder affordances call openFile(File). Below 1.20.5
 # ObjectSelectionList.Entry has no mouseClicked override, so a clicked row returns false and the list's
-# setFocused-driven selection never fires (1.20.5 and above override it to return true), so the download row overrides
+# setFocused-driven selection never fires (1.20.5 adds an override that returns true), so the download row overrides
 # mouseClicked to select itself; and below 1.20.5 getScrollbarPosition is a fixed width/2 + 124 that ignores getX() and
-# the row width, so the list follows 1.20.5 and above and derives it from the row right edge, restoring hover and
-# clicks on the right of a row.
+# the row width, so the list follows 1.20.5 and above and derives it from the row right edge, restoring hover and clicks
+# on the right of a row.
 common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 
 # The same getScrollbarPosition divergence reaches the settings list: below 1.20.5 the fixed width/2 + 124 assumes the
@@ -197,16 +203,17 @@ neoforge/build.gradle.kts
 neoforge/src/main/java/world/thearchive/wdl/neoforge/WdlNeoForge.java
 
 # Added. NeoForge 20.4 scans META-INF/mods.toml for the mod manifest; NeoForge 20.6 and above renames it to
-# META-INF/neoforge.mods.toml.
+# META-INF/neoforge.mods.toml. Its services note names no FML-JUnit harness, since that test tier is off at 20.4. It
+# also lacks the iconFile key that dev's and 1.20.6's manifests carry; no version difference calls for that.
 neoforge/src/main/resources/META-INF/mods.toml
 
 # Deleted. NeoForge 20.4 scans META-INF/mods.toml for the mod manifest and has no neoforge.mods.toml; NeoForge 20.6
 # and above is where the manifest takes this name.
 neoforge/src/main/resources/META-INF/neoforge.mods.toml
 
-# Pre-1.21 JourneyMap (the journeymap_api_coordinate pin 1.20.2-1.9) bundles the older 1.9 API generation
-# (journeymap.client.api), so this plugin binds the @ClientPlugin annotation and the IClientPlugin.onEvent push model
-# rather than the journeymap.api.v2 forms.
+# The JourneyMap API that 1.20.4 builds against (the journeymap_api_coordinate pin 1.20.2-1.9) is the older 1.9
+# generation (journeymap.client.api), so this plugin binds the @ClientPlugin annotation and the IClientPlugin.onEvent
+# push model rather than the journeymap.api.v2 forms.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.java
 
 # The overlay driver binds the 1.9 JourneyMap API: it subscribes the mapping events through IClientAPI.subscribe and
@@ -223,7 +230,8 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionDimensionReb
 
 # Below the 1.21 update ResourceLocation has no fromNamespaceAndPath factory, so the datapack-dimension id is built
 # with the public ResourceLocation(String, String) constructor. Below 1.20.5 ContainerHelper.loadAllItems takes no
-# registries argument.
+# registries argument, and vanilla's player tag has no current_explosion_impact_pos, so the strip's assertion messages
+# name that key rather than an explosion-impact coordinate.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
 
 # Below the 1.21 update ResourceLocation has no parse factory, so a block-entity id string is built with the public
@@ -233,15 +241,18 @@ common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelity.java
 
 # Below the 1.21 update a captured jukebox carries the pre-JukeboxSongPlayer playing flag (IsPlaying) rather than the
 # ticks_since_song_started sidecar, so these merge fixtures and assertions use that key. Below 1.20.5 a beehive block
-# entity's occupants key is still Bees (capitalized), the pre-lowercasing form, and vanilla's
-# JukeboxBlockEntity.saveAdditional always writes RecordStartTick/TickCount, so the jukebox fixture carries those too;
-# the beehive fixture goes through the unchecked malformedChunkTagWith instead of the fidelity-checked chunkTagWith.
+# entity's occupants key is still Bees (capitalized), the pre-lowercasing form. The jukebox fixture also sets
+# RecordStartTick and TickCount, which the jukebox's saved shape already carries at 1.20.4 and 1.20.6 alike, and the
+# beehive fixtures go through the unchecked malformedChunkTagWith instead of the fidelity-checked chunkTagWith; no
+# Minecraft difference is known to call for either.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkMergeTest.java
 
 # Below the 1.21 update a captured jukebox is marked playing via IsPlaying rather than the ticks_since_song_started
 # sidecar, so this round-trip asserts the playing flag. Below 1.20.5 there are no item components: the RecordItem
-# write is ItemStack#save (read back via vanilla's own ItemStack.of) and the beehive occupants are the
-# pre-component {EntityData, TicksInHive, MinOccupationTicks} entries under Bees rather than Occupant.LIST_CODEC.
+# write is ItemStack#save (read back via vanilla's own ItemStack.of) and the beehive occupants are the pre-component
+# {EntityData, TicksInHive, MinOccupationTicks} entries under Bees rather than Occupant.LIST_CODEC. Below 1.20.5 a
+# jukebox or a beehive also saves no custom name, so the unrelated field the merge must keep is a marker key stamped
+# after the fidelity check.
 common/src/test/java/world/thearchive/wdl/adapter/InteractionMergeRoundTripTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo, so the region storage this writer
@@ -270,9 +281,11 @@ common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 # through WorldPaths rather than constructing one directly.
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.java
 
-# Below 1.20.5 there is no SimpleRegionStorage, so the prior-write and read-back open the vanilla IOWorker
-# through WorldPaths rather than constructing one directly. Below 1.20.5 there are no item components either, so
-# the placed shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER.
+# Below 1.20.5 there is no SimpleRegionStorage, so the prior-write and read-back open the vanilla IOWorker through
+# WorldPaths rather than constructing one directly. Below 1.20.5 there are no item components either, so the placed
+# shulker's contents go under the item's tag.BlockEntityTag.Items rather than DataComponents.CONTAINER, and its loot
+# table under BlockEntityTag.LootTable and LootTableSeed rather than CONTAINER_LOOT. A plain box there has no item
+# list at all, where from 1.20.5 it carries an empty container component, so one more test places a box with no list.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla IOWorker through
@@ -339,7 +352,7 @@ common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 
 # Below 1.20.5 an item is {id, Count, tag}; the walk recurses into a shulker's nested items via
 # tag.BlockEntityTag.Items and a bundle's via tag.Items, rather than the minecraft:container/minecraft:bundle_contents
-# components.
+# components. It has no branch for minecraft:sulfur_cube_content, a component first in 26.2.
 common/src/main/java/world/thearchive/wdl/adapter/ItemTreeWalk.java
 
 # Below 1.20.5 a filled map's id is the raw int tag."map", not a minecraft:map_id component, so the remap reads
@@ -382,16 +395,20 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityContainerStashMergeTest.
 # no CODEC, so the offers holder is built via MerchantOffers.createTag rather than encoding through RegistryOps.
 common/src/test/java/world/thearchive/wdl/adapter/EntityMergeTest.java
 
-# Below 1.20.5 there are no item components: a placed shulker's contents and a placed beehive's occupants live
-# under the item's tag.BlockEntityTag (Items / Bees) rather than DataComponents.CONTAINER/BEES, and
-# InteractionCapture.captureRecordItem/captureBees take no registries argument.
+# Below 1.20.5 there are no item components: a placed shulker's contents and a placed beehive's occupants live under
+# the item's tag.BlockEntityTag (Items / Bees) rather than DataComponents.CONTAINER/BEES, and
+# InteractionCapture.captureRecordItem/captureBees and ContainerHelper.loadAllItems take no registries argument. A
+# shulker item there can have no item list at all, where from 1.20.5 a plain one carries an empty container component,
+# so two more tests place a plain box and a loot-table box with no list.
 common/src/test/java/world/thearchive/wdl/adapter/InteractionStashMergeTest.java
 
-# Below 1.20.5 there are no item components: the lodestone target is the raw LodestonePos/LodestoneDimension/
-# LodestoneTracked keys vanilla's CompassItem.addLodestoneTags writes, a beehive item's occupants and the hive's
-# own flower position are tag.BlockEntityTag.Bees[].EntityData.FlowerPos and tag.BlockEntityTag.FlowerPos,
-# shulker and bundle contents live under tag.BlockEntityTag.Items and tag.Items, ContainerHelper.loadAllItems
-# takes no registries argument, and DataResult.getOrThrow takes (boolean, Consumer<String>).
+# Below 1.20.5 there are no item components: the lodestone target is the raw
+# LodestonePos/LodestoneDimension/LodestoneTracked keys vanilla's CompassItem.addLodestoneTags writes, a beehive
+# item's occupants and the hive's own flower position are tag.BlockEntityTag.Bees[].EntityData.FlowerPos and
+# tag.BlockEntityTag.FlowerPos, shulker and bundle contents live under tag.BlockEntityTag.Items and tag.Items,
+# ContainerHelper.loadAllItems takes no registries argument, DataResult.getOrThrow takes (boolean, Consumer<String>),
+# and ItemStack.CODEC runs on plain NbtOps, since RegistryAccess has no createSerializationContext. A decorated pot
+# there saves no custom name, so its unrelated field is a marker key.
 common/src/test/java/world/thearchive/wdl/adapter/ItemLocationScrubTest.java
 
 # Below 1.20.5 an item is {id, Count, tag} with no components map, so the test drives the walk with hand-built NBT keyed
@@ -443,10 +460,10 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantStashMergeTest.java
 # written from 0), which makes the 0-based holder dev captures the correct one there.
 common/src/test/java/world/thearchive/wdl/adapter/MountChestSlotsTest.java
 
-# Below 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form, and
-# vanilla's JukeboxBlockEntity.saveAdditional always writes RecordStartTick/TickCount alongside a present
-# RecordItem, so the fixtures carry those too and the beehive fixture goes through the unchecked
-# malformedChunkTagWith instead of the fidelity-checked chunkTagWith.
+# Below 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form. The
+# jukebox fixture also sets IsPlaying, RecordStartTick and TickCount, which the jukebox's saved shape already carries
+# at 1.20.4 and 1.20.6 alike, and the jukebox and beehive test goes through the unchecked malformedChunkTagWith
+# instead of the fidelity-checked chunkTagWith; no Minecraft difference is known to call for either.
 common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 
 # Below 1.20.5 a block entity's custom name is written as the raw CustomName JSON key rather than the
@@ -454,8 +471,10 @@ common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 # MinOccupationTicks} entries under Bees rather than an Occupant.LIST_CODEC encode.
 common/src/test/java/world/thearchive/wdl/testsupport/BlockEntityFixtures.java
 
-# Below 1.20.5 an item's count is the raw Count byte (not a components-map int), so a hand-built entry without it
-# is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing.
+# Below 1.20.5 an item's count is the raw Count byte, and an entry without it reads as an empty stack, so a hand-built
+# one is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing;
+# from 1.20.5 the count is an int that defaults to 1. Below 1.20.5 BlockEntity.loadStatic takes no registries
+# argument.
 common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelityTest.java
 
 # Below 1.20.5 a hand-built item entry writes the capitalized Count key, the pre-component ItemStack#save form,
@@ -504,11 +523,11 @@ common/src/test/java/world/thearchive/wdl/adapter/EntityResumeContentCarryTest.j
 # ItemStack buy cost and serializes through vanilla's own MerchantOffers.createTag.
 common/src/test/java/world/thearchive/wdl/adapter/RiddenMountContentsFoldTest.java
 
-# 1.20.4's TamableAnimal.setTame takes one argument and always applies the tame side effects (1.20.6 adds a second
+# Below 1.20.5 TamableAnimal.setTame takes one argument and always applies the tame side effects (1.20.5 adds a second
 # argument that can skip them), so the test tames the wolf with setTame(true).
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionPlayerIdsTest.java
 
-# 1.20.4's TamableAnimal.setTame takes one argument and always applies the tame side effects (1.20.6 adds a second
+# Below 1.20.5 TamableAnimal.setTame takes one argument and always applies the tame side effects (1.20.5 adds a second
 # argument that can skip them), so the test tames the wolf with setTame(true).
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkOwnerRewriteTest.java
 
