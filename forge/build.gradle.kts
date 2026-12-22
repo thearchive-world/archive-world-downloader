@@ -402,6 +402,7 @@ tasks.register<CheckReobf>("checkReobfNegative") {
             "(a) net/minecraft/wdlfixture/AbsentDescriptorType",
             "(a) net/minecraft/wdlfixture/AbsentSignatureType",
             "(a) net/minecraft/wdlfixture/package-info",
+            "(b) net/minecraft/block/state/IBlockState.has(Lnet/minecraft/state/IProperty;)Z",
             "(b) net/minecraft/nbt/NBTTagCompound.putInt(Ljava/lang/String;I)V",
             "(b) net/minecraft/nbt/NBTTagCompound.putString(Ljava/lang/String;Ljava/lang/String;)V",
             "(b) net/minecraft/util/math/BlockPos.down()Lnet/minecraft/util/math/BlockPos;",
