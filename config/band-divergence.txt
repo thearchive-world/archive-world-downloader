@@ -34,7 +34,8 @@ fabric/src/main/java/world/thearchive/wdl/fabric/WdlFabricClient.java
 
 # 1.17.1's Fabric API registers a key through KeyBindingHelper.registerKeyBinding (dev's KeyMappingHelper), reads the
 # pause menu's widgets through Screens.getButtons (dev's getWidgets), and registers the /wdl client command on the
-# fabric-command-api-v1 ClientCommandManager.DISPATCHER rather than dev's v2 ClientCommandRegistrationCallback.
+# fabric-command-api-v1 ClientCommandManager.DISPATCHER rather than dev's v2 ClientCommandRegistrationCallback. 1.17.1
+# has no LogUtils (1.18.2 ships it in com.mojang:logging), so the logger is acquired through slf4j LoggerFactory.
 fabric/src/main/java/world/thearchive/wdl/fabric/FabricPlatformBridge.java
 
 # 1.17.1's Fabric API ships its own fabric.mod.json under the id fabric; the parent's release for 1.18.2 and dev's later
@@ -57,10 +58,12 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkSnapshotSource.java
 # jukebox_playable item component (a playable disc is a RecordItem instance), and a captured jukebox carries the
 # pre-JukeboxSongPlayer playing state (IsPlaying, RecordStartTick, TickCount). Below 1.20.5 there are no item
 # components: the RecordItem write is ItemStack#save rather than ItemStack.CODEC, a placed shulker's contents are read
-# via the stack's BlockEntityTag plus ContainerHelper.loadAllItems rather than DataComponents.CONTAINER, and a placed
-# beehive's occupants are its BlockEntityTag.Bees list rather than DataComponents.BEES. 1.17.1's java_version is 16,
-# where sealed interfaces are only a preview feature, so the Candidate type is a plain interface and confirm() is an
-# if/instanceof chain rather than a pattern-matching switch.
+# via the stack's BlockEntityTag (1.17.1 has no BlockItem.getBlockEntityData, which 1.18.2 reads it with) plus
+# ContainerHelper.loadAllItems rather than DataComponents.CONTAINER, and a placed beehive's occupants are its
+# BlockEntityTag.Bees list rather than DataComponents.BEES. 1.17.1's java_version is 16, where sealed interfaces are
+# only a preview feature, so the Candidate type is a plain interface and confirm() is an if/instanceof chain rather
+# than a pattern-matching switch. 1.17.1 has no LogUtils (1.18.2 ships it in com.mojang:logging), so the logger is
+# acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/adapter/InteractionCapture.java
 
 # Below the 1.21 update a captured jukebox's play state is the IsPlaying note-particle flag rather than the
@@ -74,9 +77,10 @@ common/src/main/java/world/thearchive/wdl/adapter/CapturedBlockField.java
 # decoded here, and the single BOAT type replaces the per-wood split. Below 1.19 there is no VecDeltaCodec, so the
 # packet-visible base position is Entity.getPacketCoordinates(). Below 1.20.2 the respawn and login packets carry no
 # CommonPlayerSpawnInfo, so the entered dimension is read directly through the two packets' getDimension. 1.17.1's
-# ClientboundLoginPacket is a class read through getPlayerId(); 1.18.2's is a record.
-# 1.17.1 has no com.mojang.logging.LogUtils (1.18.2 ships it in com.mojang:logging), so the capture's logger is acquired
-# through slf4j LoggerFactory.
+# ClientboundLoginPacket is a class read through getPlayerId(); 1.18.2's is a record. 1.17.1 has no
+# com.mojang.logging.LogUtils (1.18.2 ships it in com.mojang:logging), so the capture's logger is acquired through
+# slf4j LoggerFactory. 1.17.1's Options has no getEffectiveRenderDistance (1.18.2 caps the client's setting by the
+# server's), so the send-range sampler reads options.renderDistance.
 common/src/main/java/world/thearchive/wdl/adapter/EntityPacketCapture.java
 
 # Below 1.21.2 there is no chunk unsaved-listener, so re-capture polls isUnsaved over the keep-hot buffer in the
@@ -105,39 +109,47 @@ common/src/main/java/world/thearchive/wdl/adapter/LiveCaptureSession.java
 # test builds its accounts with it rather than the six-argument form 1.18.2 carries.
 common/src/test/java/world/thearchive/wdl/adapter/SingleplayerIdTest.java
 
-# Below 1.21.2 the toast host is Minecraft.getToasts (ToastComponent), not getToastManager. Below 1.20.3 SystemToast has
-# no custom-id class, so the two toast streams reuse two distinct vanilla SystemToastIds enum categories, and
-# MutableComponent has no withColor(int), so toast text colors go through withStyle. Forge 1.17.1 has no client-command
-# event (RegisterClientCommandsEvent arrives at 1.18) and registers no /wdl command, so the shared command tree carries
-# no contract note.
+# Below 1.21.2 the toast host is Minecraft.getToasts (ToastComponent), not getToastManager. Below 1.20.3 SystemToast
+# has no custom-id class, so the two toast streams reuse two distinct vanilla SystemToastIds enum categories, and
+# MutableComponent has no withColor(int), so toast text colors go through withStyle. Forge 1.17.1 has no
+# client-command event (1.18.2's has RegisterClientCommandsEvent) and registers no /wdl command, so the shared command
+# tree carries no contract note. 1.17.1's SystemToastIds has no PERIODIC_NOTIFICATION (1.18.2's has it), so the
+# job-done toasts use WORLD_BACKUP. 1.17.1 has no LogUtils (1.18.2 ships it in com.mojang:logging), so the logger is
+# acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/platform/AbstractPlatformBridge.java
 
-# The chunk fixtures build ChunkSnapshotSource's own SectionData (vanilla has no SerializableChunkData.SectionData below
-# the cut) and read the biome registry via registryOrThrow and the section floor via getMinSection. Below 1.20.5
+# The chunk fixtures build ChunkSnapshotSource's own SectionData (vanilla has no SerializableChunkData.SectionData
+# below the cut) and read the biome registry via registryOrThrow and the section floor via getMinSection. Below 1.20.5
 # ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update. Below 1.20 the
-# LevelChunkSection constructor takes a leading section y-index, so each synthetic section is built with it. Below 1.18
-# the overworld column is 0..256, so the fixtures' height accessor is 256 tall, and biomes are per chunk, so a section
-# takes no biome registry and each fixture carries a plains biome array.
+# LevelChunkSection constructor takes a leading section y-index, so each synthetic section is built with it. Below
+# 1.18 the overworld column is 0..256, so the fixtures' height accessor is 256 tall, and biomes are per chunk, so a
+# section takes no biome registry and each fixture carries a plains biome array. 1.17.1 has no
+# LevelHeightAccessor.create (1.18.2 has it), so that accessor is an anonymous class.
 common/src/test/java/world/thearchive/wdl/testsupport/SyntheticChunks.java
 
 # Below 1.21.2 the Mob constructor reads level.getProfilerSupplier(), so a mob cannot be built against a null level;
-# this headless Level supplies the overworld dimension type, the vanilla registries, and an inactive profiler, which
-# dev's own construction does not need. Below 1.20.5 LevelAccessor.gameEvent takes a raw GameEvent rather than a
-# Holder<GameEvent>, Level.getMapData/setMapData are keyed by a String rather than a MapId, getFreeMapId returns an
-# int rather than a MapId, and Level has no potionBrewing accessor to override. Below 1.20.3 Level has no
-# tickRateManager() accessor to override either.
+# this headless Level supplies the overworld dimension type, the vanilla registries, and an inactive profiler, where
+# dev's passes the registries with a null dimension type and its Level constructor takes no profiler. Below 1.20.5
+# LevelAccessor.gameEvent takes a raw GameEvent rather than a Holder<GameEvent>, Level.getMapData/setMapData are keyed
+# by a String rather than a MapId, getFreeMapId returns an int rather than a MapId, and Level has no potionBrewing
+# accessor to override. Below 1.20.3 Level has no tickRateManager() accessor to override either. 1.17.1 has no Holder,
+# so the dimension type and the uncached noise biome are a plain DimensionType and Biome. The tick lists are TickList,
+# through getBlockTicks and getLiquidTicks, where 1.18.2 has LevelTickAccess, through getBlockTicks and getFluidTicks.
+# Level's abstract getTagManager, absent at 1.18.2, returns an empty TagContainer.
 common/src/test/java/world/thearchive/wdl/testsupport/HeadlessLevel.java
 
-# Reads the plains biome via registryOrThrow, the pre-1.21.2 form. Below 1.20 the LevelChunkSection constructor takes a
-# leading section y-index, supplied here.
+# Reads the plains biome via registryOrThrow, the pre-1.21.2 form. Below 1.20 the LevelChunkSection constructor takes
+# a leading section y-index, supplied here. Below 1.18 biomes are stored per chunk, so 1.17.1's LevelChunkSection
+# constructor takes no biome registry (1.18.2's does). 1.17.1 has no RegistryAccess.Frozen (1.18.2 has it), so the
+# registries variable is plain RegistryAccess.
 common/src/test/java/world/thearchive/wdl/testsupport/RegistriesSmokeTest.java
 
-# Resolves an item by id via Registry.get, the pre-1.21.2 accessor (renamed getValue at 1.21.2). Below the 1.21
-# update ResourceLocation has no parse factory, so an id string is built with the public ResourceLocation(String)
-# constructor. Below 1.20.5 there are no item components: a custom name is set via ItemStack#setHoverName, a
-# single stored stack is written with ItemStack#save (a {id, Count, tag} compound with Count as a byte, not the
-# int Count an ItemStack.CODEC write would use at 1.20.5 and above), a written book's title/author/pages live
-# directly on the item's tag, and ContainerHelper.saveAllItems takes no registries argument.
+# Resolves an item by id via Registry.get, the pre-1.21.2 accessor (renamed getValue at 1.21.2). Below the 1.21 update
+# ResourceLocation has no parse factory, so an id string is built with the public ResourceLocation(String)
+# constructor. Below 1.20.5 there are no item components: a custom name is set via ItemStack#setHoverName, a single
+# stored stack is written with ItemStack#save (a {id, Count, tag} compound with Count as a byte, not the int count
+# ItemStack.CODEC writes at 1.20.5 and above), a written book's title/author/pages live directly on the item's tag,
+# and ContainerHelper.saveAllItems takes no registries argument.
 common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 
 # Below 1.21.2 ChunkSerializer.read needs a ServerLevel the headless test lacks, so the round-trip proves
@@ -146,7 +158,8 @@ common/src/test/java/world/thearchive/wdl/testsupport/ItemFixtures.java
 # through BitStorage (37 longs), use 0..255 heights, assert that no section 16 keeps block states, encode the same
 # layout for the nether and for the end as well, and add a chunk with no block section, which still carries all four
 # maps (dev asserts that in ChunkCodecImplTest, absent below 1.18), each one all zero; the test-local snapshot carries
-# the per-chunk biomes().
+# the per-chunk biomes(). 1.17.1 has no RegistryAccess.Frozen (1.18.2 has it), so the test registries are plain
+# RegistryAccess.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkRoundTripTest.java
 
 # Deleted: the whole test exercises the codec's synthesized blending_data, the 1.18 world-height blending marker
@@ -173,14 +186,16 @@ common/src/test/java/world/thearchive/wdl/adapter/LevelDatWorldOutputTest.java
 common/src/test/java/world/thearchive/wdl/adapter/CaptureAnchorTest.java
 
 # The headless entity double overrides hurt(DamageSource, float), the pre-1.21.2 damage entry point (the
-# ServerLevel-taking hurtServer is 1.21.2 and above). Below 1.20.5 Entity.defineSynchedData is no-arg, so the
-# double overrides that form too; below 1.20.5 there is no SimpleRegionStorage, so the writer and the
-# read-back open the vanilla IOWorker through WorldPaths; and below 1.20.5 there is no ItemCost, so a merchant
-# offer's buy cost is a plain ItemStack.
+# ServerLevel-taking hurtServer is 1.21.2 and above). Below 1.20.5 Entity.defineSynchedData is no-arg, so the double
+# overrides that form too; below 1.20.5 there is no SimpleRegionStorage, so the writer and the read-back open the
+# vanilla IOWorker through WorldPaths; and below 1.20.5 there is no ItemCost, so a merchant offer's buy cost is a
+# plain ItemStack. 1.17.1 has no RegistryAccess.Frozen (1.18.2 has it), so the test registries are plain
+# RegistryAccess.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionLossTallyTest.java
 
 # The headless mob double overrides hurt(DamageSource, float) (hurtServer with a ServerLevel is 1.21.2 and above) and
-# is built against the HeadlessLevel, since below 1.21.2 the Mob constructor needs a non-null level.
+# is built against the HeadlessLevel, since below 1.21.2 the Mob constructor needs a non-null level. 1.17.1 has no
+# RegistryAccess.Frozen (1.18.2 has it), so the test registries are plain RegistryAccess.
 common/src/test/java/world/thearchive/wdl/adapter/impl/EntitySinkRootVehicleTest.java
 
 # The geared mob double is built against the HeadlessLevel, since below 1.21.2 the Mob constructor reads
@@ -213,17 +228,18 @@ common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 common/src/main/java/world/thearchive/wdl/adapter/RenderSurface.java
 
 # Below the 1.21 update Util.OS has no openPath(Path), so the open-folder affordances call openFile(File). Below 1.20.5
-# ObjectSelectionList.Entry has no mouseClicked override, so a clicked row returns false and the list's
-# setFocused-driven selection never fires (from 1.20.5 up vanilla's override returns true), so the download row
-# overrides mouseClicked to select itself. Below 1.20.5 getScrollbarPosition is a fixed width/2 + 124 that ignores the
-# list left and the row width, so the list derives it from the row right edge the way vanilla does from 1.20.5 up,
-# restoring hover and clicks on the right of a row. Below 1.20.3 AbstractSelectionList takes a six-argument (top,
-# bottom, itemHeight) constructor and exposes the list left as the protected x0 field with setLeftPos rather than
-# getX/setX, and MutableComponent has no withColor(int), so a label color is applied through withStyle. At 1.19 there is
-# no client.gui.layouts package (GridLayout and FrameLayout arrive by 1.19.4), so the centered top widget is positioned
-# by hand through its public x and y fields, and below 1.20.2 EditBox.moveCursorToEnd takes no argument. Below 1.20.2
-# AbstractSelectionList also fills tiled dirt above and below itself, sized as if its width and height were the
-# screen's, so the in-world download list calls setRenderTopAndBottom(false), a method the 1.20.2 list rewrite removed.
+# ObjectSelectionList.Entry has no mouseClicked override, so a clicked row returns false and is never focused, and at
+# 1.17.1 focusing a row does not select it either, as 1.19.4's AbstractSelectionList.setFocused does (1.20.5 adds an
+# override that returns true), so the download row overrides mouseClicked to select itself. Below 1.20.5
+# getScrollbarPosition is a fixed width/2 + 124 that ignores the list left and the row width, so the list derives it
+# from the row right edge the way vanilla does from 1.20.5 up, restoring hover and clicks on the right of a row. Below
+# 1.20.3 AbstractSelectionList takes a six-argument (top, bottom, itemHeight) constructor and exposes the list left as
+# the protected x0 field with setLeftPos rather than getX/setX, and MutableComponent has no withColor(int), so a label
+# color is applied through withStyle. At 1.19 there is no client.gui.layouts package (GridLayout and FrameLayout arrive
+# by 1.19.4), so the centered top widget is positioned by hand through its public x and y fields, and below 1.20.2
+# EditBox.moveCursorToEnd takes no argument. Below 1.20.2 AbstractSelectionList also fills tiled dirt above and below
+# itself, sized as if its width and height were the screen's, so the in-world download list calls
+# setRenderTopAndBottom(false), a method the 1.20.2 list rewrite removed.
 common/src/main/java/world/thearchive/wdl/client/WdlDownloadsScreen.java
 
 # Below 1.20.5 getScrollbarPosition is a fixed width/2 + 124 that assumes the 220-wide default row, so with the
@@ -244,7 +260,8 @@ common/src/main/java/world/thearchive/wdl/client/WdlSettingsScreen.java
 common/src/main/java/world/thearchive/wdl/compat/journeymap/WdlJourneyMapPlugin.java
 
 # The overlay driver binds the 1.8 JourneyMap API: it subscribes the mapping events through IClientAPI.subscribe and
-# handles them in onClientEvent, and builds each PolygonOverlay with the 1.8 display-id constructor.
+# handles them in onClientEvent, and builds each PolygonOverlay with the 1.8 display-id constructor. 1.17.1 has no
+# LogUtils (1.18.2 ships it in com.mojang:logging), so the logger is acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDriver.java
 
 # The polygon builder binds the 1.8 JourneyMap model package (journeymap.client.api.model) for MapPolygon,
@@ -261,11 +278,12 @@ common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionDimensionReb
 common/src/test/java/world/thearchive/wdl/adapter/PlayerTagTest.java
 
 # Below the 1.21 update ResourceLocation has no parse factory, so a block-entity id string is built with the public
-# ResourceLocation(String) constructor. Below 1.20.5 BlockEntity.saveWithFullMetadata and loadStatic take no
-# Provider, and ContainerHelper.loadAllItems/saveAllItems take no registries argument.
+# ResourceLocation(String) constructor. Below 1.20.5 BlockEntity.loadStatic takes no Provider, and
+# ContainerHelper.loadAllItems/saveAllItems take no registries argument. 1.17.1 has no
+# BlockEntity.saveWithFullMetadata (1.18.2 has it), so a block entity is saved through save(CompoundTag).
 common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelity.java
 
-# Below 1.19.4 a jukebox block entity saves its disc and no play state: vanilla's JukeboxBlockEntity.save writes no
+# At 1.17.1 a jukebox block entity saves its disc and no play state: vanilla's JukeboxBlockEntity.save writes no
 # IsPlaying or tick sidecar (both first in 1.19.4's tree), so the jukebox merge fixtures set only RecordItem. Below
 # 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form, so these merge
 # fixtures use that key; the beehive fixture goes through the unchecked malformedChunkTagWith instead of the
@@ -288,9 +306,10 @@ common/src/test/java/world/thearchive/wdl/adapter/InteractionMergeRoundTripTest.
 # com.mojang:logging), so the logger is acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/adapter/AsyncSaveWriter.java
 
-# Below 1.20.5 there is no SimpleRegionStorage, so the merge-write reads and writes through the vanilla IOWorker's load
-# and store rather than read and write; load is IOWorker's public synchronous read below 1.19 (loadAsync is its public
-# read at 1.19 and above).
+# Below 1.20.5 there is no SimpleRegionStorage, so the merge-write reads and writes through the vanilla IOWorker's
+# load and store rather than read and write; load is IOWorker's public synchronous read below 1.19 (loadAsync is its
+# public read at 1.19 and above). 1.17.1 has no LogUtils (1.18.2 ships it in com.mojang:logging), so the logger is
+# acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/adapter/RegionChunkWriter.java
 
 # Below 1.20.5 there is no RegionStorageInfo; instead of supplying one per dimension, this seam opens the
@@ -306,8 +325,8 @@ common/src/main/java/world/thearchive/wdl/adapter/WorldPaths.java
 # takes a Path); and a chunk's sections sit under Level.Sections rather than the root sections list.
 common/src/test/java/world/thearchive/wdl/adapter/AsyncSaveWriterTest.java
 
-# Deleted: the whole test exercises chiseled-bookshelf occupancy flush, and ChiseledBookShelfBlock does not exist
-# below 1.19.
+# Deleted: the whole test exercises chiseled-bookshelf occupancy flush, and ChiseledBookShelfBlock does not exist at
+# 1.19 or below.
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage, so the prior-write and read-back open the vanilla IOWorker
@@ -320,33 +339,43 @@ common/src/test/java/world/thearchive/wdl/adapter/BookshelfOccupancyFlushTest.ja
 # RegistryAccess; RegistryAccess.Frozen is a 1.18.2 addition.
 common/src/test/java/world/thearchive/wdl/adapter/CarryForwardWiringTest.java
 
-# Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla
-# IOWorker through WorldPaths. Below 1.20.5 a filled map's id is the raw int tag."map", not a components entry,
-# and DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form.
+# Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla IOWorker
+# through WorldPaths. Below 1.20.5 a filled map's id is the raw int tag."map", not a components entry, and
+# DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form. 1.17.1 has no
+# RegistryAccess.Frozen (1.18.2 has it), so the test registries are plain RegistryAccess.
 common/src/test/java/world/thearchive/wdl/adapter/EntityVehicleRelocationTest.java
 
-# Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla IOWorker through
-# WorldPaths. Below 1.20.5 DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form. Below
-# 1.21.5 the CompoundTag and ListTag accessors getCompound, getList and getString return the value, where from 1.21.5
-# they return Optional and dev reads through the defaulting getCompoundOrEmpty, getListOrEmpty and getStringOr or
-# unwraps getList and getCompound with orElseThrow.
+# Below 1.20.5 there is no SimpleRegionStorage, so the writer and the entity read-back open the vanilla IOWorker
+# through WorldPaths. Below 1.20.5 DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form.
+# Below 1.21.5 the CompoundTag and ListTag accessors getCompound, getList and getString return the value, where from
+# 1.21.5 they return Optional and dev reads through the defaulting getCompoundOrEmpty, getListOrEmpty and getStringOr
+# or unwraps getList and getCompound with orElseThrow. 1.17.1 has no RegistryAccess.Frozen (1.18.2 has it), so the
+# test registries are plain RegistryAccess.
 common/src/test/java/world/thearchive/wdl/adapter/LiveCaptureSessionResumedMountReleaseTest.java
 
-# Below 1.20.5 there is no SimpleRegionStorage, so the sweep is proven against the vanilla IOWorker (a
-# test-local subclass reaches its protected constructor). Below 1.20.5 ContainerHelper.loadAllItems takes no
-# registries argument.
+# Below 1.20.5 there is no SimpleRegionStorage, so the sweep is proven against the vanilla IOWorker (a test-local
+# subclass reaches its protected constructor). Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
+# 1.17.1's IOWorker constructor takes a File (1.18.2's takes a Path), so the subclass passes directory.toFile(). Below
+# 1.18 a chunk's block entities are nested under Level.TileEntities, not the flat root block_entities, so the
+# read-back goes through the Level compound. 1.17.1 has no RegistryAccess.Frozen (1.18.2 has it), so the test
+# registries are plain RegistryAccess.
 common/src/test/java/world/thearchive/wdl/adapter/OrphanedContainerSweepTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo, so this integration test drives the vanilla
 # IOWorker opened through WorldPaths (store/load/synchronize/close) rather than constructing one directly; load is
-# IOWorker's public synchronous read below 1.19 (loadAsync is its public read at 1.19 and above).
+# IOWorker's public synchronous read below 1.19 (loadAsync is its public read at 1.19 and above). 1.17.1 has no
+# RegistryAccess.Frozen (1.18.2 has it), so the test registries are plain RegistryAccess. The fastutil bundled with
+# 1.17.1 (8.2.1) has no LongSet.of() factory, so the empty sets are LongSets.EMPTY_SET.
 common/src/test/java/world/thearchive/wdl/adapter/RegionIntegrationTest.java
 
-# Below 1.20.5 there is no SimpleRegionStorage, so this drives the vanilla IOWorker directly (a test-local
-# subclass reaches its protected constructor) rather than that wrapper.
+# Below 1.20.5 there is no SimpleRegionStorage, so this drives the vanilla IOWorker directly (a test-local subclass
+# reaches its protected constructor) rather than that wrapper. 1.17.1's IOWorker constructor takes a File (1.18.2's
+# takes a Path), so the subclass passes directory.toFile().
 common/src/test/java/world/thearchive/wdl/testsupport/RegionRoundTrip.java
 
 # Below 1.20.5 ChunkStatus is in net.minecraft.world.level.chunk, not the .status subpackage added at that update.
+# 1.17.1 has no LogUtils (1.18.2 ships it in com.mojang:logging), so the logger is acquired through slf4j
+# LoggerFactory.
 common/src/main/java/world/thearchive/wdl/adapter/OutlineTracker.java
 
 # Below 1.20.5 DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form.
@@ -359,7 +388,8 @@ common/src/main/java/world/thearchive/wdl/adapter/PlayerProgressSerializer.java
 # Below 1.20.5 DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form.
 common/src/test/java/world/thearchive/wdl/testsupport/EntityFixtures.java
 
-# Below 1.20.5 DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form.
+# Below 1.20.5 DataResult.getOrThrow takes (boolean, Consumer<String>), not the no-argument form. 1.17.1 has no
+# RegistryAccess.Frozen (1.18.2 has it), so the test registries are plain RegistryAccess.
 common/src/test/java/world/thearchive/wdl/adapter/PriorPlayerReadRoundTripTest.java
 
 # Below 1.18 the test registries are plain RegistryAccess (RegistryAccess.Frozen is a 1.18.2 addition), and below
@@ -403,10 +433,12 @@ common/src/main/java/world/thearchive/wdl/adapter/ItemLocationScrub.java
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerMergeRoundTripTest.java
 
-# Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
+# Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument. Below 1.18 a chunk's block entities are
+# nested under Level.TileEntities, not the flat root block_entities, so the read-back goes through the Level compound.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerRecaptureSynergyTest.java
 
-# Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
+# Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument. Below 1.18 a chunk's block entities are
+# nested under Level.TileEntities, not the flat root block_entities, so the read-back goes through the Level compound.
 common/src/test/java/world/thearchive/wdl/adapter/ContainerStashMergeTest.java
 
 # Below 1.20.5 ContainerHelper.loadAllItems takes no registries argument.
@@ -429,7 +461,9 @@ common/src/test/java/world/thearchive/wdl/adapter/ItemLocationScrubTest.java
 common/src/test/java/world/thearchive/wdl/adapter/ItemTreeWalkTest.java
 
 # Below 1.20.5 there is no WrittenBookContent component; a written book's title/author/generation/resolved and its
-# pages live directly on the item's tag, so the fixture and the read-back build/read that shape.
+# pages live directly on the item's tag, so the fixture and the read-back build/read that shape. Below 1.18 a chunk's
+# block entities are nested under Level.TileEntities, not the flat root block_entities, so the read-back goes through
+# the Level compound.
 common/src/test/java/world/thearchive/wdl/adapter/LecternRecaptureSynergyTest.java
 
 # Below 1.20.5 there are no WrittenBookContent/WritableBookContent components; a written book's
@@ -438,7 +472,9 @@ common/src/test/java/world/thearchive/wdl/adapter/LecternRecaptureSynergyTest.ja
 common/src/test/java/world/thearchive/wdl/adapter/LecternSinkRoundTripTest.java
 
 # Below 1.20.5 there is no WrittenBookContent component; a written book's title/author/generation/resolved and its
-# pages live directly on the item's tag, so the fixture and the read-back build/read that shape.
+# pages live directly on the item's tag, so the fixture and the read-back build/read that shape. Below 1.18 a chunk's
+# block entities are nested under Level.TileEntities, not the flat root block_entities, so the read-back goes through
+# the Level compound.
 common/src/test/java/world/thearchive/wdl/adapter/LecternStashMergeTest.java
 
 # Below 1.20.5 MapItemSavedData.load takes only the tag, not a registries argument.
@@ -470,18 +506,20 @@ common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 # block entities under Level.TileEntities rather than the flat root block_entities.
 common/src/test/java/world/thearchive/wdl/testsupport/BlockEntityFixtures.java
 
-# Below 1.20.5 an item's count is the raw Count byte (not a components-map int), so a hand-built entry without it
-# is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing.
+# Below 1.20.5 an item's count is the raw Count byte, and an entry without it reads as an empty stack, so a hand-built
+# one is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing;
+# from 1.20.5 the count is an int that defaults to 1.
 common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelityTest.java
 
 # Below 1.20.5 there are no item components: a filled map's id is the raw int tag."map", and a shulker's/bundle's
 # nested contents live under tag.BlockEntityTag.Items and tag.Items.
 common/src/test/java/world/thearchive/wdl/testsupport/MapHolderFixtures.java
 
-# Below 1.20.3 there is no Crafter block, block entity or menu (the Bats and Pots update added them, experimental),
-# so 1.17.1 drops the crafter open-bind leg, the crafter stash and the crafter menu-only ContainerData; the
-# core CrafterSlots and ContainerAssociation.openCrafter stay as unused-but-compiling code. Below 1.20 Entity.level
-# is a public field rather than the level() accessor, so the spectator-reach guard reads player.level directly.
+# Below 1.20.3 there is no Crafter block, block entity or menu (the Bats and Pots update added them, experimental), so
+# 1.17.1 drops the crafter open-bind leg, the crafter stash and the crafter menu-only ContainerData; the core
+# CrafterSlots and ContainerAssociation.openCrafter stay as unused-but-compiling code. Below 1.20 Entity.level is a
+# public field rather than the level() accessor, so the spectator-reach guard reads player.level directly. 1.17.1 has
+# no LogUtils (1.18.2 ships it in com.mojang:logging), so the logger is acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/adapter/ContainerCapture.java
 
 # Below 1.20.3 NbtIo.readCompressed takes a File or an InputStream, with no Path form and no NbtAccounter argument,
@@ -501,7 +539,8 @@ common/src/main/java/world/thearchive/wdl/client/ResumeConfirm.java
 common/src/test/java/world/thearchive/wdl/adapter/ContainerCaptureTest.java
 
 # Below 1.20.3 there is no Crafter block entity, so this flush-plan test builds its state-bearing block-entity
-# fixtures on the brewing stand (BrewTime/Fuel) rather than the crafter.
+# fixtures on the brewing stand (BrewTime/Fuel) rather than the crafter. The fastutil bundled with 1.17.1 (8.2.1) has
+# no LongSet.of() factory, so the empty sets are LongSets.EMPTY_SET.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkFlushPlanTest.java
 
 # Below 1.20.3 NbtIo.readCompressed takes a File with no NbtAccounter argument. At 1.17.1, as at 1.16.5,
@@ -531,12 +570,14 @@ common/src/main/java/world/thearchive/wdl/adapter/AdvancementSnapshot.java
 
 # Below 1.20.2 there is no configuration phase, so the connection tee does not observe
 # ClientboundStartConfigurationPacket; the backend-transfer stop machinery (signalTransfer / consumeTransferSignal)
-# stays for the controller wiring but is never raised below 1.20.2.
+# stays for the controller wiring but is never raised below 1.20.2. 1.17.1 has no LogUtils (1.18.2 ships it in
+# com.mojang:logging), so the logger is acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/adapter/ConnectionTee.java
 
 # Below 1.20.2 there is no AdvancementRequirements, so the fixture drives the two-argument
-# AdvancementProgress.update(Map<String, Criterion>, String[][]) with a no-argument Criterion (update reads only
-# the map keys).
+# AdvancementProgress.update(Map<String, Criterion>, String[][]) with a no-argument Criterion (update reads only the
+# map keys). JsonParser.parseString is gson 2.8.6 and above, so against the gson 2.8.0 bundled with 1.17.1 the test
+# parses through the instance parse.
 common/src/test/java/world/thearchive/wdl/adapter/PlayerProgressSerializerTest.java
 
 # Added with Forge, which dev does not ship: the manifest carries loaderVersion [37,), Forge 37.x for 1.17.1, versus
@@ -546,9 +587,9 @@ forge/src/main/resources/META-INF/mods.toml
 # The resource pack_format is 7 for 1.17.1, versus the parent's 8 for 1.18.2.
 forge/src/main/resources/pack.mcmeta
 
-# Below the 1.19 registry split the code-defined registries are static fields on Registry (Registry.ENTITY_TYPE),
-# not the net.minecraft.core.registries.BuiltInRegistries added at 1.19.3, so this open-click type check resolves the
-# entity id through Registry.ENTITY_TYPE.
+# At 1.17.1 the code-defined registries are static fields on Registry, where 1.19.4 has
+# net.minecraft.core.registries.BuiltInRegistries, so this open-click type check resolves the entity id through
+# Registry.ENTITY_TYPE.
 common/src/main/java/world/thearchive/wdl/adapter/OpenClickTracker.java
 
 # Below the 1.19 registry-sync rework the client receives the dimension type inline, so forType classifies the
@@ -556,9 +597,9 @@ common/src/main/java/world/thearchive/wdl/adapter/OpenClickTracker.java
 # At 1.19 and above forType takes the ResourceKey the client resolves against the synced registry.
 common/src/main/java/world/thearchive/wdl/adapter/VanillaDimensions.java
 
-# Below 1.19 there is no chiseled bookshelf, so the per-chunk bookshelf-occupancy producer is dropped and the
-# read-merge composer passes an empty occupancy map (ChunkMerge.occupancyMap); the ChunkMerge per-slot union stays as
-# unused-but-compiling code, the way the crafter open-bind stays below 1.20.3.
+# There is no chiseled bookshelf up to 1.19 (1.19.4 has it), so the per-chunk bookshelf-occupancy producer is dropped
+# and the read-merge composer passes an empty occupancy map (ChunkMerge.occupancyMap); the ChunkMerge per-slot union
+# stays as unused-but-compiling code, the way the crafter open-bind stays below 1.20.3.
 common/src/main/java/world/thearchive/wdl/adapter/ChunkFlushPlan.java
 
 # Below 1.19 the entity read-merge keys the entities/ target UUID through SerializableUUID.CODEC, the pre-1.19 name for
@@ -566,8 +607,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ChunkFlushPlan.java
 common/src/main/java/world/thearchive/wdl/adapter/EntityMerge.java
 
 # XaeroPlus publishes no 1.17.x build for either loader, so the coverage overlay's XaeroPlus binding is dropped as a
-# disclosed limit: Wdl.initialize no longer constructs the XaeroPlus integration, and the compat/xaeroplus
-# package is deleted. The JourneyMap overlay covers the same role where its API resolves.
+# disclosed limit: Wdl.initialize no longer constructs the XaeroPlus integration, and the compat/xaeroplus package is
+# deleted. The JourneyMap overlay covers the same role where its API resolves. 1.17.1 has no LogUtils (1.18.2 ships it
+# in com.mojang:logging), so the logger is acquired through slf4j LoggerFactory.
 common/src/main/java/world/thearchive/wdl/Wdl.java
 
 # Deleted with the rest of the XaeroPlus binding (XaeroPlus ships no 1.17.x build for either loader): the plugin
@@ -580,7 +622,7 @@ common/src/main/java/world/thearchive/wdl/compat/xaeroplus/XaeroPlusIntegration.
 # Deleted with the rest of the XaeroPlus binding: the package's @NullMarked marker.
 common/src/main/java/world/thearchive/wdl/compat/xaeroplus/package-info.java
 
-# Deleted: ChiseledBookShelfBlock does not exist below 1.19, so the chiseled-bookshelf slot helper is dropped; the
+# Deleted: ChiseledBookShelfBlock does not exist at 1.19 or below, so the chiseled-bookshelf slot helper is dropped; the
 # MC-free core bookshelf helpers (CapturedContainers, OutlineClassifier.classifyBookshelf) stay byte-identical.
 common/src/main/java/world/thearchive/wdl/adapter/BookshelfSlots.java
 
@@ -592,16 +634,18 @@ common/src/main/java/world/thearchive/wdl/adapter/BookshelfSlots.java
 common/src/test/java/world/thearchive/wdl/UiLiteralEnrollmentTest.java
 
 # Deleted: the chiseled-bookshelf slot-mask helper it tests (BookshelfSlots) is dropped because ChiseledBookShelfBlock
-# does not exist below 1.19.
+# does not exist at 1.19 or below.
 common/src/test/java/world/thearchive/wdl/adapter/BookshelfSlotsTest.java
 
-# Below 1.19 the ClientboundAddEntityPacket constructor takes ten arguments ending at the packet-visible Vec3 velocity,
-# without the trailing double the 1.19 constructor added, so the synthetic add-entity packets are built with the
-# ten-argument form. 1.17.1's ClientboundLoginPacket constructor takes a RegistryAccess.RegistryHolder and a plain
-# DimensionType, so the test's login packet is built that way; 1.18.2's record takes a RegistryAccess.Frozen and a
-# Holder<DimensionType>.
-# 1.17.1's ClientboundRespawnPacket takes a plain DimensionType, so the respawn helper resolves the type from the
-# registry; 1.18.2's takes a Holder<DimensionType>.
+# Below 1.19 the ClientboundAddEntityPacket constructor takes ten arguments ending at the packet-visible Vec3
+# velocity, without the trailing double the 1.19 constructor added, so the synthetic add-entity packets are built with
+# the ten-argument form. 1.17.1's ClientboundLoginPacket constructor takes a RegistryAccess.RegistryHolder and a plain
+# DimensionType, in another order and without a simulation distance, so the test's login packet is built that way;
+# 1.18.2's record takes a RegistryAccess.Frozen and a Holder<DimensionType>. 1.17.1's ClientboundRespawnPacket takes a
+# plain DimensionType, so the respawn helper resolves the type from the registry; 1.18.2's takes a
+# Holder<DimensionType>. The hopper area's view margin is 32 blocks where 1.18.2's is 16, since 1.17.1's Options does
+# not cap the client's render distance by the server's, so the test of a removal outside the view names a limit of 64
+# rather than 80.
 common/src/test/java/world/thearchive/wdl/adapter/EntityPacketCaptureTest.java
 
 # 1.17.1's ServerboundClientInformationPacket is a class whose public constructor takes seven arguments, without the
@@ -614,9 +658,10 @@ common/src/test/java/world/thearchive/wdl/adapter/ConnectionTeeTest.java
 # fire-rule test asserts true and false positions in place of the band's radius and 0.
 common/src/test/java/world/thearchive/wdl/adapter/LevelDatCuratedGameRulesTest.java
 
-# Below the 1.19 registry-sync rework forType classifies a dimension type by its effects id (the keyless client holder
-# carries no registry key), so these assertions feed forType the built-in DimensionType values looked up from the test
-# registries rather than the *_LOCATION keys, and the caves variant routes to the overworld by its overworld effects.
+# Below the 1.19 registry-sync rework forType classifies a dimension type by its effects id (1.17.1's login and
+# respawn packets carry the type itself, without its registry key), so these assertions feed forType the built-in
+# DimensionType values looked up from the test registries rather than the *_LOCATION keys, and the caves variant
+# routes to the overworld by its overworld effects.
 common/src/test/java/world/thearchive/wdl/adapter/VanillaDimensionsTest.java
 
 # The display test's IGNORESERVERONLY constant is read from fmllegacy's FMLNetworkConstants, its holder at Forge 37,
@@ -633,11 +678,12 @@ forge/src/main/java/world/thearchive/wdl/forge/WdlForgeClient.java
 
 # Below 1.19 keys register through ClientRegistry.registerKeyBinding (fmlclient.registry at Forge 37) during
 # FMLClientSetupEvent rather than the RegisterKeyMappingsEvent added at 1.19, the screen-init event is
-# GuiScreenEvent.InitGuiEvent.Post (getGui/addWidget) rather than the 1.18.2 ScreenEvent.InitScreenEvent.Post, the login
-# and logout events are ClientPlayerNetworkEvent.LoggedInEvent and LoggedOutEvent, and the /wdl client command is a
-# no-op because Forge 37 has no client-command event.
-# Below 1.18 the saving screen's hold listens to Forge's GuiOpenEvent, read and set through getGui and setGui, rather
-# than ScreenOpenEvent.
+# GuiScreenEvent.InitGuiEvent.Post (getGui/addWidget) rather than the 1.18.2 ScreenEvent.InitScreenEvent.Post, the
+# login and logout events are ClientPlayerNetworkEvent.LoggedInEvent and LoggedOutEvent, and the /wdl client command
+# is a no-op because Forge 37 has no client-command event. Below 1.18 the saving screen's hold listens to Forge's
+# GuiOpenEvent, read and set through getGui and setGui, rather than ScreenOpenEvent. Forge 37's patched
+# MultiPlayerGameMode.interact posts EntityInteract too, where Forge 40 posts it only from Player.interactOn, so the
+# note on spectator entity clicks does not place the post in that method.
 forge/src/main/java/world/thearchive/wdl/forge/ForgePlatformBridge.java
 
 # Below 1.19 the pre-download warm gate warms the void default alongside DEFAULT and FLAT, the void generator
@@ -712,8 +758,9 @@ common/src/test/java/world/thearchive/wdl/core/OutlineClassifierTest.java
 # LongOpenHashSet.
 common/src/test/java/world/thearchive/wdl/core/RecoveredCoverageTest.java
 
-# Below Forge 40 the world-render hook is RenderWorldLastEvent (no render stage, no frustum), not the
-# RenderLevelStageEvent added at 1.18.2; the outline draws on it and uses the shared renderer's null-frustum path.
+# Forge 37's world-render hook is RenderWorldLastEvent, which has no render stage and no frustum and hands its pose
+# stack out through getMatrixStack, where 1.18.2 uses RenderLevelStageEvent, added during Forge 40. The outline draws
+# on it and uses the shared renderer's null-frustum path.
 forge/src/main/java/world/thearchive/wdl/forge/ForgeOutlineRegistrar.java
 
 # A 26.x server reached through a downgrade proxy sends a 1.17.1 client sections outside the 0..256 column; this test
@@ -736,7 +783,9 @@ common/src/main/java/world/thearchive/wdl/adapter/ContainerMerge.java
 # overrides that with two plus three times its own strength, clamped between one and five, so a llama chest runs from
 # three slots to fifteen. SlotAccess arrives at 1.17, so the fixture puts the chest on through the mount's own getSlot
 # at vanilla's address 499 rather than the setSlot used below 1.17, and pins the inventory's end through that same
-# numbered access, one assertion requiring SlotAccess.NULL a slot past the size it fills.
+# numbered access, one assertion requiring SlotAccess.NULL a slot past the size it fills. 1.18.2's test also asserts
+# that the last slot it fills is there. The end check counts from address 500 by chest slot, where 1.18.2's counts from
+# 498 by inventory index, and its notes and message are worded for that, with no Minecraft cause.
 common/src/test/java/world/thearchive/wdl/adapter/MountChestSlotsTest.java
 
 # Below 1.21.5 the CompoundTag and ListTag accessors getCompound, getList and getString return the value, where from
@@ -783,9 +832,10 @@ settings.gradle.kts
 # build for 1.17.1.
 fabric/build.gradle.kts
 
-# The catalog carries only the plugins some build on 1.17.1 applies, so it has no moddev
-# entry (dev's carries loom, moddev and mod-publish-plugin for its fabric and neoforge subprojects); the
-# tool libraries match dev's except JSpecify, which dev holds at the release Minecraft ships from 1.21.11 on.
+# The catalog carries only the plugins 1.17.1's build applies, ForgeGradle 7 and Renamer among them, so it has no
+# moddev entry (dev's carries loom, moddev and mod-publish-plugin for its fabric and neoforge subprojects); the tool
+# libraries match dev's except JSpecify. Minecraft 1.17.1 ships no JSpecify and the catalog holds 1.0.1, where dev
+# holds 1.0.0, the release Minecraft 1.21.11 ships.
 gradle/libs.versions.toml
 
 # Below 1.18 the test registries are plain RegistryAccess (RegistryAccess.Frozen is a 1.18.2 addition).
