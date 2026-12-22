@@ -185,7 +185,7 @@ common/src/main/java/world/thearchive/wdl/client/WdlHudOverlay.java
 
 # Below the 1.21 update Util.OS has no openPath(Path), so the open-folder affordances call openFile(File). Below 1.20.5
 # ObjectSelectionList.Entry has no mouseClicked override, so a clicked row returns false and the list's
-# setFocused-driven selection never fires (1.20.5 and above override it to return true), so the download row overrides
+# setFocused-driven selection never fires (1.20.5 adds an override that returns true), so the download row overrides
 # mouseClicked to select itself; and below 1.20.5 getScrollbarPosition is a fixed width/2 + 124 that ignores x0 and the
 # row width, so the list follows 1.20.5 and above and derives it from the row right edge, restoring hover and clicks on
 # the right of a row. Below 1.20.3 AbstractSelectionList takes a six-argument (top, bottom, itemHeight) constructor and
@@ -223,10 +223,10 @@ common/src/main/java/world/thearchive/wdl/compat/journeymap/JourneyMapOverlayDri
 common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygons.java
 
 # Minecraft 1.20.1 has two JourneyMap generations in the wild (5.x on the 1.9 API, 6.x on the 2.0 API), so 1.20.1
-# carries a second plugin for the 2.0 API under compat/journeymap/v2 beside the 1.9 one at the base package. The shared
-# coverage geometry (the tracer and its HoledRing) is public so the v2 polygon builder can reach it across packages; dev
-# and 1.20.2 carry a single JourneyMap generation and keep it package-private. Its trace and HoledRing keep their
-# one-line Javadoc contracts, which the v2 polygon builder reads.
+# carries a second plugin for the 2.0 API under compat/journeymap/v2 beside the 1.9 one at the base package. The
+# shared coverage geometry (the tracer and its HoledRing) is public so the v2 polygon builder can reach it across
+# packages; dev and 1.20.2 carry a single JourneyMap generation and keep it package-private. Being public, trace and
+# HoledRing each carry a Javadoc contract, which dev's and 1.20.2's do not.
 common/src/main/java/world/thearchive/wdl/compat/journeymap/CoveragePolygonTracer.java
 
 # Added: the 2.0 plugin entry for 1.20.1's second JourneyMap generation, discovered by the JourneyMapPlugin annotation
@@ -272,9 +272,10 @@ common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelity.java
 
 # Below the 1.21 update a captured jukebox carries the pre-JukeboxSongPlayer playing flag (IsPlaying) rather than the
 # ticks_since_song_started sidecar, so these merge fixtures and assertions use that key. Below 1.20.5 a beehive block
-# entity's occupants key is still Bees (capitalized), the pre-lowercasing form, and vanilla's
-# JukeboxBlockEntity.saveAdditional always writes RecordStartTick/TickCount, so the jukebox fixture carries those too;
-# the beehive fixture goes through the unchecked malformedChunkTagWith instead of the fidelity-checked chunkTagWith.
+# entity's occupants key is still Bees (capitalized), the pre-lowercasing form. The jukebox fixture also sets
+# RecordStartTick and TickCount, which the jukebox's saved shape already carries at 1.20.1 and 1.20.6 alike, and the
+# beehive fixtures go through the unchecked malformedChunkTagWith instead of the fidelity-checked chunkTagWith; no
+# Minecraft difference is known to call for either.
 common/src/test/java/world/thearchive/wdl/adapter/ChunkMergeTest.java
 
 # Below 1.20.5 there is no SimpleRegionStorage or RegionStorageInfo, so the region storage this writer drains against is
@@ -455,14 +456,15 @@ common/src/test/java/world/thearchive/wdl/adapter/MerchantStashMergeTest.java
 # 1.21.5 a chest-only inventory written from 0), which makes the 0-based holder dev captures the correct one there.
 common/src/test/java/world/thearchive/wdl/adapter/MountChestSlotsTest.java
 
-# Below 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form, and
-# vanilla's JukeboxBlockEntity.saveAdditional always writes RecordStartTick/TickCount alongside a present
-# RecordItem, so the fixtures carry those too and the beehive fixture goes through the unchecked
-# malformedChunkTagWith instead of the fidelity-checked chunkTagWith.
+# Below 1.20.5 a beehive block entity's occupants key is still Bees (capitalized), the pre-lowercasing form. The
+# jukebox fixture also sets IsPlaying, RecordStartTick and TickCount, which the jukebox's saved shape already carries
+# at 1.20.1 and 1.20.6 alike, and the jukebox and beehive test goes through the unchecked malformedChunkTagWith
+# instead of the fidelity-checked chunkTagWith; no Minecraft difference is known to call for either.
 common/src/test/java/world/thearchive/wdl/adapter/RecoveredScanTest.java
 
-# Below 1.20.5 an item's count is the raw Count byte (not a components-map int), so a hand-built entry without it
-# is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing.
+# Below 1.20.5 an item's count is the raw Count byte, and an entry without it reads as an empty stack, so a hand-built
+# one is silently dropped by ContainerHelper.saveAllItems rather than round-tripping with a single named key missing;
+# from 1.20.5 the count is an int that defaults to 1.
 common/src/test/java/world/thearchive/wdl/testsupport/FixtureFidelityTest.java
 
 # Below 1.20.5 there are no item components: a filled map's id is the raw int tag."map", and a shulker's/bundle's
@@ -611,8 +613,8 @@ fabric/build.gradle.kts
 forge/build.gradle.kts
 
 # The catalog carries ForgeGradle 7 and Renamer and no moddev entry, since 1.20.1 ships no NeoForge (dev's carries
-# moddev for its neoforge subproject); the tool libraries match dev's except JSpecify, which dev holds at the release
-# Minecraft ships from 1.21.11 on.
+# moddev for its neoforge subproject); the tool libraries match dev's except JSpecify. Minecraft 1.20.1 ships no
+# JSpecify and the catalog holds 1.0.1, where dev holds 1.0.0, the release Minecraft 1.21.11 ships.
 gradle/libs.versions.toml
 
 # Below 1.20.2 a proxy's backend switch does not end the download (no configuration phase signals it), so the rider
