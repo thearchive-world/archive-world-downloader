@@ -1,13 +1,11 @@
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
-import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.FieldVisitor
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
-import org.objectweb.asm.TypePath
 import org.objectweb.asm.commons.ClassRemapper
 import org.objectweb.asm.commons.Remapper
 import wdl.buildlogic.LoaderEra
@@ -382,18 +380,15 @@ abstract class CheckReobf : DefaultTask() {
 
 val reobfFixtureJar = tasks.register<Jar>("reobfFixtureJar") {
     group = "build"
-    description = "Packages the reobftest fixtures: classes that call vanilla Minecraft by MCP names, and a net/minecraft package absent from joined.tsrg."
+    description = "Packages the reobftest fixtures: a class that names vanilla Minecraft members by MCP names, and the package-info of a net/minecraft package absent from joined.tsrg, without the class files of that package's two types, each named only in a descriptor or a signature."
     archiveBaseName.set("reobftest-fixture")
     destinationDirectory.set(layout.buildDirectory.dir("reobf"))
-    from(reobftest.output)
-}
-
-tasks.register<CheckReobf>("checkReobf") {
-    group = "verification"
-    description = "Fails if the reobf'd main jar names an unknown Minecraft class (arm a) or an un-searge'd Minecraft member (arm b)."
-    jarToScan.set(remapJar.flatMap { it.archiveFile })
-    srgClassSource.set(extractSeargeOracle.flatMap { it.joinedTsrg })
-    minecraftClasspath.from(vanillaMinecraft)
+    from(reobftest.output) {
+        exclude(
+            "net/minecraft/wdlfixture/AbsentDescriptorType.class",
+            "net/minecraft/wdlfixture/AbsentSignatureType.class",
+        )
+    }
 }
 
 tasks.register<CheckReobf>("checkReobfNegative") {
@@ -404,6 +399,8 @@ tasks.register<CheckReobf>("checkReobfNegative") {
     minecraftClasspath.from(vanillaMinecraft)
     expectedOffenders.set(
         setOf(
+            "(a) net/minecraft/wdlfixture/AbsentDescriptorType",
+            "(a) net/minecraft/wdlfixture/AbsentSignatureType",
             "(a) net/minecraft/wdlfixture/package-info",
             "(b) net/minecraft/nbt/NBTTagCompound.putInt(Ljava/lang/String;I)V",
             "(b) net/minecraft/nbt/NBTTagCompound.putString(Ljava/lang/String;Ljava/lang/String;)V",
@@ -437,139 +434,16 @@ tasks.named("assemble") {
     dependsOn(modJar)
 }
 
-// The @Nullable's own descriptor is org.jspecify.*, never net/minecraft, so the load-bearing name is the annotated
-// member's descriptor.
-abstract class CheckShipJar : DefaultTask() {
-    @get:InputFile
-    abstract val jarToScan: RegularFileProperty
-
-    @get:InputFile
-    abstract val srgClassSource: RegularFileProperty
-
-    @TaskAction
-    fun check() {
-        val validSrgClasses = HashSet<String>()
-        srgClassSource.get().asFile.forEachLine { line ->
-            if (line.isNotEmpty() && line[0] != '\t') {
-                val parts = line.split(" ")
-                if (parts.size >= 2) {
-                    validSrgClasses.add(parts[1])
-                }
-            }
-        }
-
-        val mcName = Regex("net/minecraft/[A-Za-z0-9_/\$]+")
-        val parseFailures = ArrayList<String>()
-        val leaks = ArrayList<String>()
-        var classes = 0
-        var annotatedMembers = 0
-
-        ZipInputStream(jarToScan.get().asFile.inputStream().buffered()).use { zin ->
-            var entry = zin.nextEntry
-            while (entry != null) {
-                if (entry.name.endsWith(".class")) {
-                    val bytes = zin.readBytes()
-                    val annotated = ArrayList<Pair<String, String?>>()
-                    var parsed = true
-                    try {
-                        ClassReader(bytes).accept(
-                            object : ClassVisitor(Opcodes.ASM9) {
-                                override fun visitField(
-                                    access: Int,
-                                    name: String,
-                                    descriptor: String,
-                                    signature: String?,
-                                    value: Any?,
-                                ): FieldVisitor = object : FieldVisitor(Opcodes.ASM9) {
-                                    private var recorded = false
-
-                                    override fun visitTypeAnnotation(
-                                        typeRef: Int,
-                                        typePath: TypePath?,
-                                        annDesc: String,
-                                        visible: Boolean,
-                                    ): AnnotationVisitor? {
-                                        if (!recorded) {
-                                            annotated.add(descriptor to signature)
-                                            recorded = true
-                                        }
-                                        return null
-                                    }
-                                }
-
-                                override fun visitMethod(
-                                    access: Int,
-                                    name: String,
-                                    descriptor: String,
-                                    signature: String?,
-                                    exceptions: Array<String>?,
-                                ): MethodVisitor = object : MethodVisitor(Opcodes.ASM9) {
-                                    private var recorded = false
-
-                                    override fun visitTypeAnnotation(
-                                        typeRef: Int,
-                                        typePath: TypePath?,
-                                        annDesc: String,
-                                        visible: Boolean,
-                                    ): AnnotationVisitor? {
-                                        if (!recorded) {
-                                            annotated.add(descriptor to signature)
-                                            recorded = true
-                                        }
-                                        return null
-                                    }
-                                }
-                            },
-                            0,
-                        )
-                    } catch (t: Throwable) {
-                        parseFailures.add("(a) ${entry.name} failed to parse: ${t.message}")
-                        parsed = false
-                    }
-                    if (parsed) {
-                        classes++
-                        for ((descriptor, signature) in annotated) {
-                            annotatedMembers++
-                            for (text in listOfNotNull(descriptor, signature)) {
-                                for (match in mcName.findAll(text)) {
-                                    if (!validSrgClasses.contains(match.value)) {
-                                        leaks.add(
-                                            "(b) ${entry.name}: TYPE_USE-annotated member carries non-SRG "
-                                                + "net/minecraft name ${match.value}"
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                entry = zin.nextEntry
-            }
-        }
-
-        val scanned = jarToScan.get().asFile.name
-        val offenders = parseFailures + leaks
-        if (offenders.isNotEmpty()) {
-            throw GradleException(
-                "checkShipJar: ${offenders.size} offender(s) in $scanned:\n" + offenders.joinToString("\n")
-            )
-        }
-        logger.lifecycle(
-            "checkShipJar: $scanned healthy; $classes class(es) parsed (arm a); arm (b) scanned "
-                + "$annotatedMembers TYPE_USE-annotated member descriptor(s), no unknown net/minecraft name"
-        )
-    }
-}
-
-val checkShipJar = tasks.register<CheckShipJar>("checkShipJar") {
+tasks.register<CheckReobf>("checkReobf") {
     group = "verification"
-    description = "Fails if a shipped class fails to parse (arm a) or a TYPE_USE-annotated member names an unknown Minecraft class (arm b)."
+    description = "Fails if the shipped mod jar names a net/minecraft class absent from joined.tsrg (arm a), or a member on a net/minecraft owner that a class of the owner's hierarchy declares in Minecraft's MCP-named jar under a name joined.tsrg keeps for no member (arm b)."
     jarToScan.set(modJar.flatMap { it.archiveFile })
     srgClassSource.set(extractSeargeOracle.flatMap { it.joinedTsrg })
+    minecraftClasspath.from(vanillaMinecraft)
 }
 
 tasks.named("check") {
-    dependsOn("checkReobf", "checkReobfNegative", checkShipJar)
+    dependsOn("checkReobf", "checkReobfNegative")
 }
 
 registerVerifyProductionJar("modJar")

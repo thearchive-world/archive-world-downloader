@@ -773,10 +773,10 @@ forge/src/main/java/world/thearchive/wdl/forge/ForgeMountMenuReader.java
 
 # Absent from dev, which ships no Forge: the Forge build, on Unimined with MCP names where 1.14.4's applies
 # Architectury Loom and the wdl.remap-lock plugin. Unimined reads the access transformer in MCP names, so the script
-# writes it an MCP-named copy of the SRG-named one that ships; its remapJar reobfuscates to 1.13.2 SRG, checkReobf and
-# checkShipJar hold the result to the searge names of the pinned mcp_config, and modJar packages the shipped jar. The
-# script names Forge's eventbus and forgespi and Maven's maven-artifact as compile-only dependencies, which 1.14.4's
-# does not, and has no JourneyMap API dependency, no JourneyMap build existing for Minecraft 1.13.
+# writes it an MCP-named copy of the SRG-named one that ships; its remapJar reobfuscates to 1.13.2 SRG, modJar packages
+# the shipped jar, and checkReobf scans that jar against the searge names of the pinned mcp_config. The script names
+# Forge's eventbus and forgespi and Maven's maven-artifact as compile-only dependencies, which 1.14.4's does not, and
+# has no JourneyMap API dependency, no JourneyMap build existing for Minecraft 1.13.
 forge/build.gradle.kts
 
 # The resource pack_format tracks the Minecraft version: 4 for 1.13.2 (PackCompatibility.func_198969_a, which MCP leaves
