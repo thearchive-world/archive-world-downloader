@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * ({@code chunkCoordinate >> 5}) and the in-file slot with a mask ({@code chunkCoordinate & 31});
  * {@link Math#floorDiv(int, int)} / {@link Math#floorMod(int, int)} are the exact integer equivalents for power-of-two
  * 32 and, unlike {@code /} and {@code %}, floor toward negative infinity so negative coordinates land in the correct
- * region (chunk -1 -> region -1, local 31).
+ * region (chunk -1 is local 31 of region -1).
  */
 final class RegionMath {
     private static final int CHUNKS_PER_REGION_EDGE = 32;
