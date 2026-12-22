@@ -83,14 +83,14 @@ neoforge/src/main/java/world/thearchive/wdl/neoforge/NeoForgePlatformBridge.java
 # no biome argument; 26.4 keeps no field, and its constructor takes RetroGen and a NoiseBiomeChunk.
 neoforge/src/main/resources/META-INF/accesstransformer.cfg
 
-# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; it has published none for
-# 26.4, so 26.4 pins the 26.3 artifact as a compile-only stand-in.
+# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; on NeoForge it has published
+# none for 26.4, so 26.4 pins the 26.3 NeoForge artifact as a compile-only stand-in.
 common/build.gradle.kts
-# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; it has published none for
-# 26.4, so 26.4 pins the 26.3 artifact as a compile-only stand-in.
+# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; 26.4 still pins the 26.3
+# Fabric artifact as a compile-only stand-in, though XaeroPlus has published a Fabric build for 26.4 since 2.37.3.
 fabric/build.gradle.kts
-# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; it has published none for
-# 26.4, so 26.4 pins the 26.3 artifact as a compile-only stand-in.
+# XaeroPlus publishes a 26.3 build, so 26.3 takes the coordinate from minecraft_version; on NeoForge it has published
+# none for 26.4, so 26.4 pins the 26.3 NeoForge artifact as a compile-only stand-in.
 neoforge/build.gradle.kts
 
 # Minecraft 26.3's NeoForge floor record, derived from this version's shipped jar.
