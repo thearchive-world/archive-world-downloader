@@ -637,7 +637,7 @@ val checkReobfNegative = tasks.register<CheckSeargeSurface>("checkReobfNegative"
 // 1.12.2, and nothing else in the build relates the two coordinates.
 val checkForgeFloor = tasks.register("checkForgeFloor") {
     group = "verification"
-    description = "Fails if WdlForge's @Mod dependencies floor does not match forge_version_min, outruns forge_version, or names a mod id Forge does not register"
+    description = "Fails unless WdlForge's @Mod dependencies declares one Forge floor that equals forge_version_min, sits on forge_version's Forge line at or below it, and names the mod id Forge registers"
     val forgeVersionMin = providers.gradleProperty("forge_version_min").get()
     val forgeVersion = providers.gradleProperty("forge_version").get()
     val entrypointSource = layout.projectDirectory
@@ -659,9 +659,9 @@ val checkForgeFloor = tasks.register("checkForgeFloor") {
         if (minParts.first() > provisionedParts.first()) {
             throw GradleException(
                 "Forge line mismatch: forge_version_min is $forgeVersionMin but the jar compiles against Forge "
-                    + "$forgeVersion. Forge's leading component tracks the Minecraft band, so a floor on a later "
-                    + "band's line is one no build of this band's line satisfies, and every user gets "
-                    + "MissingModsException."
+                    + "$forgeVersion. Forge's leading component tracks the Minecraft band, so a jar that declares a "
+                    + "floor on a later band's line loads on no build of this band's line, and a user on this band's "
+                    + "Minecraft version gets MissingModsException."
             )
         }
         if (minParts.first() < provisionedParts.first()) {
@@ -677,8 +677,9 @@ val checkForgeFloor = tasks.register("checkForgeFloor") {
         if (floorOrdering > 0) {
             throw GradleException(
                 "Forge floor above the provisioned build: forge_version_min is $forgeVersionMin but the jar "
-                    + "compiles against Forge $forgeVersion, so it demands a build newer than the one it was "
-                    + "compiled against, and every user gets MissingModsException."
+                    + "compiles against Forge $forgeVersion, so a jar that declares this floor demands a build newer "
+                    + "than the one it was compiled against, and a user on that build, or on an older one for this "
+                    + "Minecraft version, gets MissingModsException."
             )
         }
         // Raw file text, not the parsed annotation: a required-after entry inside a comment counts, and a second
