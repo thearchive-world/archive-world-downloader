@@ -787,11 +787,11 @@ forge/src/main/resources/pack.mcmeta
 forge/src/reobftest/**
 
 # Absent from dev: the Forge build, provisioning Forge 13.20 through Unimined's minecraftForge loader, reobfuscating
-# natively (defaultRemapJar) against the mcp srg zip's joined.srg oracle (mcp_config's joined.tsrg at 1.12.2 and
-# 1.13.2), and bundling the fastutil 7.0.12 classes the trimmed cut Minecraft 1.11.2 ships lacks, with their Apache 2.0
-# license text, gated by checkFastutilBundle. joined.srg is SRG v1, a self-contained record per line, so the oracle
-# reader and the class and member counts it is held to are its own. It compiles against the 1.x journeymap-api, where
-# 1.12.2 compiles against the 2.0 API's Forge artifact from the BlameJared Maven.
+# with Unimined's remapJar against the mcp srg zip's joined.srg oracle (mcp_config's joined.tsrg at 1.12.2 and 1.13.2),
+# and bundling the fastutil 7.0.12 classes the trimmed cut Minecraft 1.11.2 ships lacks, with their Apache 2.0 license
+# text, gated by checkFastutilBundle. joined.srg is SRG v1, a self-contained record per line, so the oracle reader and
+# the class and member counts it is held to are its own. It compiles against the 1.x journeymap-api, where 1.12.2
+# compiles against the 2.0 API's Forge artifact from the BlameJared Maven.
 forge/build.gradle.kts
 
 # Deleted: the whole Fabric tree (the loader entry points, the platform bridge, the loader metadata and the gametest

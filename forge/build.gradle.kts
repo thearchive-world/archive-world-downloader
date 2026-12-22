@@ -61,7 +61,6 @@ unimined.minecraft {
     minecraftForge {
         loader(forgeVersion)
     }
-    defaultRemapJar = true
 }
 
 val seargeOracle: Configuration = configurations.create("seargeOracle") { isTransitive = false }
