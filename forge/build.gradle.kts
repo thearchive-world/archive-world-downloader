@@ -169,11 +169,13 @@ val remapJar = tasks.named<Jar>("remapJar") {
     destinationDirectory.set(layout.buildDirectory.dir("intermediates"))
 }
 
-// A non-searge name is NOT a leak when it resolves to a member inherited from a JDK or library supertype
-// (java.lang.Enum.ordinal, a JDK-collection addAll): such names are un-obfuscatable and correct at runtime. The owner's
-// supertypes are walked over the MCP-named Minecraft jar; an owner's member is a leak only if some class in that
-// hierarchy declares it (a method by name and descriptor, a field by name). The jar is the vanilla one, because
-// Forge's also declares the members Forge adds, which have no searge id.
+// A member referenced on a net/minecraft owner is passed over when a class of the owner's hierarchy lists it on the
+// searge side of joined.tsrg: a method by name and descriptor, a field by name, joined.tsrg giving a field no
+// descriptor. Of the rest, one is a leak only if some class of that hierarchy declares it in the MCP-named Minecraft
+// jar, matched the same way, or that jar lacks the owner. Any other comes from a JDK or library supertype
+// (java.lang.Enum.ordinal, a JDK-collection addAll) or is a member Forge adds: such names are un-obfuscatable and
+// correct at runtime. The jar is the vanilla one, because Forge's also declares the members Forge adds, which have no
+// searge id.
 abstract class CheckReobf : DefaultTask() {
     @get:InputFile
     abstract val jarToScan: RegularFileProperty
@@ -193,22 +195,30 @@ abstract class CheckReobf : DefaultTask() {
 
     @TaskAction
     fun check() {
-        val validSrgClasses = HashSet<String>()
-        val validSrgMembers = HashSet<String>()
-        srgClassSource.get().asFile.forEachLine { line ->
-            if (line.isEmpty()) {
-                return@forEachLine
-            }
-            if (line[0] != '\t') {
-                val parts = line.split(" ")
-                if (parts.size >= 2) {
-                    validSrgClasses.add(parts[1])
-                }
+        val oracleLines = srgClassSource.get().asFile.readLines()
+        val srgClassNames = oracleLines.filter { !it.startsWith("\t") }
+            .associate { line -> line.split(" ").let { (obfuscated, srg) -> obfuscated to srg } }
+        val validSrgClasses = srgClassNames.values.toHashSet()
+
+        // A method line's descriptor names Minecraft classes by their obfuscated names, and the line of a class it
+        // names can come later.
+        val classInDescriptor = Regex("L([^;]+);")
+        val srgFields = HashMap<String, MutableSet<String>>()
+        val srgMethods = HashMap<String, MutableSet<String>>()
+        var srgClass = ""
+        for (line in oracleLines) {
+            val parts = line.trim().split(" ")
+            if (!line.startsWith("\t")) {
+                srgClass = parts[1]
+            } else if (parts.size == 2) {
+                srgFields.getOrPut(srgClass) { HashSet() }.add(parts[1])
             } else {
-                val parts = line.trim().split(" ")
-                if (parts.isNotEmpty()) {
-                    validSrgMembers.add(parts.last())
+                val (_, obfuscatedDescriptor, name) = parts
+                val descriptor = classInDescriptor.replace(obfuscatedDescriptor) { match ->
+                    val className = match.groupValues[1]
+                    "L${srgClassNames[className] ?: className};"
                 }
+                srgMethods.getOrPut(srgClass) { HashSet() }.add("$name\t$descriptor")
             }
         }
 
@@ -303,27 +313,40 @@ abstract class CheckReobf : DefaultTask() {
                 }
             }
         }
-        fun mcDeclaresMember(owner: String, name: String, descriptor: String, isMethod: Boolean): Boolean {
-            if (owner !in mcSuper) return true
+
+        fun mcHierarchy(owner: String): Set<String> {
+            val hierarchy = LinkedHashSet<String>()
             val queue = ArrayDeque<String>()
-            val seen = HashSet<String>()
             queue.add(owner)
             while (queue.isNotEmpty()) {
-                val c = queue.removeFirst()
-                if (!seen.add(c)) {
+                val current = queue.removeFirst()
+                if (!hierarchy.add(current)) {
                     continue
                 }
-                if (isMethod) {
-                    if (mcMethods[c]?.contains("$name\t$descriptor") == true) {
-                        return true
-                    }
-                } else if (mcFields[c]?.contains(name) == true) {
-                    return true
-                }
-                mcSuper[c]?.let { queue.add(it) }
-                mcInterfaces[c]?.let { queue.addAll(it) }
+                mcSuper[current]?.let { queue.add(it) }
+                mcInterfaces[current]?.let { queue.addAll(it) }
             }
-            return false
+            return hierarchy
+        }
+
+        fun srgKeepsMember(owner: String, name: String, descriptor: String, isMethod: Boolean): Boolean =
+            mcHierarchy(owner).any { ancestor ->
+                if (isMethod) {
+                    srgMethods[ancestor]?.contains("$name\t$descriptor") == true
+                } else {
+                    srgFields[ancestor]?.contains(name) == true
+                }
+            }
+
+        fun mcDeclaresMember(owner: String, name: String, descriptor: String, isMethod: Boolean): Boolean {
+            if (owner !in mcSuper) return true
+            return mcHierarchy(owner).any { ancestor ->
+                if (isMethod) {
+                    mcMethods[ancestor]?.contains("$name\t$descriptor") == true
+                } else {
+                    mcFields[ancestor]?.contains(name) == true
+                }
+            }
         }
 
         val found = LinkedHashMap<String, String>()
@@ -337,7 +360,7 @@ abstract class CheckReobf : DefaultTask() {
             val owner = member[0]
             val name = member[1]
             val descriptor = member[2]
-            if (!isMinecraft(owner) || name == "<init>" || name == "<clinit>" || validSrgMembers.contains(name)) {
+            if (!isMinecraft(owner) || name == "<init>" || name == "<clinit>") {
                 continue
             }
             val memberId = "$owner.$name$descriptor"
@@ -347,7 +370,9 @@ abstract class CheckReobf : DefaultTask() {
             // A method descriptor starts with '(' (memberRefs mixes methods and fields); a field carries a plain type
             // descriptor.
             val isMethod = descriptor.startsWith("(")
-            if (!mcDeclaresMember(owner, name, descriptor, isMethod)) {
+            if (srgKeepsMember(owner, name, descriptor, isMethod)
+                || !mcDeclaresMember(owner, name, descriptor, isMethod)
+            ) {
                 continue
             }
             found["(b) $memberId"] = "(b) member did not reobfuscate to a searge id: $memberId"
@@ -367,7 +392,8 @@ abstract class CheckReobf : DefaultTask() {
             val mcRefs = classRefs.count { isMinecraft(it) }
             logger.lifecycle(
                 "$name: $scanned clean; $mcRefs net/minecraft class refs all valid 1.13.2 SRG, "
-                    + "every net/minecraft member reobfuscated to a searge id"
+                    + "every member referenced on a net/minecraft owner kept by joined.tsrg in the owner's hierarchy "
+                    + "or declared by no class of that hierarchy"
             )
         } else {
             logger.lifecycle(
@@ -380,7 +406,7 @@ abstract class CheckReobf : DefaultTask() {
 
 val reobfFixtureJar = tasks.register<Jar>("reobfFixtureJar") {
     group = "build"
-    description = "Packages the reobftest fixtures: a class that names vanilla Minecraft members by MCP names, and the package-info of a net/minecraft package absent from joined.tsrg, without the class files of that package's two types, each named only in a descriptor or a signature."
+    description = "Packages the reobftest fixtures: classes that name vanilla Minecraft members by MCP names and one by its real name, and the package-info of a net/minecraft package absent from joined.tsrg, without the class files of that package's two types, each named only in a descriptor or a signature."
     archiveBaseName.set("reobftest-fixture")
     destinationDirectory.set(layout.buildDirectory.dir("reobf"))
     from(reobftest.output) {
@@ -403,8 +429,11 @@ tasks.register<CheckReobf>("checkReobfNegative") {
             "(a) net/minecraft/wdlfixture/AbsentSignatureType",
             "(a) net/minecraft/wdlfixture/package-info",
             "(b) net/minecraft/block/state/IBlockState.has(Lnet/minecraft/state/IProperty;)Z",
+            "(b) net/minecraft/client/gui/GuiSlot.mouseClicked(IIDD)Z",
+            "(b) net/minecraft/nbt/NBTTagCompound.getInt(Ljava/lang/String;)I",
             "(b) net/minecraft/nbt/NBTTagCompound.putInt(Ljava/lang/String;I)V",
             "(b) net/minecraft/nbt/NBTTagCompound.putString(Ljava/lang/String;Ljava/lang/String;)V",
+            "(b) net/minecraft/util/DamageSource.FALLLnet/minecraft/util/DamageSource;",
             "(b) net/minecraft/util/math/BlockPos.down()Lnet/minecraft/util/math/BlockPos;",
             "(b) net/minecraft/util/math/BlockPos.getX()I",
             "(b) net/minecraft/util/math/RayTraceResult.typeLnet/minecraft/util/math/RayTraceResult\$Type;",
@@ -437,7 +466,7 @@ tasks.named("assemble") {
 
 tasks.register<CheckReobf>("checkReobf") {
     group = "verification"
-    description = "Fails if the shipped mod jar names a net/minecraft class absent from joined.tsrg (arm a), or a member on a net/minecraft owner that a class of the owner's hierarchy declares in Minecraft's MCP-named jar under a name joined.tsrg keeps for no member (arm b)."
+    description = "Fails if the shipped mod jar names a net/minecraft class absent from joined.tsrg (arm a), or a member on a net/minecraft owner that a class of the owner's hierarchy declares in Minecraft's MCP-named jar and joined.tsrg does not keep there under that name and, for a method, that descriptor (arm b)."
     jarToScan.set(modJar.flatMap { it.archiveFile })
     srgClassSource.set(extractSeargeOracle.flatMap { it.joinedTsrg })
     minecraftClasspath.from(vanillaMinecraft)
