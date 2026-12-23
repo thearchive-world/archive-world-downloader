@@ -8,7 +8,6 @@ import wdl.buildlogic.registerVerifyProductionJar
 plugins {
     id("fabric-loom")
     alias(libs.plugins.mod.publish.plugin)
-    id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
     id("wdl.common-merge")
@@ -21,15 +20,6 @@ base {
 loom {
     // Runtime application is declared in fabric.mod.json; both point at the same file.
     accessWidenerPath.set(file("src/main/resources/wdl.accesswidener"))
-}
-
-spotless {
-    java {
-        target("src/**/*.java")
-        eclipse("4.40").configFile(rootProject.file("config/spotless/eclipse-formatter.prefs"))
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
 }
 
 repositories {
