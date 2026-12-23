@@ -1,18 +1,8 @@
 plugins {
     alias(libs.plugins.unimined)
-    id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
     id("info.solidsoft.pitest") version "1.19.0"
-}
-
-spotless {
-    java {
-        target("src/**/*.java")
-        eclipse("4.40").configFile(rootProject.file("config/spotless/eclipse-formatter.prefs"))
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
 }
 
 // Mojang has published no official mappings below Minecraft 1.14.4, so this band compiles on MCP names.
