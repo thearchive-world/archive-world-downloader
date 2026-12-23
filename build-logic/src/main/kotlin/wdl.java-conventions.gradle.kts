@@ -1,9 +1,11 @@
+import com.diffplug.gradle.spotless.SpotlessTask
 import org.gradle.api.plugins.quality.Checkstyle
 import wdl.buildlogic.registerCheckLicenseHeader
 
 plugins {
     java
     checkstyle
+    id("com.diffplug.spotless")
 }
 
 group = providers.gradleProperty("mod_group").get()
@@ -57,6 +59,20 @@ if (javaToolchain < 21) {
         javaLauncher = checkstyleLauncher
     }
 }
+
+spotless {
+    java {
+        target("src/**/*.java")
+        eclipse("4.40").configFile(rootProject.file("config/spotless/eclipse-formatter.prefs"))
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
+// When a project's clean ends, Spotless closes the class loaders all its tasks share, which fails a formatter running
+// in another project (https://github.com/diffplug/spotless/issues/3067). Drop this block when Spotless has fixed that.
+val cleanTasks = rootProject.subprojects.map { "${it.path}:clean" }
+tasks.withType<SpotlessTask>().configureEach { mustRunAfter(cleanTasks) }
 
 // The BOM coordinate lives in the version catalog (Dependabot currency); read via VersionCatalogsExtension since the
 // libs accessor is absent in precompiled script plugins (gradle/gradle#15383).
