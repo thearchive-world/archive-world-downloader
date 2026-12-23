@@ -8,7 +8,6 @@ import wdl.buildlogic.registerVerifyProductionJar
 plugins {
     id("fabric-loom")
     alias(libs.plugins.mod.publish.plugin)
-    id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
     id("wdl.common-merge")
@@ -53,15 +52,6 @@ loom {
 // The Loom ClientProductionRunTask + useXVFB recipe drives the shipped production jar, which does not contain this
 // tier's gametest source set (createSourceSet puts it in a separate mod that the production run never loads), so it
 // boots and exits without running any test.
-
-spotless {
-    java {
-        target("src/**/*.java")
-        eclipse("4.40").configFile(rootProject.file("config/spotless/eclipse-formatter.prefs"))
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
-}
 
 repositories {
     maven("https://maven.parchmentmc.org")
