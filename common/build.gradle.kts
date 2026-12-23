@@ -1,18 +1,8 @@
 plugins {
     id("net.fabricmc.fabric-loom")
-    id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
     id("info.solidsoft.pitest") version "1.19.0"
-}
-
-spotless {
-    java {
-        target("src/**/*.java")
-        eclipse("4.40").configFile(rootProject.file("config/spotless/eclipse-formatter.prefs"))
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
 }
 
 // Scope is a fail-closed ALLOWLIST, never a package glob. A glob would auto-enroll every future IO/session class the
