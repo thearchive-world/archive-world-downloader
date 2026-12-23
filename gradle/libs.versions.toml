@@ -12,6 +12,7 @@ spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 mod-publish-plugin = { id = "me.modmuss50.mod-publish-plugin", version.ref = "mod-publish-plugin" }
 
 [libraries]
+spotless-gradle-plugin   = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-plugin" }
 
 jspecify        = { module = "org.jspecify:jspecify",                  version = "1.0.0" }
