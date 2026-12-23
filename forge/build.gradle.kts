@@ -11,7 +11,6 @@ import wdl.buildlogic.registerVerifyProductionJar
 plugins {
     alias(libs.plugins.architectury.loom)
     alias(libs.plugins.mod.publish.plugin)
-    id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
     id("wdl.remap-lock")
@@ -19,15 +18,6 @@ plugins {
 
 base {
     archivesName.set("${property("mod_archives_base")}-forge")
-}
-
-spotless {
-    java {
-        target("src/**/*.java")
-        eclipse("4.40").configFile(rootProject.file("config/spotless/eclipse-formatter.prefs"))
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
 }
 
 repositories {
