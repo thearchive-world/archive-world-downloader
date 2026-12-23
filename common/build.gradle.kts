@@ -1,18 +1,8 @@
 plugins {
     alias(libs.plugins.unimined)
-    id("com.diffplug.spotless")
     id("wdl.java-conventions")
     id("wdl.nullness-conventions")
     id("info.solidsoft.pitest") version "1.19.0"
-}
-
-spotless {
-    java {
-        target("src/**/*.java")
-        eclipse("4.40").configFile(rootProject.file("config/spotless/eclipse-formatter.prefs"))
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
 }
 
 // ci.yml wipes .gradle/unimined before its retry; by default Unimined caches in the Gradle user home instead.
